@@ -99,6 +99,7 @@ import {
   stepAutoCommander,
   type AutoCommander,
 } from './game/autoCommander';
+import { getBiomeForWave, type BiomeId } from './game/biomes';
 import type { Cell, GameState } from './game/types';
 
 const TOWER_ORDER: TowerType[] = ['crossbow', 'grinder', 'frost', 'coil', 'hammer', 'mortar'];
@@ -122,39 +123,24 @@ const MAP_LABELS: Record<MapId, string> = {
 };
 const MAP_ORDER: MapId[] = ['open', 'corridor', 'fork', 'islands', 'dual', 'gauntlet'];
 
-interface WaveBiomeInfo {
-  name: string;
-  badgeClass: string;
-  dotClass: string;
-}
-
-const WAVE_BIOMES: readonly WaveBiomeInfo[] = [
-  {
-    name: '煤煙工坊',
+const BIOME_BADGE_STYLES: Record<BiomeId, { badgeClass: string; dotClass: string }> = {
+  'ash-workshop': {
     badgeClass: 'border-amber-700/45 bg-amber-950/55 text-amber-200/90',
     dotClass: 'bg-amber-400',
   },
-  {
-    name: '霜凍鐘樓',
+  'frost-clocktower': {
     badgeClass: 'border-sky-600/45 bg-sky-950/55 text-sky-200/90',
     dotClass: 'bg-sky-400',
   },
-  {
-    name: '餘燼熔爐',
+  'ember-forge': {
     badgeClass: 'border-orange-600/45 bg-orange-950/55 text-orange-200/90',
     dotClass: 'bg-orange-400',
   },
-  {
-    name: '虛空鑄廠',
+  'void-foundry': {
     badgeClass: 'border-violet-600/45 bg-violet-950/55 text-violet-200/90',
     dotClass: 'bg-violet-400',
   },
-];
-
-function getWaveBiome(wave: number): WaveBiomeInfo {
-  const tier = Math.floor(Math.max(0, wave - 1) / 5) % WAVE_BIOMES.length;
-  return WAVE_BIOMES[tier];
-}
+};
 
 const noopHover = (_cell: Cell | null): void => {};
 const noopClick = (_x: number, _y: number): void => {};
@@ -754,7 +740,8 @@ export default function App(): ReactElement {
 
   // ── Setup screen ─────────────────────────────────────────────────────────
   if (screen === 'setup' || !state) {
-    const attractBiome = getWaveBiome(attractState?.wave ?? 1);
+    const attractBiome = getBiomeForWave(attractState?.wave ?? 1);
+    const attractBiomeStyle = BIOME_BADGE_STYLES[attractBiome.id];
     return (
       <div
         className="relative min-h-screen overflow-x-hidden text-amber-50 flex flex-col items-center justify-center p-4 bg-cover bg-center"
@@ -794,7 +781,7 @@ export default function App(): ReactElement {
             className="relative z-10 mt-12 sm:mt-0 mb-2.5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/60 border border-amber-500/35 backdrop-blur-md text-[11px] text-amber-200/90 shadow-lg pointer-events-none"
             data-testid="attract-status-pill"
           >
-            <span className={`w-2 h-2 rounded-full ${attractBiome.dotClass} ck-attract-dot`} />
+            <span className={`w-2 h-2 rounded-full ${attractBiomeStyle.dotClass} ck-attract-dot`} />
             <span>自動演武展示中・第 {Math.max(1, attractState.wave)} 波</span>
             <span className="text-amber-500/50">|</span>
             <span>波次氛圍：{attractBiome.name}</span>
@@ -1075,7 +1062,8 @@ export default function App(): ReactElement {
   const selectedTower = selectedTowerId != null ? state.towers.find((t) => t.id === selectedTowerId) ?? null : null;
   const canUndo = state.phase === 'prep' && state.lastReversible != null;
   const overlap = overlapOffer(state);
-  const biome = getWaveBiome(state.wave);
+  const biome = getBiomeForWave(state.wave);
+  const biomeStyle = BIOME_BADGE_STYLES[biome.id];
   const winWave = state.winAtWave ?? (state.endless ? null : TOTAL_WAVES);
   const waveLabel = state.endless
     ? winWave != null
@@ -1132,10 +1120,10 @@ export default function App(): ReactElement {
             </span>
           </h1>
           <span
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-medium ${biome.badgeClass}`}
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-medium ${biomeStyle.badgeClass}`}
             data-testid="wave-biome-indicator"
           >
-            <span className={`w-1.5 h-1.5 rounded-full ${biome.dotClass}`} aria-hidden="true" />
+            <span className={`w-1.5 h-1.5 rounded-full ${biomeStyle.dotClass}`} aria-hidden="true" />
             <span>波次氛圍：{biome.name}</span>
           </span>
         </div>
