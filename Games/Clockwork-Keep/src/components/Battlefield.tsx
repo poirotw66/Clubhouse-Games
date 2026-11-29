@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  formatBiomeWaveRange,
+  getBiomeForWave,
+  type BiomeConfig,
+} from '../game/biomes';
 import { GRID_H, GRID_W, TOWER_DEFS, type TowerType } from '../game/constants';
 import { resolveTowerStats } from '../game/economy';
 import { makeEmptyOccupancy, reconstructPath, wouldSealExit } from '../game/pathfinding';
@@ -12,6 +17,9 @@ import type { Cell, Enemy, GameState } from '../game/types';
 import {
   CELL,
   createVfxManager,
+  drawAmbientParticles,
+  drawBrassGear,
+  drawFloorDecals,
   drawVfx,
   spawnCombatVfx,
   spawnOverdriveVfx,
@@ -117,51 +125,521 @@ function drawPathLine(
   ctx.restore();
 }
 
-function drawBrassGear(
+function drawBoardFloor(ctx: CanvasRenderingContext2D, biome: BiomeConfig): void {
+  ctx.fillStyle = '#0e0a05';
+  ctx.fillRect(0, 0, BOARD_W, BOARD_H);
+
+  const floor = boardFloorImage();
+  if (floor.complete && floor.naturalWidth > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.52;
+    ctx.drawImage(floor, 0, 0, BOARD_W, BOARD_H);
+    ctx.restore();
+  }
+
+  // Dark steampunk base tint so additive projectiles and lightning pop
+  ctx.fillStyle = 'rgba(12, 9, 5, 0.58)';
+  ctx.fillRect(0, 0, BOARD_W, BOARD_H);
+
+  // Subtle biome ambient tint overlay
+  ctx.fillStyle = biome.tintColor;
+  ctx.fillRect(0, 0, BOARD_W, BOARD_H);
+
+  // Deep radial edge vignette
+  const vignette = ctx.createRadialGradient(
+    BOARD_W / 2,
+    BOARD_H / 2,
+    BOARD_H * 0.28,
+    BOARD_W / 2,
+    BOARD_H / 2,
+    BOARD_W * 0.66,
+  );
+  vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vignette.addColorStop(0.65, 'rgba(6, 4, 2, 0.28)');
+  vignette.addColorStop(1, biome.vignetteColor);
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, BOARD_W, BOARD_H);
+}
+
+function drawTopLeftBevel(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
+  w: number,
+  h: number,
   radius: number,
-  teeth: number,
-  angle: number,
-  fillColor: string,
-  strokeColor: string,
+  color: string,
 ): void {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y + h - 5);
+  ctx.lineTo(x + 1, y + radius);
+  ctx.quadraticCurveTo(x + 1, y + 1, x + radius, y + 1);
+  ctx.lineTo(x + w - 5, y + 1);
+  ctx.stroke();
+}
+
+function drawBeveledRock(ctx: CanvasRenderingContext2D, px: number, py: number): void {
+  const pad = 4;
+  const w = CELL - pad * 2;
+  const h = CELL - pad * 2;
+  const rx = px + pad;
+  const ry = py + pad;
+  const radius = 7;
+
+  // 2.5D bottom/right cast shadow
   ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
   ctx.beginPath();
-  const toothDepth = radius * 0.24;
-  const innerRadius = radius - toothDepth;
-  const step = (Math.PI * 2) / teeth;
-  for (let i = 0; i < teeth; i++) {
-    const a1 = i * step;
-    const a2 = a1 + step * 0.25;
-    const a3 = a1 + step * 0.5;
-    const a4 = a1 + step * 0.75;
-    ctx.lineTo(Math.cos(a1) * innerRadius, Math.sin(a1) * innerRadius);
-    ctx.lineTo(Math.cos(a2) * radius, Math.sin(a2) * radius);
-    ctx.lineTo(Math.cos(a3) * radius, Math.sin(a3) * radius);
-    ctx.lineTo(Math.cos(a4) * innerRadius, Math.sin(a4) * innerRadius);
+  ctx.roundRect(rx + 3, ry + 4, w, h, radius);
+  ctx.fill();
+
+  // Raised stone/iron wall body
+  const grad = ctx.createLinearGradient(rx, ry, rx + w, ry + h);
+  grad.addColorStop(0, '#443320');
+  grad.addColorStop(0.55, '#2e2214');
+  grad.addColorStop(1, '#1d150c');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(rx, ry, w, h, radius);
+  ctx.fill();
+
+  drawTopLeftBevel(ctx, rx, ry, w, h, radius, 'rgba(245, 208, 140, 0.24)');
+
+  // Bottom/right shadow bevel
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.68)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(rx + w - 1, ry + 4);
+  ctx.lineTo(rx + w - 1, ry + h - 5);
+  ctx.quadraticCurveTo(rx + w - 1, ry + h - 1, rx + w - 5, ry + h - 1);
+  ctx.lineTo(rx + 4, ry + h - 1);
+  ctx.stroke();
+
+  // Center foundry iron plate & brass rivets
+  const cx = px + CELL / 2;
+  const cy = py + CELL / 2;
+  ctx.fillStyle = 'rgba(20, 14, 9, 0.55)';
+  ctx.beginPath();
+  ctx.roundRect(cx - 12, cy - 12, 24, 24, 4);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(180, 130, 70, 0.28)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(217, 159, 89, 0.5)';
+  for (const [dx, dy] of [
+    [-7, -7],
+    [7, -7],
+    [-7, 7],
+    [7, 7],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(cx + dx, cy + dy, 1.4, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.closePath();
-  ctx.fillStyle = fillColor;
+  ctx.restore();
+}
+
+function drawGridAndPortals(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  dashOffset: number,
+): void {
+  for (let y = 0; y < state.gridH; y++) {
+    for (let x = 0; x < state.gridW; x++) {
+      const px = x * CELL;
+      const py = y * CELL;
+      const isRock = state.rocks.some((r) => r.x === x && r.y === y);
+      const isEntrance = isEntranceCell(state, x, y);
+      const isExit = x === state.exit.x && y === state.exit.y;
+
+      ctx.fillStyle =
+        (x + y) % 2 === 0 ? 'rgba(28, 21, 12, 0.34)' : 'rgba(18, 13, 8, 0.44)';
+      ctx.fillRect(px, py, CELL, CELL);
+
+      // Subtle 2.5D tile bevel: top/left highlight & bottom/right edge shadow
+      ctx.strokeStyle = 'rgba(255, 224, 170, 0.05)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px + 0.5, py + CELL - 0.5);
+      ctx.lineTo(px + 0.5, py + 0.5);
+      ctx.lineTo(px + CELL - 0.5, py + 0.5);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.32)';
+      ctx.beginPath();
+      ctx.moveTo(px + CELL - 0.5, py + 0.5);
+      ctx.lineTo(px + CELL - 0.5, py + CELL - 0.5);
+      ctx.lineTo(px + 0.5, py + CELL - 0.5);
+      ctx.stroke();
+
+      if (isRock) {
+        drawBeveledRock(ctx, px, py);
+      }
+
+      if (isEntrance) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.24)';
+        ctx.fillRect(px + 2, py + 2, CELL - 4, CELL - 4);
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.65)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(px + 3, py + 3, CELL - 6, CELL - 6);
+        ctx.fillStyle = '#4ade80';
+        ctx.font = 'bold 13px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText('入口', px + CELL / 2, py + CELL / 2 + 5);
+        ctx.restore();
+      }
+
+      if (isExit) {
+        const cx = px + CELL / 2;
+        const cy = py + CELL / 2;
+        const pulse = 0.5 + 0.5 * Math.sin(dashOffset * 0.45);
+        ctx.save();
+        // Subtle glowing keep/core aura
+        ctx.globalCompositeOperation = 'lighter';
+        const coreAura = ctx.createRadialGradient(cx, cy, 4, cx, cy, CELL * (0.72 + 0.1 * pulse));
+        coreAura.addColorStop(0, `rgba(251, 146, 60, ${0.42 + pulse * 0.18})`);
+        coreAura.addColorStop(0.55, `rgba(239, 68, 68, ${0.22 + pulse * 0.1})`);
+        coreAura.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = coreAura;
+        ctx.beginPath();
+        ctx.arc(cx, cy, CELL * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = 'rgba(248, 113, 113, 0.24)';
+        ctx.fillRect(px + 2, py + 2, CELL - 4, CELL - 4);
+        ctx.strokeStyle = `rgba(251, 146, 60, ${0.65 + pulse * 0.25})`;
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(px + 3, py + 3, CELL - 6, CELL - 6);
+        ctx.fillStyle = '#fecaca';
+        ctx.font = 'bold 13px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText('出口', cx, cy + 5);
+        ctx.restore();
+      }
+    }
+  }
+}
+
+function drawPlacementPreview(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  occupancy: boolean[][],
+  hoverCell: Cell | null,
+  selectedTowerType: TowerType | null,
+  previewDelta: number | null | undefined,
+  dashOffset: number,
+): void {
+  if (!hoverCell || !selectedTowerType) return;
+
+  const { x, y } = hoverCell;
+  const inBounds = x >= 0 && x < state.gridW && y >= 0 && y < state.gridH;
+  const occupied =
+    inBounds &&
+    (state.rocks.some((r) => r.x === x && r.y === y) ||
+      state.towers.some((t) => t.x === x && t.y === y) ||
+      isEntranceCell(state, x, y) ||
+      (x === state.exit.x && y === state.exit.y));
+
+  let previewLegal = false;
+  if (inBounds && !occupied) {
+    const seals = wouldSealExit(
+      occupancy,
+      x,
+      y,
+      state.gridW,
+      state.gridH,
+      state.entrances,
+      state.exit,
+    );
+    previewLegal = !seals;
+    if (!seals) {
+      const trial = occupancy.map((row) => row.slice());
+      trial[y][x] = true;
+      for (const portal of state.entrances) {
+        const newPath = reconstructPath(trial, state.gridW, state.gridH, portal, state.exit);
+        if (newPath) drawPathLine(ctx, newPath, 'rgba(74, 222, 128, 0.85)', true, dashOffset);
+      }
+    }
+    const def = TOWER_DEFS[selectedTowerType];
+    const range = def.levels[0].range;
+    ctx.beginPath();
+    ctx.arc(x * CELL + CELL / 2, y * CELL + CELL / 2, range * CELL, 0, Math.PI * 2);
+    ctx.fillStyle = seals ? 'rgba(248,113,113,0.12)' : 'rgba(74,222,128,0.12)';
+    ctx.fill();
+    ctx.strokeStyle = seals ? 'rgba(248,113,113,0.6)' : 'rgba(74,222,128,0.6)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = previewLegal ? 'rgba(74,222,128,0.25)' : 'rgba(248,113,113,0.25)';
+  if (inBounds) {
+    ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+    if (!occupied) {
+      const badgeY = y * CELL - 10;
+      const badgeX = x * CELL + CELL / 2;
+      ctx.save();
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (!previewLegal) {
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.92)';
+        ctx.beginPath();
+        ctx.roundRect(badgeX - 30, badgeY - 10, 60, 20, 10);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('⛔ 封路', badgeX, badgeY);
+      } else if (previewDelta != null && previewDelta !== 0) {
+        const text = previewDelta > 0 ? `+${previewDelta} 步` : `${previewDelta} 步`;
+        ctx.fillStyle =
+          previewDelta > 0 ? 'rgba(16, 185, 129, 0.92)' : 'rgba(245, 158, 11, 0.92)';
+        ctx.beginPath();
+        ctx.roundRect(badgeX - 26, badgeY - 10, 52, 20, 10);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(text, badgeX, badgeY);
+      }
+      ctx.restore();
+    }
+  }
+}
+
+function drawTowers(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  hoverCell: Cell | null,
+  selectedTowerType: TowerType | null,
+  selectedTowerId: number | null,
+  dashOffset: number,
+): void {
+  for (const t of state.towers) {
+    const cx = t.x * CELL + CELL / 2;
+    const cy = t.y * CELL + CELL / 2;
+    const isSelected = t.id === selectedTowerId;
+    const isHovered =
+      hoverCell !== null && hoverCell.x === t.x && hoverCell.y === t.y && !selectedTowerType;
+    const isFocused = isSelected || isHovered;
+    const range = resolveTowerStats(t).range;
+
+    if (isFocused) {
+      const pulse = 0.5 + 0.5 * Math.sin(dashOffset * 0.6);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, range * CELL, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(250, 204, 21, ${0.08 + 0.06 * pulse})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(253, 224, 71, ${0.75 + 0.25 * pulse})`;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 5]);
+      ctx.lineDashOffset = -dashOffset * 0.9;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, range * CELL, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 7]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const size = CELL * 0.72;
+    const half = size / 2;
+    const cornerRadius = 7;
+
+    ctx.save();
+    // 2.5D bottom/right cast shadow beneath tower base
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
+    ctx.beginPath();
+    ctx.roundRect(cx - half + 3, cy - half + 5, size, size, cornerRadius);
+    ctx.fill();
+
+    const img = towerSprite(t.type);
+    if (img.complete && img.naturalWidth > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(cx - half, cy - half, size, size, cornerRadius);
+      ctx.clip();
+      ctx.drawImage(img, cx - half, cy - half, size, size);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = TOWER_COLORS[t.type];
+      ctx.beginPath();
+      ctx.roundRect(cx - half, cy - half, size, size, cornerRadius);
+      ctx.fill();
+    }
+
+    drawTopLeftBevel(ctx, cx - half, cy - half, size, size, cornerRadius, 'rgba(255, 238, 195, 0.28)');
+
+    // High-contrast silhouette rim
+    ctx.beginPath();
+    ctx.strokeStyle = isSelected ? '#fde68a' : 'rgba(0,0,0,0.7)';
+    ctx.lineWidth = isSelected ? 3 : 1.6;
+    ctx.roundRect(cx - half, cy - half, size, size, cornerRadius);
+    ctx.stroke();
+    ctx.restore();
+
+    // Overdrive additive clockwork energy arcs
+    if (state.overdriveRemaining > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(cx, cy);
+      ctx.rotate(dashOffset * 0.16 * (t.id % 2 === 0 ? 1 : -1));
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.66, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (let i = 0; i <= t.level; i++) {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(cx - 12 + i * 12, cy + size / 2 - 4, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (t.level === 2 && t.branch) {
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.beginPath();
+      ctx.arc(cx + size / 2 - 8, cy - size / 2 + 8, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.font = 'bold 10px system-ui';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(t.branch.toUpperCase(), cx + size / 2 - 8, cy - size / 2 + 8);
+    }
+  }
+}
+
+function traceEnemySilhouette(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  flying: boolean,
+): void {
+  ctx.beginPath();
+  if (flying) {
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx + r, cy);
+    ctx.lineTo(cx, cy + r);
+    ctx.lineTo(cx - r, cy);
+    ctx.closePath();
+  } else {
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  }
+}
+
+function drawEnemies(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  dashOffset: number,
+  vfx?: VfxManager,
+): void {
+  for (const e of state.enemies) {
+    const cx = e.worldX * CELL;
+    const cy = e.worldY * CELL;
+    const r =
+      e.type === 'boss' ? 18 : e.type === 'ironclad' || e.type === 'bloater' ? 14 : 10;
+    const img = enemySprite(e.type);
+    const size = r * 2.2;
+
+    // Grounded 2.5D contact shadow (further below for flying units)
+    ctx.save();
+    ctx.fillStyle = e.flying ? 'rgba(0, 0, 0, 0.32)' : 'rgba(0, 0, 0, 0.48)';
+    ctx.beginPath();
+    ctx.ellipse(cx + 2, cy + r * (e.flying ? 1.15 : 0.72), r * 0.85, r * 0.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    if (img.complete && img.naturalWidth > 0) {
+      ctx.save();
+      traceEnemySilhouette(ctx, cx, cy, r, e.flying);
+      ctx.clip();
+      ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
+      ctx.restore();
+
+      traceEnemySilhouette(ctx, cx, cy, r, e.flying);
+      ctx.strokeStyle = e.flying ? '#ffffff' : ENEMY_COLORS[e.type];
+      ctx.lineWidth = e.type === 'boss' ? 3 : 2;
+      ctx.stroke();
+
+      if (e.type === 'boss') {
+        ctx.beginPath();
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.58)';
+        ctx.lineWidth = 1.6;
+        ctx.arc(cx, cy, r + 3 + Math.sin(dashOffset * 0.4) * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else {
+      traceEnemySilhouette(ctx, cx, cy, r, e.flying);
+      ctx.fillStyle = ENEMY_COLORS[e.type];
+      ctx.strokeStyle = e.flying ? '#ffffff' : 'rgba(0,0,0,0.5)';
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Brief (~80ms) white hit-flash on damage
+    const flashRemaining = vfx?.hitFlashes.get(e.id) ?? 0;
+    if (flashRemaining > 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(0.9, (flashRemaining / 0.08) * 0.85);
+      ctx.fillStyle = '#ffffff';
+      traceEnemySilhouette(ctx, cx, cy, r, e.flying);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    const barW = r * 2.2;
+    const pct = Math.max(0, e.hp / e.maxHp);
+    ctx.fillStyle = 'rgba(0,0,0,0.68)';
+    ctx.fillRect(cx - barW / 2, cy - r - 9, barW, 4);
+    ctx.fillStyle = pct > 0.4 ? '#4ade80' : '#f87171';
+    ctx.fillRect(cx - barW / 2, cy - r - 9, barW * pct, 4);
+  }
+}
+
+function drawBiomeBadge(ctx: CanvasRenderingContext2D, biome: BiomeConfig, wave: number): void {
+  const label = `${biome.name} · ${formatBiomeWaveRange(wave)}`;
+  ctx.save();
+  ctx.font = 'bold 11px system-ui, sans-serif';
+  const textWidth = ctx.measureText(label).width;
+  const pillW = Math.ceil(textWidth + 26);
+  const pillH = 22;
+  const px = 12;
+  const py = BOARD_H - pillH - 10;
+
+  ctx.fillStyle = biome.badgeBg;
+  ctx.beginPath();
+  ctx.roundRect(px, py, pillW, pillH, 11);
   ctx.fill();
-  ctx.strokeStyle = strokeColor;
-  ctx.lineWidth = 1.4;
+
+  ctx.strokeStyle = biome.accentColor;
+  ctx.globalAlpha = 0.65;
+  ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Axle hole
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = biome.accentColor;
   ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.3, 0, Math.PI * 2);
-  ctx.fillStyle = '#1c1409';
+  ctx.arc(px + 11, py + pillH / 2, 3.2, 0, Math.PI * 2);
   ctx.fill();
-  ctx.stroke();
 
-  ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.1, 0, Math.PI * 2);
-  ctx.fillStyle = strokeColor;
-  ctx.fill();
+  ctx.fillStyle = biome.badgeText;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, px + 19, py + pillH / 2 + 0.5);
   ctx.restore();
 }
 
@@ -177,316 +655,64 @@ function draw(
 ): void {
   ctx.clearRect(0, 0, BOARD_W, BOARD_H);
 
-  ctx.fillStyle = '#1c1409';
-  ctx.fillRect(0, 0, BOARD_W, BOARD_H);
-  const floor = boardFloorImage();
-  if (floor.complete && floor.naturalWidth > 0) {
-    ctx.save();
-    ctx.globalAlpha = 0.82;
-    ctx.drawImage(floor, 0, 0, BOARD_W, BOARD_H);
-    ctx.restore();
-    ctx.fillStyle = 'rgba(28, 20, 9, 0.35)';
-    ctx.fillRect(0, 0, BOARD_W, BOARD_H);
+  const biome = getBiomeForWave(state.wave);
+  const shakeX = vfx ? vfx.shakeOffsetX : 0;
+  const shakeY = vfx ? vfx.shakeOffsetY : 0;
+
+  ctx.save();
+  if (shakeX !== 0 || shakeY !== 0) {
+    ctx.translate(shakeX, shakeY);
   }
 
-  for (let y = 0; y < state.gridH; y++) {
-    for (let x = 0; x < state.gridW; x++) {
-      const isRock = state.rocks.some((r) => r.x === x && r.y === y);
-      const isEntrance = isEntranceCell(state, x, y);
-      const isExit = x === state.exit.x && y === state.exit.y;
-      ctx.fillStyle = isRock
-        ? 'rgba(63, 47, 24, 0.72)'
-        : (x + y) % 2 === 0
-          ? 'rgba(42, 32, 19, 0.28)'
-          : 'rgba(37, 28, 16, 0.38)';
-      ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
-      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-      ctx.strokeRect(x * CELL + 0.5, y * CELL + 0.5, CELL - 1, CELL - 1);
-
-      if (isRock) {
-        ctx.fillStyle = '#5c4526';
-        ctx.beginPath();
-        ctx.arc(x * CELL + CELL / 2, y * CELL + CELL / 2, 6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if (isEntrance) {
-        ctx.fillStyle = 'rgba(74, 222, 128, 0.35)';
-        ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
-        ctx.fillStyle = '#4ade80';
-        ctx.font = 'bold 13px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillText(
-          state.entrances.length > 1 ? '入口' : '入口',
-          x * CELL + CELL / 2,
-          y * CELL + CELL / 2 + 5,
-        );
-      }
-      if (isExit) {
-        ctx.fillStyle = 'rgba(248, 113, 113, 0.3)';
-        ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
-        ctx.fillStyle = '#f87171';
-        ctx.font = 'bold 13px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillText('出口', x * CELL + CELL / 2, y * CELL + CELL / 2 + 5);
-      }
-    }
-  }
+  drawBoardFloor(ctx, biome);
+  drawGridAndPortals(ctx, state, dashOffset);
 
   const occupancy = buildOccupancyFrom(state);
-  // Draw a guide path from each entrance (dual maps show both lanes).
   for (const portal of state.entrances) {
     const currentPath = reconstructPath(occupancy, state.gridW, state.gridH, portal, state.exit);
     if (currentPath) drawPathLine(ctx, currentPath, 'rgba(250, 204, 21, 0.55)', true, dashOffset);
   }
 
-  let previewLegal: boolean | null = null;
-  if (hoverCell && selectedTowerType) {
-    const { x, y } = hoverCell;
-    const inBounds = x >= 0 && x < state.gridW && y >= 0 && y < state.gridH;
-    const occupied =
-      inBounds &&
-      (state.rocks.some((r) => r.x === x && r.y === y) ||
-        state.towers.some((t) => t.x === x && t.y === y) ||
-        isEntranceCell(state, x, y) ||
-        (x === state.exit.x && y === state.exit.y));
-    if (inBounds && !occupied) {
-      const seals = wouldSealExit(occupancy, x, y, state.gridW, state.gridH, state.entrances, state.exit);
-      previewLegal = !seals;
-      if (!seals) {
-        const trial = occupancy.map((row) => row.slice());
-        trial[y][x] = true;
-        for (const portal of state.entrances) {
-          const newPath = reconstructPath(trial, state.gridW, state.gridH, portal, state.exit);
-          if (newPath) drawPathLine(ctx, newPath, 'rgba(74, 222, 128, 0.85)', true, dashOffset);
-        }
-      }
-      const def = TOWER_DEFS[selectedTowerType];
-      const range = def.levels[0].range;
-      ctx.beginPath();
-      ctx.arc(x * CELL + CELL / 2, y * CELL + CELL / 2, range * CELL, 0, Math.PI * 2);
-      ctx.fillStyle = seals ? 'rgba(248,113,113,0.12)' : 'rgba(74,222,128,0.12)';
-      ctx.fill();
-      ctx.strokeStyle = seals ? 'rgba(248,113,113,0.6)' : 'rgba(74,222,128,0.6)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    } else {
-      previewLegal = false;
-    }
-    ctx.fillStyle = previewLegal ? 'rgba(74,222,128,0.25)' : 'rgba(248,113,113,0.25)';
-    if (inBounds) {
-      ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+  drawPlacementPreview(
+    ctx,
+    state,
+    occupancy,
+    hoverCell,
+    selectedTowerType,
+    previewDelta,
+    dashOffset,
+  );
 
-      // Floating telemetry pill on hover
-      if (!occupied) {
-        const badgeY = y * CELL - 10;
-        const badgeX = x * CELL + CELL / 2;
-        ctx.save();
-        ctx.font = 'bold 11px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        if (previewLegal === false) {
-          ctx.fillStyle = 'rgba(239, 68, 68, 0.92)';
-          ctx.beginPath();
-          ctx.roundRect(badgeX - 30, badgeY - 10, 60, 20, 10);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText('⛔ 封路', badgeX, badgeY);
-        } else if (previewDelta != null && previewDelta !== 0) {
-          const text = previewDelta > 0 ? `+${previewDelta} 步` : `${previewDelta} 步`;
-          ctx.fillStyle = previewDelta > 0 ? 'rgba(16, 185, 129, 0.92)' : 'rgba(245, 158, 11, 0.92)';
-          ctx.beginPath();
-          ctx.roundRect(badgeX - 26, badgeY - 10, 52, 20, 10);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(text, badgeX, badgeY);
-        }
-        ctx.restore();
-      }
-    }
+  // Persistent fading floor decals beneath towers & enemies
+  if (vfx) drawFloorDecals(ctx, vfx);
+
+  drawTowers(ctx, state, hoverCell, selectedTowerType, selectedTowerId, dashOffset);
+  drawEnemies(ctx, state, dashOffset, vfx);
+
+  if (vfx) {
+    drawVfx(ctx, vfx);
+    drawAmbientParticles(ctx, vfx);
   }
 
-  for (const t of state.towers) {
-    const cx = t.x * CELL + CELL / 2;
-    const cy = t.y * CELL + CELL / 2;
-    const isSelected = t.id === selectedTowerId;
-    const isHovered =
-      hoverCell !== null && hoverCell.x === t.x && hoverCell.y === t.y && !selectedTowerType;
-    const isFocused = isSelected || isHovered;
-    const range = resolveTowerStats(t).range;
+  ctx.restore();
 
-    if (isFocused) {
-      // Actively hovered or selected tower: bright dynamic pulsing range circle
-      const pulse = 0.5 + 0.5 * Math.sin(dashOffset * 0.6);
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, range * CELL, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(250, 204, 21, ${0.08 + 0.06 * pulse})`;
-      ctx.fill();
-      ctx.strokeStyle = `rgba(253, 224, 71, ${0.75 + 0.25 * pulse})`;
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([8, 5]);
-      ctx.lineDashOffset = -dashOffset * 0.9;
-      ctx.stroke();
-      ctx.restore();
-    } else {
-      // Existing towers remain faint/unobtrusive to prevent visual clutter
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, range * CELL, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3, 7]);
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.save();
-    const size = CELL * 0.72;
-    const half = size / 2;
-    const cornerRadius = 7;
-    const img = towerSprite(t.type);
-    if (img.complete && img.naturalWidth > 0) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(cx - half, cy - half, size, size, cornerRadius);
-      ctx.clip();
-      ctx.drawImage(img, cx - half, cy - half, size, size);
-      ctx.restore();
-    } else {
-      ctx.fillStyle = TOWER_COLORS[t.type];
-      ctx.beginPath();
-      ctx.roundRect(cx - half, cy - half, size, size, cornerRadius);
-      ctx.fill();
-    }
-    // High-contrast rim border for readable silhouette (Sakurai skill-gfx-013)
-    ctx.beginPath();
-    ctx.strokeStyle = isSelected ? '#fde68a' : 'rgba(0,0,0,0.6)';
-    ctx.lineWidth = isSelected ? 3 : 1.5;
-    ctx.roundRect(cx - half, cy - half, size, size, cornerRadius);
-    ctx.stroke();
-    ctx.restore();
-
-    // Overdrive clockwork aura
-    if (state.overdriveRemaining > 0) {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(dashOffset * 0.15 * (t.id % 2 === 0 ? 1 : -1));
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.arc(0, 0, size * 0.65, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    for (let i = 0; i <= t.level; i++) {
-      ctx.fillStyle = '#fff';
-      ctx.beginPath();
-      ctx.arc(cx - 12 + i * 12, cy + size / 2 - 4, 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Capstone branch letter so A/B tradeoff is visible at a glance.
-    if (t.level === 2 && t.branch) {
-      ctx.fillStyle = 'rgba(0,0,0,0.65)';
-      ctx.beginPath();
-      ctx.arc(cx + size / 2 - 8, cy - size / 2 + 8, 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fde68a';
-      ctx.font = 'bold 10px system-ui';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(t.branch.toUpperCase(), cx + size / 2 - 8, cy - size / 2 + 8);
-    }
-  }
-
-  for (const e of state.enemies) {
-    const cx = e.worldX * CELL;
-    const cy = e.worldY * CELL;
-    const r =
-      e.type === 'boss' ? 18 : e.type === 'ironclad' || e.type === 'bloater' ? 14 : 10;
-    const img = enemySprite(e.type);
-    const size = r * 2.2;
-    ctx.save();
-    if (img.complete && img.naturalWidth > 0) {
-      ctx.save();
-      ctx.beginPath();
-      if (e.flying) {
-        ctx.moveTo(cx, cy - r);
-        ctx.lineTo(cx + r, cy);
-        ctx.lineTo(cx, cy + r);
-        ctx.lineTo(cx - r, cy);
-        ctx.closePath();
-      } else {
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      }
-      ctx.clip();
-      ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
-      ctx.restore();
-
-      // Colored rim outline matching unit role (Sakurai skill-gfx-001 & 013)
-      ctx.beginPath();
-      ctx.strokeStyle = e.flying ? '#ffffff' : ENEMY_COLORS[e.type];
-      ctx.lineWidth = e.type === 'boss' ? 3 : 2;
-      if (e.flying) {
-        ctx.moveTo(cx, cy - r);
-        ctx.lineTo(cx + r, cy);
-        ctx.lineTo(cx, cy + r);
-        ctx.lineTo(cx - r, cy);
-        ctx.closePath();
-      } else {
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      }
-      ctx.stroke();
-
-      // Boss pulsating threat aura
-      if (e.type === 'boss') {
-        ctx.beginPath();
-        ctx.strokeStyle = 'rgba(239, 68, 68, 0.5)';
-        ctx.lineWidth = 1.5;
-        ctx.arc(cx, cy, r + 3 + Math.sin(dashOffset * 0.4) * 1.5, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    } else {
-      ctx.beginPath();
-      ctx.fillStyle = ENEMY_COLORS[e.type];
-      ctx.strokeStyle = e.flying ? '#ffffff' : 'rgba(0,0,0,0.5)';
-      ctx.lineWidth = 2;
-      if (e.flying) {
-        ctx.moveTo(cx, cy - r);
-        ctx.lineTo(cx + r, cy);
-        ctx.lineTo(cx, cy + r);
-        ctx.lineTo(cx - r, cy);
-        ctx.closePath();
-      } else {
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      }
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    const barW = r * 2.2;
-    const pct = Math.max(0, e.hp / e.maxHp);
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(cx - barW / 2, cy - r - 9, barW, 4);
-    ctx.fillStyle = pct > 0.4 ? '#4ade80' : '#f87171';
-    ctx.fillRect(cx - barW / 2, cy - r - 9, barW * pct, 4);
-  }
-
-  // Draw combat visual effects
-  if (vfx) drawVfx(ctx, vfx);
-
-  // Steampunk Corner Gears
+  // Steampunk Corner Gears (anchored cleanly outside world camera shake)
   const gearSpeed = state.overdriveRemaining > 0 ? 3.0 : 1.0;
   const gearAng = dashOffset * 0.12 * gearSpeed;
-  // Top-left interlocking pair
   drawBrassGear(ctx, 22, 22, 16, 10, gearAng, 'rgba(146, 64, 14, 0.85)', '#f59e0b');
   drawBrassGear(ctx, 45, 30, 11, 8, -gearAng * 1.45, 'rgba(120, 53, 15, 0.85)', '#d97706');
-  // Top-right interlocking pair
   drawBrassGear(ctx, BOARD_W - 22, 22, 16, 10, -gearAng, 'rgba(146, 64, 14, 0.85)', '#f59e0b');
-  drawBrassGear(ctx, BOARD_W - 45, 30, 11, 8, gearAng * 1.45, 'rgba(120, 53, 15, 0.85)', '#d97706');
+  drawBrassGear(
+    ctx,
+    BOARD_W - 45,
+    30,
+    11,
+    8,
+    gearAng * 1.45,
+    'rgba(120, 53, 15, 0.85)',
+    '#d97706',
+  );
 
-  // Overdrive fiery energetic border
   if (state.overdriveRemaining > 0) {
     ctx.save();
     const pulse = 0.5 + 0.5 * Math.sin(dashOffset * 0.5);
@@ -495,6 +721,8 @@ function draw(
     ctx.strokeRect(2.5, 2.5, BOARD_W - 5, BOARD_H - 5);
     ctx.restore();
   }
+
+  drawBiomeBadge(ctx, biome, state.wave);
 }
 
 export function Battlefield({
@@ -582,7 +810,7 @@ export function Battlefield({
       lastTime = now;
 
       const vfx = vfxRef.current;
-      updateVfx(vfx, dt);
+      updateVfx(vfx, dt, stateRef.current.wave);
 
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       if (canvas.width !== BOARD_W * dpr || canvas.height !== BOARD_H * dpr) {

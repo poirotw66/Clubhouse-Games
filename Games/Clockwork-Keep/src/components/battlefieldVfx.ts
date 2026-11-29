@@ -1,16 +1,24 @@
 /**
  * Steampunk clockwork combat visual effects:
- * - Animated crossbow bolts, mortar ballistic shells & explosions
- * - Tesla coil lightning chain arcs, frost mist pulses, hammer smash shockwaves
- * - Dynamic hit particles and floating kill reward text (+XX⚙)
+ * - Animated crossbow bolts, mortar ballistic shells with detached ground shadows & explosions
+ * - Tesla coil lightning chain arcs, frost mist pulses, hammer smash shockwaves, Overdrive arcs
+ * - Additive ('lighter') glow layers, hit-flashes, micro camera shake, directional shatter particles,
+ *   fading floor decals (capped pool), and biome-driven ambient particles.
  */
-import { CHAIN_RADIUS, GRID_H, GRID_W, TOWER_DEFS } from '../game/constants.ts';
+import { getBiomeForWave, type BiomeConfig, type BiomeId } from '../game/biomes.ts';
 import { chainTargets, enemiesInRange, selectPrimaryTarget } from '../game/combat.ts';
+import { CHAIN_RADIUS, GRID_H, GRID_W, TOWER_DEFS } from '../game/constants.ts';
 import { resolveTowerStats } from '../game/economy.ts';
-import type { GameState } from '../game/types.ts';
+import type { Enemy, GameState, Tower } from '../game/types.ts';
 import { playImpact, playTone } from '@clubhouse/shared/synthAudio';
 
 export const CELL = 64;
+export const MAX_FLOOR_DECALS = 80;
+export const HIT_FLASH_DURATION = 0.08;
+export const MIN_CAMERA_SHAKE_PX = 1;
+export const MAX_CAMERA_SHAKE_PX = 3;
+export const AMBIENT_PARTICLE_COUNT = 28;
+const MORTAR_ARC_PEAK_PX = 50;
 
 export interface Projectile {
   id: number;
@@ -34,7 +42,7 @@ export interface Beam {
   width: number;
   life: number;
   maxLife: number;
-  type: 'coil' | 'frost' | 'hammer' | 'grinder' | 'mortar';
+  type: 'coil' | 'frost' | 'hammer' | 'grinder' | 'mortar' | 'overdrive';
   radius?: number;
   cx?: number;
   cy?: number;
@@ -49,6 +57,34 @@ export interface Particle {
   size: number;
   life: number;
   maxLife: number;
+  shape?: 'dot' | 'gear' | 'spark';
+  rotation?: number;
+  spin?: number;
+}
+
+export interface FloorDecal {
+  id: number;
+  x: number;
+  y: number;
+  kind: 'gear' | 'scorch' | 'oil';
+  radius: number;
+  rotation: number;
+  teeth: number;
+  color: string;
+  life: number;
+  maxLife: number;
+  initialAlpha: number;
+}
+
+export interface AmbientParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  alpha: number;
+  phase: number;
+  color: string;
 }
 
 export interface FloatingText {
@@ -65,7 +101,17 @@ export interface VfxManager {
   projectiles: Projectile[];
   beams: Beam[];
   particles: Particle[];
+  decals: FloorDecal[];
+  ambientParticles: AmbientParticle[];
+  ambientBiomeId: BiomeId | null;
   floatingTexts: FloatingText[];
+  hitFlashes: Map<number, number>;
+  shakeTime: number;
+  shakeDuration: number;
+  shakeIntensity: number;
+  shakeOffsetX: number;
+  shakeOffsetY: number;
+  elapsed: number;
   nextId: number;
 }
 
@@ -74,9 +120,128 @@ export function createVfxManager(): VfxManager {
     projectiles: [],
     beams: [],
     particles: [],
+    decals: [],
+    ambientParticles: [],
+    ambientBiomeId: null,
     floatingTexts: [],
+    hitFlashes: new Map(),
+    shakeTime: 0,
+    shakeDuration: 0,
+    shakeIntensity: 0,
+    shakeOffsetX: 0,
+    shakeOffsetY: 0,
+    elapsed: 0,
     nextId: 1,
   };
+}
+
+/**
+ * Quadratic parabolic elevation above the linear ground shadow for mortar shells.
+ * Returns 0 at t=0 and t=1, peaking at `peakHeight` when t=0.5.
+ */
+export function computeParabolicArcOffset(progress: number, peakHeight = MORTAR_ARC_PEAK_PX): number {
+  const t = Math.max(0, Math.min(1, progress));
+  return 4 * t * (1 - t) * peakHeight;
+}
+
+/**
+ * Ground shadow shrinks smoothly as the mortar shell gains altitude.
+ */
+export function computeMortarShadowScale(progress: number): number {
+  const t = Math.max(0, Math.min(1, progress));
+  return 1 - 0.38 * (4 * t * (1 - t));
+}
+
+/**
+ * Triggers a micro camera shake whose amplitude is clamped to [1, 3] px.
+ */
+export function triggerCameraShake(
+  vfx: VfxManager,
+  intensity: number,
+  duration = 0.14,
+): void {
+  const clamped = Math.max(MIN_CAMERA_SHAKE_PX, Math.min(MAX_CAMERA_SHAKE_PX, intensity));
+  vfx.shakeIntensity = Math.min(MAX_CAMERA_SHAKE_PX, Math.max(vfx.shakeIntensity, clamped));
+  vfx.shakeTime = Math.max(vfx.shakeTime, duration);
+  vfx.shakeDuration = Math.max(vfx.shakeDuration, duration);
+  updateCameraShakeOffsets(vfx);
+}
+
+function updateCameraShakeOffsets(vfx: VfxManager): void {
+  if (vfx.shakeTime <= 0 || vfx.shakeDuration <= 0) {
+    vfx.shakeOffsetX = 0;
+    vfx.shakeOffsetY = 0;
+    return;
+  }
+  const decay = Math.max(0, Math.min(1, vfx.shakeTime / vfx.shakeDuration));
+  const amp = Math.min(MAX_CAMERA_SHAKE_PX, vfx.shakeIntensity * decay);
+  const angle = vfx.elapsed * 95 + vfx.shakeTime * 140;
+  vfx.shakeOffsetX = Math.max(-MAX_CAMERA_SHAKE_PX, Math.min(MAX_CAMERA_SHAKE_PX, Math.cos(angle) * amp));
+  vfx.shakeOffsetY = Math.max(
+    -MAX_CAMERA_SHAKE_PX,
+    Math.min(MAX_CAMERA_SHAKE_PX, Math.sin(angle * 1.37) * amp),
+  );
+}
+
+/**
+ * Inserts a persistent floor decal into the capped pool (evicting oldest when full).
+ */
+export function spawnFloorDecal(vfx: VfxManager, decal: Omit<FloorDecal, 'id'>): void {
+  while (vfx.decals.length >= MAX_FLOOR_DECALS) {
+    vfx.decals.shift();
+  }
+  vfx.decals.push({ id: vfx.nextId++, ...decal });
+}
+
+/**
+ * Renders a toothed brass/iron clockwork gear centered at (x, y).
+ * Shared by corner HUD gears, floor decals, and flying gear shatter particles.
+ */
+export function drawBrassGear(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  teeth: number,
+  angle: number,
+  fillColor: string,
+  strokeColor: string,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  const toothDepth = radius * 0.24;
+  const innerRadius = radius - toothDepth;
+  const step = (Math.PI * 2) / teeth;
+  for (let i = 0; i < teeth; i++) {
+    const a1 = i * step;
+    const a2 = a1 + step * 0.25;
+    const a3 = a1 + step * 0.5;
+    const a4 = a1 + step * 0.75;
+    ctx.lineTo(Math.cos(a1) * innerRadius, Math.sin(a1) * innerRadius);
+    ctx.lineTo(Math.cos(a2) * radius, Math.sin(a2) * radius);
+    ctx.lineTo(Math.cos(a3) * radius, Math.sin(a3) * radius);
+    ctx.lineTo(Math.cos(a4) * innerRadius, Math.sin(a4) * innerRadius);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fillColor;
+  ctx.fill();
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = Math.max(0.9, radius * 0.09);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.3, 0, Math.PI * 2);
+  ctx.fillStyle = '#1c1409';
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.1, 0, Math.PI * 2);
+  ctx.fillStyle = strokeColor;
+  ctx.fill();
+  ctx.restore();
 }
 
 let lastMortarSoundTime = 0;
@@ -147,6 +312,271 @@ export function isRapidRetryKey(event: { key: string; code?: string }): boolean 
   );
 }
 
+interface BurstOptions {
+  count: number;
+  baseAngle?: number;
+  spread?: number;
+  speedMin: number;
+  speedRange: number;
+  size: number;
+  life: number;
+  colorAt: (index: number) => string;
+  shapeAt?: (index: number) => Particle['shape'];
+  biasVx?: number;
+  biasVy?: number;
+}
+
+function emitParticleBurst(vfx: VfxManager, x: number, y: number, opts: BurstOptions): void {
+  const base = opts.baseAngle ?? 0;
+  const spread = opts.spread ?? Math.PI * 2;
+  for (let i = 0; i < opts.count; i++) {
+    const ang = base + (Math.random() - 0.5) * spread;
+    const spd = opts.speedMin + Math.random() * opts.speedRange;
+    const shape = opts.shapeAt ? opts.shapeAt(i) : 'spark';
+    vfx.particles.push({
+      x,
+      y,
+      vx: Math.cos(ang) * spd + (opts.biasVx ?? 0),
+      vy: Math.sin(ang) * spd + (opts.biasVy ?? 0),
+      color: opts.colorAt(i),
+      size: shape === 'gear' ? opts.size * 1.45 : opts.size,
+      life: opts.life,
+      maxLife: opts.life,
+      shape,
+      rotation: shape === 'gear' ? Math.random() * Math.PI * 2 : undefined,
+      spin: shape === 'gear' ? (Math.random() - 0.5) * 14 : undefined,
+    });
+  }
+}
+
+function spawnTowerFireVfx(vfx: VfxManager, state: GameState, t: Tower, isOverdrive: boolean): void {
+  const cx = t.x * CELL + CELL / 2;
+  const cy = t.y * CELL + CELL / 2;
+  const stats = resolveTowerStats(t);
+  const def = TOWER_DEFS[t.type];
+  const targetsAir = stats.targetsAir ?? def.targetsAir;
+  const inRange = enemiesInRange(state.enemies, t.x + 0.5, t.y + 0.5, stats.range, targetsAir);
+  const primary = selectPrimaryTarget(inRange);
+
+  if (isOverdrive) {
+    emitParticleBurst(vfx, cx, cy - 10, {
+      count: 3,
+      baseAngle: -Math.PI / 2,
+      spread: 1.2,
+      speedMin: 40,
+      speedRange: 50,
+      size: 3.5,
+      life: 0.35,
+      colorAt: () => '#fbbf24',
+    });
+  }
+
+  if (t.type === 'frost') {
+    vfx.beams.push({
+      id: vfx.nextId++,
+      points: [{ x: cx, y: cy }],
+      color: '#38bdf8',
+      width: 3,
+      life: 0.3,
+      maxLife: 0.3,
+      type: 'frost',
+      radius: stats.range * CELL,
+      cx,
+      cy,
+    });
+    return;
+  }
+
+  if (t.type === 'grinder') {
+    vfx.beams.push({
+      id: vfx.nextId++,
+      points: [{ x: cx, y: cy }],
+      color: isOverdrive ? '#f59e0b' : '#fb923c',
+      width: isOverdrive ? 3 : 2,
+      life: 0.22,
+      maxLife: 0.22,
+      type: 'grinder',
+      cx,
+      cy,
+    });
+    emitParticleBurst(vfx, cx, cy, {
+      count: isOverdrive ? 10 : 6,
+      speedMin: 60,
+      speedRange: 80,
+      size: 2.8,
+      life: 0.25,
+      colorAt: () => (isOverdrive ? '#fde047' : '#f97316'),
+    });
+    return;
+  }
+
+  if (!primary) return;
+  const tx = primary.worldX * CELL;
+  const ty = primary.worldY * CELL;
+
+  if (t.type === 'crossbow') {
+    vfx.projectiles.push({
+      id: vfx.nextId++,
+      startX: cx,
+      startY: cy,
+      currentX: cx,
+      currentY: cy,
+      targetX: tx,
+      targetY: ty,
+      progress: 0,
+      speed: isOverdrive ? 7.0 : 5.2,
+      type: 'crossbow',
+      color: isOverdrive ? '#fef08a' : '#fbbf24',
+    });
+  } else if (t.type === 'mortar') {
+    const splashR = (stats.splashRadius ?? def.splashRadius ?? 1.5) * CELL;
+    vfx.projectiles.push({
+      id: vfx.nextId++,
+      startX: cx,
+      startY: cy,
+      currentX: cx,
+      currentY: cy,
+      targetX: tx,
+      targetY: ty,
+      progress: 0,
+      speed: isOverdrive ? 2.6 : 1.9,
+      type: 'mortar',
+      color: isOverdrive ? '#f97316' : '#ea580c',
+      splashRadius: splashR,
+    });
+  } else if (t.type === 'coil') {
+    playTeslaZap();
+    const chainMax = stats.chainTargets ?? def.chainTargets ?? 3;
+    const chained = chainTargets(primary, inRange, chainMax, CHAIN_RADIUS);
+    vfx.beams.push({
+      id: vfx.nextId++,
+      points: [{ x: cx, y: cy }, ...chained.map((c) => ({ x: c.worldX * CELL, y: c.worldY * CELL }))],
+      color: isOverdrive ? '#c084fc' : '#a78bfa',
+      width: isOverdrive ? 4 : 3,
+      life: 0.24,
+      maxLife: 0.24,
+      type: 'coil',
+    });
+  } else if (t.type === 'hammer') {
+    playHammerCrunch();
+    triggerCameraShake(vfx, 1.8, 0.11);
+    vfx.beams.push({
+      id: vfx.nextId++,
+      points: [{ x: tx, y: ty }],
+      color: '#c45c26',
+      width: isOverdrive ? 4.5 : 3,
+      life: 0.26,
+      maxLife: 0.26,
+      type: 'hammer',
+      cx: tx,
+      cy: ty,
+    });
+  }
+}
+
+function spawnEnemyDamageAndDeathVfx(
+  vfx: VfxManager,
+  e: Enemy,
+  prevHp: number | undefined,
+  isOverdrive: boolean,
+): void {
+  const ex = e.worldX * CELL;
+  const ey = e.worldY * CELL;
+
+  if (prevHp !== undefined && e.hp < prevHp) {
+    vfx.hitFlashes.set(e.id, HIT_FLASH_DURATION);
+    if (e.type === 'boss') {
+      triggerCameraShake(vfx, e.dead ? 3.0 : 1.5, 0.14);
+    }
+    if (e.type === 'ironclad') {
+      playArmorRicochet();
+      emitParticleBurst(vfx, ex, ey, {
+        count: isOverdrive ? 8 : 5,
+        baseAngle: -Math.PI / 2,
+        spread: Math.PI * 1.2,
+        speedMin: 70,
+        speedRange: 80,
+        size: 2.6,
+        life: 0.22,
+        colorAt: (i) => (i % 2 === 0 ? '#f8fafc' : '#38bdf8'),
+      });
+    } else {
+      emitParticleBurst(vfx, ex, ey, {
+        count: isOverdrive ? 5 : 3,
+        speedMin: 30,
+        speedRange: 50,
+        size: 2,
+        life: 0.2,
+        colorAt: () => (isOverdrive ? '#fef08a' : '#fde047'),
+      });
+    }
+  }
+
+  if (!e.dead || (prevHp !== undefined && prevHp <= 0)) return;
+
+  const isBoss = e.type === 'boss';
+  vfx.floatingTexts.push({
+    id: vfx.nextId++,
+    x: ex,
+    y: ey - 12,
+    text: isOverdrive ? `+${e.killReward}⚙ 🔥` : `+${e.killReward}⚙`,
+    color: isOverdrive ? '#fef08a' : '#facc15',
+    life: 0.85,
+    maxLife: 0.85,
+  });
+
+  const dirLen = Math.hypot(e.dirX, e.dirY);
+  const normX = dirLen > 0 ? e.dirX / dirLen : 1;
+  const normY = dirLen > 0 ? e.dirY / dirLen : 0;
+  const baseAngle = Math.atan2(normY, normX);
+
+  emitParticleBurst(vfx, ex, ey, {
+    count: (isBoss ? 14 : 9) + (isOverdrive ? 4 : 0),
+    baseAngle,
+    spread: 1.5,
+    speedMin: 60,
+    speedRange: isBoss ? 90 : 65,
+    size: isBoss ? 3.6 : 2.8,
+    life: 0.44,
+    biasVx: normX * 28,
+    biasVy: normY * 28,
+    shapeAt: (i) => (i % 3 === 0 ? 'gear' : 'spark'),
+    colorAt: (i) =>
+      i % 3 === 0 ? (i % 2 === 0 ? '#d97706' : '#94a3b8') : isOverdrive ? '#fef08a' : '#fb923c',
+  });
+
+  spawnFloorDecal(vfx, {
+    x: ex,
+    y: ey,
+    kind: isBoss ? 'scorch' : 'oil',
+    radius: isBoss ? 24 : 13 + Math.random() * 5,
+    rotation: Math.random() * Math.PI * 2,
+    teeth: 0,
+    color: isBoss ? '#451a03' : '#0f172a',
+    life: isBoss ? 10 : 7.5,
+    maxLife: isBoss ? 10 : 7.5,
+    initialAlpha: isBoss ? 0.65 : 0.52,
+  });
+
+  const gearCount = isBoss ? 2 : 1;
+  for (let g = 0; g < gearCount; g++) {
+    const offsetAngle = baseAngle + (g === 0 ? 0.5 : -0.7);
+    const offsetDist = 5 + Math.random() * 10;
+    spawnFloorDecal(vfx, {
+      x: ex + Math.cos(offsetAngle) * offsetDist,
+      y: ey + Math.sin(offsetAngle) * offsetDist,
+      kind: 'gear',
+      radius: isBoss ? 9 : 5.5 + Math.random() * 2.5,
+      rotation: Math.random() * Math.PI * 2,
+      teeth: g % 2 === 0 ? 8 : 6,
+      color: g % 2 === 0 ? '#b45309' : '#64748b',
+      life: 8.5,
+      maxLife: 8.5,
+      initialAlpha: 0.72,
+    });
+  }
+}
+
 export function spawnCombatVfx(
   vfx: VfxManager,
   state: GameState,
@@ -156,214 +586,19 @@ export function spawnCombatVfx(
 ): void {
   const isOverdrive = state.overdriveRemaining > 0;
 
-  // 1. Detect newly fired towers
   for (const t of state.towers) {
     const prevCooldown = prevTowers.get(t.id);
     const stats = resolveTowerStats(t);
     const minFireCooldown = (1 / stats.fireRate) * 0.75;
     if (prevCooldown !== undefined && t.cooldown > prevCooldown && t.cooldown >= minFireCooldown) {
-      const cx = t.x * CELL + CELL / 2;
-      const cy = t.y * CELL + CELL / 2;
-      const def = TOWER_DEFS[t.type];
-      const targetsAir = stats.targetsAir ?? def.targetsAir;
-      const inRange = enemiesInRange(state.enemies, t.x + 0.5, t.y + 0.5, stats.range, targetsAir);
-      const primary = selectPrimaryTarget(inRange);
-
-      // Steam exhaust puff on fire during Overdrive
-      if (isOverdrive) {
-        for (let s = 0; s < 3; s++) {
-          const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.2;
-          const spd = 40 + Math.random() * 50;
-          vfx.particles.push({
-            x: cx,
-            y: cy - 10,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
-            color: '#fbbf24',
-            size: 3.5,
-            life: 0.35,
-            maxLife: 0.35,
-          });
-        }
-      }
-
-      if (t.type === 'frost') {
-        vfx.beams.push({
-          id: vfx.nextId++,
-          points: [{ x: cx, y: cy }],
-          color: '#38bdf8',
-          width: 3,
-          life: 0.28,
-          maxLife: 0.28,
-          type: 'frost',
-          radius: stats.range * CELL,
-          cx,
-          cy,
-        });
-      } else if (t.type === 'grinder') {
-        vfx.beams.push({
-          id: vfx.nextId++,
-          points: [{ x: cx, y: cy }],
-          color: isOverdrive ? '#f59e0b' : '#fb923c',
-          width: isOverdrive ? 3 : 2,
-          life: 0.22,
-          maxLife: 0.22,
-          type: 'grinder',
-          cx,
-          cy,
-        });
-        for (let k = 0; k < (isOverdrive ? 10 : 6); k++) {
-          const ang = Math.random() * Math.PI * 2;
-          const spd = 60 + Math.random() * 80;
-          vfx.particles.push({
-            x: cx,
-            y: cy,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
-            color: isOverdrive ? '#fde047' : '#f97316',
-            size: 2.8,
-            life: 0.25,
-            maxLife: 0.25,
-          });
-        }
-      } else if (primary) {
-        const tx = primary.worldX * CELL;
-        const ty = primary.worldY * CELL;
-
-        if (t.type === 'crossbow') {
-          vfx.projectiles.push({
-            id: vfx.nextId++,
-            startX: cx,
-            startY: cy,
-            currentX: cx,
-            currentY: cy,
-            targetX: tx,
-            targetY: ty,
-            progress: 0,
-            speed: isOverdrive ? 7.0 : 5.2,
-            type: 'crossbow',
-            color: isOverdrive ? '#fef08a' : '#fbbf24',
-          });
-        } else if (t.type === 'mortar') {
-          const splashR = (stats.splashRadius ?? def.splashRadius ?? 1.5) * CELL;
-          vfx.projectiles.push({
-            id: vfx.nextId++,
-            startX: cx,
-            startY: cy,
-            currentX: cx,
-            currentY: cy,
-            targetX: tx,
-            targetY: ty,
-            progress: 0,
-            speed: isOverdrive ? 2.6 : 1.9,
-            type: 'mortar',
-            color: isOverdrive ? '#f97316' : '#ea580c',
-            splashRadius: splashR,
-          });
-        } else if (t.type === 'coil') {
-          playTeslaZap();
-          const chainMax = stats.chainTargets ?? def.chainTargets ?? 3;
-          const chained = chainTargets(primary, inRange, chainMax, CHAIN_RADIUS);
-          const pts = [{ x: cx, y: cy }];
-          for (const c of chained) {
-            pts.push({ x: c.worldX * CELL, y: c.worldY * CELL });
-          }
-          vfx.beams.push({
-            id: vfx.nextId++,
-            points: pts,
-            color: isOverdrive ? '#c084fc' : '#a78bfa',
-            width: isOverdrive ? 4 : 3,
-            life: 0.22,
-            maxLife: 0.22,
-            type: 'coil',
-          });
-        } else if (t.type === 'hammer') {
-          playHammerCrunch();
-          vfx.beams.push({
-            id: vfx.nextId++,
-            points: [{ x: tx, y: ty }],
-            color: '#c45c26',
-            width: isOverdrive ? 4.5 : 3,
-            life: 0.25,
-            maxLife: 0.25,
-            type: 'hammer',
-            cx: tx,
-            cy: ty,
-          });
-        }
-      }
+      spawnTowerFireVfx(vfx, state, t, isOverdrive);
     }
   }
 
-  // 2. Detect enemy damage & deaths
   for (const e of state.enemies) {
-    const prevHp = prevEnemies.get(e.id);
-    const ex = e.worldX * CELL;
-    const ey = e.worldY * CELL;
-    if (prevHp !== undefined && e.hp < prevHp) {
-      if (e.type === 'ironclad') {
-        playArmorRicochet();
-        const sparkCount = isOverdrive ? 8 : 5;
-        for (let k = 0; k < sparkCount; k++) {
-          const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.2;
-          const spd = 70 + Math.random() * 80;
-          vfx.particles.push({
-            x: ex,
-            y: ey,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
-            color: k % 2 === 0 ? '#f8fafc' : '#38bdf8',
-            size: 2.6,
-            life: 0.22,
-            maxLife: 0.22,
-          });
-        }
-      } else {
-        const sparkCount = isOverdrive ? 5 : 3;
-        for (let k = 0; k < sparkCount; k++) {
-          const ang = Math.random() * Math.PI * 2;
-          const spd = 30 + Math.random() * 50;
-          vfx.particles.push({
-            x: ex,
-            y: ey,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
-            color: isOverdrive ? '#fef08a' : '#fde047',
-            size: 2,
-            life: 0.2,
-            maxLife: 0.2,
-          });
-        }
-      }
-    }
-    if (e.dead && (prevHp === undefined || prevHp > 0)) {
-      vfx.floatingTexts.push({
-        id: vfx.nextId++,
-        x: ex,
-        y: ey - 12,
-        text: isOverdrive ? `+${e.killReward}⚙ 🔥` : `+${e.killReward}⚙`,
-        color: isOverdrive ? '#fef08a' : '#facc15',
-        life: 0.85,
-        maxLife: 0.85,
-      });
-      for (let k = 0; k < (isOverdrive ? 10 : 6); k++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 40 + Math.random() * 60;
-        vfx.particles.push({
-          x: ex,
-          y: ey,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd,
-          color: isOverdrive ? '#fbbf24' : '#f59e0b',
-          size: 3,
-          life: 0.35,
-          maxLife: 0.35,
-        });
-      }
-    }
+    spawnEnemyDamageAndDeathVfx(vfx, e, prevEnemies.get(e.id), isOverdrive);
   }
 
-  // 3. Detect kill combo milestone
   if (state.currentCombo >= 3 && state.currentCombo > prevCombo && state.enemies.length > 0) {
     const lead = state.enemies[0];
     const lx = lead ? lead.worldX * CELL : (GRID_W * CELL) / 2;
@@ -387,10 +622,13 @@ export function spawnCombatVfx(
 }
 
 /**
- * Spawns an energetic burst of golden steam and flying cogs when Overdrive is triggered.
+ * Spawns golden steam, Overdrive lightning arcs, and flying cogs when Overdrive activates.
  */
 export function spawnOverdriveVfx(vfx: VfxManager, state: GameState): void {
-  for (const t of state.towers) {
+  triggerCameraShake(vfx, 2.6, 0.18);
+
+  for (let idx = 0; idx < state.towers.length; idx++) {
+    const t = state.towers[idx];
     const cx = t.x * CELL + CELL / 2;
     const cy = t.y * CELL + CELL / 2;
     vfx.beams.push({
@@ -398,29 +636,40 @@ export function spawnOverdriveVfx(vfx: VfxManager, state: GameState): void {
       points: [{ x: cx, y: cy }],
       color: '#f59e0b',
       width: 4,
-      life: 0.5,
-      maxLife: 0.5,
-      type: 'hammer',
+      life: 0.55,
+      maxLife: 0.55,
+      type: 'overdrive',
       cx,
       cy,
     });
-    for (let i = 0; i < 12; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 60 + Math.random() * 90;
-      vfx.particles.push({
-        x: cx,
-        y: cy,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        color: i % 2 === 0 ? '#fde047' : '#ea580c',
-        size: 3.5,
+
+    if (idx > 0) {
+      const prev = state.towers[idx - 1];
+      vfx.beams.push({
+        id: vfx.nextId++,
+        points: [
+          { x: prev.x * CELL + CELL / 2, y: prev.y * CELL + CELL / 2 },
+          { x: cx, y: cy },
+        ],
+        color: '#fde047',
+        width: 3,
         life: 0.45,
         maxLife: 0.45,
+        type: 'overdrive',
       });
     }
+
+    emitParticleBurst(vfx, cx, cy, {
+      count: 10,
+      speedMin: 60,
+      speedRange: 90,
+      size: 3.2,
+      life: 0.45,
+      shapeAt: (i) => (i % 3 === 0 ? 'gear' : 'spark'),
+      colorAt: (i) => (i % 2 === 0 ? '#fde047' : '#ea580c'),
+    });
   }
 
-  // Floating Overdrive announcement banner text
   vfx.floatingTexts.push({
     id: vfx.nextId++,
     x: (GRID_W * CELL) / 2,
@@ -432,175 +681,407 @@ export function spawnOverdriveVfx(vfx: VfxManager, state: GameState): void {
   });
 }
 
-export function updateVfx(vfx: VfxManager, dt: number): void {
-  // Update projectiles
+function makeAmbientParticle(biome: BiomeConfig, randomPos: boolean): AmbientParticle {
+  const boardW = GRID_W * CELL;
+  const boardH = GRID_H * CELL;
+  const color = biome.particleColors[Math.floor(Math.random() * biome.particleColors.length)];
+  const style = biome.particleStyle;
+  let vx = 10 + Math.random() * 14;
+  let vy = -6 + Math.random() * 12;
+  if (style === 'ember') {
+    vx = (Math.random() - 0.35) * 18;
+    vy = -(16 + Math.random() * 20);
+  } else if (style === 'frost') {
+    vx = (Math.random() - 0.5) * 14;
+    vy = 14 + Math.random() * 18;
+  } else if (style === 'void') {
+    vx = (Math.random() - 0.5) * 16;
+    vy = (Math.random() - 0.5) * 16;
+  }
+  return {
+    x: randomPos ? Math.random() * boardW : style === 'dust' ? 0 : Math.random() * boardW,
+    y: randomPos
+      ? Math.random() * boardH
+      : style === 'ember'
+        ? boardH + 4
+        : style === 'frost'
+          ? -4
+          : Math.random() * boardH,
+    vx,
+    vy,
+    size: style === 'frost' ? 1.8 + Math.random() * 1.6 : 1.4 + Math.random() * 1.5,
+    alpha: 0.22 + Math.random() * 0.32,
+    phase: Math.random() * Math.PI * 2,
+    color,
+  };
+}
+
+function updateAmbientParticles(vfx: VfxManager, dt: number, wave: number): void {
+  const biome = getBiomeForWave(wave);
+  if (vfx.ambientBiomeId !== biome.id || vfx.ambientParticles.length === 0) {
+    vfx.ambientBiomeId = biome.id;
+    vfx.ambientParticles = Array.from({ length: AMBIENT_PARTICLE_COUNT }, () =>
+      makeAmbientParticle(biome, true),
+    );
+  }
+  const boardW = GRID_W * CELL;
+  const boardH = GRID_H * CELL;
+  for (let i = 0; i < vfx.ambientParticles.length; i++) {
+    const ap = vfx.ambientParticles[i];
+    ap.phase += dt * 2.2;
+    const sway = biome.particleStyle === 'frost' ? Math.sin(ap.phase) * 10 : Math.cos(ap.phase) * 5;
+    ap.x += (ap.vx + sway) * dt;
+    ap.y += ap.vy * dt;
+    if (ap.x < -8 || ap.x > boardW + 8 || ap.y < -8 || ap.y > boardH + 8) {
+      vfx.ambientParticles[i] = makeAmbientParticle(biome, false);
+    }
+  }
+}
+
+export function updateVfx(vfx: VfxManager, dt: number, wave = 1): void {
+  vfx.elapsed += dt;
+
+  for (const [id, remaining] of vfx.hitFlashes.entries()) {
+    const next = remaining - dt;
+    if (next <= 0) vfx.hitFlashes.delete(id);
+    else vfx.hitFlashes.set(id, next);
+  }
+
+  if (vfx.shakeTime > 0) {
+    vfx.shakeTime = Math.max(0, vfx.shakeTime - dt);
+    if (vfx.shakeTime <= 0) {
+      vfx.shakeIntensity = 0;
+      vfx.shakeDuration = 0;
+    }
+    updateCameraShakeOffsets(vfx);
+  }
+
   for (let i = vfx.projectiles.length - 1; i >= 0; i--) {
     const p = vfx.projectiles[i];
     p.progress += dt * p.speed;
-    p.currentX = p.startX + (p.targetX - p.startX) * Math.min(1, p.progress);
-    p.currentY = p.startY + (p.targetY - p.startY) * Math.min(1, p.progress);
+    const clampedProgress = Math.min(1, p.progress);
+    p.currentX = p.startX + (p.targetX - p.startX) * clampedProgress;
+    p.currentY = p.startY + (p.targetY - p.startY) * clampedProgress;
+
+    if (p.type === 'mortar' && p.progress < 1 && Math.random() < 0.45) {
+      const arcOffset = computeParabolicArcOffset(clampedProgress);
+      vfx.particles.push({
+        x: p.currentX + (Math.random() - 0.5) * 3,
+        y: p.currentY - arcOffset + (Math.random() - 0.5) * 3,
+        vx: (Math.random() - 0.5) * 12,
+        vy: -8 - Math.random() * 14,
+        color: Math.random() < 0.5 ? '#fb923c' : '#fde047',
+        size: 2.4,
+        life: 0.22,
+        maxLife: 0.22,
+        shape: 'spark',
+      });
+    }
+
     if (p.progress >= 1) {
       vfx.projectiles.splice(i, 1);
       if (p.type === 'mortar' && p.splashRadius) {
         playMortarBoom();
+        triggerCameraShake(vfx, 2.2, 0.14);
         vfx.beams.push({
           id: vfx.nextId++,
           points: [{ x: p.targetX, y: p.targetY }],
           color: '#ea580c',
           width: 3,
-          life: 0.3,
-          maxLife: 0.3,
+          life: 0.34,
+          maxLife: 0.34,
           type: 'mortar',
           radius: p.splashRadius,
           cx: p.targetX,
           cy: p.targetY,
         });
-        // Fiery debris and explosion sparks
-        for (let s = 0; s < 10; s++) {
-          const ang = Math.random() * Math.PI * 2;
-          const spd = 40 + Math.random() * 70;
-          vfx.particles.push({
-            x: p.targetX,
-            y: p.targetY,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
-            color: s % 3 === 0 ? '#ea580c' : s % 3 === 1 ? '#f97316' : '#78350f',
-            size: 3.2,
-            life: 0.3,
-            maxLife: 0.3,
-          });
-        }
+        spawnFloorDecal(vfx, {
+          x: p.targetX,
+          y: p.targetY,
+          kind: 'scorch',
+          radius: Math.min(28, Math.max(14, p.splashRadius * 0.32)),
+          rotation: Math.random() * Math.PI * 2,
+          teeth: 0,
+          color: '#291509',
+          life: 7.0,
+          maxLife: 7.0,
+          initialAlpha: 0.58,
+        });
+        emitParticleBurst(vfx, p.targetX, p.targetY, {
+          count: 12,
+          speedMin: 45,
+          speedRange: 80,
+          size: 3.3,
+          life: 0.34,
+          colorAt: (s) => (s % 3 === 0 ? '#fde047' : s % 3 === 1 ? '#f97316' : '#ea580c'),
+        });
       }
     }
   }
 
-  // Update beams
   for (let i = vfx.beams.length - 1; i >= 0; i--) {
     vfx.beams[i].life -= dt;
     if (vfx.beams[i].life <= 0) vfx.beams.splice(i, 1);
   }
 
-  // Update particles
   for (let i = vfx.particles.length - 1; i >= 0; i--) {
     const pt = vfx.particles[i];
     pt.life -= dt;
     pt.x += pt.vx * dt;
     pt.y += pt.vy * dt;
+    if (pt.rotation !== undefined && pt.spin !== undefined) pt.rotation += pt.spin * dt;
     if (pt.life <= 0) vfx.particles.splice(i, 1);
   }
 
-  // Update floating texts
+  for (let i = vfx.decals.length - 1; i >= 0; i--) {
+    vfx.decals[i].life -= dt;
+    if (vfx.decals[i].life <= 0) vfx.decals.splice(i, 1);
+  }
+
   for (let i = vfx.floatingTexts.length - 1; i >= 0; i--) {
     const ft = vfx.floatingTexts[i];
     ft.life -= dt;
     ft.y -= 26 * dt;
     if (ft.life <= 0) vfx.floatingTexts.splice(i, 1);
   }
+
+  updateAmbientParticles(vfx, dt, wave);
 }
 
-export function drawVfx(ctx: CanvasRenderingContext2D, vfx: VfxManager): void {
-  // 1. Draw Beams & AoE rings
-  for (const b of vfx.beams) {
-    const alpha = Math.max(0, b.life / b.maxLife);
+/**
+ * Draws persistent fading floor decals (scorch marks, oil stains, broken gears)
+ * beneath towers and units.
+ */
+export function drawFloorDecals(ctx: CanvasRenderingContext2D, vfx: VfxManager): void {
+  for (const d of vfx.decals) {
+    const lifeRatio = Math.max(0, d.life / d.maxLife);
+    const alpha = d.initialAlpha * Math.min(1, lifeRatio * 1.4);
+    if (alpha <= 0.01) continue;
+
     ctx.save();
-    if (b.type === 'frost' && b.cx !== undefined && b.cy !== undefined && b.radius) {
-      const curR = b.radius * (1 - alpha * 0.4);
+    ctx.globalAlpha = alpha;
+    if (d.kind === 'gear') {
+      drawBrassGear(ctx, d.x, d.y, d.radius, d.teeth, d.rotation, d.color, '#1c1409');
+    } else if (d.kind === 'scorch') {
+      const grad = ctx.createRadialGradient(d.x, d.y, 2, d.x, d.y, d.radius);
+      grad.addColorStop(0, 'rgba(10, 6, 4, 0.85)');
+      grad.addColorStop(0.55, 'rgba(55, 24, 10, 0.45)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(b.cx, b.cy, curR, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(56, 189, 248, ${alpha * 0.22})`;
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = `rgba(186, 230, 253, ${alpha * 0.75})`;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    } else if (b.type === 'mortar' && b.cx !== undefined && b.cy !== undefined && b.radius) {
-      const curR = b.radius * (1 - alpha * 0.3);
+    } else {
+      ctx.translate(d.x, d.y);
+      ctx.rotate(d.rotation);
+      ctx.fillStyle = d.color;
       ctx.beginPath();
-      ctx.arc(b.cx, b.cy, curR, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(234, 88, 12, ${alpha * 0.35})`;
+      ctx.ellipse(0, 0, d.radius, d.radius * 0.65, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = `rgba(254, 215, 170, ${alpha * 0.85})`;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-    } else if (b.type === 'hammer' && b.cx !== undefined && b.cy !== undefined) {
-      const curR = 36 * (1 - alpha * 0.7);
-      ctx.beginPath();
-      ctx.arc(b.cx, b.cy, curR, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(196, 92, 38, ${alpha * 0.85})`;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-    } else if (b.type === 'grinder' && b.cx !== undefined && b.cy !== undefined) {
-      ctx.beginPath();
-      ctx.arc(b.cx, b.cy, 26, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(251, 146, 60, ${alpha * 0.85})`;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-    } else if (b.type === 'coil' && b.points.length >= 2) {
-      ctx.strokeStyle = `rgba(167, 139, 250, ${alpha * 0.9})`;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      for (let k = 0; k < b.points.length - 1; k++) {
-        const p1 = b.points[k];
-        const p2 = b.points[k + 1];
-        if (k === 0) ctx.moveTo(p1.x, p1.y);
-        const segments = 4;
-        const dx = (p2.x - p1.x) / segments;
-        const dy = (p2.y - p1.y) / segments;
-        const nx = -dy;
-        const ny = dx;
-        const len = Math.hypot(nx, ny);
-        const normX = len > 0 ? nx / len : 0;
-        const normY = len > 0 ? ny / len : 0;
-        for (let s = 1; s < segments; s++) {
-          const jitter = (Math.random() - 0.5) * 12;
-          ctx.lineTo(p1.x + dx * s + normX * jitter, p1.y + dy * s + normY * jitter);
-        }
-        ctx.lineTo(p2.x, p2.y);
-      }
-      ctx.stroke();
-      ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.95})`;
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
     }
     ctx.restore();
   }
+}
 
-  // 2. Draw Projectiles
+/**
+ * Draws biome-specific atmospheric floating particles using additive blending.
+ */
+export function drawAmbientParticles(ctx: CanvasRenderingContext2D, vfx: VfxManager): void {
+  if (vfx.ambientParticles.length === 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const ap of vfx.ambientParticles) {
+    ctx.globalAlpha = ap.alpha;
+    ctx.fillStyle = ap.color;
+    ctx.beginPath();
+    ctx.arc(ap.x, ap.y, ap.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function strokeLightningPath(
+  ctx: CanvasRenderingContext2D,
+  points: Array<{ x: number; y: number }>,
+  jitterAmp = 11,
+): void {
+  ctx.beginPath();
+  for (let k = 0; k < points.length - 1; k++) {
+    const p1 = points[k];
+    const p2 = points[k + 1];
+    if (k === 0) ctx.moveTo(p1.x, p1.y);
+    const segments = 4;
+    const dx = (p2.x - p1.x) / segments;
+    const dy = (p2.y - p1.y) / segments;
+    const len = Math.hypot(-dy, dx);
+    const normX = len > 0 ? -dy / len : 0;
+    const normY = len > 0 ? dx / len : 0;
+    for (let s = 1; s < segments; s++) {
+      const jitter = (Math.random() - 0.5) * jitterAmp;
+      ctx.lineTo(p1.x + dx * s + normX * jitter, p1.y + dy * s + normY * jitter);
+    }
+    ctx.lineTo(p2.x, p2.y);
+  }
+}
+
+function drawAdditiveBeams(ctx: CanvasRenderingContext2D, beams: Beam[]): void {
+  if (beams.length === 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  for (const b of beams) {
+    const alpha = Math.max(0, b.life / b.maxLife);
+    if (b.type === 'frost' && b.cx !== undefined && b.cy !== undefined && b.radius) {
+      const curR = b.radius * (1 - alpha * 0.4);
+      const grad = ctx.createRadialGradient(b.cx, b.cy, curR * 0.2, b.cx, b.cy, curR);
+      grad.addColorStop(0, `rgba(56, 189, 248, ${alpha * 0.06})`);
+      grad.addColorStop(0.75, `rgba(56, 189, 248, ${alpha * 0.24})`);
+      grad.addColorStop(1, `rgba(186, 230, 253, ${alpha * 0.05})`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(b.cx, b.cy, curR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(186, 230, 253, ${alpha * 0.8})`;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    } else if (b.type === 'mortar' && b.cx !== undefined && b.cy !== undefined && b.radius) {
+      const curR = b.radius * (1 - alpha * 0.28);
+      const grad = ctx.createRadialGradient(b.cx, b.cy, 2, b.cx, b.cy, curR);
+      grad.addColorStop(0, `rgba(254, 240, 138, ${alpha * 0.72})`);
+      grad.addColorStop(0.45, `rgba(249, 115, 22, ${alpha * 0.48})`);
+      grad.addColorStop(1, 'rgba(234, 88, 12, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(b.cx, b.cy, curR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(254, 215, 170, ${alpha * 0.9})`;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    } else if (b.type === 'hammer' && b.cx !== undefined && b.cy !== undefined) {
+      const curR = 40 * (1 - alpha * 0.7);
+      ctx.beginPath();
+      ctx.arc(b.cx, b.cy, curR, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(251, 146, 60, ${alpha * 0.85})`;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(254, 240, 138, ${alpha * 0.9})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else if (b.type === 'grinder' && b.cx !== undefined && b.cy !== undefined) {
+      ctx.beginPath();
+      ctx.arc(b.cx, b.cy, 27, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(251, 146, 60, ${alpha * 0.75})`;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+    } else if (b.type === 'overdrive') {
+      if (b.points.length >= 2) {
+        strokeLightningPath(ctx, b.points, 14);
+        ctx.strokeStyle = `rgba(245, 158, 11, ${alpha * 0.5})`;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(254, 240, 138, ${alpha * 0.9})`;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      } else if (b.cx !== undefined && b.cy !== undefined) {
+        ctx.beginPath();
+        ctx.arc(b.cx, b.cy, 36 * (1 - alpha * 0.65), 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(251, 191, 36, ${alpha * 0.8})`;
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+      }
+    } else if (b.type === 'coil' && b.points.length >= 2) {
+      strokeLightningPath(ctx, b.points, 12);
+      ctx.strokeStyle = `rgba(139, 92, 246, ${alpha * 0.45})`;
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(196, 181, 253, ${alpha * 0.85})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.95})`;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+}
+
+export function drawVfx(ctx: CanvasRenderingContext2D, vfx: VfxManager): void {
+  drawAdditiveBeams(ctx, vfx.beams);
+
+  for (const p of vfx.projectiles) {
+    if (p.type !== 'mortar') continue;
+    const shadowScale = computeMortarShadowScale(p.progress);
+    ctx.save();
+    ctx.fillStyle = `rgba(0, 0, 0, ${0.46 * shadowScale})`;
+    ctx.beginPath();
+    ctx.ellipse(p.currentX, p.currentY, 6.5 * shadowScale, 3.6 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   for (const p of vfx.projectiles) {
     ctx.save();
     if (p.type === 'crossbow') {
       const angle = Math.atan2(p.targetY - p.startY, p.targetX - p.startX);
       ctx.translate(p.currentX, p.currentY);
       ctx.rotate(angle);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.45)';
+      ctx.fillRect(-13, -3, 18, 6);
       ctx.fillStyle = '#fbbf24';
       ctx.fillRect(-8, -1.5, 14, 3);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(4, -1, 3, 2);
+      ctx.fillRect(4, -1, 3.5, 2);
     } else if (p.type === 'mortar') {
-      const arc = -Math.sin(p.progress * Math.PI) * 45;
-      ctx.fillStyle = '#374151';
+      const shellY = p.currentY - computeParabolicArcOffset(p.progress);
+      ctx.globalCompositeOperation = 'lighter';
+      const glow = ctx.createRadialGradient(p.currentX, shellY, 1, p.currentX, shellY, 12);
+      glow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+      glow.addColorStop(0.5, 'rgba(249, 115, 22, 0.6)');
+      glow.addColorStop(1, 'rgba(234, 88, 12, 0)');
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(p.currentX, p.currentY + arc, 4.5, 0, Math.PI * 2);
+      ctx.arc(p.currentX, shellY, 12, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#f97316';
-      ctx.lineWidth = 1.5;
+
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#292524';
+      ctx.beginPath();
+      ctx.arc(p.currentX, shellY, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 1.6;
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  // 3. Draw Particles
   for (const pt of vfx.particles) {
     const alpha = Math.max(0, pt.life / pt.maxLife);
     ctx.save();
-    ctx.fillStyle = pt.color;
     ctx.globalAlpha = alpha;
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, pt.size * alpha, 0, Math.PI * 2);
-    ctx.fill();
+    if (pt.shape === 'gear') {
+      drawBrassGear(
+        ctx,
+        pt.x,
+        pt.y,
+        pt.size * (0.65 + 0.35 * alpha),
+        6,
+        pt.rotation ?? 0,
+        pt.color,
+        '#1c1409',
+      );
+    } else {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size * alpha, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
-  // 4. Draw Floating Texts (+XX⚙)
   for (const ft of vfx.floatingTexts) {
     const alpha = Math.max(0, ft.life / ft.maxLife);
     ctx.save();
