@@ -93,6 +93,12 @@ import {
   type MissionDef,
   type MissionProgress,
 } from './game/missions';
+import {
+  createAttractState,
+  createAutoCommander,
+  stepAutoCommander,
+  type AutoCommander,
+} from './game/autoCommander';
 import type { Cell, GameState } from './game/types';
 
 const TOWER_ORDER: TowerType[] = ['crossbow', 'grinder', 'frost', 'coil', 'hammer', 'mortar'];
@@ -115,6 +121,43 @@ const MAP_LABELS: Record<MapId, string> = {
   gauntlet: '隘道',
 };
 const MAP_ORDER: MapId[] = ['open', 'corridor', 'fork', 'islands', 'dual', 'gauntlet'];
+
+interface WaveBiomeInfo {
+  name: string;
+  badgeClass: string;
+  dotClass: string;
+}
+
+const WAVE_BIOMES: readonly WaveBiomeInfo[] = [
+  {
+    name: '煤煙工坊',
+    badgeClass: 'border-amber-700/45 bg-amber-950/55 text-amber-200/90',
+    dotClass: 'bg-amber-400',
+  },
+  {
+    name: '霜凍鐘樓',
+    badgeClass: 'border-sky-600/45 bg-sky-950/55 text-sky-200/90',
+    dotClass: 'bg-sky-400',
+  },
+  {
+    name: '餘燼熔爐',
+    badgeClass: 'border-orange-600/45 bg-orange-950/55 text-orange-200/90',
+    dotClass: 'bg-orange-400',
+  },
+  {
+    name: '虛空鑄廠',
+    badgeClass: 'border-violet-600/45 bg-violet-950/55 text-violet-200/90',
+    dotClass: 'bg-violet-400',
+  },
+];
+
+function getWaveBiome(wave: number): WaveBiomeInfo {
+  const tier = Math.floor(Math.max(0, wave - 1) / 5) % WAVE_BIOMES.length;
+  return WAVE_BIOMES[tier];
+}
+
+const noopHover = (_cell: Cell | null): void => {};
+const noopClick = (_x: number, _y: number): void => {};
 
 function prefersReducedMotion(): boolean {
   try {
@@ -151,6 +194,9 @@ export default function App(): ReactElement {
 
   const [state, setState] = useState<GameState | null>(null);
   const stateRef = useRef<GameState | null>(null);
+  const attractCommanderRef = useRef<AutoCommander | null>(null);
+  const attractStateRef = useRef<GameState | null>(null);
+  const [attractState, setAttractState] = useState<GameState | null>(null);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   pausedRef.current = paused;
@@ -276,6 +322,9 @@ export default function App(): ReactElement {
       setActiveMissionId(opts.mission?.id ?? null);
       lastAlertedWaveRef.current = -1;
       setBossAlertActive(false);
+      attractCommanderRef.current = null;
+      attractStateRef.current = null;
+      setAttractState(null);
       setScreen('playing');
     },
     [],
@@ -319,6 +368,66 @@ export default function App(): ReactElement {
     setActiveMissionId(null);
     setLastMissionCleared(null);
   }, []);
+
+  // ── Title screen attract demo loop ──────────────────────────────────────
+  useEffect(() => {
+    if (screen !== 'setup') {
+      attractCommanderRef.current = null;
+      attractStateRef.current = null;
+      setAttractState(null);
+      return;
+    }
+
+    let commander = createAutoCommander({
+      difficulty: 'relaxed',
+      endless: true,
+      actionIntervalSec: 0.65,
+      postGameDelaySec: 1.5,
+    });
+    let demo = createAttractState(commander);
+    // Pre-step ~3.5s so the menu opens straight into active maze combat.
+    for (let i = 0; i < 210; i += 1) {
+      const stepped = stepAutoCommander(commander, demo, FIXED_DT);
+      commander = stepped.commander;
+      demo = stepped.state;
+    }
+    attractCommanderRef.current = commander;
+    attractStateRef.current = demo;
+    setAttractState(demo);
+
+    if (prefersReducedMotion()) return;
+
+    let raf = 0;
+    let last = performance.now();
+    let acc = 0;
+
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const dtReal = Math.min(0.25, (now - last) / 1000);
+      last = now;
+      if (document.hidden) return;
+      let curCmd = attractCommanderRef.current;
+      let curDemo = attractStateRef.current;
+      if (!curCmd || !curDemo) return;
+      acc += dtReal;
+      let iterations = 0;
+      while (acc >= FIXED_DT && iterations < 12) {
+        const res = stepAutoCommander(curCmd, curDemo, FIXED_DT);
+        curCmd = res.commander;
+        curDemo = res.state;
+        acc -= FIXED_DT;
+        iterations += 1;
+      }
+      if (curDemo !== attractStateRef.current) {
+        attractCommanderRef.current = curCmd;
+        attractStateRef.current = curDemo;
+        setAttractState(curDemo);
+      }
+    };
+
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [screen]);
 
   // ── Fixed-timestep simulation loop ──────────────────────────────────────
   useEffect(() => {
@@ -645,20 +754,53 @@ export default function App(): ReactElement {
 
   // ── Setup screen ─────────────────────────────────────────────────────────
   if (screen === 'setup' || !state) {
+    const attractBiome = getWaveBiome(attractState?.wave ?? 1);
     return (
       <div
-        className="min-h-screen text-amber-50 flex flex-col items-center justify-center p-4 bg-cover bg-center"
+        className="relative min-h-screen overflow-x-hidden text-amber-50 flex flex-col items-center justify-center p-4 bg-cover bg-center"
         style={{
-          backgroundColor: '#120c06',
+          backgroundColor: '#0b0804',
           backgroundImage: [
             'linear-gradient(rgba(18,12,6,0.72), rgba(18,12,6,0.88))',
             `url(${import.meta.env.BASE_URL}setup-bg.jpg)`,
           ].join(', '),
         }}
       >
+        {attractState && (
+          <div
+            className="fixed inset-0 z-0 overflow-hidden pointer-events-none select-none"
+            data-testid="attract-battlefield"
+            aria-hidden="true"
+          >
+            <div className="ck-attract-backdrop">
+              <div className="ck-attract-stage">
+                <Battlefield
+                  state={attractState}
+                  hoverCell={null}
+                  selectedTowerType={null}
+                  selectedTowerId={null}
+                  onCellHover={noopHover}
+                  onCellClick={noopClick}
+                />
+              </div>
+            </div>
+            <div className="ck-attract-vignette" />
+          </div>
+        )}
         <BackToMenu />
         {showFirstRun && <FirstRunGuide onClose={() => setShowFirstRun(false)} />}
-        <div className="w-full max-w-md bg-[#1c1409]/92 border border-amber-900/50 rounded-2xl p-6 shadow-2xl backdrop-blur-sm">
+        {attractState && (
+          <div
+            className="relative z-10 mt-12 sm:mt-0 mb-2.5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/60 border border-amber-500/35 backdrop-blur-md text-[11px] text-amber-200/90 shadow-lg pointer-events-none"
+            data-testid="attract-status-pill"
+          >
+            <span className={`w-2 h-2 rounded-full ${attractBiome.dotClass} ck-attract-dot`} />
+            <span>自動演武展示中・第 {Math.max(1, attractState.wave)} 波</span>
+            <span className="text-amber-500/50">|</span>
+            <span>波次氛圍：{attractBiome.name}</span>
+          </div>
+        )}
+        <div className="relative z-10 w-full max-w-md bg-[#160f07]/82 border border-amber-500/35 rounded-2xl p-6 shadow-[0_24px_64px_rgba(0,0,0,0.85)] backdrop-blur-md">
           <h1 className="text-2xl font-bold mb-1">發條守城</h1>
           <p className="text-amber-200/70 text-sm mb-4">
             塔就是牆：擺塔改寫敵人的最短路，但不得完全封死出口。
@@ -920,6 +1062,8 @@ export default function App(): ReactElement {
             </div>
           </div>
         )}
+        {showCodex && <EnemyCodexModal onClose={() => setShowCodex(false)} />}
+        {showHotkeys && <HotkeysCheatsheetModal onClose={() => setShowHotkeys(false)} />}
         {showLore && (
           <OriginLoreModal dossier={CLOCKWORK_KEEP_LORE} onClose={() => setShowLore(false)} />
         )}
@@ -931,6 +1075,7 @@ export default function App(): ReactElement {
   const selectedTower = selectedTowerId != null ? state.towers.find((t) => t.id === selectedTowerId) ?? null : null;
   const canUndo = state.phase === 'prep' && state.lastReversible != null;
   const overlap = overlapOffer(state);
+  const biome = getWaveBiome(state.wave);
   const winWave = state.winAtWave ?? (state.endless ? null : TOTAL_WAVES);
   const waveLabel = state.endless
     ? winWave != null
@@ -978,13 +1123,22 @@ export default function App(): ReactElement {
       <BackToMenu onBackToTitle={backToSetup} />
 
       <header className="w-full max-w-3xl flex flex-wrap items-center justify-between gap-2 mb-3 mt-1 text-sm">
-        <h1 className="text-lg font-bold">
-          發條守城
-          <span className="ml-2 text-xs font-normal text-amber-200/60">
-            {MAP_LABELS[state.mapId]}
-            {isDailyRun ? '・每日' : ''}
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-lg font-bold">
+            發條守城
+            <span className="ml-2 text-xs font-normal text-amber-200/60">
+              {MAP_LABELS[state.mapId]}
+              {isDailyRun ? '・每日' : ''}
+            </span>
+          </h1>
+          <span
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-medium ${biome.badgeClass}`}
+            data-testid="wave-biome-indicator"
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${biome.dotClass}`} aria-hidden="true" />
+            <span>波次氛圍：{biome.name}</span>
           </span>
-        </h1>
+        </div>
         <div className="flex items-center gap-3 font-mono tabular-nums">
           <span>{waveLabel}</span>
           <span className="text-rose-300">❤ {state.lives}</span>
