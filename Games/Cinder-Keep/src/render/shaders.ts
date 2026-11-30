@@ -86,14 +86,172 @@ export const BloomExtractShader = {
 };
 
 /**
- * Composite shader: Combines scene, bloom glow, ACES Filmic tone mapping, subtle vignette, and Bayer 4x4 dither.
+ * Lightweight Depth-based Screen-Space Ambient Occlusion (SSAO) shader.
+ * Uses 8-tap Poisson disk kernel to detect local depth discontinuities and creases.
+ */
+export const DepthSSAOShader = {
+  uniforms: {
+    tDepth: { value: null as THREE.Texture | null },
+    cameraNear: { value: 0.1 },
+    cameraFar: { value: 150.0 },
+    resolution: { value: new THREE.Vector2(1024, 768) },
+    aoRadius: { value: 0.007 },
+    aoIntensity: { value: 1.4 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDepth;
+    uniform float cameraNear;
+    uniform float cameraFar;
+    uniform vec2 resolution;
+    uniform float aoRadius;
+    uniform float aoIntensity;
+    varying vec2 vUv;
+
+    float readLinearDepth(vec2 coord) {
+      float z_b = texture2D(tDepth, coord).r;
+      // For orthographic camera, depth is linear between near and far
+      return z_b;
+    }
+
+    // 8-tap Poisson disk samples
+    const vec2 kernel[8] = vec2[](
+      vec2( 0.28,  0.55),
+      vec2(-0.52,  0.31),
+      vec2( 0.44, -0.42),
+      vec2(-0.35, -0.61),
+      vec2( 0.78,  0.15),
+      vec2(-0.73, -0.22),
+      vec2( 0.12, -0.85),
+      vec2(-0.16,  0.88)
+    );
+
+    void main() {
+      float centerDepth = readLinearDepth(vUv);
+      if (centerDepth >= 0.999) {
+        gl_FragColor = vec4(1.0);
+        return;
+      }
+
+      float occlusion = 0.0;
+      vec2 aspectCorrection = vec2(resolution.y / resolution.x, 1.0);
+
+      for (int i = 0; i < 8; i++) {
+        vec2 sampleUv = vUv + kernel[i] * aoRadius * aspectCorrection;
+        float sampleDepth = readLinearDepth(sampleUv);
+        float diff = centerDepth - sampleDepth;
+
+        // Crevice detection: sample is in front of center pixel within range
+        if (diff > 0.0005 && diff < 0.035) {
+          float factor = 1.0 - smoothstep(0.0005, 0.035, diff);
+          occlusion += factor;
+        }
+      }
+
+      float ao = clamp(1.0 - (occlusion / 8.0) * aoIntensity, 0.25, 1.0);
+      gl_FragColor = vec4(vec3(ao), 1.0);
+    }
+  `,
+};
+
+/**
+ * Animated River Shader for procedural water / frozen stream / bog / lava ribbon along diorama edge.
+ */
+export const RiverShader = {
+  uniforms: {
+    time: { value: 0 },
+    baseColor: { value: new THREE.Color(0xff4500) },
+    glowColor: { value: new THREE.Color(0xffaa22) },
+    biomeType: { value: 0 }, // 0: lava, 1: ice, 2: bog, 3: magma, 4: sand
+  },
+  vertexShader: `
+    uniform float time;
+    uniform float biomeType;
+    varying vec2 vUv;
+    varying vec3 vNormal;
+
+    void main() {
+      vUv = uv;
+      vNormal = normal;
+      vec3 pos = position;
+
+      // Gentle undulating surface waves
+      float wave = sin(pos.x * 3.5 + time * 2.2) * cos(pos.y * 3.0 + time * 1.8);
+      pos.z += wave * 0.06;
+
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float time;
+    uniform vec3 baseColor;
+    uniform vec3 glowColor;
+    uniform float biomeType;
+    varying vec2 vUv;
+    varying vec3 vNormal;
+
+    // Procedural pseudo-noise
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    }
+
+    float noise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float a = hash(i);
+      float b = hash(i + vec2(1.0, 0.0));
+      float c = hash(i + vec2(0.0, 1.0));
+      float d = hash(i + vec2(1.0, 1.0));
+      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+
+    void main() {
+      vec2 flowUv = vUv;
+      flowUv.x += time * 0.25;
+
+      float n1 = noise(flowUv * 6.0);
+      float n2 = noise(flowUv * 14.0 - time * 0.4);
+      float pattern = n1 * 0.65 + n2 * 0.35;
+
+      // Edge foam / shoreline glow
+      float edgeGlow = smoothstep(0.0, 0.15, vUv.y) * smoothstep(1.0, 0.85, vUv.y);
+      edgeGlow = 1.0 - edgeGlow;
+
+      vec3 finalColor = mix(baseColor, glowColor, pattern * 0.7 + edgeGlow * 0.5);
+
+      if (biomeType > 0.5 && biomeType < 1.5) {
+        // Frostfall: crystalline icy shimmer sparkles
+        float sparkle = pow(pattern, 4.0) * 1.5;
+        finalColor += vec3(sparkle * 0.6);
+      } else if (biomeType > 2.5 && biomeType < 3.5) {
+        // Emberscar: molten heat cracks
+        float crack = step(0.68, pattern);
+        finalColor = mix(finalColor, vec3(1.0, 0.9, 0.4), crack * 0.8);
+      }
+
+      gl_FragColor = vec4(finalColor, 0.92);
+    }
+  `,
+};
+
+/**
+ * Composite shader: Combines scene, SSAO crevice shading, bloom glow, ACES Filmic tone mapping, subtle vignette, and Bayer 4x4 dither.
  */
 export const CompositeShader = {
   uniforms: {
     tScene: { value: null as THREE.Texture | null },
     tBloom: { value: null as THREE.Texture | null },
+    tSSAO: { value: null as THREE.Texture | null },
     bloomIntensity: { value: 0.35 },
     vignetteStrength: { value: 0.28 },
+    useSSAO: { value: 1.0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -105,8 +263,10 @@ export const CompositeShader = {
   fragmentShader: `
     uniform sampler2D tScene;
     uniform sampler2D tBloom;
+    uniform sampler2D tSSAO;
     uniform float bloomIntensity;
     uniform float vignetteStrength;
+    uniform float useSSAO;
     varying vec2 vUv;
 
     // ACES Filmic tone mapping curve
@@ -146,8 +306,10 @@ export const CompositeShader = {
     void main() {
       vec4 scene = texture2D(tScene, vUv);
       vec4 bloom = texture2D(tBloom, vUv);
+      vec4 ssao = texture2D(tSSAO, vUv);
 
-      vec3 color = scene.rgb + bloom.rgb * bloomIntensity;
+      float aoFactor = mix(1.0, ssao.r, useSSAO * 0.45);
+      vec3 color = scene.rgb * aoFactor + bloom.rgb * bloomIntensity;
 
       // ACES Tone Map
       color = acesFilmic(color);

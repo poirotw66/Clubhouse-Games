@@ -1,10 +1,13 @@
 import {
   calculateDamage,
+  createFootmenForTower,
   createScorchDecal,
   distance2D,
   findTargetForTower,
   fireTower,
   spawnShatterDebris,
+  stepFootmen,
+  updateFootmenStats,
 } from './combat.ts';
 import {
   BIOME_CONFIGS,
@@ -70,6 +73,7 @@ export function createInitialState(): GameState {
     inWave: false,
     timeUntilNextWave: 4.0, // Auto-starts wave 1 after 4s
     towers: [],
+    footmen: [],
     enemies: [],
     projectiles: [],
     scorchDecals: [],
@@ -148,6 +152,11 @@ export function placeTower(
 
   state.towers.push(newTower);
 
+  if (type === 'guard') {
+    const footmen = createFootmenForTower(newTower, state.occupancy);
+    state.footmen.push(...footmen);
+  }
+
   // Recalculate torque network
   state.torqueNetwork = resolveTorqueNetwork(state.towers);
   for (const t of state.towers) {
@@ -186,6 +195,10 @@ export function upgradeTower(state: GameState, towerId: string): boolean {
   tower.range = def.range[nextLevel - 1];
   tower.fireInterval = def.fireInterval[nextLevel - 1];
 
+  if (tower.type === 'guard') {
+    updateFootmenStats(state.footmen, tower);
+  }
+
   state.soundEvents.push({ type: 'upgrade', x: tower.x, y: tower.y });
   return true;
 }
@@ -209,6 +222,10 @@ export function sellTower(state: GameState, towerId: string): boolean {
   // Free cell
   state.occupancy[tower.y][tower.x] = false;
   state.towers.splice(index, 1);
+
+  if (tower.type === 'guard') {
+    state.footmen = state.footmen.filter((f) => f.towerId !== towerId);
+  }
 
   if (state.selectedTowerId === towerId) {
     state.selectedTowerId = null;
@@ -331,7 +348,10 @@ export function stepGame(state: GameState, rawDt: number): SoundEvent[] {
     }
   }
 
-  // 3. Enemies Movement & Exit Check
+  // 3. Footmen Melee & Interception Update
+  stepFootmen(state, dt);
+
+  // 4. Boss Special Mechanics & Ground/Air Enemy Movement
   for (let i = state.enemies.length - 1; i >= 0; i--) {
     const enemy = state.enemies[i];
 
@@ -345,6 +365,81 @@ export function stepGame(state: GameState, rawDt: number): SoundEvent[] {
       enemy.slowTimer -= dt;
       if (enemy.slowTimer <= 0) {
         enemy.slowFactor = 1.0;
+      }
+    }
+
+    // Boss special unique traits
+    if (enemy.isBoss && enemy.hp > 0 && enemy.bossId) {
+      if (enemy.bossId === 'frost_jotun') {
+        // Frost Jotun chills nearby towers' cooldown
+        for (const tower of state.towers) {
+          const dist = distance2D(enemy.x, enemy.y, tower.x, tower.y);
+          if (dist <= 3.8) {
+            tower.cooldown += dt * 1.5;
+          }
+        }
+      } else if (enemy.bossId === 'brood_queen') {
+        // Brood Queen spawns fast mini-spiders on 66% and 33% HP thresholds
+        const hpPct = enemy.hp / enemy.maxHp;
+        const thresholds = [0.66, 0.33];
+        for (const th of thresholds) {
+          if (hpPct <= th && !(enemy.thresholdsPassed ?? []).includes(th)) {
+            enemy.thresholdsPassed = [...(enemy.thresholdsPassed ?? []), th];
+            for (let s = 0; s < 3; s++) {
+              const spider = instantiateEnemy(
+                `spider_${Date.now()}_${s}_${Math.random().toString(36).slice(2, 5)}`,
+                'spider',
+                state.wave,
+                enemy.x,
+                enemy.y,
+              );
+              const curCell = { x: Math.round(enemy.x), y: Math.round(enemy.y) };
+              spider.path = reconstructPath(state.occupancy, GRID_W, GRID_H, curCell, EXIT) ?? [];
+              state.enemies.push(spider);
+            }
+            state.soundEvents.push({ type: 'boss_roar', x: enemy.x, y: enemy.y });
+          }
+        }
+      } else if (enemy.bossId === 'magma_colossus') {
+        // Magma Colossus explosive ember aura
+        enemy.abilityTimer = (enemy.abilityTimer ?? 0) + dt;
+        if (enemy.abilityTimer >= 2.5) {
+          enemy.abilityTimer = 0;
+          state.scorchDecals.push(createScorchDecal(enemy.x, enemy.y, 1.8));
+          state.soundEvents.push({ type: 'mortar_hit', x: enemy.x, y: enemy.y });
+          // Burn nearby footmen in magma radius
+          for (const f of state.footmen) {
+            if (f.isAlive && distance2D(enemy.x, enemy.y, f.x, f.y) <= 2.2) {
+              f.hp -= 35;
+              if (f.hp <= 0) {
+                f.hp = 0;
+                f.isAlive = false;
+                f.respawnTimer = 6.0;
+                f.engagedEnemyId = null;
+                state.soundEvents.push({ type: 'footman_death', x: f.x, y: f.y });
+              }
+            }
+          }
+        }
+      } else if (enemy.bossId === 'buried_king') {
+        // Buried King summons desert scarabs
+        enemy.abilityTimer = (enemy.abilityTimer ?? 0) + dt;
+        if (enemy.abilityTimer >= 4.0) {
+          enemy.abilityTimer = 0;
+          for (let s = 0; s < 2; s++) {
+            const scarab = instantiateEnemy(
+              `scarab_${Date.now()}_${s}_${Math.random().toString(36).slice(2, 5)}`,
+              'scarab',
+              state.wave,
+              enemy.x,
+              enemy.y,
+            );
+            const curCell = { x: Math.round(enemy.x), y: Math.round(enemy.y) };
+            scarab.path = reconstructPath(state.occupancy, GRID_W, GRID_H, curCell, EXIT) ?? [];
+            state.enemies.push(scarab);
+          }
+          state.soundEvents.push({ type: 'boss_roar', x: enemy.x, y: enemy.y });
+        }
       }
     }
 
@@ -369,6 +464,15 @@ export function stepGame(state: GameState, rawDt: number): SoundEvent[] {
       enemy.y += (dy / dist) * stepDist;
       enemy.progress += stepDist;
     } else {
+      // Check if enemy is physically intercepted/blocked by an alive footman
+      const isBlockedByFootman = state.footmen.some(
+        (f) => f.isAlive && f.engagedEnemyId === enemy.id,
+      );
+      if (isBlockedByFootman) {
+        // Ground enemy is physically stalled by footman! Stays in place
+        continue;
+      }
+
       // Follow path
       if (!enemy.path || enemy.path.length === 0) {
         const nextCell = { x: Math.round(enemy.x), y: Math.round(enemy.y) };

@@ -21,7 +21,7 @@ import {
   upgradeTower,
 } from './game/engine.ts';
 import { wouldSealExit } from './game/pathfinding.ts';
-import type { Cell, GameState, Tower, TowerType } from './game/types.ts';
+import type { BiomeId, Cell, GameState, Tower, TowerType } from './game/types.ts';
 import { isBossWave } from './game/waves.ts';
 import { DioramaRenderer } from './render/DioramaRenderer.ts';
 
@@ -41,7 +41,7 @@ export default function App() {
     isManual: boolean;
     inWave: boolean;
     timeUntilNextWave: number;
-    biomeId: 'ashen_pass' | 'frostfall';
+    biomeId: BiomeId;
     biomeName: string;
     towerCount: number;
     enemyCount: number;
@@ -214,6 +214,10 @@ export default function App() {
         setSelectedBuildType('coil');
         state.selectedTowerId = null;
         state.isManual = true;
+      } else if (e.key === '4') {
+        setSelectedBuildType('guard');
+        state.selectedTowerId = null;
+        state.isManual = true;
       } else if (e.key === 'u' || e.key === 'U') {
         if (state.selectedTowerId) {
           upgradeTower(state, state.selectedTowerId);
@@ -251,7 +255,15 @@ export default function App() {
     }
   };
 
-  const isFrost = uiState.biomeId === 'frostfall';
+  const BIOME_BADGE_MAP: Record<BiomeId, { label: string; style: string }> = {
+    ashen_pass: { label: '🌋 灰燼山口', style: 'bg-amber-950/70 border-amber-500/50 text-amber-200' },
+    frostfall: { label: '❄️ 霜落冰原', style: 'bg-sky-950/70 border-sky-500/50 text-sky-200' },
+    mirefen: { label: '🌿 螢火泥沼', style: 'bg-emerald-950/70 border-emerald-500/50 text-emerald-200' },
+    emberscar: { label: '🔥 餘燼裂谷', style: 'bg-red-950/70 border-red-500/50 text-red-200' },
+    duskmesa: { label: '🏜️ 黃昏沙丘', style: 'bg-yellow-950/70 border-yellow-500/50 text-yellow-200' },
+  };
+
+  const biomeBadge = BIOME_BADGE_MAP[uiState.biomeId] ?? BIOME_BADGE_MAP.ashen_pass;
   const bossWave = isBossWave(uiState.wave);
 
   return (
@@ -264,29 +276,25 @@ export default function App() {
       <div ref={mountRef} className="absolute inset-0 z-0 cursor-crosshair" />
 
       {/* Top Non-Blocking HUD Bar */}
-      <header className="absolute top-0 left-0 right-0 z-20 flex flex-wrap items-center justify-between p-3 pointer-events-none bg-gradient-to-b from-stone-950/85 via-stone-950/40 to-transparent backdrop-blur-[2px]">
+      <header className="absolute top-0 left-0 right-0 z-20 flex flex-wrap items-center justify-between p-2 sm:p-3 gap-2 pointer-events-none bg-gradient-to-b from-stone-950/90 via-stone-950/50 to-transparent backdrop-blur-[2px]">
         {/* Left: BackToMenu + Biome & Wave */}
-        <div className="flex items-center gap-3 pointer-events-auto">
+        <div className="flex items-center gap-2 sm:gap-3 pointer-events-auto">
           <BackToMenu />
 
           {/* Biome Badge */}
           <div
-            className={`px-2.5 py-1 rounded-full text-xs font-semibold tracking-wider flex items-center gap-1.5 border shadow-sm ${
-              isFrost
-                ? 'bg-sky-950/70 border-sky-500/50 text-sky-200'
-                : 'bg-amber-950/70 border-amber-500/50 text-amber-200'
-            }`}
+            className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-semibold tracking-wider flex items-center gap-1.5 border shadow-sm ${biomeBadge.style}`}
           >
-            <span className="w-2 h-2 rounded-full animate-ping bg-current" />
-            {isFrost ? '❄️ 霜落冰原' : '🌋 灰燼山口'}
+            <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full animate-ping bg-current" />
+            {biomeBadge.label}
           </div>
 
           {/* Wave Number */}
-          <div className="bg-stone-900/80 border border-stone-700/60 px-3 py-1 rounded-lg text-stone-100 font-bold text-sm flex items-center gap-2">
+          <div className="bg-stone-900/80 border border-stone-700/60 px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-stone-100 font-bold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2">
             <span>波次</span>
-            <span className="text-amber-400 text-base">{uiState.wave}</span>
+            <span className="text-amber-400 text-sm sm:text-base">{uiState.wave}</span>
             {bossWave && (
-              <span className="bg-red-600/90 text-white text-[10px] px-1.5 py-0.5 rounded font-extrabold uppercase animate-pulse">
+              <span className="bg-red-600/90 text-white text-[9px] sm:text-[10px] px-1 py-0.2 sm:px-1.5 sm:py-0.5 rounded font-extrabold uppercase animate-pulse">
                 巨獸來襲
               </span>
             )}
@@ -294,41 +302,41 @@ export default function App() {
         </div>
 
         {/* Center: Lives & Gold */}
-        <div className="flex items-center gap-4 pointer-events-auto bg-stone-900/85 border border-stone-800/80 px-4 py-1.5 rounded-xl shadow-lg">
+        <div className="flex items-center gap-2.5 sm:gap-4 pointer-events-auto bg-stone-900/85 border border-stone-800/80 px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-xl shadow-lg">
           {/* Gold */}
-          <div className="flex items-center gap-1.5 text-amber-400 font-bold">
-            <span className="text-lg">🪙</span>
-            <span className="text-lg tracking-wide">{uiState.gold}</span>
+          <div className="flex items-center gap-1 sm:gap-1.5 text-amber-400 font-bold text-sm sm:text-base">
+            <span className="text-base sm:text-lg">🪙</span>
+            <span className="tracking-wide">{uiState.gold}</span>
           </div>
 
-          <div className="w-[1px] h-4 bg-stone-700" />
+          <div className="w-[1px] h-3.5 sm:h-4 bg-stone-700" />
 
           {/* Beacon Lives */}
-          <div className="flex items-center gap-1.5 text-red-400 font-bold">
-            <span className="text-lg">❤️</span>
-            <span className="text-lg tracking-wide">
+          <div className="flex items-center gap-1 sm:gap-1.5 text-red-400 font-bold text-sm sm:text-base">
+            <span className="text-base sm:text-lg">❤️</span>
+            <span className="tracking-wide">
               {uiState.lives}
-              <span className="text-xs text-stone-400 font-normal"> / 20</span>
+              <span className="text-[10px] sm:text-xs text-stone-400 font-normal"> / 20</span>
             </span>
           </div>
 
-          <div className="w-[1px] h-4 bg-stone-700" />
+          <div className="w-[1px] h-3.5 sm:h-4 bg-stone-700 hidden sm:block" />
 
           {/* Score */}
-          <div className="text-stone-300 text-xs font-mono">
+          <div className="text-stone-300 text-[11px] sm:text-xs font-mono hidden sm:block">
             得分 <span className="text-amber-300 font-semibold">{uiState.score}</span>
           </div>
         </div>
 
         {/* Right: Controls & AI Status */}
-        <div className="flex items-center gap-2 pointer-events-auto">
+        <div className="flex items-center gap-1 sm:gap-2 pointer-events-auto flex-wrap">
           {/* Commander Switcher Button */}
           <button
             type="button"
             onClick={() => {
               stateRef.current.isManual = !stateRef.current.isManual;
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all border flex items-center gap-1.5 shadow-md ${
+            className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all border flex items-center gap-1 sm:gap-1.5 shadow-md ${
               uiState.isManual
                 ? 'bg-emerald-950/80 border-emerald-500/60 text-emerald-200 hover:bg-emerald-900/80'
                 : 'bg-indigo-950/80 border-indigo-500/60 text-indigo-200 hover:bg-indigo-900/80'
@@ -336,7 +344,7 @@ export default function App() {
             title="快捷鍵 [C] 切換指揮模式"
           >
             <span>{uiState.isManual ? '🎮 玩家指揮中' : '🤖 AI 巡航中'}</span>
-            <span className="text-[10px] opacity-70 underline">
+            <span className="text-[9px] sm:text-[10px] opacity-70 underline hidden md:inline">
               {uiState.isManual ? '交給 AI [C]' : '接管 [C]'}
             </span>
           </button>
@@ -349,7 +357,7 @@ export default function App() {
               const nextIdx = (speeds.indexOf(stateRef.current.speed) + 1) % speeds.length;
               stateRef.current.speed = speeds[nextIdx];
             }}
-            className="bg-stone-900/80 border border-stone-700/60 text-stone-200 text-xs px-2.5 py-1.5 rounded-lg font-bold hover:bg-stone-800"
+            className="bg-stone-900/80 border border-stone-700/60 text-stone-200 text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg font-bold hover:bg-stone-800"
           >
             {uiState.speed}x
           </button>
@@ -360,17 +368,17 @@ export default function App() {
             onClick={() => {
               stateRef.current.isPaused = !stateRef.current.isPaused;
             }}
-            className="bg-stone-900/80 border border-stone-700/60 text-stone-200 text-xs px-2.5 py-1.5 rounded-lg hover:bg-stone-800"
+            className="bg-stone-900/80 border border-stone-700/60 text-stone-200 text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:bg-stone-800"
             title="快捷鍵 [P]"
           >
-            {uiState.isPaused ? '▶ 繼續' : '⏸ 暫停'}
+            {uiState.isPaused ? '▶' : '⏸'}
           </button>
 
           {/* Reset Camera */}
           <button
             type="button"
             onClick={() => rendererRef.current?.resetCamera()}
-            className="bg-stone-900/80 border border-stone-700/60 text-stone-200 text-xs px-2 py-1.5 rounded-lg hover:bg-stone-800"
+            className="bg-stone-900/80 border border-stone-700/60 text-stone-200 text-[11px] sm:text-xs px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-lg hover:bg-stone-800"
             title="復位視角 [F]"
           >
             🎯
@@ -384,7 +392,7 @@ export default function App() {
               setIsMuted(nextMute);
               soundEngine.setMuted(nextMute);
             }}
-            className="bg-stone-900/80 border border-stone-700/60 text-stone-200 text-xs px-2 py-1.5 rounded-lg hover:bg-stone-800"
+            className="bg-stone-900/80 border border-stone-700/60 text-stone-200 text-[11px] sm:text-xs px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-lg hover:bg-stone-800"
             title="音效開關"
           >
             {isMuted ? '🔇' : '🔊'}
@@ -394,9 +402,9 @@ export default function App() {
           <button
             type="button"
             onClick={() => setShowLore(true)}
-            className="bg-amber-900/60 border border-amber-600/50 text-amber-200 text-xs px-2.5 py-1.5 rounded-lg hover:bg-amber-800 font-bold"
+            className="bg-amber-900/60 border border-amber-600/50 text-amber-200 text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:bg-amber-800 font-bold"
           >
-            📜 守城秘卷
+            📜 秘卷
           </button>
         </div>
       </header>
@@ -493,8 +501,8 @@ export default function App() {
       )}
 
       {/* Bottom Tower Building Bar */}
-      <footer className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 pointer-events-auto">
-        {(['crossbow', 'mortar', 'coil'] as TowerType[]).map((type, idx) => {
+      <footer className="absolute bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 sm:gap-3 max-w-[96vw] overflow-x-auto py-1 px-1 pointer-events-auto">
+        {(['crossbow', 'mortar', 'coil', 'guard'] as TowerType[]).map((type, idx) => {
           const def = TOWER_DEFS[type];
           const isSelected = selectedBuildType === type;
           const canAfford = uiState.gold >= def.cost[0];
@@ -508,7 +516,7 @@ export default function App() {
                 stateRef.current.selectedTowerId = null;
                 setSelectedBuildType(isSelected ? null : type);
               }}
-              className={`relative px-4 py-2.5 rounded-xl border text-left transition-all backdrop-blur-md shadow-xl flex flex-col min-w-[155px] ${
+              className={`relative p-2 sm:px-4 sm:py-2.5 rounded-xl border text-left transition-all backdrop-blur-md shadow-xl flex flex-col min-w-[85px] sm:min-w-[145px] shrink-0 ${
                 isSelected
                   ? 'bg-amber-600/30 border-amber-400 scale-105 shadow-amber-500/30'
                   : canAfford
@@ -517,25 +525,25 @@ export default function App() {
               }`}
             >
               {/* Hotkey Tag */}
-              <span className="absolute top-2 right-2 text-[10px] font-mono px-1.5 py-0.2 rounded bg-stone-800 text-stone-300 border border-stone-700">
+              <span className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 text-[9px] sm:text-[10px] font-mono px-1 sm:px-1.5 py-0.2 rounded bg-stone-800 text-stone-300 border border-stone-700">
                 {idx + 1}
               </span>
 
-              <div className="flex items-center gap-2">
-                <span className="text-base">
-                  {type === 'crossbow' ? '🏹' : type === 'mortar' ? '💣' : '⚡'}
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span className="text-sm sm:text-base">
+                  {type === 'crossbow' ? '🏹' : type === 'mortar' ? '💣' : type === 'coil' ? '⚡' : '🛡️'}
                 </span>
-                <span className="text-stone-100 font-bold text-sm tracking-wide">{def.name}</span>
+                <span className="text-stone-100 font-bold text-xs sm:text-sm tracking-wide">{def.name}</span>
               </div>
 
-              <div className="flex items-center justify-between mt-1 text-xs">
+              <div className="flex items-center justify-between mt-0.5 sm:mt-1 text-[11px] sm:text-xs">
                 <span className="text-amber-400 font-semibold">{def.cost[0]} 🪙</span>
-                <span className="text-[10px] text-stone-400">
+                <span className="text-[9px] sm:text-[10px] text-stone-400 hidden xs:inline">
                   {def.canHitAir ? '對地/對空' : '僅對地'}
                 </span>
               </div>
 
-              <div className="text-[10px] text-stone-400 mt-1 line-clamp-1 leading-snug">
+              <div className="text-[10px] text-stone-400 mt-1 line-clamp-1 leading-snug hidden md:block">
                 {def.desc}
               </div>
             </button>

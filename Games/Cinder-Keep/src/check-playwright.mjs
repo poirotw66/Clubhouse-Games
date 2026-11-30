@@ -121,14 +121,32 @@ try {
   await page.mouse.click(clickX, clickY);
   await page.waitForTimeout(500);
 
+  // Select Guard Post (key '4') and place
+  console.log('5. Testing Guard Post build via key [4]...');
+  await page.keyboard.press('Digit4');
+  await page.waitForTimeout(200);
+  await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.55);
+  await page.waitForTimeout(500);
+
   // Call wave with Space key
-  console.log('5. Calling wave via Space key...');
+  console.log('6. Calling wave via Space key...');
   await page.keyboard.press('Space');
   await page.waitForTimeout(2500);
 
   // In manual mode, combat sound should have been triggered
   const manualAudioCount = await page.evaluate(() => window.__audioCallCount);
   console.log(`Manual mode audio calls: ${manualAudioCount}`);
+
+  // Test mobile viewport responsive layout
+  console.log('7. Testing mobile viewport 390x844...');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(600);
+  assert.ok(await canvas.isVisible(), 'Canvas must remain visible on mobile viewport');
+
+  // Restore 1280x800 desktop viewport
+  console.log('8. Restoring 1280x800 desktop viewport for diorama capture...');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(800);
 
   // Capture screenshot to os.tmpdir() or explicit path from env var
   const screenshotPath =

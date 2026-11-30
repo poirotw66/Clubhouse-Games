@@ -29,6 +29,7 @@ export function runAutoCommander(state: GameState, dt: number): void {
     crossbow: 0,
     mortar: 0,
     coil: 0,
+    guard: 0,
   };
   for (const t of state.towers) {
     towerCounts[t.type] += 1;
@@ -38,13 +39,17 @@ export function runAutoCommander(state: GameState, dt: number): void {
   let desiredType: TowerType = 'crossbow';
   if (towerCounts.crossbow === 0) {
     desiredType = 'crossbow';
+  } else if (towerCounts.guard === 0) {
+    desiredType = 'guard';
   } else if (towerCounts.mortar === 0) {
     desiredType = 'mortar';
   } else if (towerCounts.coil === 0) {
     desiredType = 'coil';
   } else {
     // Balanced rotation
-    if (towerCounts.mortar < towerCounts.crossbow) {
+    if (towerCounts.guard < towerCounts.crossbow) {
+      desiredType = 'guard';
+    } else if (towerCounts.mortar < towerCounts.guard) {
       desiredType = 'mortar';
     } else if (towerCounts.coil < towerCounts.mortar) {
       desiredType = 'coil';

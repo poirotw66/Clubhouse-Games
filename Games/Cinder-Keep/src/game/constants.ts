@@ -69,6 +69,17 @@ export const TOWER_DEFS: Record<TowerType, TowerDef> = {
     splashRadius: 0,
     chainTargets: [3, 4, 6],
   },
+  guard: {
+    type: 'guard',
+    name: '哨兵守衛營',
+    desc: '部署兩名發條重裝衛兵駐守要道，肉身攔截阻擋地面敵軍，陣亡後自動修復重組。',
+    cost: [120, 160, 240],
+    damage: [16, 32, 56],
+    range: [1.8, 2.2, 2.6],
+    fireInterval: [0.8, 0.7, 0.6],
+    canHitAir: false,
+    splashRadius: 0,
+  },
 };
 
 export interface EnemyDef {
@@ -115,7 +126,7 @@ export const ENEMY_DEFS: Record<EnemyType, EnemyDef> = {
   },
   gargoyle: {
     type: 'gargoyle',
-    name: '石像鬼',
+    name: '天頂石像鬼',
     baseHp: 130,
     armor: 0.15,
     speed: 1.5,
@@ -123,17 +134,55 @@ export const ENEMY_DEFS: Record<EnemyType, EnemyDef> = {
     isAir: true, // Flies straight to exit ignoring maze
     scale: 0.9,
   },
+  scarab: {
+    type: 'scarab',
+    name: '沙漠毒甲蟲',
+    baseHp: 48,
+    armor: 0.1,
+    speed: 2.1,
+    goldReward: 8,
+    isAir: false,
+    scale: 0.6,
+  },
+  spider: {
+    type: 'spider',
+    name: '腐沼幼蛛',
+    baseHp: 38,
+    armor: 0.05,
+    speed: 2.6,
+    goldReward: 6,
+    isAir: false,
+    scale: 0.55,
+  },
+  necromancer: {
+    type: 'necromancer',
+    name: '亡靈術士',
+    baseHp: 175,
+    armor: 0.2,
+    speed: 0.9,
+    goldReward: 28,
+    isAir: false,
+    scale: 0.9,
+  },
   boss: {
     type: 'boss',
     name: '灰燼巨像 (Ash Colossus)',
-    baseHp: 1800,
-    armor: 0.4,
-    speed: 0.65,
-    goldReward: 180,
+    baseHp: 2000,
+    armor: 0.45,
+    speed: 0.6,
+    goldReward: 220,
     isAir: false,
     scale: 2.2,
   },
 };
+
+export const BIOME_ORDER = [
+  'ashen_pass',
+  'frostfall',
+  'mirefen',
+  'emberscar',
+  'duskmesa',
+] as const;
 
 export const BIOME_CONFIGS = {
   ashen_pass: {
@@ -149,6 +198,7 @@ export const BIOME_CONFIGS = {
     weatherParticleColor: 0xff6622,
     slabBaseColor: 0x2a2426,
     slabTopColor: 0x3d3336,
+    waterColor: 0xff4500, // Lava river
   },
   frostfall: {
     name: '霜落冰原',
@@ -163,6 +213,52 @@ export const BIOME_CONFIGS = {
     weatherParticleColor: 0xe0f2fe,
     slabBaseColor: 0x1e293b,
     slabTopColor: 0x334155,
+    waterColor: 0x38bdf8, // Frozen stream
+  },
+  mirefen: {
+    name: '螢火泥沼',
+    subtitle: '幽暗泥沼毒障 · 螢光幽蝶迷霧',
+    skyColor: 0x07150e,
+    fogColor: 0x0d1f14,
+    fogNear: 38,
+    fogFar: 85,
+    ambientColor: 0x1a3324,
+    sunColor: 0xc7f9cc,
+    beaconColor: 0x22c55e,
+    weatherParticleColor: 0x4ade80,
+    slabBaseColor: 0x14281d,
+    slabTopColor: 0x1e3a2b,
+    waterColor: 0x10b981, // Bog water
+  },
+  emberscar: {
+    name: '餘燼裂谷',
+    subtitle: '沸騰地脈斷層 · 裂谷熔核噴湧',
+    skyColor: 0x170705,
+    fogColor: 0x240d0a,
+    fogNear: 38,
+    fogFar: 85,
+    ambientColor: 0x421b16,
+    sunColor: 0xffeedd,
+    beaconColor: 0xef4444,
+    weatherParticleColor: 0xf87171,
+    slabBaseColor: 0x2b1512,
+    slabTopColor: 0x3d201c,
+    waterColor: 0xdc2626, // Molten magma
+  },
+  duskmesa: {
+    name: '黃昏沙丘',
+    subtitle: '黃金古老石陵 · 飛沙塵暴遺蹟',
+    skyColor: 0x16120b,
+    fogColor: 0x221b10,
+    fogNear: 38,
+    fogFar: 85,
+    ambientColor: 0x382d1c,
+    sunColor: 0xfef08a,
+    beaconColor: 0xeab308,
+    weatherParticleColor: 0xfde047,
+    slabBaseColor: 0x2b2416,
+    slabTopColor: 0x3d3422,
+    waterColor: 0xca8a04, // Desert sand river
   },
 } as const;
 
