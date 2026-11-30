@@ -13,6 +13,7 @@ import {
   preloadBattlefieldSprites,
   towerSprite,
 } from '../game/sprites';
+import { resolveTowerTorqueLinks, type TowerTorqueNetworkResult } from '../game/torque';
 import type { Cell, Enemy, GameState } from '../game/types';
 import {
   CELL,
@@ -23,6 +24,7 @@ import {
   drawVfx,
   spawnCombatVfx,
   spawnOverdriveVfx,
+  updateTowerAimAngles,
   updateVfx,
   type VfxManager,
 } from './battlefieldVfx';
@@ -61,6 +63,7 @@ interface BattlefieldProps {
   onCellClick: (x: number, y: number) => void;
   previewDelta?: number | null;
   isSealed?: boolean;
+  isAttract?: boolean;
 }
 
 function buildOccupancyFrom(state: GameState) {
@@ -408,6 +411,110 @@ function drawPlacementPreview(
   }
 }
 
+function drawTorqueNetwork(
+  ctx: CanvasRenderingContext2D,
+  torqueResult: TowerTorqueNetworkResult,
+  dashOffset: number,
+  overdriveRemaining: number,
+): void {
+  const isOverdrive = overdriveRemaining > 0;
+  const gearSpeed = isOverdrive ? 3.0 : 1.0;
+
+  for (const link of torqueResult.links) {
+    const px1 = link.x1 * CELL + CELL / 2;
+    const py1 = link.y1 * CELL + CELL / 2;
+    const px2 = link.x2 * CELL + CELL / 2;
+    const py2 = link.y2 * CELL + CELL / 2;
+    const mx = (px1 + px2) / 2;
+    const my = (py1 + py2) / 2;
+    const angle = Math.atan2(py2 - py1, px2 - px1);
+    const perpX = -Math.sin(angle);
+    const perpY = Math.cos(angle);
+
+    if (link.isPotential) {
+      ctx.save();
+      const pulse = 0.5 + 0.5 * Math.sin(dashOffset * 0.8);
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.45 + pulse * 0.45})`;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 5]);
+      ctx.lineDashOffset = -dashOffset * 1.2;
+      ctx.beginPath();
+      ctx.moveTo(px1, py1);
+      ctx.lineTo(px2, py2);
+      ctx.stroke();
+
+      drawBrassGear(
+        ctx,
+        mx,
+        my,
+        7.5,
+        6,
+        dashOffset * 0.25 * gearSpeed,
+        'rgba(56, 189, 248, 0.8)',
+        'rgba(224, 242, 254, 0.6)',
+      );
+      ctx.restore();
+    } else {
+      ctx.save();
+      // Outer brass conduit housing casing
+      ctx.strokeStyle = 'rgba(28, 18, 9, 0.9)';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(px1, py1);
+      ctx.lineTo(px2, py2);
+      ctx.stroke();
+
+      // Inner glowing brass transmission rod
+      const grad = ctx.createLinearGradient(px1, py1, px2, py2);
+      if (isOverdrive) {
+        grad.addColorStop(0, 'rgba(251, 191, 36, 0.95)');
+        grad.addColorStop(0.5, 'rgba(254, 240, 138, 1.0)');
+        grad.addColorStop(1, 'rgba(251, 191, 36, 0.95)');
+      } else {
+        grad.addColorStop(0, 'rgba(180, 110, 30, 0.85)');
+        grad.addColorStop(0.5, 'rgba(245, 158, 11, 0.95)');
+        grad.addColorStop(1, 'rgba(180, 110, 30, 0.85)');
+      }
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = isOverdrive ? 3.5 : 2.5;
+      ctx.beginPath();
+      ctx.moveTo(px1, py1);
+      ctx.lineTo(px2, py2);
+      ctx.stroke();
+
+      // Interlocking micro-gears at tile seam
+      const gearR = 6.2;
+      const gearOffset = 3.6;
+      const angA = dashOffset * 0.22 * gearSpeed;
+      const angB = -angA + Math.PI / 6;
+
+      drawBrassGear(
+        ctx,
+        mx - perpX * gearOffset,
+        my - perpY * gearOffset,
+        gearR,
+        6,
+        angA,
+        isOverdrive ? '#fde047' : '#d97706',
+        isOverdrive ? '#fef08a' : '#78350f',
+      );
+      drawBrassGear(
+        ctx,
+        mx + perpX * gearOffset,
+        my + perpY * gearOffset,
+        gearR,
+        6,
+        angB,
+        isOverdrive ? '#fde047' : '#b45309',
+        isOverdrive ? '#fef08a' : '#78350f',
+      );
+
+      ctx.restore();
+    }
+  }
+}
+
 function drawTowers(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -415,6 +522,7 @@ function drawTowers(
   selectedTowerType: TowerType | null,
   selectedTowerId: number | null,
   dashOffset: number,
+  vfx?: VfxManager,
 ): void {
   for (const t of state.towers) {
     const cx = t.x * CELL + CELL / 2;
@@ -424,6 +532,13 @@ function drawTowers(
       hoverCell !== null && hoverCell.x === t.x && hoverCell.y === t.y && !selectedTowerType;
     const isFocused = isSelected || isHovered;
     const range = resolveTowerStats(t).range;
+
+    // Aim angle & recoil
+    const vis = vfx?.towerVisuals.get(t.id);
+    const aimAngle = vis?.currentAimAngle ?? -Math.PI / 2;
+    const recoil = vis?.recoilOffset ?? 0;
+    const recoilX = -Math.cos(aimAngle) * recoil;
+    const recoilY = -Math.sin(aimAngle) * recoil;
 
     if (isFocused) {
       const pulse = 0.5 + 0.5 * Math.sin(dashOffset * 0.6);
@@ -453,8 +568,8 @@ function drawTowers(
     const half = size / 2;
     const cornerRadius = 7;
 
+    // 1) Base chassis with cast shadow
     ctx.save();
-    // 2.5D bottom/right cast shadow beneath tower base
     ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
     ctx.beginPath();
     ctx.roundRect(cx - half + 3, cy - half + 5, size, size, cornerRadius);
@@ -477,12 +592,141 @@ function drawTowers(
 
     drawTopLeftBevel(ctx, cx - half, cy - half, size, size, cornerRadius, 'rgba(255, 238, 195, 0.28)');
 
-    // High-contrast silhouette rim
     ctx.beginPath();
     ctx.strokeStyle = isSelected ? '#fde68a' : 'rgba(0,0,0,0.7)';
     ctx.lineWidth = isSelected ? 3 : 1.6;
     ctx.roundRect(cx - half, cy - half, size, size, cornerRadius);
     ctx.stroke();
+    ctx.restore();
+
+    // 2) Directional Turret Barrel / Weapon Mount with Recoil
+    ctx.save();
+    ctx.translate(cx + recoilX, cy + recoilY);
+    ctx.rotate(aimAngle);
+
+    const barrelColor = isSelected ? '#fde68a' : '#1e1b18';
+    const barrelTrim = isSelected ? '#d97706' : '#92400e';
+    ctx.fillStyle = barrelColor;
+    ctx.strokeStyle = barrelTrim;
+    ctx.lineWidth = 1.5;
+
+    if (t.type === 'crossbow') {
+      ctx.beginPath();
+      ctx.moveTo(8, -12);
+      ctx.lineTo(12, 0);
+      ctx.lineTo(8, 12);
+      ctx.stroke();
+      ctx.fillRect(0, -2.5, 18, 5);
+      ctx.strokeRect(0, -2.5, 18, 5);
+    } else if (t.type === 'mortar') {
+      ctx.beginPath();
+      ctx.roundRect(-2, -5.5, 20, 11, [0, 3, 3, 0]);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(16, -6.5, 3.5, 13);
+    } else if (t.type === 'coil') {
+      ctx.fillRect(2, -4.5, 16, 3);
+      ctx.fillRect(2, 1.5, 16, 3);
+      ctx.strokeStyle = '#c084fc';
+      ctx.strokeRect(2, -4.5, 16, 3);
+      ctx.strokeRect(2, 1.5, 16, 3);
+    } else if (t.type === 'hammer') {
+      ctx.fillRect(-2, -3, 14, 6);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(12, -7, 7, 14);
+      ctx.strokeRect(12, -7, 7, 14);
+    } else if (t.type === 'grinder') {
+      ctx.beginPath();
+      ctx.arc(8, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (t.type === 'frost') {
+      ctx.fillRect(0, -3.5, 15, 7);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.strokeRect(0, -3.5, 15, 7);
+    }
+
+    // 3) L2 Branch Visual Silhouette Differences
+    if (t.level === 2 && t.branch) {
+      if (t.branch === 'a') {
+        // Branch A: Heavy Forged Brass / Amber Crenelated Gear Flange & Core
+        ctx.save();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.2;
+        ctx.fillStyle = 'rgba(180, 83, 9, 0.45)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde68a';
+        for (let g = 0; g < 6; g++) {
+          const ang = (g * Math.PI) / 3;
+          ctx.fillRect(Math.cos(ang) * 12.5 - 2, Math.sin(ang) * 12.5 - 2, 4, 4);
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fill();
+        ctx.restore();
+      } else if (t.branch === 'b') {
+        // Branch B: Crystalline Hexagonal Arcane Cyan Focusing Ring & Prongs
+        ctx.save();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2.2;
+        ctx.fillStyle = 'rgba(6, 182, 212, 0.35)';
+        ctx.beginPath();
+        for (let h = 0; h < 6; h++) {
+          const ang = (h * Math.PI) / 3;
+          const hx = Math.cos(ang) * 14;
+          const hy = Math.sin(ang) * 14;
+          if (h === 0) ctx.moveTo(hx, hy);
+          else ctx.lineTo(hx, hy);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#67e8f9';
+        for (const spikeAng of [-0.45, 0, 0.45]) {
+          ctx.fillRect(Math.cos(spikeAng) * 14 - 1.5, Math.sin(spikeAng) * 14 - 1.5, 3.5, 3.5);
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#a5f3fc';
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 4) Additive Muzzle Flash Burst at Barrel Tip
+    if (vis && vis.muzzleFlashLife > 0) {
+      const flashAlpha = Math.min(1, vis.muzzleFlashLife / 0.1);
+      const barrelTip = size * 0.52;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = flashAlpha;
+
+      const flareGrad = ctx.createRadialGradient(barrelTip, 0, 1, barrelTip, 0, 14);
+      flareGrad.addColorStop(0, '#ffffff');
+      flareGrad.addColorStop(0.35, vis.muzzleFlashColor);
+      flareGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = flareGrad;
+      ctx.beginPath();
+      ctx.arc(barrelTip, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = vis.muzzleFlashColor;
+      ctx.beginPath();
+      ctx.moveTo(barrelTip, -3);
+      ctx.lineTo(barrelTip + 12, 0);
+      ctx.lineTo(barrelTip, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.restore();
 
     // Overdrive additive clockwork energy arcs
@@ -511,7 +755,7 @@ function drawTowers(
       ctx.beginPath();
       ctx.arc(cx + size / 2 - 8, cy - size / 2 + 8, 8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#fde68a';
+      ctx.fillStyle = t.branch === 'b' ? '#67e8f9' : '#fde68a';
       ctx.font = 'bold 10px system-ui';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -686,7 +930,12 @@ function draw(
   // Persistent fading floor decals beneath towers & enemies
   if (vfx) drawFloorDecals(ctx, vfx);
 
-  drawTowers(ctx, state, hoverCell, selectedTowerType, selectedTowerId, dashOffset);
+  // Torque transmission conduits and meshing micro-gears between adjacent towers
+  const torqueCandidate = selectedTowerType ? hoverCell : null;
+  const torqueResult = resolveTowerTorqueLinks(state.towers, torqueCandidate);
+  drawTorqueNetwork(ctx, torqueResult, dashOffset, state.overdriveRemaining);
+
+  drawTowers(ctx, state, hoverCell, selectedTowerType, selectedTowerId, dashOffset, vfx);
   drawEnemies(ctx, state, dashOffset, vfx);
 
   if (vfx) {
@@ -734,11 +983,16 @@ export function Battlefield({
   onCellClick,
   previewDelta,
   isSealed,
+  isAttract = false,
 }: BattlefieldProps): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [, setSpritesTick] = useState(0);
 
-  const vfxRef = useRef<VfxManager>(createVfxManager());
+  const vfxRef = useRef<VfxManager>(createVfxManager(isAttract));
+  vfxRef.current.isAttract = isAttract;
+  const isAttractRef = useRef(isAttract);
+  isAttractRef.current = isAttract;
+
   const prevTowersRef = useRef<Map<number, number>>(new Map());
   const prevEnemiesRef = useRef<Map<number, number>>(new Map());
   const prevComboRef = useRef(0);
@@ -780,10 +1034,10 @@ export function Battlefield({
     const prevT = prevTowersRef.current;
     const prevE = prevEnemiesRef.current;
 
-    spawnCombatVfx(vfx, state, prevT, prevE, prevComboRef.current);
+    spawnCombatVfx(vfx, state, prevT, prevE, prevComboRef.current, isAttract);
 
     if (state.overdriveRemaining > 0 && prevOverdriveRef.current <= 0) {
-      spawnOverdriveVfx(vfx, state);
+      spawnOverdriveVfx(vfx, state, isAttract);
     }
     prevOverdriveRef.current = state.overdriveRemaining;
     prevComboRef.current = state.currentCombo;
@@ -795,7 +1049,7 @@ export function Battlefield({
     const nextE = new Map<number, number>();
     for (const e of state.enemies) nextE.set(e.id, e.hp);
     prevEnemiesRef.current = nextE;
-  }, [state]);
+  }, [state, isAttract]);
 
   // Continuous animation loop for VFX and path pulses
   useEffect(() => {
@@ -810,7 +1064,8 @@ export function Battlefield({
       lastTime = now;
 
       const vfx = vfxRef.current;
-      updateVfx(vfx, dt, stateRef.current.wave);
+      updateTowerAimAngles(vfx, stateRef.current.towers, stateRef.current.enemies);
+      updateVfx(vfx, dt, stateRef.current.wave, isAttractRef.current);
 
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       if (canvas.width !== BOARD_W * dpr || canvas.height !== BOARD_H * dpr) {

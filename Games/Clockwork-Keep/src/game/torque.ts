@@ -246,6 +246,113 @@ export function solvePlanarGearNetwork(
   };
 }
 
+export interface TowerTorqueLink {
+  id: string;
+  towerAId: number;
+  towerBId: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  isPotential: boolean;
+}
+
+export interface TowerTorqueNetworkResult {
+  links: TowerTorqueLink[];
+  connectedTowerIds: Set<number>;
+  network: PlanarGearNetwork;
+  solution?: GearNetworkSolution;
+}
+
+/**
+ * Resolves torque transmission links between adjacent towers on the board.
+ * Connects orthogonal grid neighbors (distance 1 cell) as meshing planar gears.
+ * Also highlights potential torque links if a candidate placement cell is provided.
+ */
+export function resolveTowerTorqueLinks(
+  towers: Array<{ id: number; x: number; y: number }>,
+  candidateCell?: { x: number; y: number } | null,
+): TowerTorqueNetworkResult {
+  const gears: PlanarGearNode[] = towers.map((t, idx) => ({
+    id: String(t.id),
+    x: t.x,
+    y: t.y,
+    teeth: 12,
+    pitchRadius: 0.5,
+    isDriver: idx === 0,
+    driveVelocity: 10.0,
+  }));
+
+  const network = buildPlanarGearNetwork(gears);
+  const links: TowerTorqueLink[] = [];
+  const connectedTowerIds = new Set<number>();
+  const seenPair = new Set<string>();
+
+  for (const [idStr, neighbors] of network.adjacency.entries()) {
+    const idA = Number(idStr);
+    const towerA = towers.find((t) => t.id === idA);
+    if (!towerA) continue;
+
+    for (const neighborStr of neighbors) {
+      const idB = Number(neighborStr);
+      const towerB = towers.find((t) => t.id === idB);
+      if (!towerB) continue;
+
+      connectedTowerIds.add(idA);
+      connectedTowerIds.add(idB);
+
+      const minId = Math.min(idA, idB);
+      const maxId = Math.max(idA, idB);
+      const key = `${minId}-${maxId}`;
+      if (!seenPair.has(key)) {
+        seenPair.add(key);
+        links.push({
+          id: key,
+          towerAId: minId,
+          towerBId: maxId,
+          x1: towerA.x,
+          y1: towerA.y,
+          x2: towerB.x,
+          y2: towerB.y,
+          isPotential: false,
+        });
+      }
+    }
+  }
+
+  if (candidateCell) {
+    const cx = candidateCell.x;
+    const cy = candidateCell.y;
+    const existing = towers.some((t) => t.x === cx && t.y === cy);
+    if (!existing) {
+      for (const t of towers) {
+        const manhattan = Math.abs(t.x - cx) + Math.abs(t.y - cy);
+        if (manhattan === 1) {
+          links.push({
+            id: `preview-${t.id}`,
+            towerAId: -1,
+            towerBId: t.id,
+            x1: cx,
+            y1: cy,
+            x2: t.x,
+            y2: t.y,
+            isPotential: true,
+          });
+        }
+      }
+    }
+  }
+
+  const solution = towers.length > 0 ? solvePlanarGearNetwork(network, String(towers[0].id)) : undefined;
+
+  return {
+    links,
+    connectedTowerIds,
+    network,
+    solution,
+  };
+}
+
 /**
  * Computes combat fire rate multiplier based on transferred clockwork rotational speed.
  * Yields up to +25% fire-rate boost at rated velocity without exceeding safe mechanical limits.

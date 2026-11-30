@@ -97,6 +97,14 @@ export interface FloatingText {
   maxLife: number;
 }
 
+export interface TowerVisualState {
+  currentAimAngle: number;
+  targetAimAngle: number;
+  recoilOffset: number;
+  muzzleFlashLife: number;
+  muzzleFlashColor: string;
+}
+
 export interface VfxManager {
   projectiles: Projectile[];
   beams: Beam[];
@@ -106,6 +114,7 @@ export interface VfxManager {
   ambientBiomeId: BiomeId | null;
   floatingTexts: FloatingText[];
   hitFlashes: Map<number, number>;
+  towerVisuals: Map<number, TowerVisualState>;
   shakeTime: number;
   shakeDuration: number;
   shakeIntensity: number;
@@ -113,9 +122,10 @@ export interface VfxManager {
   shakeOffsetY: number;
   elapsed: number;
   nextId: number;
+  isAttract?: boolean;
 }
 
-export function createVfxManager(): VfxManager {
+export function createVfxManager(isAttract = false): VfxManager {
   return {
     projectiles: [],
     beams: [],
@@ -125,6 +135,7 @@ export function createVfxManager(): VfxManager {
     ambientBiomeId: null,
     floatingTexts: [],
     hitFlashes: new Map(),
+    towerVisuals: new Map(),
     shakeTime: 0,
     shakeDuration: 0,
     shakeIntensity: 0,
@@ -132,6 +143,7 @@ export function createVfxManager(): VfxManager {
     shakeOffsetY: 0,
     elapsed: 0,
     nextId: 1,
+    isAttract,
   };
 }
 
@@ -154,12 +166,14 @@ export function computeMortarShadowScale(progress: number): number {
 
 /**
  * Triggers a micro camera shake whose amplitude is clamped to [1, 3] px.
+ * Completely suppressed when in attract / preview mode.
  */
 export function triggerCameraShake(
   vfx: VfxManager,
   intensity: number,
   duration = 0.14,
 ): void {
+  if (vfx.isAttract) return;
   const clamped = Math.max(MIN_CAMERA_SHAKE_PX, Math.min(MAX_CAMERA_SHAKE_PX, intensity));
   vfx.shakeIntensity = Math.min(MAX_CAMERA_SHAKE_PX, Math.max(vfx.shakeIntensity, clamped));
   vfx.shakeTime = Math.max(vfx.shakeTime, duration);
@@ -349,7 +363,35 @@ function emitParticleBurst(vfx: VfxManager, x: number, y: number, opts: BurstOpt
   }
 }
 
-function spawnTowerFireVfx(vfx: VfxManager, state: GameState, t: Tower, isOverdrive: boolean): void {
+export function getMuzzleFlashColor(type: Tower['type'], branch: Tower['branch']): string {
+  if (branch === 'b') {
+    return '#22d3ee';
+  }
+  switch (type) {
+    case 'crossbow':
+      return '#fbbf24';
+    case 'grinder':
+      return '#f97316';
+    case 'frost':
+      return '#38bdf8';
+    case 'coil':
+      return '#c084fc';
+    case 'hammer':
+      return '#f59e0b';
+    case 'mortar':
+      return '#ea580c';
+    default:
+      return '#fbbf24';
+  }
+}
+
+function spawnTowerFireVfx(
+  vfx: VfxManager,
+  state: GameState,
+  t: Tower,
+  isOverdrive: boolean,
+  isAttract = false,
+): void {
   const cx = t.x * CELL + CELL / 2;
   const cy = t.y * CELL + CELL / 2;
   const stats = resolveTowerStats(t);
@@ -357,6 +399,26 @@ function spawnTowerFireVfx(vfx: VfxManager, state: GameState, t: Tower, isOverdr
   const targetsAir = stats.targetsAir ?? def.targetsAir;
   const inRange = enemiesInRange(state.enemies, t.x + 0.5, t.y + 0.5, stats.range, targetsAir);
   const primary = selectPrimaryTarget(inRange);
+
+  const aimAngle = primary
+    ? Math.atan2(primary.worldY * CELL - cy, primary.worldX * CELL - cx)
+    : -Math.PI / 2;
+
+  let vis = vfx.towerVisuals.get(t.id);
+  if (!vis) {
+    vis = {
+      currentAimAngle: aimAngle,
+      targetAimAngle: aimAngle,
+      recoilOffset: 0,
+      muzzleFlashLife: 0,
+      muzzleFlashColor: '#fbbf24',
+    };
+    vfx.towerVisuals.set(t.id, vis);
+  }
+  vis.targetAimAngle = aimAngle;
+  vis.recoilOffset = isOverdrive ? 6 : 4;
+  vis.muzzleFlashLife = 0.1;
+  vis.muzzleFlashColor = isOverdrive ? '#fef08a' : getMuzzleFlashColor(t.type, t.branch);
 
   if (isOverdrive) {
     emitParticleBurst(vfx, cx, cy - 10, {
@@ -445,7 +507,7 @@ function spawnTowerFireVfx(vfx: VfxManager, state: GameState, t: Tower, isOverdr
       splashRadius: splashR,
     });
   } else if (t.type === 'coil') {
-    playTeslaZap();
+    if (!isAttract) playTeslaZap();
     const chainMax = stats.chainTargets ?? def.chainTargets ?? 3;
     const chained = chainTargets(primary, inRange, chainMax, CHAIN_RADIUS);
     vfx.beams.push({
@@ -458,8 +520,10 @@ function spawnTowerFireVfx(vfx: VfxManager, state: GameState, t: Tower, isOverdr
       type: 'coil',
     });
   } else if (t.type === 'hammer') {
-    playHammerCrunch();
-    triggerCameraShake(vfx, 1.8, 0.11);
+    if (!isAttract) {
+      playHammerCrunch();
+      triggerCameraShake(vfx, 1.8, 0.11);
+    }
     vfx.beams.push({
       id: vfx.nextId++,
       points: [{ x: tx, y: ty }],
@@ -479,17 +543,18 @@ function spawnEnemyDamageAndDeathVfx(
   e: Enemy,
   prevHp: number | undefined,
   isOverdrive: boolean,
+  isAttract = false,
 ): void {
   const ex = e.worldX * CELL;
   const ey = e.worldY * CELL;
 
   if (prevHp !== undefined && e.hp < prevHp) {
     vfx.hitFlashes.set(e.id, HIT_FLASH_DURATION);
-    if (e.type === 'boss') {
+    if (e.type === 'boss' && !isAttract) {
       triggerCameraShake(vfx, e.dead ? 3.0 : 1.5, 0.14);
     }
     if (e.type === 'ironclad') {
-      playArmorRicochet();
+      if (!isAttract) playArmorRicochet();
       emitParticleBurst(vfx, ex, ey, {
         count: isOverdrive ? 8 : 5,
         baseAngle: -Math.PI / 2,
@@ -583,7 +648,10 @@ export function spawnCombatVfx(
   prevTowers: Map<number, number>,
   prevEnemies: Map<number, number>,
   prevCombo = 0,
+  isAttract?: boolean,
 ): void {
+  if (isAttract !== undefined) vfx.isAttract = isAttract;
+  const attract = Boolean(vfx.isAttract);
   const isOverdrive = state.overdriveRemaining > 0;
 
   for (const t of state.towers) {
@@ -591,12 +659,12 @@ export function spawnCombatVfx(
     const stats = resolveTowerStats(t);
     const minFireCooldown = (1 / stats.fireRate) * 0.75;
     if (prevCooldown !== undefined && t.cooldown > prevCooldown && t.cooldown >= minFireCooldown) {
-      spawnTowerFireVfx(vfx, state, t, isOverdrive);
+      spawnTowerFireVfx(vfx, state, t, isOverdrive, attract);
     }
   }
 
   for (const e of state.enemies) {
-    spawnEnemyDamageAndDeathVfx(vfx, e, prevEnemies.get(e.id), isOverdrive);
+    spawnEnemyDamageAndDeathVfx(vfx, e, prevEnemies.get(e.id), isOverdrive, attract);
   }
 
   if (state.currentCombo >= 3 && state.currentCombo > prevCombo && state.enemies.length > 0) {
@@ -624,8 +692,11 @@ export function spawnCombatVfx(
 /**
  * Spawns golden steam, Overdrive lightning arcs, and flying cogs when Overdrive activates.
  */
-export function spawnOverdriveVfx(vfx: VfxManager, state: GameState): void {
-  triggerCameraShake(vfx, 2.6, 0.18);
+export function spawnOverdriveVfx(vfx: VfxManager, state: GameState, isAttract?: boolean): void {
+  if (isAttract !== undefined) vfx.isAttract = isAttract;
+  if (!vfx.isAttract) {
+    triggerCameraShake(vfx, 2.6, 0.18);
+  }
 
   for (let idx = 0; idx < state.towers.length; idx++) {
     const t = state.towers[idx];
@@ -738,13 +809,27 @@ function updateAmbientParticles(vfx: VfxManager, dt: number, wave: number): void
   }
 }
 
-export function updateVfx(vfx: VfxManager, dt: number, wave = 1): void {
+export function updateVfx(vfx: VfxManager, dt: number, wave = 1, isAttract?: boolean): void {
+  if (isAttract !== undefined) vfx.isAttract = isAttract;
+  const attract = Boolean(vfx.isAttract);
   vfx.elapsed += dt;
 
   for (const [id, remaining] of vfx.hitFlashes.entries()) {
     const next = remaining - dt;
     if (next <= 0) vfx.hitFlashes.delete(id);
     else vfx.hitFlashes.set(id, next);
+  }
+
+  // Update tower visual states: recoil decay, muzzle flash decay, smooth aim interpolation
+  for (const vis of vfx.towerVisuals.values()) {
+    if (vis.recoilOffset > 0) {
+      vis.recoilOffset = Math.max(0, vis.recoilOffset - dt * 25);
+    }
+    if (vis.muzzleFlashLife > 0) {
+      vis.muzzleFlashLife = Math.max(0, vis.muzzleFlashLife - dt);
+    }
+    const diff = ((vis.targetAimAngle - vis.currentAimAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    vis.currentAimAngle += diff * Math.min(1, dt * 14);
   }
 
   if (vfx.shakeTime > 0) {
@@ -781,8 +866,10 @@ export function updateVfx(vfx: VfxManager, dt: number, wave = 1): void {
     if (p.progress >= 1) {
       vfx.projectiles.splice(i, 1);
       if (p.type === 'mortar' && p.splashRadius) {
-        playMortarBoom();
-        triggerCameraShake(vfx, 2.2, 0.14);
+        if (!attract) {
+          playMortarBoom();
+          triggerCameraShake(vfx, 2.2, 0.14);
+        }
         vfx.beams.push({
           id: vfx.nextId++,
           points: [{ x: p.targetX, y: p.targetY }],
@@ -1093,5 +1180,51 @@ export function drawVfx(ctx: CanvasRenderingContext2D, vfx: VfxManager): void {
     ctx.shadowBlur = 4;
     ctx.fillText(ft.text, ft.x, ft.y);
     ctx.restore();
+  }
+}
+
+/**
+ * Continuously tracks and updates the aim angle for each tower toward its primary target in range.
+ */
+export function updateTowerAimAngles(
+  vfx: VfxManager,
+  towers: Tower[],
+  enemies: Enemy[],
+): void {
+  const currentTowerIds = new Set<number>();
+  for (const t of towers) {
+    currentTowerIds.add(t.id);
+    const stats = resolveTowerStats(t);
+    const def = TOWER_DEFS[t.type];
+    const targetsAir = stats.targetsAir ?? def.targetsAir;
+    const inRange = enemiesInRange(enemies, t.x + 0.5, t.y + 0.5, stats.range, targetsAir);
+    const primary = selectPrimaryTarget(inRange);
+    if (primary) {
+      const cx = t.x * CELL + CELL / 2;
+      const cy = t.y * CELL + CELL / 2;
+      const tx = primary.worldX * CELL;
+      const ty = primary.worldY * CELL;
+      const angle = Math.atan2(ty - cy, tx - cx);
+      let vis = vfx.towerVisuals.get(t.id);
+      if (!vis) {
+        vis = {
+          currentAimAngle: angle,
+          targetAimAngle: angle,
+          recoilOffset: 0,
+          muzzleFlashLife: 0,
+          muzzleFlashColor: '#fbbf24',
+        };
+        vfx.towerVisuals.set(t.id, vis);
+      } else {
+        vis.targetAimAngle = angle;
+      }
+    }
+  }
+
+  // Clean up sold towers
+  for (const id of vfx.towerVisuals.keys()) {
+    if (!currentTowerIds.has(id)) {
+      vfx.towerVisuals.delete(id);
+    }
   }
 }
