@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CINDER_KEEP_LORE,
   CLOCKWORK_KEEP_LORE,
   COIN_CASCADE_LORE,
   DIALED_COLOR_LORE,
@@ -39,6 +40,7 @@ const UNAMBIGUOUS_SIMPLIFIED_CHARS = [
 ];
 
 const EXPECTED_DOSSIERS = [
+  CINDER_KEEP_LORE,
   CLOCKWORK_KEEP_LORE,
   COIN_CASCADE_LORE,
   DIALED_COLOR_LORE,
@@ -48,8 +50,9 @@ const EXPECTED_DOSSIERS = [
   TETRIS_LORE,
 ];
 
-test('all 7 puzzle/strategy dossiers are exported with unique gameIds and complete structure', () => {
+test('all 8 puzzle/strategy dossiers are exported with unique gameIds and complete structure', () => {
   const expectedIds = [
+    'cinder-keep',
     'clockwork-keep',
     'coin-cascade',
     'dialed-color',
@@ -59,8 +62,8 @@ test('all 7 puzzle/strategy dossiers are exported with unique gameIds and comple
     'tetris',
   ];
 
-  assert.equal(EXPECTED_DOSSIERS.length, 7);
-  assert.equal(Object.keys(PUZZLE_STRATEGY_LORE_DOSSIERS).length, 7);
+  assert.equal(EXPECTED_DOSSIERS.length, 8);
+  assert.equal(Object.keys(PUZZLE_STRATEGY_LORE_DOSSIERS).length, 8);
 
   const seenIds = new Set<string>();
   for (const dossier of EXPECTED_DOSSIERS) {
@@ -90,6 +93,10 @@ test('all 7 puzzle/strategy dossiers are exported with unique gameIds and comple
 });
 
 test('dossiers ground each game cultural origin and key mechanics', () => {
+  assert.match(JSON.stringify(CINDER_KEEP_LORE), /透視畫箱|Diorama/);
+  assert.match(JSON.stringify(CINDER_KEEP_LORE), /扭力網絡/);
+  assert.match(JSON.stringify(CINDER_KEEP_LORE), /餘燼迫擊砲/);
+
   assert.match(JSON.stringify(CLOCKWORK_KEEP_LORE), /塔就是牆/);
   assert.match(JSON.stringify(CLOCKWORK_KEEP_LORE), /Rampart/);
   assert.match(JSON.stringify(CLOCKWORK_KEEP_LORE), /發條弩台/);

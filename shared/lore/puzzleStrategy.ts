@@ -474,7 +474,74 @@ export const TETRIS_LORE: GameLoreDossier = {
   },
 };
 
+export const CINDER_KEEP_LORE: GameLoreDossier = {
+  gameId: 'cinder-keep',
+  gameTitle: '餘燼守城',
+  gameSubtitle: '3D 微縮模型築迷宮塔防 · 發條扭力網絡與巨獸動態尋路博弈',
+  badge: '文化源流與玩法圖鑑',
+  themeColor: 'amber',
+  culturalOrigin: {
+    title: '文化源流 (Cultural Origin & Lore)',
+    sections: [
+      {
+        title: '微縮立體透視模型與機械堡壘史詩',
+        subtitle: '從十八世紀透視畫箱（Diorama）到現代高低差要塞美學',
+        badge: '工藝源流',
+        content: [
+          '自達蓋爾發明立體透視模型（Diorama）以來，將宏大戰役濃縮於方寸桌面的微縮景觀始終牽動著軍事沙盤與玩具工藝的靈魂。',
+          '《餘燼守城》融合了《Cinderwatch》極簡立體透視美學與發條機械科技：浮空高聳的十二乘八岩石要塞、旋轉發條弩塔、餘燼迫擊砲與風暴電塔在方寸棋盤上交織出立體火力網，讓每一次建造都宛如在精雕細琢的機械沙盤上落子。',
+        ],
+      },
+      {
+        title: '「塔就是牆」與發條扭力傳動鏈',
+        subtitle: '相鄰砲塔扭力共振加成 · 動態尋路不封死出口之幾何哲學',
+        badge: '遊戲譜系',
+        content: [
+          '承襲經典築迷宮塔防（Mazing TD）傳統，戰場初始為開放高台，敵軍每一步皆遵循即時廣度優先搜尋（BFS）尋求通往晶核的最短路徑。',
+          '本作開創性導入「發條扭力網絡（Torque Network）」：相鄰擺放的防禦塔將自動銜接黃銅能量導管，驅動內部機械擒縱機構加速旋轉，大幅提升射速與聯防威力；但嚴禁完全封死出口，唯有引導敵軍深陷致命迂迴長廊方能克敵制勝。',
+        ],
+      },
+    ],
+  },
+  rulesAndStrategy: {
+    title: '玩法圖解與決策心法 (Rules & Strategy Guide)',
+    sections: [
+      {
+        title: '三大發條防禦塔與升級特性對照',
+        subtitle: '單體對空、曲射範圍與連鎖破甲的黃金三角',
+        badge: '砲塔矩陣',
+        table: {
+          headers: ['塔種', '射程與攻速', '對空能力', '核心戰術職責'],
+          rows: [
+            ['發條弩塔 (100🪙)', '中射程／極高射速', '可對空', '高速點殺骷髏步兵與高空石像鬼，旋轉機槍式單體壓制'],
+            ['餘燼迫擊砲 (140🪙)', '超遠程／慢速裝填', '僅對地', '高弧度拋物線火焰彈，重創隘口聚集敵群並留下焦痕'],
+            ['風暴電塔 (160🪙)', '近中程／連鎖彈跳', '可對空', '貫穿多目標連鎖閃電，破甲對重甲石魔造成 1.8 倍毀滅打擊'],
+          ],
+        },
+      },
+      {
+        title: '五波巨獸週期與地脈崩解重組',
+        badge: '環境機制',
+        bullets: [
+          '波次 1–5 為熾熱的「灰燼山口」，波次 6–10 轉入酷寒的「霜落冰原」，每五波循環交替。',
+          '擊敗第 5 波與第 10 波守關巨獸（灰燼巨像／霜落巨人）後，將觸發壯觀的地脈崩解與石板升降重組動畫，並切換全場光影與風雪粒子。',
+          '高空石像鬼完全無視地面迷宮直線飛向晶核，必須依賴發條弩塔與風暴電塔精準截擊。',
+          '待命期間按 Space 鍵可「提前召波」換取即時金幣利息獎勵，加速防線成型。',
+        ],
+      },
+      {
+        title: '櫻井政博空間與決策動態心法 (Sakurai Strategy & Agency)',
+        subtitle: '扭力連動效益、對空盲區與提前召波的節奏博弈',
+        badge: '櫻井心法',
+        sakuraiTip:
+          '「在微縮戰場上，單兵作戰的砲塔永遠比不上互鎖的扭力網絡。將防禦塔緊密相鄰放置，不僅能形成導管獲得高達數成的射速共振加成，更能逼迫地面敵軍反覆折返。然而切忌一味追求地上迷宮而忽視高空威脅——石像鬼無視任何障礙筆直衝擊晶核，若未在主幹道配置足夠的弩塔或電塔，再完美的地面迷宮也將瞬間潰敗。在金幣充裕時，善用早召波次賺取利息，正是頂尖戰術指揮官掌控全局的節奏核心。」',
+      },
+    ],
+  },
+};
+
 export const PUZZLE_STRATEGY_LORE_DOSSIERS: Record<string, GameLoreDossier> = {
+  'cinder-keep': CINDER_KEEP_LORE,
   'clockwork-keep': CLOCKWORK_KEEP_LORE,
   'coin-cascade': COIN_CASCADE_LORE,
   'dialed-color': DIALED_COLOR_LORE,
