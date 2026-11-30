@@ -24,7 +24,9 @@ import {
   createVfxManager,
   spawnCombatVfx,
   spawnFloorDecal,
+  spawnOverdriveVfx,
   triggerCameraShake,
+  updateTowerAimAngles,
   updateVfx,
 } from './components/battlefieldVfx.ts';
 
@@ -182,6 +184,116 @@ function makeEnemy(overrides = {}) {
 
   updateVfx(vfx, 2.6, 6);
   assert.equal(vfx.decals.length, 0, 'expired decals are pruned cleanly');
+}
+
+// ── 5) isAttract zero-camera-shake and audio suppression guard ───────────────
+{
+  const attractVfx = createVfxManager(true);
+  assert.equal(attractVfx.isAttract, true, 'vfx manager flags isAttract');
+
+  // Direct triggerCameraShake must be completely suppressed
+  triggerCameraShake(attractVfx, 3.0, 0.2);
+  assert.equal(attractVfx.shakeIntensity, 0, 'shake intensity must stay 0 under attract mode');
+  assert.equal(attractVfx.shakeTime, 0, 'shake time must stay 0 under attract mode');
+  assert.equal(attractVfx.shakeOffsetX, 0, 'shake offset X must stay 0');
+  assert.equal(attractVfx.shakeOffsetY, 0, 'shake offset Y must stay 0');
+
+  // Combat events (boss damage, hammer strikes, overdrives) must not trigger shake
+  const boss = makeEnemy({ id: 99, type: 'boss', hp: 500, maxHp: 1000, dead: true });
+  const hammerTower = {
+    id: 10,
+    type: 'hammer',
+    x: 2,
+    y: 4,
+    level: 0,
+    branch: null,
+    investedGold: 100,
+    cooldown: 1.5,
+  };
+  const state = {
+    ...createInitialState('standard', 'open', false),
+    wave: 10,
+    enemies: [boss],
+    towers: [hammerTower],
+  };
+
+  spawnCombatVfx(
+    attractVfx,
+    state,
+    new Map([[hammerTower.id, 0.1]]),
+    new Map([[boss.id, 600]]),
+    0,
+    true,
+  );
+  assert.equal(attractVfx.shakeIntensity, 0, 'combat events under attract mode must not cause screen shake');
+  assert.equal(attractVfx.shakeOffsetX, 0);
+
+  // Overdrive under attract mode must also suppress shake
+  spawnOverdriveVfx(attractVfx, state, true);
+  assert.equal(attractVfx.shakeIntensity, 0, 'overdrive under attract mode must not shake');
+
+  // Mortar impact projectile under attract mode must not shake
+  attractVfx.projectiles.push({
+    id: attractVfx.nextId++,
+    startX: 0,
+    startY: 0,
+    currentX: 100,
+    currentY: 100,
+    targetX: 100,
+    targetY: 100,
+    progress: 1.0,
+    speed: 2,
+    type: 'mortar',
+    color: '#ea580c',
+    splashRadius: 40,
+  });
+  updateVfx(attractVfx, 0.05, 10, true);
+  assert.equal(attractVfx.shakeIntensity, 0, 'mortar impact under attract mode must not shake');
+}
+
+// ── 6) Tower dynamic aim angle, recoil offset, and muzzle flash visual state ──
+{
+  const vfx = createVfxManager(false);
+  const target = makeEnemy({ id: 5, cellX: 4, cellY: 2, worldX: 4.2, worldY: 2.8 });
+  const tower = {
+    id: 101,
+    type: 'crossbow',
+    x: 2,
+    y: 2,
+    level: 2,
+    branch: 'a',
+    investedGold: 200,
+    cooldown: 0.8,
+  };
+  const state = {
+    ...createInitialState('standard', 'open', false),
+    wave: 3,
+    enemies: [target],
+    towers: [tower],
+  };
+
+  // Continuous tracking
+  updateTowerAimAngles(vfx, state.towers, state.enemies);
+  const vis = vfx.towerVisuals.get(tower.id);
+  assert.ok(vis !== undefined, 'tower visual state entry created');
+  assert.ok(vis.targetAimAngle !== 0, 'target aim angle points toward enemy');
+
+  // Firing recoil and muzzle flash trigger
+  spawnCombatVfx(vfx, state, new Map([[tower.id, 0.1]]), new Map(), 0);
+  assert.ok(vis.recoilOffset > 0, 'firing sets recoil offset > 0');
+  assert.ok(vis.muzzleFlashLife > 0, 'firing sets muzzle flash life > 0');
+
+  // Decays on update
+  const initialRecoil = vis.recoilOffset;
+  const initialFlash = vis.muzzleFlashLife;
+  updateVfx(vfx, 0.05, state.wave);
+  assert.ok(vis.recoilOffset < initialRecoil, 'recoil offset decays over time');
+  assert.ok(vis.muzzleFlashLife < initialFlash, 'muzzle flash decays over time');
+
+  // Fully resets after decay duration
+  updateVfx(vfx, 0.3, state.wave);
+  assert.equal(vis.recoilOffset, 0, 'recoil returns to 0');
+  assert.equal(vis.muzzleFlashLife, 0, 'muzzle flash returns to 0');
 }
 
 console.log('check-vfx: ok');

@@ -19,6 +19,7 @@ import {
   propagateTorque,
   propagateVelocity,
   RATED_ANGULAR_VELOCITY,
+  resolveTowerTorqueLinks,
   solvePlanarGearNetwork,
 } from './game/torque.ts';
 
@@ -215,6 +216,35 @@ import {
     Math.abs(inertiaRatio - 27.0) < 1e-6,
     `moment of inertia ratio should be 27x, got ${inertiaRatio}`,
   );
+}
+
+// ── 8) Tower torque network links and candidate preview helpers ─────────────
+{
+  const t1 = { id: 1, x: 2, y: 3 };
+  const t2 = { id: 2, x: 3, y: 3 };
+  const t3 = { id: 3, x: 3, y: 4 };
+  const isolated = { id: 4, x: 8, y: 8 };
+
+  // t1-t2-t3 form an L-shaped connected torque train, isolated is disconnected
+  const result = resolveTowerTorqueLinks([t1, t2, t3, isolated]);
+  assert.equal(result.links.length, 2, 'adjacent towers must produce exactly 2 gear links');
+  assert.equal(result.links.every((l) => !l.isPotential), true, 'all established links must have isPotential=false');
+  assert.ok(result.connectedTowerIds.has(1), 't1 is connected in torque network');
+  assert.ok(result.connectedTowerIds.has(2), 't2 is connected in torque network');
+  assert.ok(result.connectedTowerIds.has(3), 't3 is connected in torque network');
+  assert.equal(result.connectedTowerIds.has(4), false, 'isolated tower is not connected');
+
+  // Candidate hover placement adjacent to t1 at (2, 2)
+  const hoverPreview = resolveTowerTorqueLinks([t1, t2, t3, isolated], { x: 2, y: 2 });
+  const potentialLinks = hoverPreview.links.filter((l) => l.isPotential);
+  assert.equal(potentialLinks.length, 1, 'candidate cell adjacent to 1 tower produces 1 potential link');
+  assert.equal(potentialLinks[0].towerBId, t1.id, 'potential link targets adjacent tower t1');
+
+  // Candidate hover placement adjacent to both t1 and t3 at (2, 4)
+  // Distance to t1 (2, 3) is 1. Distance to t3 (3, 4) is 1.
+  const cornerPreview = resolveTowerTorqueLinks([t1, t2, t3], { x: 2, y: 4 });
+  const cornerPotential = cornerPreview.links.filter((l) => l.isPotential);
+  assert.equal(cornerPotential.length, 2, 'candidate cell adjacent to 2 towers produces 2 potential links');
 }
 
 console.log('check-torque: ok');
