@@ -3,7 +3,7 @@ export interface Cell {
   y: number;
 }
 
-export type TowerType = 'crossbow' | 'mortar' | 'coil';
+export type TowerType = 'crossbow' | 'mortar' | 'coil' | 'guard';
 export type TowerLevel = 1 | 2 | 3;
 
 export interface Tower {
@@ -24,11 +24,27 @@ export interface Tower {
   muzzleFlashTime: number; // Timer for dynamic light flash
 }
 
-export type EnemyType = 'grunt' | 'runner' | 'golem' | 'gargoyle' | 'boss';
+export type BossId =
+  | 'ash_colossus'
+  | 'frost_jotun'
+  | 'brood_queen'
+  | 'magma_colossus'
+  | 'buried_king';
+
+export type EnemyType =
+  | 'grunt'
+  | 'runner'
+  | 'golem'
+  | 'gargoyle'
+  | 'boss'
+  | 'scarab'
+  | 'spider'
+  | 'necromancer';
 
 export interface Enemy {
   id: string;
   type: EnemyType;
+  bossId?: BossId;
   name: string;
   x: number;
   y: number;
@@ -46,6 +62,9 @@ export interface Enemy {
   slowTimer: number;
   isBoss: boolean;
   hitFlashTime: number;
+  thresholdsPassed?: number[];
+  abilityTimer?: number;
+  auraRadius?: number;
 }
 
 export type ProjectileType = 'bolt' | 'mortar_shell' | 'chain_lightning';
@@ -98,7 +117,30 @@ export interface TorqueNetwork {
   towerBoosts: Map<string, number>;
 }
 
-export type BiomeId = 'ashen_pass' | 'frostfall';
+export type BiomeId =
+  | 'ashen_pass'
+  | 'frostfall'
+  | 'mirefen'
+  | 'emberscar'
+  | 'duskmesa';
+
+export interface Footman {
+  id: string;
+  towerId: string;
+  index: number; // 0 or 1
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+  hp: number;
+  maxHp: number;
+  damage: number;
+  attackCooldown: number;
+  attackInterval: number;
+  respawnTimer: number; // 0 if alive, > 0 if respawning
+  engagedEnemyId: string | null;
+  isAlive: boolean;
+}
 
 export interface BiomeState {
   id: BiomeId;
@@ -151,7 +193,9 @@ export type SoundEventType =
   | 'biome_rise'
   | 'beacon_hit'
   | 'victory'
-  | 'defeat';
+  | 'defeat'
+  | 'footman_strike'
+  | 'footman_death';
 
 export interface SoundEvent {
   type: SoundEventType;
@@ -172,6 +216,7 @@ export interface GameState {
   inWave: boolean;
   timeUntilNextWave: number;
   towers: Tower[];
+  footmen: Footman[];
   enemies: Enemy[];
   projectiles: Projectile[];
   scorchDecals: ScorchDecal[];

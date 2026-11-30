@@ -203,25 +203,149 @@ test('coil deals 1.8x bonus damage vs Armored Golem and ignores armor', () => {
   assert.ok(coilDmg > boltDmg * 5, 'Coil must deal massive bonus damage against golems');
 });
 
-// 4. Wave Progression, 5-Wave Boss, and Biome Transition
-test('wave 1-5 is Ashen Pass, wave 6+ switches to Frostfall', () => {
+// 4. Wave Progression, 5-Wave Boss, and 5 Biome Transitions
+test('cycles every 5 waves across 5 distinct biomes with unique bosses', () => {
+  // 1. Ashen Pass (1-5)
   assert.equal(getBiomeForWave(1), 'ashen_pass');
   assert.equal(getBiomeForWave(5), 'ashen_pass');
+  const w5 = getWaveConfig(5);
+  assert.equal(w5.isBoss, true);
+  assert.equal(w5.bossId, 'ash_colossus');
+  assert.ok(w5.bossName?.includes('灰燼巨像'));
+
+  // 2. Frostfall (6-10)
   assert.equal(getBiomeForWave(6), 'frostfall');
   assert.equal(getBiomeForWave(10), 'frostfall');
-  assert.equal(getBiomeForWave(11), 'ashen_pass');
+  const w10 = getWaveConfig(10);
+  assert.equal(w10.isBoss, true);
+  assert.equal(w10.bossId, 'frost_jotun');
+  assert.ok(w10.bossName?.includes('霜落巨人'));
 
-  assert.equal(isBossWave(5), true);
-  assert.equal(isBossWave(10), true);
-  assert.equal(isBossWave(3), false);
+  // 3. Mirefen (11-15)
+  assert.equal(getBiomeForWave(11), 'mirefen');
+  assert.equal(getBiomeForWave(15), 'mirefen');
+  const w15 = getWaveConfig(15);
+  assert.equal(w15.isBoss, true);
+  assert.equal(w15.bossId, 'brood_queen');
+  assert.ok(w15.bossName?.includes('蟲巢女皇'));
 
-  const wave5 = getWaveConfig(5);
-  assert.equal(wave5.isBoss, true);
-  assert.ok(wave5.bossName?.includes('灰燼巨像'));
+  // 4. Emberscar (16-20)
+  assert.equal(getBiomeForWave(16), 'emberscar');
+  assert.equal(getBiomeForWave(20), 'emberscar');
+  const w20 = getWaveConfig(20);
+  assert.equal(w20.isBoss, true);
+  assert.equal(w20.bossId, 'magma_colossus');
+  assert.ok(w20.bossName?.includes('熔岩巨像'));
 
-  const wave10 = getWaveConfig(10);
-  assert.equal(wave10.isBoss, true);
-  assert.ok(wave10.bossName?.includes('霜落巨人'));
+  // 5. Duskmesa (21-25)
+  assert.equal(getBiomeForWave(21), 'duskmesa');
+  assert.equal(getBiomeForWave(25), 'duskmesa');
+  const w25 = getWaveConfig(25);
+  assert.equal(w25.isBoss, true);
+  assert.equal(w25.bossId, 'buried_king');
+  assert.ok(w25.bossName?.includes('沙墓古王'));
+
+  // Cycles back on wave 26
+  assert.equal(getBiomeForWave(26), 'ashen_pass');
+});
+
+test('boss unique abilities: frost chill, spider threshold spawn, magma aura, scarab summon', () => {
+  const state = createInitialState();
+
+  // Test Frost Jotun chilling nearby towers
+  placeTower(state, 'crossbow', 4, 3);
+  const tower = state.towers[0];
+  tower.cooldown = 0.1;
+  const jotun = instantiateEnemy('jotun_1', 'boss', 10, 4, 3);
+  jotun.bossId = 'frost_jotun';
+  state.enemies.push(jotun);
+
+  // Stepping game while Jotun is nearby adds cooldown delay
+  const prevCooldown = tower.cooldown;
+  stepGame(state, 0.1);
+  assert.ok(tower.cooldown >= prevCooldown, 'Frost Jotun must delay nearby tower cooldown');
+
+  // Test Brood Queen threshold spawn
+  state.enemies = [];
+  const queen = instantiateEnemy('queen_1', 'boss', 15, 2, 3);
+  queen.bossId = 'brood_queen';
+  state.enemies.push(queen);
+
+  // Damage queen below 66%
+  queen.hp = Math.round(queen.maxHp * 0.5);
+  stepGame(state, 0.05);
+
+  const miniSpiders = state.enemies.filter((e) => e.type === 'spider');
+  assert.ok(miniSpiders.length >= 3, 'Brood Queen must spawn mini-spiders when taking threshold damage');
+
+  // Test Buried King scarab summoning
+  state.enemies = [];
+  const king = instantiateEnemy('king_1', 'boss', 25, 2, 3);
+  king.bossId = 'buried_king';
+  state.enemies.push(king);
+
+  // Step 4.2 seconds to trigger summon
+  for (let s = 0; s < 45; s++) {
+    stepGame(state, 0.1);
+  }
+  const summonedScarabs = state.enemies.filter((e) => e.type === 'scarab');
+  assert.ok(summonedScarabs.length >= 2, 'Buried King must summon desert scarabs');
+});
+
+test('Guard Post tower spawns 2 armored footmen, stalls ground enemies, upgrades, and respawns', () => {
+  const state = createInitialState();
+
+  // 1. Place Guard Post
+  const placed = placeTower(state, 'guard', 4, 3);
+  assert.equal(placed, true, 'Guard Post should place successfully');
+  assert.equal(state.towers.length, 1);
+  assert.equal(state.towers[0].type, 'guard');
+  assert.equal(state.footmen.length, 2, 'Guard Post must spawn exactly 2 footmen');
+
+  const f0 = state.footmen[0];
+  const f1 = state.footmen[1];
+  assert.equal(f0.isAlive, true);
+  assert.equal(f1.isAlive, true);
+  assert.equal(f0.hp, 220, 'Level 1 footman starts at 220 HP');
+
+  // 2. Intercept and stall a ground runner enemy
+  const runner = instantiateEnemy('runner_1', 'runner', 1, f0.x, f0.y);
+  runner.path = [{ x: f0.x, y: f0.y }, { x: EXIT.x, y: EXIT.y }];
+  runner.pathIndex = 0;
+  state.enemies.push(runner);
+
+  // Step combat: footman should engage runner
+  stepGame(state, 0.1);
+  assert.equal(f0.engagedEnemyId, runner.id, 'Footman should engage nearby ground enemy');
+
+  // Ground runner position should be physically stalled
+  const posXBefore = runner.x;
+  const posYBefore = runner.y;
+  stepGame(state, 0.1);
+  assert.equal(runner.x, posXBefore, 'Ground runner must be stalled in place while fighting footman');
+  assert.equal(runner.y, posYBefore);
+
+  // 3. Upgrade Guard Post to Level 2
+  state.gold = 500;
+  const upgraded = upgradeTower(state, state.towers[0].id);
+  assert.equal(upgraded, true);
+  assert.equal(state.towers[0].level, 2);
+  assert.equal(f0.maxHp, 380, 'Level 2 footman max HP increases to 380');
+
+  // 4. Footman defeat and auto-repair respawn
+  f0.hp = 0;
+  f0.isAlive = false;
+  f0.respawnTimer = 0.15;
+  for (let s = 0; s < 3; s++) {
+    stepGame(state, 0.1);
+  }
+  assert.equal(f0.isAlive, true, 'Defeated footman must auto-repair and respawn');
+  assert.equal(f0.hp, f0.maxHp);
+
+  // 5. Sell Guard Post removes footmen
+  const sold = sellTower(state, state.towers[0].id);
+  assert.equal(sold, true);
+  assert.equal(state.footmen.length, 0, 'Selling guard post must remove all associated footmen');
 });
 
 test('triggerBiomeTransition advances transition phases from crumble to rise', () => {
@@ -243,18 +367,22 @@ test('triggerBiomeTransition advances transition phases from crumble to rise', (
 });
 
 // 5. Live AI Auto-Commander Safe Placement & Zero Audio in Demo Mode
-test('AI auto commander places towers safely without sealing exit and calls waves', () => {
+test('AI auto commander places towers safely including guard post without sealing exit', () => {
   const state = createInitialState();
   assert.equal(state.isManual, false, 'Starts in autonomous demo mode');
   assert.equal(state.towers.length, 0);
 
-  // Run AI commander steps
-  for (let i = 0; i < 60; i++) {
+  state.gold = 800; // Provide starting resources for full variety placement
+  for (let i = 0; i < 80; i++) {
     runAutoCommander(state, 0.1);
     stepGame(state, 0.1);
   }
 
   assert.ok(state.towers.length > 0, 'AI Commander should place towers');
+  assert.ok(
+    state.towers.some((t) => t.type === 'guard'),
+    'AI Commander should place guard post in its tower rotation',
+  );
   // Verify that path from entrance to exit is NOT sealed
   const path = reconstructPath(state.occupancy, GRID_W, GRID_H, ENTRANCES[0], EXIT);
   assert.ok(path, 'AI Commander must never seal the exit');

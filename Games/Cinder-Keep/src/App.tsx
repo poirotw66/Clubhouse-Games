@@ -21,7 +21,7 @@ import {
   upgradeTower,
 } from './game/engine.ts';
 import { wouldSealExit } from './game/pathfinding.ts';
-import type { Cell, GameState, Tower, TowerType } from './game/types.ts';
+import type { BiomeId, Cell, GameState, Tower, TowerType } from './game/types.ts';
 import { isBossWave } from './game/waves.ts';
 import { DioramaRenderer } from './render/DioramaRenderer.ts';
 
@@ -41,7 +41,7 @@ export default function App() {
     isManual: boolean;
     inWave: boolean;
     timeUntilNextWave: number;
-    biomeId: 'ashen_pass' | 'frostfall';
+    biomeId: BiomeId;
     biomeName: string;
     towerCount: number;
     enemyCount: number;
@@ -214,6 +214,10 @@ export default function App() {
         setSelectedBuildType('coil');
         state.selectedTowerId = null;
         state.isManual = true;
+      } else if (e.key === '4') {
+        setSelectedBuildType('guard');
+        state.selectedTowerId = null;
+        state.isManual = true;
       } else if (e.key === 'u' || e.key === 'U') {
         if (state.selectedTowerId) {
           upgradeTower(state, state.selectedTowerId);
@@ -251,7 +255,15 @@ export default function App() {
     }
   };
 
-  const isFrost = uiState.biomeId === 'frostfall';
+  const BIOME_BADGE_MAP: Record<BiomeId, { label: string; style: string }> = {
+    ashen_pass: { label: '🌋 灰燼山口', style: 'bg-amber-950/70 border-amber-500/50 text-amber-200' },
+    frostfall: { label: '❄️ 霜落冰原', style: 'bg-sky-950/70 border-sky-500/50 text-sky-200' },
+    mirefen: { label: '🌿 螢火泥沼', style: 'bg-emerald-950/70 border-emerald-500/50 text-emerald-200' },
+    emberscar: { label: '🔥 餘燼裂谷', style: 'bg-red-950/70 border-red-500/50 text-red-200' },
+    duskmesa: { label: '🏜️ 黃昏沙丘', style: 'bg-yellow-950/70 border-yellow-500/50 text-yellow-200' },
+  };
+
+  const biomeBadge = BIOME_BADGE_MAP[uiState.biomeId] ?? BIOME_BADGE_MAP.ashen_pass;
   const bossWave = isBossWave(uiState.wave);
 
   return (
@@ -271,14 +283,10 @@ export default function App() {
 
           {/* Biome Badge */}
           <div
-            className={`px-2.5 py-1 rounded-full text-xs font-semibold tracking-wider flex items-center gap-1.5 border shadow-sm ${
-              isFrost
-                ? 'bg-sky-950/70 border-sky-500/50 text-sky-200'
-                : 'bg-amber-950/70 border-amber-500/50 text-amber-200'
-            }`}
+            className={`px-2.5 py-1 rounded-full text-xs font-semibold tracking-wider flex items-center gap-1.5 border shadow-sm ${biomeBadge.style}`}
           >
             <span className="w-2 h-2 rounded-full animate-ping bg-current" />
-            {isFrost ? '❄️ 霜落冰原' : '🌋 灰燼山口'}
+            {biomeBadge.label}
           </div>
 
           {/* Wave Number */}
@@ -494,7 +502,7 @@ export default function App() {
 
       {/* Bottom Tower Building Bar */}
       <footer className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 pointer-events-auto">
-        {(['crossbow', 'mortar', 'coil'] as TowerType[]).map((type, idx) => {
+        {(['crossbow', 'mortar', 'coil', 'guard'] as TowerType[]).map((type, idx) => {
           const def = TOWER_DEFS[type];
           const isSelected = selectedBuildType === type;
           const canAfford = uiState.gold >= def.cost[0];
@@ -523,7 +531,7 @@ export default function App() {
 
               <div className="flex items-center gap-2">
                 <span className="text-base">
-                  {type === 'crossbow' ? '🏹' : type === 'mortar' ? '💣' : '⚡'}
+                  {type === 'crossbow' ? '🏹' : type === 'mortar' ? '💣' : type === 'coil' ? '⚡' : '🛡️'}
                 </span>
                 <span className="text-stone-100 font-bold text-sm tracking-wide">{def.name}</span>
               </div>

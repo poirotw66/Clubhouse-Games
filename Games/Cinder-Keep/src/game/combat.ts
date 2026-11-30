@@ -1,5 +1,15 @@
-import { TOWER_DEFS } from './constants.ts';
-import type { Enemy, Projectile, ScorchDecal, ShatterDebris, SoundEvent, Tower } from './types.ts';
+import { GRID_H, GRID_W, TOWER_DEFS } from './constants.ts';
+import type {
+  Enemy,
+  Footman,
+  GameState,
+  Projectile,
+  ScorchDecal,
+  ShatterDebris,
+  SoundEvent,
+  Tower,
+  TowerType,
+} from './types.ts';
 
 export function distance2D(x1: number, y1: number, x2: number, y2: number): number {
   const dx = x1 - x2;
@@ -26,7 +36,7 @@ export function distance3D(
  * Armored Golems resist crossbow bolts (high armor), but coil lightning ignores armor and deals 1.8x bonus damage!
  */
 export function calculateDamage(
-  towerType: 'crossbow' | 'mortar' | 'coil',
+  towerType: TowerType,
   baseDamage: number,
   enemy: Enemy,
 ): number {
@@ -44,6 +54,10 @@ export function calculateDamage(
       return Math.round(baseDamage * 1.8);
     }
     return baseDamage;
+  } else if (towerType === 'guard') {
+    // Armored footman melee strike
+    const netMultiplier = Math.max(0.25, 1.0 - enemy.armor * 0.6);
+    return Math.round(baseDamage * netMultiplier);
   }
   return baseDamage;
 }
@@ -52,6 +66,10 @@ export function calculateDamage(
  * Selects best target for a tower based on range, air capability, and proximity to exit.
  */
 export function findTargetForTower(tower: Tower, enemies: Enemy[]): Enemy | null {
+  if (tower.type === 'guard') {
+    // Guard posts deploy melee footmen rather than firing ranged projectiles
+    return null;
+  }
   const def = TOWER_DEFS[tower.type];
   let bestTarget: Enemy | null = null;
   let highestProgress = -1;
@@ -237,7 +255,13 @@ export function spawnShatterDebris(enemy: Enemy): ShatterDebris[] {
           ? '#94a3b8'
           : enemy.type === 'gargoyle'
             ? '#a855f7'
-            : '#f97316';
+            : enemy.type === 'scarab'
+              ? '#eab308'
+              : enemy.type === 'spider'
+                ? '#4ade80'
+                : enemy.type === 'necromancer'
+                  ? '#c084fc'
+                  : '#f97316';
 
   for (let i = 0; i < count; i++) {
     const angle = Math.random() * Math.PI * 2;
@@ -272,4 +296,185 @@ export function createScorchDecal(x: number, y: number, radius: number): ScorchD
     age: 0,
     maxAge: 12.0, // Fades over 12 seconds
   };
+}
+
+/**
+ * Creates 2 armored clockwork footmen for a newly built Guard Post.
+ * Footmen station on adjacent walkable path tiles.
+ */
+export function createFootmenForTower(tower: Tower, occupancy: boolean[][]): Footman[] {
+  const def = TOWER_DEFS.guard;
+  const footmen: Footman[] = [];
+  const candidates: { x: number; y: number }[] = [];
+
+  const candidateOffsets = [
+    { dx: 1, dy: 0 },
+    { dx: 0, dy: 1 },
+    { dx: -1, dy: 0 },
+    { dx: 0, dy: -1 },
+    { dx: 1, dy: 1 },
+    { dx: -1, dy: 1 },
+    { dx: 1, dy: -1 },
+    { dx: -1, dy: -1 },
+  ];
+
+  for (const off of candidateOffsets) {
+    const nx = tower.x + off.dx;
+    const ny = tower.y + off.dy;
+    if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H && !occupancy[ny][nx]) {
+      candidates.push({ x: nx, y: ny });
+    }
+  }
+
+  const hpTiers = [220, 380, 640];
+  const maxHp = hpTiers[tower.level - 1] ?? 220;
+
+  for (let i = 0; i < 2; i++) {
+    const targetCell = candidates[i % Math.max(1, candidates.length)] ?? {
+      x: tower.x,
+      y: tower.y,
+    };
+    const shiftX = i === 0 ? -0.15 : 0.15;
+    const shiftY = i === 0 ? 0.12 : -0.12;
+    const posX = targetCell.x + shiftX;
+    const posY = targetCell.y + shiftY;
+
+    footmen.push({
+      id: `footman_${tower.id}_${i}`,
+      towerId: tower.id,
+      index: i,
+      x: posX,
+      y: posY,
+      targetX: posX,
+      targetY: posY,
+      hp: maxHp,
+      maxHp,
+      damage: tower.damage,
+      attackCooldown: i * 0.35,
+      attackInterval: def.fireInterval[tower.level - 1],
+      respawnTimer: 0,
+      engagedEnemyId: null,
+      isAlive: true,
+    });
+  }
+
+  return footmen;
+}
+
+/**
+ * Upgrades health and combat stats of footmen belonging to an upgraded Guard Post.
+ */
+export function updateFootmenStats(footmen: Footman[], tower: Tower): void {
+  const def = TOWER_DEFS.guard;
+  const hpTiers = [220, 380, 640];
+  const maxHp = hpTiers[tower.level - 1] ?? 220;
+
+  for (const f of footmen) {
+    if (f.towerId === tower.id) {
+      const addedHp = maxHp - f.maxHp;
+      f.maxHp = maxHp;
+      f.hp = Math.min(maxHp, f.hp + Math.max(0, addedHp));
+      f.damage = tower.damage;
+      f.attackInterval = def.fireInterval[tower.level - 1];
+    }
+  }
+}
+
+/**
+ * Steps footman interception, melee combat, ground enemy stalling, and auto-repair respawn.
+ */
+export function stepFootmen(state: GameState, dt: number): void {
+  for (const footman of state.footmen) {
+    if (!footman.isAlive) {
+      footman.respawnTimer -= dt;
+      if (footman.respawnTimer <= 0) {
+        footman.isAlive = true;
+        footman.hp = footman.maxHp;
+        footman.x = footman.targetX;
+        footman.y = footman.targetY;
+        footman.engagedEnemyId = null;
+        footman.attackCooldown = 0.2;
+        state.soundEvents.push({ type: 'build', x: footman.x, y: footman.y });
+      }
+      continue;
+    }
+
+    // If currently engaging an enemy
+    if (footman.engagedEnemyId) {
+      const targetEnemy = state.enemies.find((e) => e.id === footman.engagedEnemyId);
+      if (targetEnemy && targetEnemy.hp > 0 && !targetEnemy.isAir) {
+        const dist = distance2D(footman.x, footman.y, targetEnemy.x, targetEnemy.y);
+        if (dist <= 1.2) {
+          // Footman attacks enemy
+          footman.attackCooldown -= dt;
+          if (footman.attackCooldown <= 0) {
+            footman.attackCooldown = footman.attackInterval;
+            const dmg = calculateDamage('guard', footman.damage, targetEnemy);
+            targetEnemy.hp -= dmg;
+            targetEnemy.hitFlashTime = 0.15;
+
+            // Credit damage to guard tower
+            const guardTower = state.towers.find((t) => t.id === footman.towerId);
+            if (guardTower) {
+              guardTower.totalDamage += dmg;
+            }
+            state.soundEvents.push({ type: 'footman_strike', x: footman.x, y: footman.y });
+          }
+
+          // Enemy strikes back at footman
+          let enemyDps = 22;
+          if (targetEnemy.type === 'runner') enemyDps = 28;
+          else if (targetEnemy.type === 'golem') enemyDps = 52;
+          else if (targetEnemy.type === 'boss') enemyDps = 95;
+          else if (targetEnemy.type === 'scarab') enemyDps = 18;
+          else if (targetEnemy.type === 'spider') enemyDps = 16;
+          else if (targetEnemy.type === 'necromancer') enemyDps = 25;
+
+          footman.hp -= enemyDps * dt;
+          if (footman.hp <= 0) {
+            footman.hp = 0;
+            footman.isAlive = false;
+            footman.respawnTimer = 6.0; // 6 seconds repair/reassemble cycle
+            footman.engagedEnemyId = null;
+            state.soundEvents.push({ type: 'footman_death', x: footman.x, y: footman.y });
+          }
+        } else {
+          // Out of engagement reach
+          footman.engagedEnemyId = null;
+        }
+      } else {
+        // Enemy defeated or vanished
+        footman.engagedEnemyId = null;
+      }
+    }
+
+    // If not engaged, look for incoming ground enemy within interception radius
+    if (footman.isAlive && !footman.engagedEnemyId) {
+      let candidate: Enemy | null = null;
+      let closestDist = 0.95;
+
+      for (const enemy of state.enemies) {
+        if (enemy.hp <= 0 || enemy.isAir) continue;
+        const d = distance2D(footman.x, footman.y, enemy.x, enemy.y);
+        if (d < closestDist) {
+          closestDist = d;
+          candidate = enemy;
+        }
+      }
+
+      if (candidate) {
+        footman.engagedEnemyId = candidate.id;
+      } else {
+        // Slowly return toward station target position
+        const toTargetX = footman.targetX - footman.x;
+        const toTargetY = footman.targetY - footman.y;
+        const distToStation = Math.sqrt(toTargetX * toTargetX + toTargetY * toTargetY);
+        if (distToStation > 0.05) {
+          const moveStep = Math.min(distToStation, 1.2 * dt);
+          footman.x += (toTargetX / distToStation) * moveStep;
+          footman.y += (toTargetY / distToStation) * moveStep;
+        }
+      }
+    }
+  }
 }
