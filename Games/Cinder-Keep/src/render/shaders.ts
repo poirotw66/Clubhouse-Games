@@ -8,8 +8,8 @@ export const TiltShiftShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
     focusY: { value: 0.5 },
-    focusRange: { value: 0.28 },
-    blurStrength: { value: 0.005 },
+    focusRange: { value: 0.38 },
+    blurStrength: { value: 0.003 },
     texSize: { value: new THREE.Vector2(1024, 768) },
   },
   vertexShader: `
@@ -156,6 +156,9 @@ export const CompositeShader = {
       vec2 coord = (vUv - 0.5) * 2.0;
       float vignette = 1.0 - dot(coord, coord) * vignetteStrength;
       color *= clamp(vignette, 0.0, 1.0);
+
+      // sRGB Gamma Encoding (crucial for linear half-float buffer)
+      color = pow(max(color, vec3(0.0)), vec3(1.0 / 2.2));
 
       // Bayer Dither to banish banding
       float dither = (bayer4(gl_FragCoord.xy) - 0.5) / 255.0;

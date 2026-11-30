@@ -17,9 +17,9 @@ export function createTileMesh(isFrost: boolean): THREE.Mesh {
   const geom = new THREE.BoxGeometry(0.94, 0.94, 0.35);
   const texture = getStoneTexture(isFrost);
   const mat = new THREE.MeshStandardMaterial({
-    color: isFrost ? 0x64748b : 0x57484a,
+    color: isFrost ? 0x94a3b8 : 0x9c888b,
     map: texture,
-    roughness: 0.85,
+    roughness: 0.75,
     metalness: 0.1,
   });
   const mesh = new THREE.Mesh(geom, mat);

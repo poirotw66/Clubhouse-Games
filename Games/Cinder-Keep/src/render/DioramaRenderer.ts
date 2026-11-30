@@ -63,7 +63,7 @@ export class DioramaRenderer {
 
   // Camera Controls
   private cameraTarget = new THREE.Vector3(GRID_W / 2 - 0.5, GRID_H / 2 - 0.5, 0);
-  private cameraZoom = 38;
+  private cameraZoom = 1.0;
   private isDragging = false;
   private previousMousePosition = { x: 0, y: 0 };
   private panOffset = new THREE.Vector3(0, 0, 0);
@@ -100,6 +100,7 @@ export class DioramaRenderer {
       0.1,
       150,
     );
+    this.camera.up.set(0, 0, 1);
     this.camera.zoom = this.cameraZoom;
     this.updateCameraPosition();
 
@@ -126,10 +127,10 @@ export class DioramaRenderer {
     this.initRenderTargets(width, height);
 
     // 4. Lights
-    this.ambientLight = new THREE.AmbientLight(BIOME_CONFIGS.ashen_pass.ambientColor, 1.8);
+    this.ambientLight = new THREE.AmbientLight(BIOME_CONFIGS.ashen_pass.ambientColor, 2.2);
     this.scene.add(this.ambientLight);
 
-    this.dirLight = new THREE.DirectionalLight(BIOME_CONFIGS.ashen_pass.sunColor, 2.4);
+    this.dirLight = new THREE.DirectionalLight(BIOME_CONFIGS.ashen_pass.sunColor, 3.2);
     this.dirLight.position.set(-10, -12, 18);
     this.dirLight.castShadow = true;
     this.dirLight.shadow.mapSize.width = 2048;
@@ -143,7 +144,7 @@ export class DioramaRenderer {
     this.dirLight.shadow.bias = -0.0005;
     this.scene.add(this.dirLight);
 
-    this.beaconLight = new THREE.PointLight(BIOME_CONFIGS.ashen_pass.beaconColor, 3.5, 8);
+    this.beaconLight = new THREE.PointLight(BIOME_CONFIGS.ashen_pass.beaconColor, 5.0, 14);
     this.beaconLight.position.set(EXIT.x, EXIT.y, 1.2);
     this.scene.add(this.beaconLight);
 
@@ -226,12 +227,14 @@ export class DioramaRenderer {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
+      type: THREE.HalfFloatType,
     });
 
     this.renderTargetBloom = new THREE.WebGLRenderTarget((width * dpr) / 2, (height * dpr) / 2, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
+      type: THREE.HalfFloatType,
     });
 
     CompositeShader.uniforms.tScene.value = this.renderTargetScene.texture;
@@ -293,7 +296,7 @@ export class DioramaRenderer {
 
   public resetCamera(): void {
     this.panOffset.set(0, 0, 0);
-    this.cameraZoom = 38;
+    this.cameraZoom = 1.0;
     this.camera.zoom = this.cameraZoom;
     this.updateCameraPosition();
   }
@@ -313,8 +316,8 @@ export class DioramaRenderer {
         const deltaX = e.clientX - this.previousMousePosition.x;
         const deltaY = e.clientY - this.previousMousePosition.y;
 
-        // Pan in camera plane
-        const panFactor = 0.025 / (this.camera.zoom / 38);
+        // Pan in camera plane scaled to zoom
+        const panFactor = 0.025 / this.camera.zoom;
         this.panOffset.x -= deltaX * panFactor;
         this.panOffset.y += deltaY * panFactor;
 
@@ -330,7 +333,7 @@ export class DioramaRenderer {
     el.addEventListener('wheel', (e) => {
       e.preventDefault();
       const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
-      this.cameraZoom = THREE.MathUtils.clamp(this.cameraZoom * zoomFactor, 22, 65);
+      this.cameraZoom = THREE.MathUtils.clamp(this.cameraZoom * zoomFactor, 0.65, 2.4);
       this.camera.zoom = this.cameraZoom;
       this.camera.updateProjectionMatrix();
     });
@@ -440,7 +443,7 @@ export class DioramaRenderer {
           // Apply new biome texture
           (tile.material as THREE.MeshStandardMaterial).map = getStoneTexture(isFrost);
           (tile.material as THREE.MeshStandardMaterial).color.setHex(
-            isFrost ? 0x64748b : 0x57484a,
+            isFrost ? 0x94a3b8 : 0x9c888b,
           );
         } else {
           tile.position.set(x, y, 0);

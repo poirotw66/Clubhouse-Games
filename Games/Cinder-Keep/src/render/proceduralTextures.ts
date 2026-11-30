@@ -29,7 +29,7 @@ export function getStoneTexture(isFrost: boolean = false): THREE.CanvasTexture {
   if (!ctx) return new THREE.CanvasTexture(canvas);
 
   // Base background
-  ctx.fillStyle = isFrost ? '#243242' : '#33292b';
+  ctx.fillStyle = isFrost ? '#3b4d61' : '#4a3b3d';
   ctx.fillRect(0, 0, 256, 256);
 
   // Micro-texture noise

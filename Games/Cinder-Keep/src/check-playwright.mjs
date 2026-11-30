@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import os from 'node:os';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import path from 'node:path';
@@ -129,8 +130,10 @@ try {
   const manualAudioCount = await page.evaluate(() => window.__audioCallCount);
   console.log(`Manual mode audio calls: ${manualAudioCount}`);
 
-  // Capture screenshot
-  const screenshotPath = path.resolve(gameRoot, 'cinder-keep-playwright.png');
+  // Capture screenshot to os.tmpdir() or explicit path from env var
+  const screenshotPath =
+    process.env.PLAYWRIGHT_SCREENSHOT_PATH ||
+    path.resolve(os.tmpdir(), 'cinder-keep-playwright.png');
   await page.screenshot({ path: screenshotPath });
   console.log(`Saved screenshot to ${screenshotPath}`);
 
