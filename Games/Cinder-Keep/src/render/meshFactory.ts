@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getStoneTexture } from './proceduralTextures.ts';
-import type { BiomeId, EnemyType, TowerType } from '../game/types.ts';
+import { RiverShader } from './shaders.ts';
+import type { BiomeId, BossId, EnemyType, TowerType } from '../game/types.ts';
 
 /**
  * Procedural mesh builder for Cinder Keep diorama assets.
@@ -12,6 +13,7 @@ const boxGeom = new THREE.BoxGeometry(1, 1, 1);
 const cylinderGeom = new THREE.CylinderGeometry(0.5, 0.5, 1, 16);
 const sphereGeom = new THREE.SphereGeometry(0.5, 16, 16);
 const torusGeom = new THREE.TorusGeometry(0.4, 0.1, 12, 24);
+const coneGeom = new THREE.ConeGeometry(0.5, 1, 16);
 
 export function createTileMesh(isFrost: boolean): THREE.Mesh {
   const geom = new THREE.BoxGeometry(0.94, 0.94, 0.35);
@@ -158,8 +160,20 @@ export function createTowerMesh(type: TowerType, level: number): THREE.Group {
     color: 0x78350f,
     roughness: 0.8,
   });
+  const stoneMat = new THREE.MeshStandardMaterial({
+    color: 0x52525b,
+    roughness: 0.85,
+    metalness: 0.2,
+  });
   const glowMat = new THREE.MeshBasicMaterial({
-    color: type === 'coil' ? 0x38bdf8 : type === 'mortar' ? 0xf97316 : 0xfacc15,
+    color:
+      type === 'coil'
+        ? 0x38bdf8
+        : type === 'mortar'
+          ? 0xf97316
+          : type === 'guard'
+            ? 0xf59e0b
+            : 0xfacc15,
   });
 
   // Tower Base Pedestal
@@ -176,7 +190,7 @@ export function createTowerMesh(type: TowerType, level: number): THREE.Group {
   turretHead.position.set(0, 0, 0.35);
 
   if (type === 'crossbow') {
-    // Crossbow Ballista
+    // Crossbow Ballista with articulated arms and gear spool
     const body = new THREE.Mesh(boxGeom, woodMat);
     body.scale.set(0.65 + level * 0.1, 0.22, 0.18);
     body.position.set(0.15, 0, 0.15);
@@ -195,15 +209,15 @@ export function createTowerMesh(type: TowerType, level: number): THREE.Group {
     bolt.position.set(0.25, 0, 0.22);
     turretHead.add(bolt);
 
-    if (level >= 2) {
-      // Dual bowstrings / brass reinforcement
-      const gear = new THREE.Mesh(cylinderGeom, brassMat);
-      gear.scale.set(0.35, 0.35, 0.08);
-      gear.position.set(0, 0, 0.06);
-      turretHead.add(gear);
-    }
+    // Rotating winding gear
+    const gear = new THREE.Mesh(cylinderGeom, brassMat);
+    gear.name = 'crossbowGear';
+    gear.scale.set(0.32 + level * 0.04, 0.32 + level * 0.04, 0.08);
+    gear.position.set(0, 0, 0.06);
+    turretHead.add(gear);
+
     if (level === 3) {
-      // Glowing tips
+      // Dual glowing tips on ballista wings
       const tipL = new THREE.Mesh(sphereGeom, glowMat);
       tipL.scale.set(0.08, 0.08, 0.08);
       tipL.position.set(0.35, 0.45, 0.15);
@@ -243,14 +257,13 @@ export function createTowerMesh(type: TowerType, level: number): THREE.Group {
 
     turretHead.add(cannonGroup);
   } else if (type === 'coil') {
-    // Storm Tesla Coil
+    // Storm Tesla Coil with stacked induction rings
     const stem = new THREE.Mesh(cylinderGeom, darkIronMat);
     stem.scale.set(0.18, 0.18, 0.8 + level * 0.15);
     stem.position.set(0, 0, 0.4);
     stem.castShadow = true;
     turretHead.add(stem);
 
-    // Stacked toroidal rings
     const ringCount = 2 + level;
     for (let i = 0; i < ringCount; i++) {
       const ring = new THREE.Mesh(torusGeom, brassMat);
@@ -267,6 +280,70 @@ export function createTowerMesh(type: TowerType, level: number): THREE.Group {
     orb.scale.set(0.28, 0.28, 0.28);
     orb.position.set(0, 0, 0.85 + level * 0.15);
     turretHead.add(orb);
+  } else if (type === 'guard') {
+    // Brazier Guard Barracks
+    const barracks = new THREE.Group();
+    barracks.name = 'guardBarracks';
+
+    // Fortified stone watchpost
+    const stoneWalls = new THREE.Mesh(boxGeom, stoneMat);
+    stoneWalls.scale.set(0.68, 0.68, 0.55);
+    stoneWalls.position.set(0, 0, 0.28);
+    stoneWalls.castShadow = true;
+    stoneWalls.receiveShadow = true;
+    barracks.add(stoneWalls);
+
+    // Corner battlements / crenellations
+    const cornerOffsets = [
+      { x: -0.3, y: -0.3 },
+      { x: 0.3, y: -0.3 },
+      { x: -0.3, y: 0.3 },
+      { x: 0.3, y: 0.3 },
+    ];
+    for (const off of cornerOffsets) {
+      const crenel = new THREE.Mesh(boxGeom, stoneMat);
+      crenel.scale.set(0.16, 0.16, 0.2);
+      crenel.position.set(off.x, off.y, 0.62);
+      crenel.castShadow = true;
+      barracks.add(crenel);
+    }
+
+    // Central Fire Brazier Bowl
+    const brazierBowl = new THREE.Mesh(cylinderGeom, darkIronMat);
+    brazierBowl.scale.set(0.3, 0.3, 0.15);
+    brazierBowl.position.set(0, 0, 0.62);
+    barracks.add(brazierBowl);
+
+    // Blazing Brazier Flame
+    const brazierFlame = new THREE.Mesh(coneGeom, glowMat);
+    brazierFlame.name = 'brazierFlame';
+    brazierFlame.scale.set(0.22, 0.3, 0.22);
+    brazierFlame.rotation.x = Math.PI; // point upward
+    brazierFlame.position.set(0, 0, 0.78);
+    barracks.add(brazierFlame);
+
+    // Crossed weapons rack on front face
+    const spear1 = new THREE.Mesh(cylinderGeom, brassMat);
+    spear1.scale.set(0.03, 0.03, 0.65);
+    spear1.rotation.z = Math.PI / 4;
+    spear1.position.set(0.36, 0, 0.35);
+    barracks.add(spear1);
+
+    const spear2 = new THREE.Mesh(cylinderGeom, brassMat);
+    spear2.scale.set(0.03, 0.03, 0.65);
+    spear2.rotation.z = -Math.PI / 4;
+    spear2.position.set(0.36, 0, 0.35);
+    barracks.add(spear2);
+
+    if (level >= 2) {
+      // Golden roof crest
+      const roofBand = new THREE.Mesh(boxGeom, brassMat);
+      roofBand.scale.set(0.74, 0.74, 0.08);
+      roofBand.position.set(0, 0, 0.55);
+      barracks.add(roofBand);
+    }
+
+    turretHead.add(barracks);
   }
 
   root.add(turretHead);
@@ -274,77 +351,215 @@ export function createTowerMesh(type: TowerType, level: number): THREE.Group {
 }
 
 /**
- * Creates 3D Enemy mesh based on archetype.
+ * Creates Armored Clockwork Footman 3D mesh figure.
  */
-export function createEnemyMesh(type: EnemyType, isBoss: boolean): THREE.Group {
+export function createFootmanMesh(level: number): THREE.Group {
+  const root = new THREE.Group();
+
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: level === 3 ? 0xf59e0b : level === 2 ? 0xd97706 : 0xb45309,
+    metalness: 0.85,
+    roughness: 0.3,
+  });
+  const ironMat = new THREE.MeshStandardMaterial({
+    color: 0x3f3f46,
+    metalness: 0.7,
+    roughness: 0.45,
+  });
+  const visorMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+  // 1. Armored Torso
+  const torso = new THREE.Mesh(boxGeom, ironMat);
+  torso.scale.set(0.22, 0.16, 0.28);
+  torso.position.set(0, 0, 0.32);
+  torso.castShadow = true;
+  root.add(torso);
+
+  // 2. Brass Helmet with visor slit
+  const helm = new THREE.Mesh(boxGeom, brassMat);
+  helm.scale.set(0.18, 0.18, 0.18);
+  helm.position.set(0, 0, 0.52);
+  helm.castShadow = true;
+  root.add(helm);
+
+  const visor = new THREE.Mesh(boxGeom, visorMat);
+  visor.scale.set(0.06, 0.12, 0.04);
+  visor.position.set(0.08, 0, 0.52);
+  root.add(visor);
+
+  // 3. Spinning Wind-up Key on back
+  const keyGroup = new THREE.Group();
+  keyGroup.name = 'windupKey';
+  keyGroup.position.set(-0.14, 0, 0.35);
+
+  const keyStem = new THREE.Mesh(cylinderGeom, brassMat);
+  keyStem.scale.set(0.02, 0.02, 0.08);
+  keyStem.rotation.y = Math.PI / 2;
+  keyGroup.add(keyStem);
+
+  const keyWing = new THREE.Mesh(torusGeom, brassMat);
+  keyWing.scale.set(0.12, 0.12, 0.12);
+  keyWing.position.set(-0.04, 0, 0);
+  keyGroup.add(keyWing);
+  root.add(keyGroup);
+
+  // 4. Armored Kite Shield (left arm)
+  const shield = new THREE.Mesh(boxGeom, brassMat);
+  shield.name = 'footmanShield';
+  shield.scale.set(0.06, 0.22, 0.35);
+  shield.position.set(0.06, 0.16, 0.32);
+  shield.castShadow = true;
+  root.add(shield);
+
+  // 5. Sword Arm with Blade (right arm)
+  const swordArm = new THREE.Group();
+  swordArm.name = 'footmanSwordArm';
+  swordArm.position.set(0.05, -0.16, 0.32);
+
+  const blade = new THREE.Mesh(boxGeom, ironMat);
+  blade.scale.set(0.35, 0.05, 0.08);
+  blade.position.set(0.18, 0, 0.05);
+  blade.castShadow = true;
+  swordArm.add(blade);
+
+  const hilt = new THREE.Mesh(cylinderGeom, brassMat);
+  hilt.scale.set(0.03, 0.03, 0.14);
+  hilt.position.set(0.02, 0, 0.05);
+  swordArm.add(hilt);
+  root.add(swordArm);
+
+  // 6. Armored Legs (swing during movement)
+  const legL = new THREE.Mesh(boxGeom, ironMat);
+  legL.name = 'footmanLegL';
+  legL.scale.set(0.08, 0.08, 0.18);
+  legL.position.set(0, 0.06, 0.09);
+  root.add(legL);
+
+  const legR = new THREE.Mesh(boxGeom, ironMat);
+  legR.name = 'footmanLegR';
+  legR.scale.set(0.08, 0.08, 0.18);
+  legR.position.set(0, -0.06, 0.09);
+  root.add(legR);
+
+  return root;
+}
+
+/**
+ * Creates 3D Enemy mesh based on archetype and boss identity.
+ */
+export function createEnemyMesh(
+  type: EnemyType,
+  isBoss: boolean,
+  bossId?: BossId,
+): THREE.Group {
   const root = new THREE.Group();
 
   if (type === 'grunt') {
-    // Skeleton Grunt
+    // Skeleton Grunt with ribbed skull, ribs, scythe and bone buckler
     const boneMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 });
     const rustMat = new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.6 });
 
-    // Torso & Pelvis
     const torso = new THREE.Mesh(boxGeom, boneMat);
-    torso.scale.set(0.24, 0.14, 0.35);
+    torso.scale.set(0.24, 0.16, 0.35);
     torso.position.set(0, 0, 0.35);
     torso.castShadow = true;
     root.add(torso);
 
-    // Skull
+    // Rib cage ridges
+    for (let r = 0; r < 3; r++) {
+      const rib = new THREE.Mesh(boxGeom, boneMat);
+      rib.scale.set(0.28, 0.18, 0.04);
+      rib.position.set(0, 0, 0.28 + r * 0.08);
+      root.add(rib);
+    }
+
     const skull = new THREE.Mesh(boxGeom, boneMat);
     skull.scale.set(0.22, 0.2, 0.22);
     skull.position.set(0, 0, 0.62);
     skull.castShadow = true;
     root.add(skull);
 
-    // Dagger
+    // Curved scythe/blade
     const blade = new THREE.Mesh(boxGeom, rustMat);
-    blade.scale.set(0.35, 0.05, 0.06);
+    blade.scale.set(0.38, 0.05, 0.06);
     blade.position.set(0.18, 0.16, 0.35);
     root.add(blade);
+
+    // Bone buckler
+    const buckler = new THREE.Mesh(cylinderGeom, boneMat);
+    buckler.scale.set(0.18, 0.18, 0.04);
+    buckler.rotation.y = Math.PI / 2;
+    buckler.position.set(0, -0.16, 0.35);
+    root.add(buckler);
   } else if (type === 'runner') {
-    // Dire Wolf Runner
+    // Dire Wolf Runner with articulated spine, ears, and glowing eye slits
     const furMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 
-    // Body
     const body = new THREE.Mesh(boxGeom, furMat);
     body.scale.set(0.55, 0.26, 0.28);
     body.position.set(0, 0, 0.28);
     body.castShadow = true;
     root.add(body);
 
-    // Head
+    // Spine ridge
+    const spine = new THREE.Mesh(boxGeom, furMat);
+    spine.scale.set(0.48, 0.08, 0.08);
+    spine.position.set(0, 0, 0.44);
+    root.add(spine);
+
     const head = new THREE.Mesh(boxGeom, furMat);
-    head.scale.set(0.26, 0.2, 0.2);
-    head.position.set(0.28, 0, 0.38);
+    head.scale.set(0.28, 0.2, 0.2);
+    head.position.set(0.32, 0, 0.38);
     root.add(head);
+
+    // Pointed ears
+    const earL = new THREE.Mesh(coneGeom, furMat);
+    earL.scale.set(0.08, 0.16, 0.08);
+    earL.position.set(0.28, 0.08, 0.52);
+    root.add(earL);
+
+    const earR = new THREE.Mesh(coneGeom, furMat);
+    earR.scale.set(0.08, 0.16, 0.08);
+    earR.position.set(0.28, -0.08, 0.52);
+    root.add(earR);
 
     // Glowing Eyes
     const eyes = new THREE.Mesh(sphereGeom, eyeMat);
     eyes.scale.set(0.08, 0.18, 0.06);
-    eyes.position.set(0.38, 0, 0.42);
+    eyes.position.set(0.42, 0, 0.42);
     root.add(eyes);
   } else if (type === 'golem') {
-    // Armored Golem
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9, metalness: 0.2 });
-    const armorPlateMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.3 });
+    // Heavy Armored Stone Golem
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      roughness: 0.9,
+      metalness: 0.2,
+    });
+    const armorPlateMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      metalness: 0.8,
+      roughness: 0.3,
+    });
+    const runeGlow = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 
-    // Massive chest block
     const chest = new THREE.Mesh(boxGeom, stoneMat);
     chest.scale.set(0.55, 0.65, 0.55);
     chest.position.set(0, 0, 0.55);
     chest.castShadow = true;
     root.add(chest);
 
-    // Steel chestplate
     const plate = new THREE.Mesh(boxGeom, armorPlateMat);
     plate.scale.set(0.2, 0.5, 0.45);
     plate.position.set(0.25, 0, 0.55);
     root.add(plate);
 
-    // Heavy boulder arms
+    // Glowing chest rune core
+    const core = new THREE.Mesh(sphereGeom, runeGlow);
+    core.scale.set(0.12, 0.12, 0.12);
+    core.position.set(0.28, 0, 0.55);
+    root.add(core);
+
     const armL = new THREE.Mesh(boxGeom, stoneMat);
     armL.scale.set(0.28, 0.28, 0.6);
     armL.position.set(0, 0.48, 0.4);
@@ -357,16 +572,24 @@ export function createEnemyMesh(type: EnemyType, isBoss: boolean): THREE.Group {
     armR.castShadow = true;
     root.add(armR);
   } else if (type === 'gargoyle') {
-    // Flying Gargoyle
+    // Flying Gargoyle with articulated wings
     const gargoyleMat = new THREE.MeshStandardMaterial({ color: 0x6b21a8, roughness: 0.6 });
-    const wingMat = new THREE.MeshStandardMaterial({ color: 0x581c87, roughness: 0.5, side: THREE.DoubleSide });
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: 0x581c87,
+      roughness: 0.5,
+      side: THREE.DoubleSide,
+    });
 
-    // Torso
     const body = new THREE.Mesh(boxGeom, gargoyleMat);
     body.scale.set(0.32, 0.24, 0.4);
     body.position.set(0, 0, 0);
     body.castShadow = true;
     root.add(body);
+
+    const head = new THREE.Mesh(boxGeom, gargoyleMat);
+    head.scale.set(0.2, 0.18, 0.18);
+    head.position.set(0.2, 0, 0.18);
+    root.add(head);
 
     // Flapping Wings
     const wingL = new THREE.Mesh(boxGeom, wingMat);
@@ -380,36 +603,227 @@ export function createEnemyMesh(type: EnemyType, isBoss: boolean): THREE.Group {
     wingR.scale.set(0.1, 0.65, 0.35);
     wingR.position.set(-0.05, -0.42, 0.1);
     root.add(wingR);
+  } else if (type === 'scarab') {
+    // Fast Desert Scarab
+    const shellMat = new THREE.MeshStandardMaterial({
+      color: 0xca8a04,
+      metalness: 0.7,
+      roughness: 0.35,
+    });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+
+    const shell = new THREE.Mesh(sphereGeom, shellMat);
+    shell.scale.set(0.42, 0.32, 0.22);
+    shell.position.set(0, 0, 0.15);
+    shell.castShadow = true;
+    root.add(shell);
+
+    // Mandibles / pincers
+    const pincerL = new THREE.Mesh(coneGeom, shellMat);
+    pincerL.scale.set(0.08, 0.2, 0.08);
+    pincerL.rotation.z = Math.PI / 3;
+    pincerL.position.set(0.25, 0.1, 0.12);
+    root.add(pincerL);
+
+    const pincerR = new THREE.Mesh(coneGeom, shellMat);
+    pincerR.scale.set(0.08, 0.2, 0.08);
+    pincerR.rotation.z = -Math.PI / 3;
+    pincerR.position.set(0.25, -0.1, 0.12);
+    root.add(pincerR);
+
+    const venom = new THREE.Mesh(sphereGeom, glowMat);
+    venom.scale.set(0.1, 0.1, 0.1);
+    venom.position.set(-0.18, 0, 0.16);
+    root.add(venom);
+  } else if (type === 'spider') {
+    // Fast Brood Spider
+    const spiderMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.7 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+
+    const abdomen = new THREE.Mesh(sphereGeom, spiderMat);
+    abdomen.scale.set(0.38, 0.34, 0.28);
+    abdomen.position.set(-0.12, 0, 0.18);
+    root.add(abdomen);
+
+    const head = new THREE.Mesh(sphereGeom, spiderMat);
+    head.scale.set(0.22, 0.22, 0.18);
+    head.position.set(0.15, 0, 0.15);
+    root.add(head);
+
+    // Spider eye clusters
+    const eyes = new THREE.Mesh(sphereGeom, eyeMat);
+    eyes.scale.set(0.06, 0.12, 0.06);
+    eyes.position.set(0.24, 0, 0.18);
+    root.add(eyes);
+  } else if (type === 'necromancer') {
+    // Dark Robed Necromancer
+    const robeMat = new THREE.MeshStandardMaterial({ color: 0x3b0764, roughness: 0.85 });
+    const staffMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, roughness: 0.5 });
+    const orbGlow = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+
+    const robe = new THREE.Mesh(coneGeom, robeMat);
+    robe.scale.set(0.28, 0.65, 0.28);
+    robe.rotation.x = Math.PI;
+    robe.position.set(0, 0, 0.35);
+    robe.castShadow = true;
+    root.add(robe);
+
+    const hood = new THREE.Mesh(sphereGeom, robeMat);
+    hood.scale.set(0.18, 0.18, 0.2);
+    hood.position.set(0, 0, 0.68);
+    root.add(hood);
+
+    // Floating ceremonial staff
+    const staff = new THREE.Mesh(cylinderGeom, staffMat);
+    staff.scale.set(0.03, 0.03, 0.85);
+    staff.position.set(0.2, 0.16, 0.45);
+    root.add(staff);
+
+    const orb = new THREE.Mesh(sphereGeom, orbGlow);
+    orb.name = 'necroOrb';
+    orb.scale.set(0.12, 0.12, 0.12);
+    orb.position.set(0.2, 0.16, 0.92);
+    root.add(orb);
   } else if (type === 'boss') {
-    // Colossus Boss
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.8 });
-    const coreGlow = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+    // 5 Distinct Boss Silhouettes
+    const effectiveBossId: BossId = bossId ?? 'ash_colossus';
 
-    // Colossal body
-    const body = new THREE.Mesh(boxGeom, rockMat);
-    body.scale.set(1.1, 1.2, 1.2);
-    body.position.set(0, 0, 1.0);
-    body.castShadow = true;
-    root.add(body);
+    if (effectiveBossId === 'frost_jotun') {
+      // Glacial Frost Jotun
+      const iceMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        metalness: 0.6,
+        roughness: 0.3,
+      });
+      const frostGlow = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 
-    // Glowing Molten Heart
-    const heart = new THREE.Mesh(sphereGeom, coreGlow);
-    heart.scale.set(0.55, 0.55, 0.55);
-    heart.position.set(0.35, 0, 1.0);
-    root.add(heart);
+      const body = new THREE.Mesh(boxGeom, iceMat);
+      body.scale.set(1.1, 1.25, 1.3);
+      body.position.set(0, 0, 1.05);
+      body.castShadow = true;
+      root.add(body);
 
-    // Huge horns / crest
-    const hornL = new THREE.Mesh(boxGeom, rockMat);
-    hornL.scale.set(0.25, 0.25, 0.7);
-    hornL.position.set(0, 0.45, 1.8);
-    hornL.rotation.x = 0.3;
-    root.add(hornL);
+      // Jagged ice horns
+      const hornL = new THREE.Mesh(coneGeom, frostGlow);
+      hornL.scale.set(0.3, 0.9, 0.3);
+      hornL.position.set(0.1, 0.5, 1.9);
+      hornL.rotation.z = -0.3;
+      root.add(hornL);
 
-    const hornR = new THREE.Mesh(boxGeom, rockMat);
-    hornR.scale.set(0.25, 0.25, 0.7);
-    hornR.position.set(0, -0.45, 1.8);
-    hornR.rotation.x = -0.3;
-    root.add(hornR);
+      const hornR = new THREE.Mesh(coneGeom, frostGlow);
+      hornR.scale.set(0.3, 0.9, 0.3);
+      hornR.position.set(0.1, -0.5, 1.9);
+      hornR.rotation.z = 0.3;
+      root.add(hornR);
+
+      const core = new THREE.Mesh(sphereGeom, frostGlow);
+      core.scale.set(0.5, 0.5, 0.5);
+      core.position.set(0.35, 0, 1.05);
+      root.add(core);
+    } else if (effectiveBossId === 'brood_queen') {
+      // Brood Queen with swollen egg sac and chitin crown
+      const chitinMat = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.65 });
+      const venomGlow = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+
+      const eggSac = new THREE.Mesh(sphereGeom, chitinMat);
+      eggSac.scale.set(1.5, 1.4, 1.1);
+      eggSac.position.set(-0.5, 0, 0.85);
+      eggSac.castShadow = true;
+      root.add(eggSac);
+
+      const thorax = new THREE.Mesh(boxGeom, chitinMat);
+      thorax.scale.set(0.8, 0.9, 0.8);
+      thorax.position.set(0.4, 0, 0.9);
+      root.add(thorax);
+
+      const mandibles = new THREE.Mesh(torusGeom, venomGlow);
+      mandibles.scale.set(0.5, 0.5, 0.5);
+      mandibles.position.set(0.85, 0, 0.9);
+      root.add(mandibles);
+    } else if (effectiveBossId === 'magma_colossus') {
+      // Magma Colossus with radiant volcanic vents
+      const basaltMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.85 });
+      const lavaGlow = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+      const body = new THREE.Mesh(boxGeom, basaltMat);
+      body.scale.set(1.2, 1.3, 1.25);
+      body.position.set(0, 0, 1.05);
+      body.castShadow = true;
+      root.add(body);
+
+      // Dorsal lava vents
+      const vent1 = new THREE.Mesh(cylinderGeom, lavaGlow);
+      vent1.scale.set(0.25, 0.25, 0.6);
+      vent1.position.set(-0.35, 0.35, 1.7);
+      root.add(vent1);
+
+      const vent2 = new THREE.Mesh(cylinderGeom, lavaGlow);
+      vent2.scale.set(0.25, 0.25, 0.6);
+      vent2.position.set(-0.35, -0.35, 1.7);
+      root.add(vent2);
+
+      const heart = new THREE.Mesh(sphereGeom, lavaGlow);
+      heart.scale.set(0.65, 0.65, 0.65);
+      heart.position.set(0.4, 0, 1.05);
+      root.add(heart);
+    } else if (effectiveBossId === 'buried_king') {
+      // Buried King with Nemes headdress and golden breastplate
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xeab308,
+        metalness: 0.9,
+        roughness: 0.25,
+      });
+      const amberGlow = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+
+      const body = new THREE.Mesh(boxGeom, boneMat);
+      body.scale.set(1.0, 1.15, 1.2);
+      body.position.set(0, 0, 1.0);
+      body.castShadow = true;
+      root.add(body);
+
+      const breastplate = new THREE.Mesh(boxGeom, goldMat);
+      breastplate.scale.set(0.25, 0.9, 0.9);
+      breastplate.position.set(0.4, 0, 1.05);
+      root.add(breastplate);
+
+      const crown = new THREE.Mesh(coneGeom, goldMat);
+      crown.scale.set(0.5, 0.8, 0.5);
+      crown.position.set(0, 0, 1.85);
+      root.add(crown);
+
+      const eye = new THREE.Mesh(sphereGeom, amberGlow);
+      eye.scale.set(0.2, 0.35, 0.15);
+      eye.position.set(0.45, 0, 1.55);
+      root.add(eye);
+    } else {
+      // Default Ash Colossus
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.8 });
+      const coreGlow = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+
+      const body = new THREE.Mesh(boxGeom, rockMat);
+      body.scale.set(1.1, 1.2, 1.2);
+      body.position.set(0, 0, 1.0);
+      body.castShadow = true;
+      root.add(body);
+
+      const heart = new THREE.Mesh(sphereGeom, coreGlow);
+      heart.scale.set(0.55, 0.55, 0.55);
+      heart.position.set(0.35, 0, 1.0);
+      root.add(heart);
+
+      const hornL = new THREE.Mesh(boxGeom, rockMat);
+      hornL.scale.set(0.25, 0.25, 0.7);
+      hornL.position.set(0, 0.45, 1.8);
+      hornL.rotation.x = 0.3;
+      root.add(hornL);
+
+      const hornR = new THREE.Mesh(boxGeom, rockMat);
+      hornR.scale.set(0.25, 0.25, 0.7);
+      hornR.position.set(0, -0.45, 1.8);
+      hornR.rotation.x = -0.3;
+      root.add(hornR);
+    }
   }
 
   return root;
@@ -442,7 +856,6 @@ export function createTorqueLinkMesh(
   const midY = (fromY + toY) / 2;
   const angle = Math.atan2(dy, dx);
 
-  // Brass Pipe
   const pipe = new THREE.Mesh(cylinderGeom, brassMat);
   pipe.scale.set(0.08, 0.08, length * 0.85);
   pipe.rotation.x = Math.PI / 2;
@@ -451,7 +864,6 @@ export function createTorqueLinkMesh(
   pipe.castShadow = true;
   group.add(pipe);
 
-  // Animated pulse bead
   const bead = new THREE.Mesh(sphereGeom, energyGlow);
   bead.name = 'energyPulse';
   bead.scale.set(0.12, 0.12, 0.12);
@@ -459,4 +871,22 @@ export function createTorqueLinkMesh(
   group.add(bead);
 
   return group;
+}
+
+/**
+ * Creates procedural River Ribbon along diorama perimeter.
+ */
+export function createRiverRibbonMesh(gridW: number, gridH: number): THREE.Mesh {
+  const geom = new THREE.PlaneGeometry(gridW + 4, 1.4, 32, 4);
+  const mat = new THREE.ShaderMaterial({
+    ...RiverShader,
+    transparent: true,
+    side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.name = 'riverRibbon';
+  // Position along southern edge of diorama plateau
+  mesh.position.set(gridW / 2 - 0.5, -1.2, -0.05);
+  mesh.receiveShadow = true;
+  return mesh;
 }

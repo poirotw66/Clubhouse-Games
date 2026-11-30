@@ -7,18 +7,26 @@ import {
   GRID_W,
   INITIAL_ROCKS,
 } from '../game/constants.ts';
-import type { Cell, GameState, TowerType } from '../game/types.ts';
+import type { BiomeId, Cell, GameState } from '../game/types.ts';
 import {
   createBeaconSpire,
   createEnemyMesh,
   createEntranceArch,
+  createFootmanMesh,
+  createRiverRibbonMesh,
   createRockMesh,
   createTileMesh,
   createTorqueLinkMesh,
   createTowerMesh,
 } from './meshFactory.ts';
 import { getParticleDotTexture, getScorchTexture, getStoneTexture } from './proceduralTextures.ts';
-import { BloomExtractShader, CompositeShader, TiltShiftShader } from './shaders.ts';
+import {
+  BloomExtractShader,
+  CompositeShader,
+  DepthSSAOShader,
+  RiverShader,
+  TiltShiftShader,
+} from './shaders.ts';
 
 export class DioramaRenderer {
   private container: HTMLElement;
@@ -26,11 +34,15 @@ export class DioramaRenderer {
   private camera: THREE.OrthographicCamera;
   private renderer: THREE.WebGLRenderer;
 
-  // Post-processing
+  // Post-processing & SSAO
   private renderTargetScene: THREE.WebGLRenderTarget | null = null;
   private renderTargetBloom: THREE.WebGLRenderTarget | null = null;
+  private renderTargetSSAO: THREE.WebGLRenderTarget | null = null;
   private postScene: THREE.Scene;
   private postCamera: THREE.OrthographicCamera;
+  private ssaoScene: THREE.Scene;
+  private ssaoCamera: THREE.OrthographicCamera;
+  private ssaoMesh: THREE.Mesh;
   private tiltShiftMesh: THREE.Mesh;
   private compositeMesh: THREE.Mesh;
   private usePostProcessing: boolean = true;
@@ -41,18 +53,21 @@ export class DioramaRenderer {
   private beaconLight: THREE.PointLight;
   private dynamicFlashLight: THREE.PointLight;
 
-  // Meshes & Cache
+  // Meshes & Groups
   private tileMeshes: THREE.Mesh[][] = [];
   private tileBaseGroup: THREE.Group;
   private towerGroup: THREE.Group;
+  private footmanGroup: THREE.Group;
   private enemyGroup: THREE.Group;
   private projectileGroup: THREE.Group;
   private torqueGroup: THREE.Group;
   private debrisGroup: THREE.Group;
   private scorchGroup: THREE.Group;
+  private riverMesh: THREE.Mesh | null = null;
   private hoverMesh: THREE.Mesh;
 
   private towerMeshMap = new Map<string, THREE.Group>();
+  private footmanMeshMap = new Map<string, THREE.Group>();
   private enemyMeshMap = new Map<string, THREE.Group>();
   private torqueLinkMap = new Map<string, THREE.Group>();
 
@@ -61,19 +76,23 @@ export class DioramaRenderer {
   private weatherPositions: Float32Array;
   private weatherVelocities: Float32Array;
 
-  // Camera Controls
+  // Camera & Touch Controls
   private cameraTarget = new THREE.Vector3(GRID_W / 2 - 0.5, GRID_H / 2 - 0.5, 0);
   private cameraZoom = 1.0;
   private isDragging = false;
   private previousMousePosition = { x: 0, y: 0 };
   private panOffset = new THREE.Vector3(0, 0, 0);
 
+  // Mobile gesture tracking
+  private initialPinchDist: number = 0;
+  private initialPinchZoom: number = 1.0;
+  private lastTapTime: number = 0;
+
   private raycaster = new THREE.Raycaster();
   private mouse = new THREE.Vector2();
   private plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
 
   private animFrameId: number | null = null;
-  private clock = new THREE.Clock();
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -112,13 +131,20 @@ export class DioramaRenderer {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.container.appendChild(this.renderer.domElement);
 
-    // 3. Post-Processing Setup
+    // 3. Post-Processing Setup with Depth SSAO & Composite
     this.postScene = new THREE.Scene();
     this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+    this.ssaoScene = new THREE.Scene();
+    this.ssaoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     const quadGeom = new THREE.PlaneGeometry(2, 2);
     const tiltShiftMat = new THREE.ShaderMaterial(TiltShiftShader);
     this.tiltShiftMesh = new THREE.Mesh(quadGeom, tiltShiftMat);
+
+    const ssaoMat = new THREE.ShaderMaterial(DepthSSAOShader);
+    this.ssaoMesh = new THREE.Mesh(quadGeom, ssaoMat);
+    this.ssaoScene.add(this.ssaoMesh);
 
     const compositeMat = new THREE.ShaderMaterial(CompositeShader);
     this.compositeMesh = new THREE.Mesh(quadGeom, compositeMat);
@@ -155,6 +181,7 @@ export class DioramaRenderer {
     // 5. Build Groups
     this.tileBaseGroup = new THREE.Group();
     this.towerGroup = new THREE.Group();
+    this.footmanGroup = new THREE.Group();
     this.enemyGroup = new THREE.Group();
     this.projectileGroup = new THREE.Group();
     this.torqueGroup = new THREE.Group();
@@ -163,6 +190,7 @@ export class DioramaRenderer {
 
     this.scene.add(this.tileBaseGroup);
     this.scene.add(this.towerGroup);
+    this.scene.add(this.footmanGroup);
     this.scene.add(this.enemyGroup);
     this.scene.add(this.projectileGroup);
     this.scene.add(this.torqueGroup);
@@ -181,19 +209,23 @@ export class DioramaRenderer {
     this.hoverMesh.visible = false;
     this.scene.add(this.hoverMesh);
 
-    // 6. Init Grid Tiles & Static Monuments
+    // 6. Init Grid Tiles, Edge River, and Static Monuments
     this.initGridTiles();
     this.initStaticStructures();
 
+    // Edge procedural river ribbon
+    this.riverMesh = createRiverRibbonMesh(GRID_W, GRID_H);
+    this.scene.add(this.riverMesh);
+
     // 7. Weather Particle Field
-    const particleCount = 300;
+    const particleCount = 350;
     const particleGeom = new THREE.BufferGeometry();
     this.weatherPositions = new Float32Array(particleCount * 3);
     this.weatherVelocities = new Float32Array(particleCount * 3);
 
     for (let i = 0; i < particleCount; i++) {
-      this.weatherPositions[i * 3] = (Math.random() - 0.5) * 24 + GRID_W / 2;
-      this.weatherPositions[i * 3 + 1] = (Math.random() - 0.5) * 20 + GRID_H / 2;
+      this.weatherPositions[i * 3] = (Math.random() - 0.5) * 26 + GRID_W / 2;
+      this.weatherPositions[i * 3 + 1] = (Math.random() - 0.5) * 22 + GRID_H / 2;
       this.weatherPositions[i * 3 + 2] = Math.random() * 12;
 
       this.weatherVelocities[i * 3] = (Math.random() - 0.5) * 0.4;
@@ -214,31 +246,50 @@ export class DioramaRenderer {
     this.weatherParticles = new THREE.Points(particleGeom, particleMat);
     this.scene.add(this.weatherParticles);
 
-    // 8. Event Listeners
+    // 8. Event Listeners (Mouse, Wheel, Touch, Double-Click/Tap)
     this.bindEvents();
   }
 
   private initRenderTargets(width: number, height: number): void {
     if (this.renderTargetScene) this.renderTargetScene.dispose();
     if (this.renderTargetBloom) this.renderTargetBloom.dispose();
+    if (this.renderTargetSSAO) this.renderTargetSSAO.dispose();
 
     const dpr = Math.min(window.devicePixelRatio, 2);
-    this.renderTargetScene = new THREE.WebGLRenderTarget(width * dpr, height * dpr, {
+    const fullW = Math.max(1, Math.floor(width * dpr));
+    const fullH = Math.max(1, Math.floor(height * dpr));
+
+    // Scene Render Target with attached DepthTexture for SSAO
+    this.renderTargetScene = new THREE.WebGLRenderTarget(fullW, fullH, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      type: THREE.HalfFloatType,
+    });
+    this.renderTargetScene.depthTexture = new THREE.DepthTexture(fullW, fullH);
+    this.renderTargetScene.depthTexture.type = THREE.UnsignedShortType;
+
+    // SSAO Occlusion Target
+    this.renderTargetSSAO = new THREE.WebGLRenderTarget(fullW / 2, fullH / 2, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+    });
+
+    // Bloom Target
+    this.renderTargetBloom = new THREE.WebGLRenderTarget(fullW / 2, fullH / 2, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
       type: THREE.HalfFloatType,
     });
 
-    this.renderTargetBloom = new THREE.WebGLRenderTarget((width * dpr) / 2, (height * dpr) / 2, {
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      format: THREE.RGBAFormat,
-      type: THREE.HalfFloatType,
-    });
+    DepthSSAOShader.uniforms.tDepth.value = this.renderTargetScene.depthTexture;
+    DepthSSAOShader.uniforms.resolution.value.set(fullW, fullH);
 
     CompositeShader.uniforms.tScene.value = this.renderTargetScene.texture;
     CompositeShader.uniforms.tBloom.value = this.renderTargetBloom.texture;
+    CompositeShader.uniforms.tSSAO.value = this.renderTargetSSAO.texture;
   }
 
   private initGridTiles(): void {
@@ -304,6 +355,7 @@ export class DioramaRenderer {
   private bindEvents(): void {
     const el = this.renderer.domElement;
 
+    // Mouse Drag Panning
     el.addEventListener('mousedown', (e) => {
       if (e.button === 0 || e.button === 1 || e.button === 2) {
         this.isDragging = true;
@@ -316,7 +368,6 @@ export class DioramaRenderer {
         const deltaX = e.clientX - this.previousMousePosition.x;
         const deltaY = e.clientY - this.previousMousePosition.y;
 
-        // Pan in camera plane scaled to zoom
         const panFactor = 0.025 / this.camera.zoom;
         this.panOffset.x -= deltaX * panFactor;
         this.panOffset.y += deltaY * panFactor;
@@ -330,12 +381,97 @@ export class DioramaRenderer {
       this.isDragging = false;
     });
 
-    el.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
-      this.cameraZoom = THREE.MathUtils.clamp(this.cameraZoom * zoomFactor, 0.65, 2.4);
-      this.camera.zoom = this.cameraZoom;
-      this.camera.updateProjectionMatrix();
+    // Double-Click Zoom on Terrain
+    el.addEventListener('dblclick', (e) => {
+      const cell = this.getCellUnderPointer(e.clientX, e.clientY);
+      if (cell) {
+        if (this.cameraZoom > 1.2) {
+          this.cameraZoom = 1.0;
+          this.panOffset.set(0, 0, 0);
+        } else {
+          this.cameraZoom = 1.65;
+          this.panOffset.set(cell.x - (GRID_W / 2 - 0.5), cell.y - (GRID_H / 2 - 0.5), 0);
+        }
+        this.camera.zoom = this.cameraZoom;
+        this.updateCameraPosition();
+      }
+    });
+
+    // Mouse Wheel Zoom
+    el.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
+        this.cameraZoom = THREE.MathUtils.clamp(this.cameraZoom * zoomFactor, 0.65, 2.4);
+        this.camera.zoom = this.cameraZoom;
+        this.camera.updateProjectionMatrix();
+      },
+      { passive: false },
+    );
+
+    // Touch & Mobile Pinch-to-Zoom + Double-Tap
+    el.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length === 1) {
+          const now = Date.now();
+          if (now - this.lastTapTime < 300) {
+            // Double-tap zoom toggle
+            const t = e.touches[0];
+            const cell = this.getCellUnderPointer(t.clientX, t.clientY);
+            if (cell) {
+              this.cameraZoom = this.cameraZoom > 1.2 ? 1.0 : 1.6;
+              if (this.cameraZoom === 1.0) {
+                this.panOffset.set(0, 0, 0);
+              } else {
+                this.panOffset.set(cell.x - (GRID_W / 2 - 0.5), cell.y - (GRID_H / 2 - 0.5), 0);
+              }
+              this.camera.zoom = this.cameraZoom;
+              this.updateCameraPosition();
+            }
+          }
+          this.lastTapTime = now;
+          this.previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        } else if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          this.initialPinchDist = Math.hypot(dx, dy);
+          this.initialPinchZoom = this.cameraZoom;
+        }
+      },
+      { passive: true },
+    );
+
+    el.addEventListener(
+      'touchmove',
+      (e) => {
+        if (e.touches.length === 1) {
+          const deltaX = e.touches[0].clientX - this.previousMousePosition.x;
+          const deltaY = e.touches[0].clientY - this.previousMousePosition.y;
+
+          const panFactor = 0.025 / this.camera.zoom;
+          this.panOffset.x -= deltaX * panFactor;
+          this.panOffset.y += deltaY * panFactor;
+
+          this.previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          this.updateCameraPosition();
+        } else if (e.touches.length === 2 && this.initialPinchDist > 0) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const currentDist = Math.hypot(dx, dy);
+          const ratio = currentDist / Math.max(10, this.initialPinchDist);
+
+          this.cameraZoom = THREE.MathUtils.clamp(this.initialPinchZoom * ratio, 0.65, 2.4);
+          this.camera.zoom = this.cameraZoom;
+          this.camera.updateProjectionMatrix();
+        }
+      },
+      { passive: true },
+    );
+
+    el.addEventListener('touchend', () => {
+      this.initialPinchDist = 0;
     });
 
     window.addEventListener('resize', () => {
@@ -397,11 +533,11 @@ export class DioramaRenderer {
   }
 
   /**
-   * Syncs the 3D scene with the active GameState every frame.
+   * Syncs the 3D scene with active GameState every frame.
    */
   public sync(state: GameState, dt: number): void {
+    const biomeConfig = BIOME_CONFIGS[state.biome.id] ?? BIOME_CONFIGS.ashen_pass;
     const isFrost = state.biome.id === 'frostfall';
-    const biomeConfig = isFrost ? BIOME_CONFIGS.frostfall : BIOME_CONFIGS.ashen_pass;
 
     // 1. Biome Atmosphere & Lighting Sync
     this.scene.background = new THREE.Color(biomeConfig.skyColor);
@@ -419,7 +555,21 @@ export class DioramaRenderer {
       biomeConfig.weatherParticleColor,
     );
 
-    // 2. Animated Slab Transition (Crumble & Rise)
+    // 2. Animated River Ribbon along Edge
+    if (this.riverMesh) {
+      RiverShader.uniforms.time.value += dt;
+      const biomeIndices: Record<BiomeId, number> = {
+        ashen_pass: 0,
+        frostfall: 1,
+        mirefen: 2,
+        emberscar: 3,
+        duskmesa: 4,
+      };
+      RiverShader.uniforms.biomeType.value = biomeIndices[state.biome.id] ?? 0;
+      RiverShader.uniforms.baseColor.value.set(biomeConfig.waterColor);
+    }
+
+    // 3. Animated Slab Transition (Crumble & Rise)
     const transitionPhase = state.biome.transitionPhase;
     const transitionProgress = state.biome.transitionProgress;
 
@@ -430,7 +580,6 @@ export class DioramaRenderer {
 
         if (transitionPhase === 'crumble') {
           const p = Math.max(0, Math.min(1, (transitionProgress - stagger) * 2));
-          // Crumble shake + sink down
           const shake = (Math.random() - 0.5) * 0.08 * (1 - p);
           tile.position.z = -p * 2.5;
           tile.position.x = x + shake;
@@ -440,10 +589,9 @@ export class DioramaRenderer {
           tile.position.z = -2.5 * (1 - p);
           tile.position.x = x;
           tile.position.y = y;
-          // Apply new biome texture
           (tile.material as THREE.MeshStandardMaterial).map = getStoneTexture(isFrost);
           (tile.material as THREE.MeshStandardMaterial).color.setHex(
-            isFrost ? 0x94a3b8 : 0x9c888b,
+            biomeConfig.slabTopColor,
           );
         } else {
           tile.position.set(x, y, 0);
@@ -451,24 +599,53 @@ export class DioramaRenderer {
       }
     }
 
-    // 3. Update Weather Particles
+    // 4. Update Weather Particles (Embers, Snow, Fireflies, Cinders, Dust)
     const posAttr = this.weatherParticles.geometry.attributes.position as THREE.BufferAttribute;
     const positions = posAttr.array as Float32Array;
+    const bId = state.biome.id;
 
     for (let i = 0; i < positions.length / 3; i++) {
-      positions[i * 3] += this.weatherVelocities[i * 3] * dt;
-      positions[i * 3 + 1] += this.weatherVelocities[i * 3 + 1] * dt;
-      positions[i * 3 + 2] += this.weatherVelocities[i * 3 + 2] * dt;
+      let vx = this.weatherVelocities[i * 3];
+      let vy = this.weatherVelocities[i * 3 + 1];
+      let vz = this.weatherVelocities[i * 3 + 2];
 
-      if (positions[i * 3 + 2] < 0) {
-        positions[i * 3] = (Math.random() - 0.5) * 24 + GRID_W / 2;
-        positions[i * 3 + 1] = (Math.random() - 0.5) * 20 + GRID_H / 2;
-        positions[i * 3 + 2] = 12;
+      if (bId === 'ashen_pass') {
+        // Ash embers float upwards gently
+        vz = Math.abs(vz) * 0.6 + 0.3;
+        vx += (Math.random() - 0.5) * 0.05;
+      } else if (bId === 'frostfall') {
+        // Snow falls smoothly
+        vz = -Math.abs(vz);
+        vx = Math.sin(Date.now() * 0.002 + i) * 0.4;
+      } else if (bId === 'mirefen') {
+        // Fireflies hover in sine wave
+        vz = Math.sin(Date.now() * 0.003 + i) * 0.35;
+        vx = Math.cos(Date.now() * 0.002 + i) * 0.35;
+        vy = Math.sin(Date.now() * 0.0025 + i) * 0.35;
+      } else if (bId === 'emberscar') {
+        // Fast falling sparks & cinders
+        vz = -(Math.abs(vz) * 1.5 + 0.5);
+        vx = 0.6;
+      } else if (bId === 'duskmesa') {
+        // Sand storm blowing diagonally
+        vx = 1.8;
+        vy = -0.7;
+        vz = -0.4;
+      }
+
+      positions[i * 3] += vx * dt;
+      positions[i * 3 + 1] += vy * dt;
+      positions[i * 3 + 2] += vz * dt;
+
+      if (positions[i * 3 + 2] < 0 || positions[i * 3 + 2] > 14 || positions[i * 3] > GRID_W + 8) {
+        positions[i * 3] = (Math.random() - 0.5) * 26 + GRID_W / 2;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 22 + GRID_H / 2;
+        positions[i * 3 + 2] = bId === 'ashen_pass' ? 0.2 : 12;
       }
     }
     posAttr.needsUpdate = true;
 
-    // 4. Update Beacon Idle Animation
+    // 5. Update Beacon Idle Animation
     const beaconRing1 = this.tileBaseGroup.getObjectByName('beaconRing1');
     const beaconRing2 = this.tileBaseGroup.getObjectByName('beaconRing2');
     const beaconCrystal = this.tileBaseGroup.getObjectByName('beaconCrystal');
@@ -480,7 +657,7 @@ export class DioramaRenderer {
       beaconCrystal.position.z = 0.85 + Math.sin(Date.now() * 0.003) * 0.08;
     }
 
-    // 5. Sync Towers
+    // 6. Sync Towers & Brazier / Gear Animations
     const activeTowerIds = new Set<string>();
     for (const t of state.towers) {
       activeTowerIds.add(t.id);
@@ -493,20 +670,29 @@ export class DioramaRenderer {
         this.towerMeshMap.set(t.id, mesh);
       }
 
-      // Rotate Turret Head toward target
       const head = mesh.getObjectByName('turretHead');
       if (head) {
         head.rotation.z = t.rotation;
       }
 
-      // Pulse muzzle flash dynamic light if firing
+      // Tower specific animations
+      const crossbowGear = mesh.getObjectByName('crossbowGear');
+      if (crossbowGear) {
+        crossbowGear.rotation.z += dt * 2.5;
+      }
+
+      const brazierFlame = mesh.getObjectByName('brazierFlame');
+      if (brazierFlame) {
+        brazierFlame.scale.z = 0.28 + Math.sin(Date.now() * 0.01 + t.x) * 0.06;
+      }
+
+      // Muzzle flash dynamic light
       if (t.muzzleFlashTime > 0) {
         this.dynamicFlashLight.position.set(t.x, t.y, 0.8);
         this.dynamicFlashLight.intensity = 4.5;
       }
     }
 
-    // Remove sold towers
     for (const [id, mesh] of this.towerMeshMap.entries()) {
       if (!activeTowerIds.has(id)) {
         this.towerGroup.remove(mesh);
@@ -514,7 +700,64 @@ export class DioramaRenderer {
       }
     }
 
-    // 6. Sync Torque Links
+    // 7. Sync Footmen
+    const activeFootmanIds = new Set<string>();
+    for (const f of state.footmen) {
+      activeFootmanIds.add(f.id);
+      let mesh = this.footmanMeshMap.get(f.id);
+
+      if (!mesh) {
+        const parentTower = state.towers.find((t) => t.id === f.towerId);
+        mesh = createFootmanMesh(parentTower?.level ?? 1);
+        this.footmanGroup.add(mesh);
+        this.footmanMeshMap.set(f.id, mesh);
+      }
+
+      if (!f.isAlive) {
+        mesh.visible = false;
+        continue;
+      }
+
+      mesh.visible = true;
+      mesh.position.set(f.x, f.y, 0.22);
+
+      // Key animation
+      const key = mesh.getObjectByName('windupKey');
+      if (key) {
+        key.rotation.x += dt * 4;
+      }
+
+      // If engaging enemy, aim and swing blade
+      if (f.engagedEnemyId) {
+        const targetEnemy = state.enemies.find((e) => e.id === f.engagedEnemyId);
+        if (targetEnemy) {
+          mesh.rotation.z = Math.atan2(targetEnemy.y - f.y, targetEnemy.x - f.x);
+        }
+        const swordArm = mesh.getObjectByName('footmanSwordArm');
+        if (swordArm) {
+          swordArm.rotation.x = Math.sin(Date.now() * 0.015) * 0.55;
+        }
+      } else {
+        // Walking leg swing
+        const legL = mesh.getObjectByName('footmanLegL');
+        const legR = mesh.getObjectByName('footmanLegR');
+        const legSwing = Math.sin(Date.now() * 0.008) * 0.25;
+        if (legL) legL.rotation.x = legSwing;
+        if (legR) legR.rotation.x = -legSwing;
+
+        const swordArm = mesh.getObjectByName('footmanSwordArm');
+        if (swordArm) swordArm.rotation.x = 0;
+      }
+    }
+
+    for (const [id, mesh] of this.footmanMeshMap.entries()) {
+      if (!activeFootmanIds.has(id)) {
+        this.footmanGroup.remove(mesh);
+        this.footmanMeshMap.delete(id);
+      }
+    }
+
+    // 8. Sync Torque Links
     const activeLinkIds = new Set<string>();
     for (const link of state.torqueNetwork.links) {
       activeLinkIds.add(link.id);
@@ -526,7 +769,6 @@ export class DioramaRenderer {
         this.torqueLinkMap.set(link.id, linkMesh);
       }
 
-      // Animate energy pulse bead along pipe
       const pulse = linkMesh.getObjectByName('energyPulse');
       if (pulse) {
         const t = (Math.sin(Date.now() * 0.006) + 1) / 2;
@@ -542,14 +784,14 @@ export class DioramaRenderer {
       }
     }
 
-    // 7. Sync Enemies
+    // 9. Sync Enemies
     const activeEnemyIds = new Set<string>();
     for (const enemy of state.enemies) {
       activeEnemyIds.add(enemy.id);
       let mesh = this.enemyMeshMap.get(enemy.id);
 
       if (!mesh) {
-        mesh = createEnemyMesh(enemy.type, enemy.isBoss);
+        mesh = createEnemyMesh(enemy.type, enemy.isBoss, enemy.bossId);
         this.enemyGroup.add(mesh);
         this.enemyMeshMap.set(enemy.id, mesh);
       }
@@ -587,7 +829,7 @@ export class DioramaRenderer {
       }
     }
 
-    // 8. Sync Projectiles (Bolts, Parabolic Mortar Shells, Chain Lightning)
+    // 10. Sync Projectiles (Bolts, Parabolic Mortar Shells, Chain Lightning)
     while (this.projectileGroup.children.length > 0) {
       this.projectileGroup.remove(this.projectileGroup.children[0]);
     }
@@ -604,14 +846,12 @@ export class DioramaRenderer {
         boltMesh.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
         this.projectileGroup.add(boltMesh);
       } else if (p.type === 'mortar_shell') {
-        // Glowing fireball projectile
         const geom = new THREE.SphereGeometry(0.18, 8, 8);
         const mat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
         const shellMesh = new THREE.Mesh(geom, mat);
         shellMesh.position.set(p.currentX, p.currentY, p.currentZ);
         this.projectileGroup.add(shellMesh);
 
-        // Ground drop shadow
         const shadowGeom = new THREE.CircleGeometry(0.25 * (1 - p.currentZ / 4), 12);
         const shadowMat = new THREE.MeshBasicMaterial({
           color: 0x000000,
@@ -622,7 +862,6 @@ export class DioramaRenderer {
         shadowMesh.position.set(p.currentX, p.currentY, 0.2);
         this.projectileGroup.add(shadowMesh);
       } else if (p.type === 'chain_lightning' && p.branches) {
-        // 3D Jagged electric arcs
         for (const branch of p.branches) {
           const points = [];
           const segs = 6;
@@ -647,7 +886,7 @@ export class DioramaRenderer {
       }
     }
 
-    // 9. Sync Shatter Debris Cubes
+    // 11. Sync Multi-piece Flying Shatter Debris Bursts
     while (this.debrisGroup.children.length > 0) {
       this.debrisGroup.remove(this.debrisGroup.children[0]);
     }
@@ -660,13 +899,13 @@ export class DioramaRenderer {
         opacity: 1.0 - d.age / d.maxAge,
       });
       const debrisMesh = new THREE.Mesh(cubeGeom, mat);
-      debrisMesh.scale.set(d.size, d.size, d.size);
+      debrisMesh.scale.set(d.size, d.size * 1.3, d.size * 0.7);
       debrisMesh.position.set(d.x, d.y, d.z + 0.18);
-      debrisMesh.rotation.set(d.age * 5, d.age * 3, d.age * 4);
+      debrisMesh.rotation.set(d.age * 6, d.age * 4, d.age * 5);
       this.debrisGroup.add(debrisMesh);
     }
 
-    // 10. Sync Scorch Decals
+    // 12. Sync Scorch Decals
     while (this.scorchGroup.children.length > 0) {
       this.scorchGroup.remove(this.scorchGroup.children[0]);
     }
@@ -691,23 +930,32 @@ export class DioramaRenderer {
   }
 
   /**
-   * Main render call: renders scene with post-processing (or direct fallback).
+   * Main render call: renders scene with SSAO pass and bloom composite.
    */
   public render(): void {
-    if (this.usePostProcessing && this.renderTargetScene && this.renderTargetBloom) {
-      // Pass 1: Render full scene to offscreen target
+    if (
+      this.usePostProcessing &&
+      this.renderTargetScene &&
+      this.renderTargetSSAO &&
+      this.renderTargetBloom
+    ) {
+      // Pass 1: Render full scene to offscreen target with depth buffer
       this.renderer.setRenderTarget(this.renderTargetScene);
       this.renderer.render(this.scene, this.camera);
 
-      // Pass 2: Extract bloom
+      // Pass 2: Extract SSAO occlusion crevices from depth texture
+      this.renderer.setRenderTarget(this.renderTargetSSAO);
+      this.renderer.render(this.ssaoScene, this.ssaoCamera);
+
+      // Pass 3: Extract bloom highlights
       this.renderer.setRenderTarget(this.renderTargetBloom);
       this.renderer.render(this.scene, this.camera);
 
-      // Pass 3: Composite to screen
+      // Pass 4: Composite scene + SSAO + Bloom + Tone mapping to screen
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.postScene, this.postCamera);
     } else {
-      // Direct rendering
+      // Direct rendering fallback
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.scene, this.camera);
     }
@@ -718,6 +966,7 @@ export class DioramaRenderer {
       cancelAnimationFrame(this.animFrameId);
     }
     if (this.renderTargetScene) this.renderTargetScene.dispose();
+    if (this.renderTargetSSAO) this.renderTargetSSAO.dispose();
     if (this.renderTargetBloom) this.renderTargetBloom.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement && this.renderer.domElement.parentNode) {
