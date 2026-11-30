@@ -26,7 +26,7 @@ const STRICT_SIMPLIFIED_ONLY = [
   '规', '则', '罗', '体', '双', '变', '听', '极', '获'
 ];
 
-test('all required games (33 total) have complete origin and lore dossiers', () => {
+test('all required games (34 total) have complete origin and lore dossiers', () => {
   const games = [
     'pick-red',
     'koi-koi',
@@ -42,7 +42,8 @@ test('all required games (33 total) have complete origin and lore dossiers', () 
     'freecell',
     'klondike',
     'reversi',
-    // Puzzle & Strategy (7)
+    // Puzzle & Strategy (8)
+    'cinder-keep',
     'clockwork-keep',
     'coin-cascade',
     'dialed-color',
@@ -66,7 +67,7 @@ test('all required games (33 total) have complete origin and lore dossiers', () 
     'sailing',
     'wall-flip',
   ];
-  assert.equal(Object.keys(ALL_LORE_DOSSIERS).length, 33);
+  assert.equal(Object.keys(ALL_LORE_DOSSIERS).length, 34);
   for (const gameId of games) {
     const dossier = ALL_LORE_DOSSIERS[gameId];
     assert.ok(dossier, `Missing dossier for game: ${gameId}`);
