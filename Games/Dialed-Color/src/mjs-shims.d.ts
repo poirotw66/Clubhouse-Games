@@ -7,7 +7,8 @@ declare module './score.mjs' {
     c2: Color,
   ): {
     hueNorm: number;
-    effectiveHueNorm?: number;
+    effectiveHueNorm: number;
+    effectiveSatNorm: number;
     hueWeight?: number;
     satNorm: number;
     lightNorm: number;
@@ -16,6 +17,7 @@ declare module './score.mjs' {
     lightPct: number;
     distance: number;
   };
+  export function calibrationHint(target: Color, guess: Color): { axis: keyof Color | null; text: string };
   export function calculateScore(c1: Color, c2: Color): number;
   export function scoreEmoji(score: number): string;
   export function scoreBandLabel(score: number): string;

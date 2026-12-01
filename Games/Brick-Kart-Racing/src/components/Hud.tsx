@@ -82,19 +82,10 @@ function ItemSlot({item, roll}: {item: ItemId | null; roll: number}) {
 export function Hud({
   snap,
   minimapRef,
-  muted,
-  onPause,
-  onMute,
-  onOpenLore,
 }: {
   snap: HudSnapshot;
   minimapRef: React.RefObject<HTMLCanvasElement | null>;
-  muted: boolean;
-  onPause: () => void;
-  onMute: () => void;
-  onOpenLore?: () => void;
 }) {
-  const speedPct = Math.max(0, Math.min(100, (snap.speed / 500) * 100));
   const lapFlashRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -113,7 +104,7 @@ export function Hud({
   return (
     <div className="pointer-events-none absolute inset-0 select-none">
       {/* Lap / time */}
-      <div className="absolute left-3 top-3 rounded-xl bg-slate-950/55 px-3 py-2 backdrop-blur-sm">
+      <div className="kart-lap absolute left-3 top-3 rounded-xl bg-slate-950/55 px-3 py-2 backdrop-blur-sm">
         <p className="text-[11px] font-bold tracking-widest text-amber-300">圈數</p>
         <p className="-mt-1 text-2xl font-black leading-tight text-white">
           {snap.lap}
@@ -126,44 +117,13 @@ export function Hud({
       </div>
 
       {/* Minimap */}
-      <div className="absolute right-3 top-3 rounded-xl bg-slate-950/55 p-1 backdrop-blur-sm">
+      <div className="kart-radar absolute right-3 top-3 rounded-xl bg-slate-950/55 p-1 backdrop-blur-sm">
         <canvas ref={minimapRef} width={132} height={132} style={{width: 108, height: 108}} />
-      </div>
-
-      {/* Controls */}
-      <div className="pointer-events-auto absolute right-3 top-32 flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={onPause}
-          aria-label="暫停"
-          className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-lg bg-slate-950/55 text-sm font-bold text-white backdrop-blur-sm touch-manipulation"
-        >
-          ‖
-        </button>
-        <button
-          type="button"
-          onClick={onMute}
-          aria-label={muted ? '開啟音效' : '關閉音效'}
-          className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-lg bg-slate-950/55 text-sm font-bold text-white backdrop-blur-sm touch-manipulation"
-        >
-          {muted ? '✕' : '♪'}
-        </button>
-        {onOpenLore && (
-          <button
-            type="button"
-            onClick={onOpenLore}
-            aria-label="文化源流與玩法圖鑑"
-            title="文化源流與玩法圖鑑"
-            className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-lg border border-amber-400/40 bg-slate-950/75 text-sm font-bold text-amber-200 backdrop-blur-sm touch-manipulation"
-          >
-            📜
-          </button>
-        )}
       </div>
 
       {/* Item slot */}
       {snap.itemsEnabled && (
-        <div className="absolute left-3 top-28">
+        <div className="kart-item absolute left-3 top-28">
           <ItemSlot item={snap.item} roll={snap.itemRoll} />
           {snap.shields > 0 && (
             <p className="mt-1 text-center text-[11px] font-bold text-cyan-300 drop-shadow">
@@ -174,18 +134,18 @@ export function Hud({
       )}
 
       {/* Place + speed */}
-      <div className="absolute bottom-3 right-3 text-right">
+      <div className="kart-place absolute bottom-3 right-3 text-right">
         {snap.cupLabel ? (
-          <p className="mb-0.5 text-xs font-bold tracking-wider text-amber-200/90 drop-shadow">
+          <p className="kart-cup mb-0.5 text-xs font-bold tracking-wider text-amber-200/90 drop-shadow">
             {snap.cupLabel}
           </p>
         ) : null}
         {snap.timeTrial ? (
-          <p className="text-2xl font-black leading-none text-amber-300 drop-shadow-[0_2px_0_rgba(0,0,0,0.5)]">
+          <p className="kart-mode text-2xl font-black leading-none text-amber-300 drop-shadow-[0_2px_0_rgba(0,0,0,0.5)]">
             計時賽
           </p>
         ) : (
-          <p className="text-5xl font-black leading-none text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.5)]">
+          <p className="kart-rank text-5xl font-black leading-none text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.5)]">
             {snap.place}
             <span className="text-xl text-amber-300">{PLACE_SUFFIX[snap.place] ?? 'th'}</span>
           </p>
@@ -200,15 +160,6 @@ export function Hud({
             {snap.ghostDelta.toFixed(2)}s
           </p>
         )}
-        <div className="mt-1 h-2 w-36 overflow-hidden rounded-full bg-slate-950/55">
-          <div
-            className={`h-full rounded-full transition-[width] duration-100 ${
-              snap.boosting ? 'bg-orange-400' : snap.slipstream > 0.2 ? 'bg-sky-400' : 'bg-emerald-400'
-            }`}
-            style={{width: `${speedPct}%`}}
-          />
-        </div>
-        <p className="font-mono text-xs text-white/85">{Math.max(0, Math.round(snap.speed))} km/h</p>
       </div>
 
       {/* Slipstream callout */}
@@ -233,7 +184,7 @@ export function Hud({
 
       {/* Drift charge — progressive fill + level label */}
       {snap.driftFill > 0 && (
-        <div className="absolute bottom-16 left-1/2 w-48 -translate-x-1/2">
+        <div className="kart-charge absolute bottom-16 left-1/2 w-48 -translate-x-1/2">
           <p
             className="mb-1 text-center text-xs font-black tracking-wider drop-shadow"
             style={{color: DRIFT_COLOR[snap.driftLevel] ?? '#94a3b8'}}

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ReadingRing } from './ReadingRing';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
 import { ResultOverlay } from '@clubhouse/shared/ResultOverlay';
@@ -270,6 +271,43 @@ function lowHeld(keys: Set<string>): boolean {
   return keys.has('ArrowDown') || keys.has('KeyC') || keys.has('ShiftLeft') || keys.has('ShiftRight');
 }
 
+const CharCard = ({
+  c,
+  selected,
+  onSelect,
+}: {
+  c: CharacterDef;
+  selected: boolean;
+  onSelect: () => void;
+}) => (
+  <button
+    type="button"
+    aria-pressed={selected}
+    onClick={onSelect}
+    className={cn(
+      'rounded-2xl border p-3 text-left transition-all',
+      selected
+        ? 'border-blue-400 bg-blue-500/20 shadow-[0_0_0_1px_rgba(96,165,250,0.5)]'
+        : 'border-white/10 bg-neutral-900/80 hover:border-white/25',
+    )}
+  >
+    <div
+      className="mb-2 h-20 rounded-xl overflow-hidden bg-neutral-950"
+      style={{ background: `linear-gradient(180deg, ${c.accent}33, #0a0a0a)` }}
+    >
+      <img
+        src={characterPortraitUrl(c.id)}
+        alt=""
+        className="w-full h-full object-cover object-top"
+        draggable={false}
+      />
+    </div>
+    <div className="text-sm font-black tracking-tight">{c.name}</div>
+    <div className="text-[11px] text-neutral-400 mt-0.5">{c.tagline}</div>
+    <div className="text-[10px] text-fuchsia-300/90 mt-1">{c.signatureName}</div>
+  </button>
+);
+
 export default function ToyBoxing() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [gameState, setGameState] = useState<'menu' | 'playing' | 'round_end' | 'game_over'>('menu');
@@ -288,6 +326,7 @@ export default function ToyBoxing() {
   const [playMode, setPlayMode] = useState<PlayMode>('league');
   const [league, setLeague] = useState<LeagueProgress>(() => loadLeague());
   const [leagueIndex, setLeagueIndex] = useState(() => continueLeagueIndex(loadLeague().clearedCount));
+  const [practiceOpen, setPracticeOpen] = useState(false);
   const [menuTab, setMenuTab] = useState<'league' | 'free'>('league');
   /** Brief on-ring coaching line at fight start (opponent style / height tip). */
   const [fightTip, setFightTip] = useState<string | null>(null);
@@ -376,7 +415,7 @@ export default function ToyBoxing() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (showLoreRef.current) return;
+      if (showLoreRef.current || gameStateRef.current === 'menu') return;
       if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
       }
@@ -1572,42 +1611,6 @@ export default function ToyBoxing() {
   const playerHpPct = (uiState.playerHealth / Math.max(1, uiState.playerMaxHealth)) * 100;
   const cpuHpPct = (uiState.cpuHealth / Math.max(1, uiState.cpuMaxHealth)) * 100;
 
-  const CharCard = ({
-    c,
-    selected,
-    onSelect,
-  }: {
-    c: CharacterDef;
-    selected: boolean;
-    onSelect: () => void;
-  }) => (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={cn(
-        'rounded-2xl border p-3 text-left transition-all',
-        selected
-          ? 'border-blue-400 bg-blue-500/20 shadow-[0_0_0_1px_rgba(96,165,250,0.5)]'
-          : 'border-white/10 bg-neutral-900/80 hover:border-white/25',
-      )}
-    >
-      <div
-        className="mb-2 h-20 rounded-xl overflow-hidden bg-neutral-950"
-        style={{ background: `linear-gradient(180deg, ${c.accent}33, #0a0a0a)` }}
-      >
-        <img
-          src={characterPortraitUrl(c.id)}
-          alt=""
-          className="w-full h-full object-cover object-top"
-          draggable={false}
-        />
-      </div>
-      <div className="text-sm font-black tracking-tight">{c.name}</div>
-      <div className="text-[11px] text-neutral-400 mt-0.5">{c.tagline}</div>
-      <div className="text-[10px] text-fuchsia-300/90 mt-1">{c.signatureName}</div>
-    </button>
-  );
-
   const winRouteLabel =
     winRoute === 'stun'
       ? '頭擊ＫＯ'
@@ -1646,13 +1649,14 @@ export default function ToyBoxing() {
   });
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-white font-sans selection:bg-blue-500/30 overflow-x-hidden">
+    <div data-menu={gameState === 'menu'} className="boxing-shell min-h-screen bg-neutral-950 text-white font-sans selection:bg-blue-500/30 overflow-x-hidden">
       <BackToMenu onBackToTitle={gameState !== 'menu' ? () => { setFightTip(null); setGameState('menu'); } : undefined} />
+      {practiceOpen && <ReadingRing characterId={playerCharId} onClose={() => setPracticeOpen(false)} />}
       {showFirstRun && <FirstRunGuide onClose={() => setShowFirstRun(false)} />}
       {showLore && (
         <OriginLoreModal dossier={TOY_BOXING_LORE} onClose={() => setShowLore(false)} />
       )}
-      <header className="max-w-7xl mx-auto p-4 sm:p-6 flex flex-col gap-4 md:flex-row md:justify-between md:items-center border-b border-white/10">
+      <header aria-label="比賽計分板" className="boxing-hud max-w-7xl mx-auto p-4 sm:p-6 flex flex-col gap-4 md:flex-row md:justify-between md:items-center border-b border-white/10">
         <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
           <img
             src={characterPortraitUrl(playerCharId)}
@@ -1774,7 +1778,7 @@ export default function ToyBoxing() {
             </p>
           </div>
           <img
-            src={characterPortraitUrl(cpuCharId)}
+            src={characterPortraitUrl(playMode === 'league' ? activeOpponent.id : cpuCharId)}
             alt=""
             className="rounded-xl shadow-lg shrink-0 w-11 h-11 object-cover border border-white/10"
             draggable={false}
@@ -1818,7 +1822,7 @@ export default function ToyBoxing() {
             ref={canvasRef}
             width={CANVAS_WIDTH}
             height={CANVAS_HEIGHT}
-            className="w-full max-w-full h-auto block"
+            aria-label="玩具拳擊擂台" className="w-full max-w-full h-auto block"
           />
 
           <AnimatePresence>
@@ -1830,7 +1834,7 @@ export default function ToyBoxing() {
                 exit={{ scale: 0.5, opacity: 0 }}
                 className="absolute inset-0 flex items-center justify-center pointer-events-none"
               >
-                <span className="text-9xl font-black italic text-amber-500 drop-shadow-[0_0_20px_rgba(245,158,11,0.5)]">
+                <span className="text-[clamp(3rem,13vw,8rem)] font-black italic text-amber-500 drop-shadow-[0_0_20px_rgba(245,158,11,0.5)]">
                   {countdown > 0 ? countdown : 'FIGHT!'}
                 </span>
               </motion.div>
@@ -1855,19 +1859,19 @@ export default function ToyBoxing() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="absolute inset-0 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-start sm:justify-center p-4 sm:p-8 overflow-y-auto"
+                className="boxing-menu flex flex-col items-center p-4 sm:p-8"
               >
                 <h1 className="text-4xl sm:text-6xl font-black italic tracking-tighter mb-2 uppercase text-center">
-                  Toy <span className="text-blue-500">Boxing</span>
+                  玩具<span className="text-amber-400">拳擊</span>
                 </h1>
                 <p className="text-neutral-400 max-w-lg mb-3 text-center text-sm">
-                  上／下段猜拳・讀預備動作・打腹耗氣或打臉ＫＯ。↓／Ｃ 下段，Ｓ 格擋，Ｊ／Ｋ 出拳，Ｗ 閃，Ｉ 撥招，Ｌ 招牌拳
+                  觀察拳套的位置，選擇上段或下段。
                 </p>
 
-                <div className="flex gap-2 mb-4">
+                <div className="boxing-mode-switch flex gap-2 mb-4">
                   <button
                     type="button"
-                    onClick={() => setMenuTab('league')}
+                    aria-pressed={menuTab === 'league'} onClick={() => setMenuTab('league')}
                     className={cn(
                       'px-4 py-2 rounded-xl text-sm font-black tracking-wider border min-h-[44px]',
                       menuTab === 'league'
@@ -1879,7 +1883,7 @@ export default function ToyBoxing() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setMenuTab('free')}
+                    aria-pressed={menuTab === 'free'} onClick={() => setMenuTab('free')}
                     className={cn(
                       'px-4 py-2 rounded-xl text-sm font-black tracking-wider border min-h-[44px]',
                       menuTab === 'free'
@@ -1889,7 +1893,19 @@ export default function ToyBoxing() {
                   >
                     自由對戰
                   </button>
+                  <button type="button" onClick={() => setPracticeOpen(true)} className="rounded-xl border border-cyan-400/60 bg-cyan-950 px-3 py-2 text-sm font-black text-cyan-100 min-h-[44px]">讀招短擂台</button>
                 </div>
+
+                <section aria-label="本場對陣" className="boxing-matchup">
+                  <div className="boxing-faceoff">
+                    <div><img alt="" src={characterPortraitUrl(playerCharId)} /><strong>{getCharacter(playerCharId).name}</strong></div>
+                    <span aria-label="對上">VS</span>
+                    <div><img alt="" src={characterPortraitUrl(menuTab === 'league' ? activeOpponent.id : cpuCharId)} /><strong>{menuTab === 'league' ? activeOpponent.name : getCharacter(cpuCharId).name}</strong></div>
+                  </div>
+                  <button type="button" className="boxing-start" onClick={() => startFight(menuTab, leagueIndex)}>
+                    <Play aria-hidden="true" size={18} fill="currentColor" />{menuTab === 'league' ? '挑戰聯賽' : '開始對戰'}
+                  </button>
+                </section>
 
                 <div className="w-full max-w-2xl mb-4">
                   <h3 className="text-xs font-bold uppercase tracking-widest text-neutral-500 mb-2">
@@ -1930,7 +1946,7 @@ export default function ToyBoxing() {
                           <button
                             key={opp.id}
                             type="button"
-                            disabled={!unlocked}
+                            aria-pressed={selected} disabled={!unlocked}
                             onClick={() => unlocked && setLeagueIndex(index)}
                             className={cn(
                               'rounded-2xl border p-3 text-left transition-all min-h-[44px]',
@@ -1975,21 +1991,6 @@ export default function ToyBoxing() {
                         );
                       })}
                     </div>
-                    <p className="mt-3 text-center text-sm text-amber-200/90">
-                      vs {activeOpponent.name} — {activeOpponent.catchphrases.intro}
-                    </p>
-                    <div className="flex justify-center mt-3">
-                      <button
-                        type="button"
-                        onClick={() => startFight('league', leagueIndex)}
-                        className="group relative px-8 py-4 bg-amber-500 text-black rounded-2xl font-black uppercase tracking-widest hover:bg-amber-400 transition-all active:scale-95 min-h-[44px]"
-                      >
-                        <span className="flex items-center gap-2">
-                          <Play className="w-5 h-5 fill-current" />
-                          挑戰聯賽
-                        </span>
-                      </button>
-                    </div>
                   </div>
                 ) : (
                   <>
@@ -2020,7 +2021,7 @@ export default function ToyBoxing() {
                           <button
                             key={d}
                             type="button"
-                            onClick={() => chooseDifficulty(d)}
+                            aria-pressed={difficulty === d} onClick={() => chooseDifficulty(d)}
                             className={cn(
                               'px-4 py-2 rounded-xl text-sm font-black uppercase tracking-wider border transition-all min-h-[44px]',
                               difficulty === d
@@ -2040,16 +2041,7 @@ export default function ToyBoxing() {
                         {careerMode.wins} · 負 {careerMode.losses}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => startFight('free')}
-                      className="group relative px-8 py-4 bg-blue-600 rounded-2xl font-black uppercase tracking-widest hover:bg-blue-500 transition-all active:scale-95 min-h-[44px]"
-                    >
-                      <span className="flex items-center gap-2">
-                        <Play className="w-5 h-5 fill-current" />
-                        開始對戰
-                      </span>
-                    </button>
+
                   </>
                 )}
 
@@ -2132,9 +2124,10 @@ export default function ToyBoxing() {
         </RingCockpit>
 
         {gameState === 'playing' && (
-          <div className={`${touchControlsWrapClass} mt-4`}>
+          <div className={`boxing-controls ${touchControlsWrapClass} mt-4`}>
             <div className="flex gap-2 justify-center w-full">
               <TouchButton
+                className="boxing-pad"
                 label="←"
                 ariaLabel="向左"
                 onPress={() => {
@@ -2147,6 +2140,7 @@ export default function ToyBoxing() {
                 }}
               />
               <TouchButton
+                className="boxing-pad"
                 label="→"
                 ariaLabel="向右"
                 onPress={() => {
@@ -2159,6 +2153,7 @@ export default function ToyBoxing() {
                 }}
               />
               <TouchButton
+                className="boxing-pad"
                 label="下段"
                 ariaLabel="下段（按住）"
                 onPress={() => {
@@ -2174,6 +2169,7 @@ export default function ToyBoxing() {
             </div>
             <div className="flex flex-wrap gap-2 justify-center w-full">
               <TouchButton
+                className="boxing-pad"
                 label="刺拳"
                 ariaLabel="刺拳"
                 onPress={() => {
@@ -2186,6 +2182,7 @@ export default function ToyBoxing() {
                 }}
               />
               <TouchButton
+                className="boxing-pad"
                 label="勾拳"
                 ariaLabel="勾拳"
                 onPress={() => {
@@ -2198,6 +2195,7 @@ export default function ToyBoxing() {
                 }}
               />
               <TouchButton
+                className="boxing-pad"
                 label="格擋"
                 ariaLabel="格擋（依段）"
                 onPress={() => {
@@ -2210,6 +2208,7 @@ export default function ToyBoxing() {
                 }}
               />
               <TouchButton
+                className="boxing-pad"
                 label="閃避"
                 ariaLabel="閃避"
                 onPress={() => {
@@ -2222,6 +2221,7 @@ export default function ToyBoxing() {
                 }}
               />
               <TouchButton
+                className="boxing-pad"
                 label="撥招"
                 ariaLabel="撥招（須對段）"
                 onPress={() => {
@@ -2234,6 +2234,7 @@ export default function ToyBoxing() {
                 }}
               />
               <TouchButton
+                className="boxing-pad"
                 label="招牌"
                 ariaLabel="招牌拳"
                 onPress={() => {

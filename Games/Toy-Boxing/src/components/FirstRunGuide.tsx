@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 
 export const HOWTO_KEY = 'clubhouse-toy-boxing-howto-seen';
 
@@ -24,23 +24,22 @@ interface Props {
 
 /** Soft first-session overlay: enough to open the ring, not a full manual. */
 export function FirstRunGuide({ onClose }: Props): ReactElement {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
   const dismiss = () => {
     markFirstRunGuideSeen();
     onClose();
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/85 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="toy-boxing-first-run-title"
-      onClick={dismiss}
-    >
-      <div
-        className="w-full max-w-sm rounded-2xl border border-blue-400/25 bg-neutral-900 p-6 shadow-2xl max-h-[90vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <dialog ref={dialog} onCancel={dismiss} aria-labelledby="toy-boxing-first-run-title"
+      onClick={e => { if (e.target === dialog.current) dismiss(); }}
+      className="m-auto w-[min(94vw,24rem)] max-h-[90dvh] overflow-y-auto rounded-2xl border border-blue-400/35 bg-neutral-900 p-0 text-white shadow-2xl backdrop:bg-black/85">
+      <div className="p-6">
         <p className="text-center text-xs font-bold tracking-[0.3em] text-blue-300">首局引導</p>
         <h2 id="toy-boxing-first-run-title" className="mt-1 text-center text-2xl font-bold text-white">
           四步上手
@@ -83,6 +82,6 @@ export function FirstRunGuide({ onClose }: Props): ReactElement {
           知道了
         </button>
       </div>
-    </div>
+    </dialog>
   );
 }

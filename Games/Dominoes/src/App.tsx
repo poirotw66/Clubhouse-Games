@@ -89,6 +89,7 @@ import {
   hasSeenFirstRunGuide,
 } from './components/FirstRunGuide';
 import { CockpitLeftWing } from './components/CockpitLeftWing';
+import { BlockPractice } from './components/BlockPractice';
 import { CockpitRightWing } from './components/CockpitRightWing';
 import { MobileCockpitDrawer } from './components/MobileCockpitDrawer';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
@@ -192,6 +193,7 @@ export default function App() {
   );
   const [stats, setStats] = useState<DominoesStats>(initialStats);
   const [showRules, setShowRules] = useState(false);
+  const [showPractice, setShowPractice] = useState(false);
   const [showFirstRun, setShowFirstRun] = useState(() => !hasSeenFirstRunGuide());
   const [selectedTileId, setSelectedTileId] = useState<number | null>(null);
   const [lastPlacedId, setLastPlacedId] = useState<number | null>(null);
@@ -296,7 +298,7 @@ export default function App() {
   const effectiveDifficulty: Difficulty = isDaily ? 'hard' : difficulty;
 
   useEffect(() => {
-    if (!isBotTurn || botScheduled.current) return;
+    if (showPractice || !isBotTurn || botScheduled.current) return;
     botScheduled.current = true;
     const seat = state.currentPlayer;
     const timer = setTimeout(() => {
@@ -351,6 +353,7 @@ export default function App() {
       botScheduled.current = false;
     };
   }, [
+    showPractice,
     isBotTurn,
     state,
     effectiveDifficulty,
@@ -446,7 +449,7 @@ export default function App() {
 
   const handlePlayAt = useCallback(
     (end: EndId) => {
-      if (state.phase !== 'playing' || !selectedTileId) return;
+      if (state.phase !== 'playing' || selectedTileId === null) return;
       if (gameMode !== 'two' && state.currentPlayer !== humanSeat) return;
       const actor = state.currentPlayer;
       const hand = state.hands[actor] ?? [];
@@ -694,6 +697,7 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (showPractice) return;
       // One physical press performs one action; browser shortcuts keep their native behavior.
       if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
       const shortcutTarget = e.target instanceof HTMLElement ? e.target : null;
@@ -868,6 +872,7 @@ export default function App() {
   }, [
     showShortcuts,
     showRules,
+    showPractice,
     showFirstRun,
     roundBanner,
     match.matchOver,
@@ -894,7 +899,7 @@ export default function App() {
   useEffect(() => {
     const isRoundOverlay = roundBanner && state.phase === 'roundOver' && !match.matchOver;
     const isMatchOverlay = match.matchOver;
-    if (!isRoundOverlay && !isMatchOverlay) return;
+    if (showPractice || (!isRoundOverlay && !isMatchOverlay)) return;
 
     const handleOverlayKey = (e: KeyboardEvent) => {
       if (
@@ -914,7 +919,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleOverlayKey);
     return () => window.removeEventListener('keydown', handleOverlayKey);
-  }, [roundBanner, state.phase, match.matchOver, handleNextRound, startFreshMatch]);
+  }, [roundBanner, state.phase, match.matchOver, handleNextRound, startFreshMatch, showPractice]);
 
   const roundTeams = useMemo(
     () => teamHandScores(state.handScores, state.playerCount),
@@ -956,16 +961,16 @@ export default function App() {
         onClick={() => handlePlayAt(end)}
         disabled={
           state.phase !== 'playing' ||
-          !selectedTileId ||
+          selectedTileId === null ||
           !humanCanAct ||
           !isValidEnd(selectedTileId, end)
         }
-        className={`flex flex-col items-center justify-center w-9 h-16 sm:w-10 sm:h-20 rounded border-2 border-dashed disabled:opacity-40 disabled:cursor-not-allowed hover:border-amber-500 hover:bg-slate-700/50 hover:text-amber-400 transition-colors touch-manipulation relative ${endHintClass(end)}`}
+        className={`flex items-center gap-1.5 justify-center flex-1 min-h-11 rounded-lg border enabled:border-amber-300 enabled:bg-amber-300 enabled:text-slate-950 enabled:font-bold disabled:opacity-85 disabled:cursor-not-allowed hover:border-amber-500 hover:bg-slate-700/50 hover:text-amber-400 transition-colors touch-manipulation relative ${endHintClass(end)}`}
         title={`出在${label}${endCountItem ? `（當前計 ${endCountItem.value} 點）` : ''}`}
         aria-label={`出在${label}（${pip}）`}
       >
+        <span className="text-xs">{label}端</span>
         <span className="text-base sm:text-lg font-bold">{pip}</span>
-        <span className="text-[10px] sm:text-xs">{label}</span>
         {endCountItem && (
           <span className="text-[9px] px-1 rounded-full bg-emerald-950/90 text-amber-300 font-extrabold border border-emerald-400/50 leading-tight tabular-nums mt-0.5">
             {endCountItem.value}點
@@ -994,6 +999,16 @@ export default function App() {
         ? ['fives', 'block']
         : ['fives', 'draw', 'block'];
 
+  const visibleHand = gameMode === 'two' ? currentHand : state.hands[0];
+  const legalHandIds = new Set(getPlayableTiles(visibleHand, state.board).map(tile => tile.id));
+
+  const practiceEntry = (
+    <button type="button" onClick={() => setShowPractice(true)}
+      className="min-h-11 rounded-lg border border-emerald-700 bg-emerald-950 px-3 py-2 text-sm font-bold text-emerald-200 hover:bg-emerald-900">
+      封鎖讀牌練習
+    </button>
+  );
+
   return (
     <div
       className="min-h-screen text-white flex flex-col items-center p-3 sm:p-4 min-w-0 bg-cover bg-center relative"
@@ -1007,6 +1022,7 @@ export default function App() {
     >
       <BackToMenu onBackToTitle={screen === 'play' ? returnToMenu : undefined} titleLabel="回到主選單" />
       {showFirstRun && <FirstRunGuide onClose={() => setShowFirstRun(false)} />}
+      {showPractice && <BlockPractice onClose={() => setShowPractice(false)} />}
       {scoreFlash && (
         <ScoreFlash
           text={scoreFlash.text}
@@ -1143,13 +1159,14 @@ export default function App() {
             >
               開始比賽
             </button>
+            <div className="mt-3">{practiceEntry}</div>
           </div>
         </div>
       ) : (
         <>
-          <header className="w-full max-w-7xl flex justify-between items-center mb-2 sm:mb-3 gap-2 px-1">
+          <header className="w-full max-w-7xl flex flex-col sm:mt-12 md:flex-row md:justify-between md:items-center mb-2 sm:mb-3 gap-2 px-1">
         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0">
-          <h1 className="text-lg sm:text-xl font-bold tracking-tight">西洋骨牌</h1>
+          <h1 className="whitespace-nowrap text-xl font-bold tracking-tight">西洋骨牌</h1>
           <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-600">
             {modeBadge}
           </span>
@@ -1167,7 +1184,7 @@ export default function App() {
             </span>
           )}
         </div>
-        <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-0.5 sm:gap-2 sm:justify-end">
           <button
             type="button"
             onClick={() => {
@@ -1248,24 +1265,6 @@ export default function App() {
       </header>
 
       <div className="w-full max-w-7xl flex flex-col items-center">
-        {/* Mobile Cockpit Drawer Capsule */}
-        <MobileCockpitDrawer
-          state={state}
-          match={match}
-          gameMode={gameMode}
-          difficulty={effectiveDifficulty}
-          ruleVariant={ruleVariant}
-          streak={stats.streak}
-          onSelectPlay={handleCockpitPlay}
-          selectedTileId={selectedTileId}
-          craft={craft}
-          onChangeCraft={handleCraftChange}
-          pipMode={pipMode}
-          onChangePipMode={handlePipModeChange}
-          isMuted={isAudioMuted}
-          onToggleMute={handleToggleAudio}
-        />
-
         {/* 3-column / 1-column responsive layout */}
         <div className="w-full flex flex-col lg:flex-row items-center lg:items-start justify-center gap-4 lg:gap-6">
           {/* Left Wing (desktop) */}
@@ -1285,7 +1284,7 @@ export default function App() {
           </div>
 
           {/* Center Table */}
-          <main className="w-full max-w-2xl flex flex-col items-center">
+          <main className="w-full min-w-0 max-w-2xl flex flex-col items-center">
       <div className="w-full max-w-md mb-2 sm:mb-3 rounded-xl border border-white/10 bg-slate-900/70 px-3 sm:px-4 py-2.5 sm:py-3">
         <div className="flex justify-between text-[10px] sm:text-xs text-slate-400 mb-1">
           <span>
@@ -1315,6 +1314,344 @@ export default function App() {
         )}
       </div>
 
+      {isDaily && (
+        <p className="text-violet-200/90 text-xs mb-2 text-center px-2">
+          今日固定發牌（台北日曆）· 困難 AI · 目標 {DAILY_MATCH_TARGET} 分
+        </p>
+      )}
+
+      <p role="status" className="text-emerald-100 font-bold text-sm mb-1 sm:mb-2">{statusMessage}</p>
+
+      {ruleVariant === 'fives' && (
+        <div className="w-full max-w-xl mx-auto mb-2 px-3 py-2 rounded-xl bg-slate-900/85 border border-emerald-500/30 backdrop-blur-sm text-center shadow-lg">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5 text-[11px] text-slate-300">
+            <span className="font-bold text-emerald-400 flex items-center gap-1">
+              <span>五倍數端點點數和</span>
+              {state.board.spinnerActive && (
+                <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  轉軸十字啟用
+                </span>
+              )}
+            </span>
+            <span className="tabular-nums font-semibold">
+              {openSum > 0 && openSum % 5 === 0 ? (
+                <span className="text-emerald-300 font-extrabold animate-pulse">
+                  ✨ 5 × {openSum / 5} = {openSum}分（可得分！）
+                </span>
+              ) : (
+                <span className="text-slate-400">
+                  當前總和 {openSum}（差 {openSum % 5 === 0 ? 0 : 5 - (openSum % 5)} 分達 {openSum + (openSum % 5 === 0 ? 0 : 5 - (openSum % 5))}）
+                </span>
+              )}
+            </span>
+          </div>
+          {/* Endpoint breakdown bubbles */}
+          <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-xs">
+            {openCounts.map((c, i) => (
+              <span key={`${c.end}-${i}`} className="inline-flex items-center gap-1">
+                {i > 0 && <span className="text-slate-500 font-bold">+</span>}
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 border border-emerald-400/40 text-emerald-200">
+                  <span className="text-[10px] text-slate-400">
+                    {c.end === 'left' ? '左端' : c.end === 'right' ? '右端' : c.end === 'up' ? '上端' : '下端'}
+                  </span>
+                  <span className="font-extrabold text-amber-300 tabular-nums">{c.value}</span>
+                </span>
+              </span>
+            ))}
+            <span className="text-slate-400 font-bold">=</span>
+            <span
+              className={`px-2.5 py-0.5 rounded-full font-black tabular-nums border text-xs shadow-sm ${
+                openSum > 0 && openSum % 5 === 0
+                  ? 'bg-emerald-500/30 text-emerald-100 border-emerald-400 ring-1 ring-emerald-400'
+                  : 'bg-slate-800 text-slate-300 border-slate-600'
+              }`}
+            >
+              {openSum}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Partners table chrome — compact for phones */}
+      {isPartners && (
+        <div className="w-full max-w-md mb-2 grid grid-cols-3 gap-1 text-[10px] sm:text-xs text-center">
+          <div />
+          <SeatChip
+            label={seatLabel(2, gameMode)}
+            count={state.hands[2]?.length ?? 0}
+            active={state.currentPlayer === 2}
+            ally
+          />
+          <div />
+          <SeatChip
+            label={seatLabel(3, gameMode)}
+            count={state.hands[3]?.length ?? 0}
+            active={state.currentPlayer === 3}
+          />
+          <div className="flex items-center justify-center text-slate-500">桌面</div>
+          <SeatChip
+            label={seatLabel(1, gameMode)}
+            count={state.hands[1]?.length ?? 0}
+            active={state.currentPlayer === 1}
+          />
+        </div>
+      )}
+
+      <div
+        ref={boardShellRef}
+        data-dominoes-board="1"
+        className="w-full max-w-2xl overflow-x-auto py-2 sm:py-3 relative domino-felt-table rounded-2xl border border-slate-700/60 p-2 sm:p-4 my-2"
+      >
+        {showSpinnerCross ? (
+          <div className="grid w-max min-w-full place-content-center items-center gap-0.5 min-h-[7rem] sm:min-h-[8rem]">
+            <div className="flex items-center gap-0.5 col-start-2 row-start-1 flex-col justify-self-center">
+              {[...state.board.arms.up].reverse().map((p) => (
+                <PlacedDominoTile
+                  key={p.tile.id}
+                  placed={{
+                    tile: p.tile,
+                    displayLeft: p.outward,
+                    displayRight: p.inward,
+                  }}
+                  armAxis="vertical"
+                  craft={craft}
+                  pipMode={pipMode}
+                  justPlaced={p.tile.id === lastPlacedId}
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-0.5 col-start-1 row-start-2 justify-self-end">
+              {[...state.board.arms.left].reverse().map((p) => (
+                <PlacedDominoTile
+                  key={p.tile.id}
+                  placed={{
+                    tile: p.tile,
+                    displayLeft: p.outward,
+                    displayRight: p.inward,
+                  }}
+                  armAxis="horizontal"
+                  craft={craft}
+                  pipMode={pipMode}
+                  justPlaced={p.tile.id === lastPlacedId}
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-0.5 col-start-2 row-start-2 justify-self-center">
+              {state.board.hub && (
+                <PlacedDominoTile
+                  placed={state.board.hub}
+                  spinner
+                  craft={craft}
+                  pipMode={pipMode}
+                  justPlaced={state.board.hub.tile.id === lastPlacedId}
+                />
+              )}
+            </div>
+            <div className="flex items-center gap-0.5 col-start-3 row-start-2 justify-self-start">
+              {state.board.arms.right.map((p: PlacedTile) => (
+                <PlacedDominoTile
+                  key={p.tile.id}
+                  placed={{
+                    tile: p.tile,
+                    displayLeft: p.inward,
+                    displayRight: p.outward,
+                  }}
+                  armAxis="horizontal"
+                  craft={craft}
+                  pipMode={pipMode}
+                  justPlaced={p.tile.id === lastPlacedId}
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-0.5 col-start-2 row-start-3 flex-col justify-self-center">
+              {state.board.arms.down.map((p: PlacedTile) => (
+                <PlacedDominoTile
+                  key={p.tile.id}
+                  placed={{
+                    tile: p.tile,
+                    displayLeft: p.inward,
+                    displayRight: p.outward,
+                  }}
+                  armAxis="vertical"
+                  craft={craft}
+                  pipMode={pipMode}
+                  justPlaced={p.tile.id === lastPlacedId}
+                />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex w-max min-w-full items-center justify-center gap-0 min-h-[4.5rem] sm:min-h-[5rem]">
+
+            <div className="flex items-center gap-0.5 flex-nowrap relative">
+              {chain.map((placed) => (
+                <PlacedDominoTile
+                  key={placed.tile.id}
+                  placed={placed}
+                  armAxis="horizontal"
+                  craft={craft}
+                  pipMode={pipMode}
+                  justPlaced={placed.tile.id === lastPlacedId}
+                  spinner={
+                    state.board.spinnerActive &&
+                    state.board.hub?.tile.id === placed.tile.id
+                  }
+                />
+              ))}
+              {scoreFlash && (
+                <span
+                  className="domino-score-callout absolute left-1/2 top-0 z-10 pointer-events-none font-black text-2xl text-emerald-300"
+                  aria-hidden
+                >
+                  {scoreFlash.text}
+                </span>
+              )}
+            </div>
+
+          </div>
+        )}
+      </div>
+
+      {ends && (
+        <div role="group" aria-label="選擇出牌端點" className="w-full max-w-2xl flex gap-1.5 mb-2">
+          {endButton('left', '左')}
+          {endButton('right', '右')}
+          {endButton('up', '上')}
+          {endButton('down', '下')}
+        </div>
+      )}
+      <p className="text-slate-400 text-xs mb-2">
+        牌堆：{state.boneyard.length} 張
+        {!isPartners && (gameMode === 'bot' || gameMode === 'daily') && (
+          <span className="ml-3">電腦手牌：{state.hands[1]?.length ?? 0}</span>
+        )}
+      </p>
+
+      <section aria-label="手牌" className="w-full max-w-2xl rounded-xl bg-slate-900/85 p-3 border border-slate-700/90">
+        <p className="text-slate-200 font-semibold text-sm mb-4">
+          {gameMode === 'two'
+            ? `${seatLabel(state.currentPlayer as SeatId, gameMode)} 手牌`
+            : '你的手牌'}
+          {humanCanAct && (
+            <span className="ml-2 text-amber-400">
+              {canPlayAny
+                ? selectedTileId === null ? '選擇手牌' : '選擇亮起的端點出牌'
+                : ruleVariant === 'block'
+                  ? '無法出牌，請跳過'
+                  : '無法出牌，請抽牌'}
+            </span>
+          )}
+          {isBotTurn && (
+            <span className="ml-2 text-slate-500">
+              {seatLabel(state.currentPlayer, gameMode)} 出牌中…
+            </span>
+          )}
+        </p>
+        {state.phase === 'playing' && (
+          <div className="dm-hand flex gap-1.5 sm:gap-2 flex-wrap justify-center items-end pb-1">
+            {visibleHand.map((t) => {
+              const selectable = humanCanAct && legalHandIds.has(t.id);
+              return (
+                <DominoTile
+                  key={t.id}
+                  tile={t}
+                  vertical={true}
+                  craft={craft}
+                  pipMode={pipMode}
+                  highlight={selectable && selectedTileId === t.id}
+                  hint={
+                    humanCanAct &&
+                    hintMove?.tileId === t.id &&
+                    selectedTileId !== t.id
+                  }
+                  playable={
+                    selectable &&
+                    selectedTileId !== t.id &&
+                    hintMove?.tileId !== t.id
+                  }
+                  size="normal"
+                  disabled={!selectable}
+                  onClick={() => {
+                    playTileTap();
+                    setSelectedTileId(selectedTileId === t.id ? null : t.id);
+                    if (hintMove && hintMove.tileId !== t.id) setHintMove(null);
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {state.phase === 'playing' &&
+        !canPlayAny &&
+        humanCanAct &&
+        ruleVariant !== 'block' &&
+        state.boneyard.length > 2 && (
+          <button
+            type="button"
+            onClick={handleDraw}
+            className="mt-3 px-6 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 font-medium transition-colors touch-manipulation min-h-[44px]"
+          >
+            抽牌
+          </button>
+        )}
+
+      {state.phase === 'playing' &&
+        !canPlayAny &&
+        humanCanAct &&
+        (ruleVariant === 'block' || state.boneyard.length <= 2) && (
+          <button
+            type="button"
+            onClick={handlePass}
+            className="mt-3 px-6 py-2 rounded-lg bg-slate-600 hover:bg-slate-500 font-medium transition-colors touch-manipulation min-h-[44px]"
+          >
+            跳過
+          </button>
+        )}
+
+            {/* Keyboard shortcut hint bar */}
+            <div className="hidden sm:flex items-center justify-center gap-3 text-[11px] text-slate-400 mt-3 py-1.5 px-4 rounded-full bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
+              <span>
+                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono text-[10px] font-bold border border-slate-700">A</kbd>
+                /
+                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono text-[10px] font-bold border border-slate-700">D</kbd> 選牌
+              </span>
+              <span>
+                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 font-mono text-[10px] font-bold border border-slate-700">1</kbd>
+                /
+                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 font-mono text-[10px] font-bold border border-slate-700">2</kbd> 接端
+              </span>
+              <span>
+                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono text-[10px] font-bold border border-slate-700">Enter</kbd> 出牌
+              </span>
+              <span>
+                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px] font-bold border border-slate-700">?</kbd> 快捷鍵
+              </span>
+            </div>
+            <section aria-label="牌桌工具與練習" className="w-full mt-4 border-t border-slate-700/80 pt-3 flex flex-col items-center gap-1">
+              {practiceEntry}
+        {/* Mobile Cockpit Drawer Capsule */}
+        <MobileCockpitDrawer
+          state={state}
+          match={match}
+          gameMode={gameMode}
+          difficulty={effectiveDifficulty}
+          ruleVariant={ruleVariant}
+          streak={stats.streak}
+          onSelectPlay={handleCockpitPlay}
+          selectedTileId={selectedTileId}
+          craft={craft}
+          onChangeCraft={handleCraftChange}
+          pipMode={pipMode}
+          onChangePipMode={handlePipModeChange}
+          isMuted={isAudioMuted}
+          onToggleMute={handleToggleAudio}
+        />
+
+            </section>
+            <section aria-label="比賽設定" className="w-full mt-3 rounded-2xl border border-slate-700/70 bg-slate-900/80 p-3 flex flex-col items-center">
+              <h2 className="text-sm font-bold text-slate-200 mb-2 self-start">比賽設定</h2>
       <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-2 text-sm">
         <ModeButton
           active={gameMode === 'two'}
@@ -1453,323 +1790,7 @@ export default function App() {
         </div>
       )}
 
-      {isDaily && (
-        <p className="text-violet-200/90 text-xs mb-2 text-center px-2">
-          今日固定發牌（台北日曆）· 困難 AI · 目標 {DAILY_MATCH_TARGET} 分
-        </p>
-      )}
-
-      <p className="text-slate-200 text-sm mb-1 sm:mb-2">{statusMessage}</p>
-
-      {ruleVariant === 'fives' && (
-        <div className="w-full max-w-xl mx-auto mb-2 px-3 py-2 rounded-xl bg-slate-900/85 border border-emerald-500/30 backdrop-blur-sm text-center shadow-lg">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5 text-[11px] text-slate-300">
-            <span className="font-bold text-emerald-400 flex items-center gap-1">
-              <span>五倍數端點點數和</span>
-              {state.board.spinnerActive && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  轉軸十字啟用
-                </span>
-              )}
-            </span>
-            <span className="tabular-nums font-semibold">
-              {openSum > 0 && openSum % 5 === 0 ? (
-                <span className="text-emerald-300 font-extrabold animate-pulse">
-                  ✨ 5 × {openSum / 5} = {openSum}分（可得分！）
-                </span>
-              ) : (
-                <span className="text-slate-400">
-                  當前總和 {openSum}（差 {openSum % 5 === 0 ? 0 : 5 - (openSum % 5)} 分達 {openSum + (openSum % 5 === 0 ? 0 : 5 - (openSum % 5))}）
-                </span>
-              )}
-            </span>
-          </div>
-          {/* Endpoint breakdown bubbles */}
-          <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-xs">
-            {openCounts.map((c, i) => (
-              <span key={`${c.end}-${i}`} className="inline-flex items-center gap-1">
-                {i > 0 && <span className="text-slate-500 font-bold">+</span>}
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 border border-emerald-400/40 text-emerald-200">
-                  <span className="text-[10px] text-slate-400">
-                    {c.end === 'left' ? '左端' : c.end === 'right' ? '右端' : c.end === 'up' ? '上端' : '下端'}
-                  </span>
-                  <span className="font-extrabold text-amber-300 tabular-nums">{c.value}</span>
-                </span>
-              </span>
-            ))}
-            <span className="text-slate-400 font-bold">=</span>
-            <span
-              className={`px-2.5 py-0.5 rounded-full font-black tabular-nums border text-xs shadow-sm ${
-                openSum > 0 && openSum % 5 === 0
-                  ? 'bg-emerald-500/30 text-emerald-100 border-emerald-400 ring-1 ring-emerald-400'
-                  : 'bg-slate-800 text-slate-300 border-slate-600'
-              }`}
-            >
-              {openSum}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* Partners table chrome — compact for phones */}
-      {isPartners && (
-        <div className="w-full max-w-md mb-2 grid grid-cols-3 gap-1 text-[10px] sm:text-xs text-center">
-          <div />
-          <SeatChip
-            label={seatLabel(2, gameMode)}
-            count={state.hands[2]?.length ?? 0}
-            active={state.currentPlayer === 2}
-            ally
-          />
-          <div />
-          <SeatChip
-            label={seatLabel(3, gameMode)}
-            count={state.hands[3]?.length ?? 0}
-            active={state.currentPlayer === 3}
-          />
-          <div className="flex items-center justify-center text-slate-500">桌面</div>
-          <SeatChip
-            label={seatLabel(1, gameMode)}
-            count={state.hands[1]?.length ?? 0}
-            active={state.currentPlayer === 1}
-          />
-        </div>
-      )}
-
-      <div
-        ref={boardShellRef}
-        data-dominoes-board="1"
-        className="w-full max-w-2xl overflow-x-auto py-2 sm:py-3 relative domino-felt-table rounded-2xl border border-slate-700/60 p-2 sm:p-4 my-2"
-      >
-        {showSpinnerCross ? (
-          <div className="flex flex-col items-center gap-1 min-h-[7rem] sm:min-h-[8rem]">
-            <div className="flex items-center gap-1">
-              {endButton('up', '上')}
-              <div className="flex flex-col items-center gap-0.5">
-                {[...state.board.arms.up].reverse().map((p) => (
-                  <PlacedDominoTile
-                    key={p.tile.id}
-                    placed={{
-                      tile: p.tile,
-                      displayLeft: p.outward,
-                      displayRight: p.inward,
-                    }}
-                    armAxis="vertical"
-                    craft={craft}
-                    pipMode={pipMode}
-                    justPlaced={p.tile.id === lastPlacedId}
-                  />
-                ))}
-              </div>
-            </div>
-            <div className="flex items-center gap-0.5">
-              {ends && endButton('left', '左')}
-              <div className="flex items-center gap-0.5">
-                {[...state.board.arms.left].reverse().map((p) => (
-                  <PlacedDominoTile
-                    key={p.tile.id}
-                    placed={{
-                      tile: p.tile,
-                      displayLeft: p.outward,
-                      displayRight: p.inward,
-                    }}
-                    armAxis="horizontal"
-                    craft={craft}
-                    pipMode={pipMode}
-                    justPlaced={p.tile.id === lastPlacedId}
-                  />
-                ))}
-                {state.board.hub && (
-                  <PlacedDominoTile
-                    placed={state.board.hub}
-                    spinner
-                    craft={craft}
-                    pipMode={pipMode}
-                    justPlaced={state.board.hub.tile.id === lastPlacedId}
-                  />
-                )}
-                {state.board.arms.right.map((p: PlacedTile) => (
-                  <PlacedDominoTile
-                    key={p.tile.id}
-                    placed={{
-                      tile: p.tile,
-                      displayLeft: p.inward,
-                      displayRight: p.outward,
-                    }}
-                    armAxis="horizontal"
-                    craft={craft}
-                    pipMode={pipMode}
-                    justPlaced={p.tile.id === lastPlacedId}
-                  />
-                ))}
-              </div>
-              {ends && endButton('right', '右')}
-            </div>
-            <div className="flex items-center gap-1">
-              <div className="flex flex-col items-center gap-0.5">
-                {state.board.arms.down.map((p: PlacedTile) => (
-                  <PlacedDominoTile
-                    key={p.tile.id}
-                    placed={{
-                      tile: p.tile,
-                      displayLeft: p.inward,
-                      displayRight: p.outward,
-                    }}
-                    armAxis="vertical"
-                    craft={craft}
-                    pipMode={pipMode}
-                    justPlaced={p.tile.id === lastPlacedId}
-                  />
-                ))}
-              </div>
-              {endButton('down', '下')}
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center justify-center gap-0 min-h-[4.5rem] sm:min-h-[5rem]">
-            {ends && endButton('left', '左')}
-            <div className="flex items-center gap-0.5 flex-nowrap relative">
-              {chain.map((placed) => (
-                <PlacedDominoTile
-                  key={placed.tile.id}
-                  placed={placed}
-                  armAxis="horizontal"
-                  craft={craft}
-                  pipMode={pipMode}
-                  justPlaced={placed.tile.id === lastPlacedId}
-                  spinner={
-                    state.board.spinnerActive &&
-                    state.board.hub?.tile.id === placed.tile.id
-                  }
-                />
-              ))}
-              {scoreFlash && (
-                <span
-                  className="domino-score-callout absolute left-1/2 top-0 z-10 pointer-events-none font-black text-2xl text-emerald-300"
-                  aria-hidden
-                >
-                  {scoreFlash.text}
-                </span>
-              )}
-            </div>
-            {ends && endButton('right', '右')}
-          </div>
-        )}
-      </div>
-
-      <p className="text-slate-400 text-xs mb-2">
-        牌堆：{state.boneyard.length} 張
-        {!isPartners && (gameMode === 'bot' || gameMode === 'daily') && (
-          <span className="ml-3">電腦手牌：{state.hands[1]?.length ?? 0}</span>
-        )}
-      </p>
-
-      <div className="w-full max-w-2xl">
-        <p className="text-slate-300 text-sm mb-2">
-          {gameMode === 'two'
-            ? `${seatLabel(state.currentPlayer as SeatId, gameMode)} 手牌`
-            : '你的手牌'}
-          {humanCanAct && (
-            <span className="ml-2 text-amber-400">
-              {canPlayAny
-                ? '選一張牌再點端點出牌'
-                : ruleVariant === 'block'
-                  ? '無法出牌，請跳過'
-                  : '無法出牌，請抽牌'}
-            </span>
-          )}
-          {isBotTurn && (
-            <span className="ml-2 text-slate-500">
-              {seatLabel(state.currentPlayer, gameMode)} 出牌中…
-            </span>
-          )}
-        </p>
-        {state.phase === 'playing' && (
-          <div className="flex gap-1.5 sm:gap-2 flex-wrap justify-center items-end pb-4">
-            {(gameMode === 'two' ? currentHand : state.hands[0]).map((t) => {
-              const hand = gameMode === 'two' ? currentHand : state.hands[0];
-              const ids = new Set(
-                getPlayableTiles(hand, state.board).map((x) => x.id),
-              );
-              const selectable = humanCanAct && ids.has(t.id);
-              return (
-                <DominoTile
-                  key={t.id}
-                  tile={t}
-                  vertical={true}
-                  craft={craft}
-                  pipMode={pipMode}
-                  highlight={selectable && selectedTileId === t.id}
-                  hint={
-                    humanCanAct &&
-                    hintMove?.tileId === t.id &&
-                    selectedTileId !== t.id
-                  }
-                  playable={
-                    selectable &&
-                    selectedTileId !== t.id &&
-                    hintMove?.tileId !== t.id
-                  }
-                  size="normal"
-                  onClick={() => {
-                    if (!selectable) return;
-                    playTileTap();
-                    setSelectedTileId(selectedTileId === t.id ? null : t.id);
-                    if (hintMove && hintMove.tileId !== t.id) setHintMove(null);
-                  }}
-                />
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {state.phase === 'playing' &&
-        !canPlayAny &&
-        humanCanAct &&
-        ruleVariant !== 'block' &&
-        state.boneyard.length > 2 && (
-          <button
-            type="button"
-            onClick={handleDraw}
-            className="mt-3 px-6 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 font-medium transition-colors touch-manipulation min-h-[44px]"
-          >
-            抽牌
-          </button>
-        )}
-
-      {state.phase === 'playing' &&
-        !canPlayAny &&
-        humanCanAct &&
-        (ruleVariant === 'block' || state.boneyard.length <= 2) && (
-          <button
-            type="button"
-            onClick={handlePass}
-            className="mt-3 px-6 py-2 rounded-lg bg-slate-600 hover:bg-slate-500 font-medium transition-colors touch-manipulation min-h-[44px]"
-          >
-            跳過
-          </button>
-        )}
-
-            {/* Keyboard shortcut hint bar */}
-            <div className="hidden sm:flex items-center justify-center gap-3 text-[11px] text-slate-400 mt-3 py-1.5 px-4 rounded-full bg-slate-900/60 border border-slate-800 backdrop-blur-sm">
-              <span>
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono text-[10px] font-bold border border-slate-700">A</kbd>
-                /
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono text-[10px] font-bold border border-slate-700">D</kbd> 選牌
-              </span>
-              <span>
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 font-mono text-[10px] font-bold border border-slate-700">1</kbd>
-                /
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 font-mono text-[10px] font-bold border border-slate-700">2</kbd> 接端
-              </span>
-              <span>
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono text-[10px] font-bold border border-slate-700">Enter</kbd> 出牌
-              </span>
-              <span>
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px] font-bold border border-slate-700">?</kbd> 快捷鍵
-              </span>
-            </div>
+            </section>
           </main>
 
           {/* Right Wing (desktop) */}

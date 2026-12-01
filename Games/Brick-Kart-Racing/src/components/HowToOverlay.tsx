@@ -34,8 +34,12 @@ export function HowToOverlay({itemsEnabled, onClose}: Props) {
       role="dialog"
       aria-modal="true"
       aria-label="操作教學"
+      onKeyDown={e => {
+        if (e.key === 'Escape') dismiss();
+        if (e.key === 'Tab') e.preventDefault();
+      }}
     >
-      <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
+      <div className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
         <p className="text-center text-xs font-bold tracking-[0.3em] text-amber-400">教學</p>
         <h2 className="mt-1 text-center text-2xl font-black text-white">怎麼開？</h2>
         <p className="mt-2 text-center text-sm text-slate-400">
@@ -77,6 +81,7 @@ export function HowToOverlay({itemsEnabled, onClose}: Props) {
 
         <button
           type="button"
+          autoFocus
           onClick={dismiss}
           className="mt-6 w-full rounded-xl bg-amber-400 py-3 font-black text-slate-950 transition hover:bg-amber-300"
         >

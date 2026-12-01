@@ -533,7 +533,7 @@ export function MobileTacticalBar({
   onOpenDossier: () => void;
 }) {
   return (
-    <div className="pointer-events-auto flex items-center justify-between gap-1.5 border-b border-white/10 bg-slate-950/80 px-2 py-1 text-xs backdrop-blur-md lg:hidden">
+    <div className="pointer-events-auto flex w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-white/15 bg-slate-900 px-2 py-1 text-xs lg:hidden">
       {/* Place & Lap */}
       <div className="flex items-center gap-1.5 shrink-0">
         <span className="rounded bg-amber-400 px-1.5 py-0.5 font-mono text-[11px] font-black text-slate-950">
@@ -565,7 +565,7 @@ export function MobileTacticalBar({
       <button
         type="button"
         onClick={onOpenDossier}
-        className="shrink-0 min-h-[36px] rounded-lg border border-sky-400/40 bg-sky-500/20 px-2 py-1 text-[11px] font-bold text-sky-200 touch-manipulation"
+        className="shrink-0 min-h-[44px] rounded-lg border border-sky-400/40 bg-sky-500/20 px-2 py-1 text-xs font-bold text-sky-200 touch-manipulation"
       >
         情資 📊
       </button>

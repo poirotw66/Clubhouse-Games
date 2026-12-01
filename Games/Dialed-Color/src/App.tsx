@@ -19,7 +19,6 @@ import {
   Accessibility,
   Palette,
   Zap,
-  Radio,
   Sliders,
 } from 'lucide-react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
@@ -68,6 +67,7 @@ import {
 import { buildDailyShareText, copyText } from './share.mjs';
 import { GameState, GameMode, Color, BestRecords, GameStats, Prefs, ShowMs, MODE_LABELS } from './types';
 import { ColorComparison } from './components/ColorComparison';
+import { ColorPractice } from './components/ColorPractice';
 import { FeedbackReveal } from './components/FeedbackReveal';
 import { Swatch } from './components/Swatch';
 import { AnimatedNumber } from './components/AnimatedNumber';
@@ -89,7 +89,7 @@ const scoreVerdict = (score: number): string => {
   if (score >= 850) return '設計師等級的眼睛。';
   if (score >= 700) return '穩穩在平均之上。';
   if (score >= 500) return '還行，再練幾局會更準。';
-  if (score >= 300) return '色相飄了不少，慢慢來。';
+  if (score >= 300) return '回顧色差，調整下一次猜色。';
   return '這局偏離很大，再試一次。';
 };
 
@@ -102,6 +102,7 @@ function hslToHsb(h: number, s: number, l: number) {
 }
 
 export default function App() {
+  const [practiceRound, setPracticeRound] = useState<number | null>(null);
   const [gameState, setGameState] = useState<GameState>('landing');
   const [gameMode, setGameMode] = useState<GameMode>('single');
   const [showMs, setShowMs] = useState<ShowMs>(2000);
@@ -539,7 +540,7 @@ export default function App() {
   // Keyboard navigation & controls
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (practiceRound !== null || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, button, [contenteditable="true"]')) return;
 
       if (gameState === 'results' && showResultOverlay) {
@@ -602,7 +603,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [gameState, activeSlider, gameMode, handleGuess, continueAfterFeedback, startGame, flashTarget]);
+  }, [practiceRound, showResultOverlay, gameState, activeSlider, gameMode, handleGuess, continueAfterFeedback, startGame, flashTarget]);
 
   return (
     <div
@@ -624,29 +625,17 @@ export default function App() {
           backgroundPosition: 'center',
         }}
       />
-      <BackToMenu onBackToTitle={gameState !== 'landing' ? () => setGameState('landing') : undefined} />
+      <BackToMenu onBackToTitle={gameState !== 'landing' ? () => {
+        setMobileTab('cockpit');
+        setGameState('landing');
+      } : undefined} />
 
       {/* Main Cockpit Stage Container */}
       <div ref={boardRef} className="stage-content w-full max-w-7xl flex flex-col items-center justify-center py-6 sm:py-10">
-        {gameState !== 'landing' && (
-          <div className="w-full flex items-center justify-end mb-2 px-1">
-            <button
-              type="button"
-              onClick={() => setShowLore(true)}
-              className="min-h-[44px] px-3 py-1.5 rounded-xl border border-cyan-400/40 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors touch-manipulation shadow-sm"
-              aria-label="由來與決策心法"
-            >
-              <span>📜</span>
-              <span>由來與決策心法</span>
-            </button>
-          </div>
-        )}
         {/* Mobile Tactical Bar (Visible < lg screens) */}
         <TacticalMobileBar
           activeTab={mobileTab}
           onTabChange={setMobileTab}
-          currentColor={currentColor}
-          hasMatrixMode={true}
         />
 
         {/* Triple-Wing Cockpit Layout: Left Wing (Radar), Center Core, Right Wing (Star Map) */}
@@ -670,8 +659,8 @@ export default function App() {
 
           {/* Center Stage: Core Reactor Cockpit */}
           <main
-            className={`w-full flex flex-col items-center justify-center ${
-              mobileTab === 'cockpit' || (mobileTab === 'matrix' && gameState === 'matrix')
+            className={`min-w-0 w-full flex-col items-center justify-center ${
+              mobileTab === 'cockpit'
                 ? 'flex'
                 : 'hidden lg:flex'
             }`}
@@ -731,7 +720,7 @@ export default function App() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -12 }}
                   transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                  className="max-w-lg w-full text-center space-y-7"
+                  className="color-landing max-w-lg w-full text-center space-y-5"
                 >
                   <div className="space-y-4">
                     <motion.div
@@ -764,11 +753,6 @@ export default function App() {
                       ))}
                     </motion.div>
 
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/50 border border-cyan-400/30 text-cyan-300 font-mono text-xs">
-                      <Radio size={13} className="text-cyan-400 animate-pulse" />
-                      <span>色相光譜戰情駕駛艙 · SYNTHWAVE LAB</span>
-                    </div>
-
                     {matrixProgress.chromaticMaster && (
                       <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-950/70 border border-cyan-400/40 text-cyan-300 font-mono text-xs">
                         <Zap size={13} className="text-cyan-400 animate-pulse" />
@@ -780,7 +764,7 @@ export default function App() {
                       色感記憶
                     </h1>
                     <p className="text-[var(--color-muted)] text-base sm:text-lg leading-relaxed max-w-sm mx-auto">
-                      人眼很難精準定量色彩。記憶兩秒光譜，透過光波雷達與微調光軌重現色彩！
+                      先記住色票，再用色相、飽和度和明度把它調回來。
                     </p>
 
                     <div className="flex justify-center gap-2" role="group" aria-label="記憶秒數">
@@ -813,33 +797,20 @@ export default function App() {
                   </div>
 
                   <div className="flex flex-col gap-2.5 max-w-sm mx-auto w-full">
-                    {/* Matrix Lights Out Mode Entry */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playMove();
-                        setGameState('matrix');
-                      }}
-                      className="btn-primary w-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-black font-bold shadow-[0_0_20px_rgba(245,158,11,0.35)]"
-                    >
-                      <Zap size={18} fill="currentColor" />
-                      光矩陣點燈解鎖（GF(2) 線性波求解）
+                    <button type="button" onClick={() => startGame('single')} className="btn-primary w-full">
+                      <Play size={16} fill="currentColor" />
+                      單色挑戰
                     </button>
-
                     <button
                       type="button"
                       onClick={() => startGame('daily')}
-                      className="btn-primary w-full bg-cyan-400 hover:bg-cyan-300 text-black font-bold shadow-[0_0_20px_rgba(6,182,212,0.3)]"
+                      className="btn-secondary w-full"
                     >
                       <Calendar size={17} />
                       每日挑戰{todayDone ? '（已完成，可再練）' : ''}
                     </button>
 
                     <div className="grid grid-cols-2 gap-2.5">
-                      <button type="button" onClick={() => startGame('single')} className="btn-secondary w-full text-sm">
-                        <Play size={16} fill="currentColor" />
-                        單色挑戰
-                      </button>
                       <button type="button" onClick={() => startGame('challenge')} className="btn-secondary w-full text-sm">
                         <Layers size={16} />
                         五色連續
@@ -868,10 +839,21 @@ export default function App() {
                         <Timer size={16} />
                         限時閃擊
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playMove();
+                          setGameState('matrix');
+                        }}
+                        className="btn-secondary w-full"
+                      >
+                        <Zap size={18} fill="currentColor" />
+                        光矩陣點燈
+                      </button>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-center gap-4">
+                  <div className="landing-tools">
                     <button
                       type="button"
                       onClick={toggleColorBlind}
@@ -1036,7 +1018,7 @@ export default function App() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.35 }}
-                  className="max-w-md w-full space-y-6"
+                  className="guess-workspace max-w-md w-full space-y-3"
                 >
                   <div className="flex justify-between items-center px-1">
                     <p className="kicker">
@@ -1074,12 +1056,13 @@ export default function App() {
                   />
 
                   {/* Actions: Peek & Submit */}
-                  <div className="flex gap-3 pt-1">
+                  <div className="guess-actions flex gap-3 pt-1">
                     {gameMode !== 'blitz' && (
                       <button
                         type="button"
                         disabled={peeksLeft <= 0 || showTarget}
                         onClick={flashTarget}
+                        aria-label={peeksLeft > 0 ? `透視剩餘 ${peeksLeft} 次，扣 ${PEEK_PENALTY} 分` : '透視已用盡'}
                         className="btn-secondary flex-1 disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <Eye size={16} />
@@ -1109,6 +1092,7 @@ export default function App() {
                   guess={userGuesses[userGuesses.length - 1]}
                   score={roundScores[roundScores.length - 1]}
                   colorBlind={colorBlind}
+                  onPractice={() => setPracticeRound(currentStep)}
                   onContinue={continueAfterFeedback}
                   continueLabel={
                     currentStep >= totalColors - 1
@@ -1193,6 +1177,7 @@ export default function App() {
                               <div>目標 H{targetHsb.h} S{targetHsb.s} B{targetHsb.b}</div>
                               <div>猜測 H{guessHsb.h} S{guessHsb.s} B{guessHsb.b}</div>
                             </div>
+                            <button type="button" className="btn-secondary text-xs" aria-label={`重調第 ${i + 1} 回合`} onClick={() => setPracticeRound(i)}>重調這一色</button>
                           </div>
                         </div>
                       );
@@ -1245,6 +1230,11 @@ export default function App() {
           </aside>
         </div>
       </div>
+
+      {practiceRound !== null && (
+        <ColorPractice target={targetColors[practiceRound]} guess={userGuesses[practiceRound]}
+          colorBlind={colorBlind} onClose={() => setPracticeRound(null)} />
+      )}
 
       {/* Result Overlay */}
       {gameState === 'results' && showResultOverlay && (
@@ -1302,7 +1292,7 @@ export default function App() {
               <p className="text-sm text-[var(--color-muted)] leading-relaxed">
                 {showModal === 'privacy'
                   ? '不蒐集個人資料。分數、統計與每日連勝僅存在你的瀏覽器本機，不會上傳。'
-                  : '分數依猜測色與目標色在 HSL 空間的距離計算。完全一致為 999 分。每日挑戰以台北時區日期種子產生，當天所有人同一組色。闖關與生存需達門檻才繼續；閃擊限時 60 秒累計分數。分享結果以 🟩🟨🟧⬛ 表示各回合精準度。亦可在戰情室體驗 360° 光譜調色雷達、波長估算與光矩陣點燈解鎖模式。'}
+                  : '分數依猜測色與目標色在 HSL 空間的距離計算。視覺上相同為 999 分。接近純黑或純白時，色相與飽和度的影響會逐漸降低。每日挑戰以台北時區日期種子產生，當天所有人同一組色。闖關與生存需達門檻才繼續；閃擊限時 60 秒累計分數。分享結果以 🟩🟨🟧⬛ 表示各回合精準度。亦可在戰情室體驗 360° 光譜調色雷達、波長估算與光矩陣點燈解鎖模式。'}
               </p>
               <div className="pt-2 border-t border-white/10">
                 <span className="text-white text-xs font-semibold block mb-2">手感與打擊反饋</span>
@@ -1316,9 +1306,12 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <p className="stage-content fixed bottom-3 left-0 right-0 text-center kicker pointer-events-none opacity-40">
-        Dialed Color · Chromatic Lab
-      </p>
+      {gameState !== 'landing' && (
+        <button type="button" onClick={() => setShowLore(true)}
+          className="stage-content link-quiet min-h-[44px]">
+          由來與決策心法
+        </button>
+      )}
 
       {showLore && (
         <OriginLoreModal dossier={DIALED_COLOR_LORE} onClose={() => setShowLore(false)} />

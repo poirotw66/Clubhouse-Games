@@ -185,7 +185,7 @@ function drawStartLine(ctx: CanvasRenderingContext2D, line: Centerline): void {
   ctx.restore();
 }
 
-function buildTexture(def: TrackDef, line: Centerline): HTMLCanvasElement {
+function buildTexture(def: TrackDef, line: Centerline, roadWidth: number): HTMLCanvasElement {
   const canvas = makeCanvas(WORLD_SIZE, WORLD_SIZE);
   const ctx = canvas.getContext('2d')!;
   const th = def.theme;
@@ -232,7 +232,7 @@ function buildTexture(def: TrackDef, line: Centerline): HTMLCanvasElement {
 
   // Curb band, then the alternating stripe, then the road on top.
   tracePath(ctx, line.points, 2);
-  ctx.lineWidth = ROAD_WIDTH + CURB_WIDTH * 2;
+  ctx.lineWidth = roadWidth + CURB_WIDTH * 2;
   ctx.strokeStyle = th.curbA;
   ctx.stroke();
 
@@ -243,14 +243,14 @@ function buildTexture(def: TrackDef, line: Centerline): HTMLCanvasElement {
   ctx.restore();
 
   tracePath(ctx, line.points, 2);
-  ctx.lineWidth = ROAD_WIDTH;
+  ctx.lineWidth = roadWidth;
   ctx.strokeStyle = th.road;
   ctx.stroke();
 
   // Worn racing line down the middle of the road.
   ctx.save();
   ctx.globalAlpha = 0.5;
-  ctx.lineWidth = ROAD_WIDTH * 0.52;
+  ctx.lineWidth = roadWidth * 0.52;
   ctx.strokeStyle = th.roadAlt;
   ctx.stroke();
   ctx.restore();
@@ -266,7 +266,7 @@ function buildTexture(def: TrackDef, line: Centerline): HTMLCanvasElement {
   return canvas;
 }
 
-function buildSurfaceMask(def: TrackDef, line: Centerline): Uint8Array {
+function buildSurfaceMask(def: TrackDef, line: Centerline, roadWidth: number): Uint8Array {
   const w = WORLD_SIZE / MASK_SCALE;
   const canvas = makeCanvas(w, w);
   const ctx = canvas.getContext('2d')!;
@@ -279,7 +279,7 @@ function buildSurfaceMask(def: TrackDef, line: Centerline): Uint8Array {
 
   // Red channel marks road, green channel marks boost pads.
   tracePath(ctx, line.points, 2);
-  ctx.lineWidth = ROAD_WIDTH;
+  ctx.lineWidth = roadWidth;
   ctx.strokeStyle = '#ff0000';
   ctx.stroke();
 
@@ -370,8 +370,14 @@ export function getTrackAssets(trackId: string, mirror = false): TrackAssets {
 
   const def = TRACKS.find((t) => t.id === trackId) ?? TRACKS[0];
   const rawPts = maybeMirrorPoints(trackControlPoints(def), mirror);
+  const assets = buildTrackAssets(def, rawPts);
+  cache.set(key, assets);
+  return assets;
+}
+
+export function buildTrackAssets(def: TrackDef, rawPts: Vec2[], roadWidth = ROAD_WIDTH): TrackAssets {
   const centerline = buildCenterline(rawPts, CENTERLINE_SAMPLES);
-  const canvas = buildTexture(def, centerline);
+  const canvas = buildTexture(def, centerline, roadWidth);
   const ctx = canvas.getContext('2d')!;
   const pixels = ctx.getImageData(0, 0, WORLD_SIZE, WORLD_SIZE).data;
 
@@ -380,7 +386,7 @@ export function getTrackAssets(trackId: string, mirror = false): TrackAssets {
     width: WORLD_SIZE,
     height: WORLD_SIZE,
     pixels,
-    surface: buildSurfaceMask(def, centerline),
+    surface: buildSurfaceMask(def, centerline, roadWidth),
     maskWidth: WORLD_SIZE / MASK_SCALE,
     maskHeight: WORLD_SIZE / MASK_SCALE,
     centerline,
@@ -388,7 +394,6 @@ export function getTrackAssets(trackId: string, mirror = false): TrackAssets {
     itemSpots: buildItemSpots(def, centerline),
     grid: buildGrid(centerline),
   };
-  cache.set(key, assets);
   return assets;
 }
 

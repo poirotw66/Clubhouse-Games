@@ -100,6 +100,9 @@ for (const game of workspaceGames) {
       await expect(page.getByRole('button', { name: '開始航行' })).toBeVisible();
       await expect(page.getByRole('group', { name: '遊玩模式' })).toBeVisible();
     }
+    if (game.gameFolder === 'Toy-Boxing') {
+      await page.getByRole('dialog').getByRole('button', { name: '知道了' }).click();
+    }
     const back = page.getByRole('link', { name: /返回總覽/ });
     await expect(back).toBeVisible({ timeout: 45_000 });
     await back.click();
@@ -803,6 +806,22 @@ test('dialed-color: single-color round through feedback, overlay, and replay', a
 
   // Per-round feedback with HSL distance bars, then results overlay.
   await expect(page.getByText('回合回饋', { exact: true })).toBeVisible();
+  const feedbackScore = await page.locator('.brand-mark.tabular-nums').innerText();
+  await activate(page.getByRole('button', { name: '重調這一色' }), isMobile);
+  const practice = page.getByRole('dialog', { name: '重調這一色' });
+  await expect(practice).toBeVisible();
+  const firstLightness = await practice.getByRole('slider', { name: '明度' }).inputValue();
+  await practice.getByRole('slider', { name: '明度' }).press(firstLightness === '0' ? 'End' : 'Home');
+  await activate(practice.getByRole('button', { name: '比較重調結果' }), isMobile);
+  const comparison = page.getByRole('dialog', { name: '重調前後' });
+  await expect(comparison.getByText(/色彩吻合度 .* → .* 分/)).toBeVisible();
+  await activate(comparison.getByRole('button', { name: '換一個新目標' }), isMobile);
+  await activate(page.getByRole('button', { name: '藏起色票，開始回想' }), isMobile);
+  await expect(page.getByRole('img', { name: '新目標色' })).toHaveCount(0);
+  await activate(page.getByRole('button', { name: '檢視第一次調色' }), isMobile);
+  await expect(practice).toBeVisible();
+  await activate(practice.getByRole('button', { name: '返回回合' }), isMobile);
+  await expect(page.locator('.brand-mark.tabular-nums')).toHaveText(feedbackScore);
   await activate(page.getByRole('button', { name: '看結果', exact: true }), isMobile);
 
   const dialog = page.getByRole('dialog');
@@ -829,7 +848,7 @@ test('dialed-color: daily challenge landing, share copy, and stats', async ({ pa
   for (let i = 0; i < 5; i += 1) {
     await activate(page.getByRole('button', { name: '提交', exact: true }), isMobile);
     await expect(page.getByText('回合回饋', { exact: true })).toBeVisible();
-    const nextLabel = i < 4 ? '繼續' : '看結果';
+    const nextLabel = i < 4 ? `下一輪（第 ${i + 2} / 5 回合）` : '看結果';
     await activate(page.getByRole('button', { name: nextLabel, exact: true }), isMobile);
   }
 
@@ -837,6 +856,15 @@ test('dialed-color: daily challenge landing, share copy, and stats', async ({ pa
   await expect(dialog).toBeVisible();
   await activate(dialog.getByRole('button', { name: '查看並分享', exact: true }), isMobile);
   await expect(page.getByRole('button', { name: /複製分享結果/ })).toBeVisible();
+
+  const readRecords = () => page.evaluate(() => ['daily', 'stats', 'bests'].map(key =>
+    localStorage.getItem('clubhouse-dialed-color-' + key)));
+  const records = await readRecords();
+  expect(records.every(Boolean)).toBe(true);
+  await activate(page.getByRole('button', { name: '重調第 1 回合' }), isMobile);
+  await activate(page.getByRole('button', { name: '比較重調結果' }), isMobile);
+  await activate(page.getByRole('button', { name: '返回回合' }), isMobile);
+  expect(await readRecords()).toEqual(records);
 
   await activate(page.getByRole('button', { name: '回首頁', exact: true }), isMobile);
   await activate(page.getByRole('button', { name: '統計', exact: true }), isMobile);

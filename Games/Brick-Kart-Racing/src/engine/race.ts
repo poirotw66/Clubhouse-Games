@@ -151,6 +151,8 @@ export interface RaceState {
 }
 
 export interface CreateRaceExtras {
+  /** Optional prebuilt circuit for an isolated practice session. */
+  assets?: TrackAssets;
   /** Explicit CPU roster (Grand Prix keeps rivals stable across races). */
   cpuRoster?: {charId: string; name?: string; rival?: RivalStyle}[];
   /** Time-trial ghost to replay. */
@@ -203,7 +205,7 @@ export function createRace(
   extras: CreateRaceExtras = {},
 ): RaceState {
   const laps = options.laps ?? LAP_TOTAL;
-  const assets = getTrackAssets(trackId, options.mirror);
+  const assets = extras.assets ?? getTrackAssets(trackId, options.mirror);
   const n = assets.centerline.points.length;
   const count = options.mode === 'timeTrial' ? 1 : RACER_COUNT;
 

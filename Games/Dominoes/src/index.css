@@ -43,8 +43,9 @@ body { margin: 0; font-family: system-ui, -apple-system, sans-serif; }
 }
 
 .domino-felt-table {
-  background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 75%, #080d1a 100%);
-  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.6);
+  background: radial-gradient(ellipse at 50% 25%, #1d5c4e, #103b34 70%, #092e28);
+  border: 1px solid #527166;
+  box-shadow: inset 0 0 0 4px #113f35, inset 0 0 0 5px #52716670, inset 0 -12px 24px #051c1980;
 }
 
 .dm-more-modes > summary::-webkit-details-marker { display: none; }
@@ -56,4 +57,14 @@ body { margin: 0; font-family: system-ui, -apple-system, sans-serif; }
 .dm-more-modes[open] > summary::after { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) {
   .dm-more-modes > summary::after { transition: none; }
+}
+
+.dm-hand button:focus-visible {
+  outline: 3px solid #7dd3fc;
+  outline-offset: 3px;
+}
+.dm-hand button:disabled { cursor: default; }
+@media (max-width: 639px) {
+  .dm-hand { column-gap: 4px; row-gap: 16px; }
+  .dm-hand button { width: 44px; height: 80px; }
 }

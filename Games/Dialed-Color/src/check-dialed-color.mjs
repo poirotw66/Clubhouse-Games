@@ -1,5 +1,6 @@
 import {
   calculateScore,
+  calibrationHint,
   distanceComponents,
   hueDelta,
   perceptualHueWeight,
@@ -58,6 +59,29 @@ function assertClose(actual, expected, tol, msg) {
 // ============================================================================
 // 1. 3D HSL Distance Normalization & Scoring Curve
 // ============================================================================
+
+// HSL has many representations of the same black or white.
+for (const end of [0, 100]) {
+  const c = (h, s, depth) => ({ h, s, l: end === 0 ? depth : 100 - depth });
+  const atEnd = c(358, 0, 0);
+  const other = c(172, 100, 0);
+  assert(calculateScore(atEnd, other) === 999 && calibrationHint(atEnd, other).axis === null,
+    'invisible hue and saturation at either endpoint earn full credit');
+  let previous = 999;
+  for (let depth = 1; depth <= 10; depth += 1) {
+    const score = calculateScore(c(45, 0, depth), c(45, 100, depth));
+    assert(score < previous, 'saturation difference grows gradually away from each endpoint');
+    previous = score;
+  }
+  assert(previous === calculateScore(c(45, 0, 50), c(45, 100, 50)), 'midtones keep full saturation cost');
+}
+const chromatic = { h: 355, s: 85, l: 50 };
+assert(calibrationHint({ ...chromatic, h: 4 }, chromatic).text.includes('調高色相'), 'hue wraps clockwise');
+assert(calibrationHint(chromatic, { ...chromatic, h: 4 }).text.includes('調低色相'), 'hue wraps counterclockwise');
+assert(calibrationHint(chromatic, { ...chromatic, s: 42 }).text.includes('提高飽和度'), 'dull guess needs saturation');
+assert(calibrationHint(chromatic, { ...chromatic, l: 70 }).text.includes('降低明度'), 'bright guess needs less lightness');
+assert(calibrationHint({ h: 90, s: 0, l: 25 }, { h: 270, s: 0, l: 50 }).axis === 'l',
+  'a large invisible hue difference cannot distract from a visible lightness error');
 
 // Identical colors must score 999 with 0 distance
 const same = { h: 120, s: 50, l: 50 };

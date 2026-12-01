@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { distanceComponents, scoreBandLabel, scoreEmoji } from '../score.mjs';
+import { calibrationHint, distanceComponents, scoreBandLabel, scoreEmoji } from '../score.mjs';
 import type { Color } from '../types';
 import { ColorComparison } from './ColorComparison';
 import { MatchParticles } from './MatchParticles';
@@ -7,15 +7,15 @@ import { MatchParticles } from './MatchParticles';
 function DiffBar({
   label,
   value,
-  max,
+  impact,
   unit,
 }: {
   label: string;
   value: number;
-  max: number;
+  impact: number;
   unit: string;
 }) {
-  const pct = Math.min(100, (value / max) * 100);
+  const pct = Math.min(100, impact * 100);
   const good = pct < 20;
   return (
     <div className="space-y-1.5">
@@ -43,6 +43,7 @@ export function FeedbackReveal({
   guess,
   score,
   colorBlind,
+  onPractice,
   onContinue,
   continueLabel = '繼續',
 }: {
@@ -50,6 +51,7 @@ export function FeedbackReveal({
   guess: Color;
   score: number;
   colorBlind?: boolean;
+  onPractice: () => void;
   onContinue: () => void;
   continueLabel?: string;
 }) {
@@ -61,7 +63,7 @@ export function FeedbackReveal({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
-      className="max-w-md w-full space-y-6 relative"
+      className="feedback-sheet max-w-md w-full relative"
     >
       {great && <MatchParticles />}
       <div className="text-center space-y-2">
@@ -72,22 +74,25 @@ export function FeedbackReveal({
         <p className="text-[var(--color-muted)] text-sm">{scoreBandLabel(score)}</p>
       </div>
 
-      <div className="max-w-[14rem] mx-auto">
+      <div className="feedback-sample">
         <ColorComparison target={target} guess={guess} colorBlind={colorBlind} />
       </div>
 
-      <div className="panel p-5 space-y-4 text-left">
-        <p className="text-xs text-[var(--color-muted)] leading-relaxed">
-          分數依 HSL 距離：色相（環狀）、飽和度、明度的歐氏距離越近越高。完全一致為 999。
+      <div className="feedback-metrics">
+        <p className="calibration-cue">
+          {calibrationHint(target, guess).text}
         </p>
-        <DiffBar label="色相差" value={Math.round(d.hueDeg)} max={180} unit="°" />
-        <DiffBar label="飽和差" value={Math.round(d.satPct)} max={100} unit="%" />
-        <DiffBar label="明度差" value={Math.round(d.lightPct)} max={100} unit="%" />
+        <DiffBar label="色相差" value={Math.round(d.hueDeg)} impact={d.effectiveHueNorm} unit="°" />
+        <DiffBar label="飽和差" value={Math.round(d.satPct)} impact={d.effectiveSatNorm} unit="%" />
+        <DiffBar label="明度差" value={Math.round(d.lightPct)} impact={d.lightNorm} unit="%" />
       </div>
 
-      <button type="button" onClick={onContinue} className="btn-primary w-full">
-        {continueLabel}
-      </button>
+      <div className="feedback-actions">
+        <button type="button" onClick={onPractice} className="btn-secondary w-full">重調這一色</button>
+        <button type="button" onClick={onContinue} className="btn-primary w-full">
+          {continueLabel}
+        </button>
+      </div>
     </motion.div>
   );
 }

@@ -3,3 +3,90 @@
 /* Scan @clubhouse/shared via shared/tailwind-source.css (path-depth independent @source). */
 @import "../../../shared/tailwind-source.css";
 
+/* The match card uses the same blue and red corners as the live scoreboard. */
+.boxing-shell {
+  background: radial-gradient(ellipse at 50% 0%, #203148 0, #101822 45%, #080c12 85%);
+}
+.boxing-shell button:focus-visible {
+  outline: 3px solid #fde68a;
+  outline-offset: 2px;
+}
+.boxing-shell[data-menu="true"] .boxing-hud,
+.boxing-shell[data-menu="true"] .boxing-arena > canvas,
+.boxing-shell[data-menu="true"] .boxing-cockpit > .sticky { display: none; }
+.boxing-shell[data-menu="true"] .boxing-cockpit {
+  display: block;
+  max-width: 56rem;
+  margin: auto;
+}
+.boxing-menu {
+  background: radial-gradient(ellipse at 12% 0%, #1a3753, transparent 40%),
+    radial-gradient(ellipse at 100% 8%, #482b33, transparent 38%), #111922;
+}
+.boxing-menu h1 { color: #f3f1e8; }
+.boxing-menu h3 { color: #c6d5e3; }
+.boxing-matchup {
+  width: min(100%, 42rem);
+  margin-bottom: 1.3rem;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #607083;
+  background: #13263c;
+}
+.boxing-faceoff { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; background: linear-gradient(112deg,#153e61 12%,#192635 48%,#4b272e 88%); }
+.boxing-faceoff > div { display: flex; align-items: center; gap: .85rem; min-width: 0; }
+.boxing-faceoff > div:last-child { flex-direction: row-reverse; text-align: right; }
+.boxing-faceoff img { width: clamp(2.8rem,8vw,5rem); aspect-ratio: 1; object-fit: cover; }
+.boxing-faceoff strong { font-weight: 850; font-size: clamp(.84rem,2vw,1.1rem); }
+.boxing-faceoff span { color: #f4c765; font: italic 900 1.15rem/1 system-ui; padding: .4rem; }
+.boxing-start {
+  display: flex; width: 100%; min-height: 46px; align-items: center; justify-content: center; gap: .6rem;
+  background: #f4c45a; color: #231a08; font-weight: 900; letter-spacing: .1em;
+}
+.boxing-start:hover { background: #ffd883; }
+.boxing-hud { background: linear-gradient(110deg,#13283c,#0c141e 46%,#20171f 68%,#372027); border-radius: 0 0 1rem 1rem; }
+.boxing-controls { padding: 0 .45rem; }
+.boxing-controls > div { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); }
+.boxing-pad { background: #21374a; border: 1px solid #66849a; color: #edf7fa; border-bottom-width: 3px; border-radius: .55rem; font-weight: 750; }
+.boxing-controls > div:nth-child(2) .boxing-pad:nth-child(-n+2) { background: #572d33; border-color: #b27276; }
+.boxing-controls > div:nth-child(2) .boxing-pad:last-child { background: #f0c267; color: #231807; border-color: #b79450; }
+.boxing-pad:active { filter: brightness(1.25); }
+.boxing-practice { border-top: 4px solid #edc16b; background: linear-gradient(150deg,#1a2939,#0d151f 58%); }
+.boxing-practice canvas { border: 1px solid #576f84; }
+.boxing-progress { display: flex; gap: .35rem; margin: .4rem 0 .7rem; }
+.boxing-progress span { flex: 1; height: 4px; border-radius: 3px; background: #415163; }
+.boxing-progress .complete { background: #efc16d; }
+@media (min-width: 1024px) {
+  .boxing-cockpit { grid-template-columns: minmax(190px, .8fr) minmax(0, 2.5fr) minmax(190px, .8fr); }
+}
+@media (max-width: 767px) {
+  .boxing-shell[data-menu="true"] main { margin-top: .5rem; }
+  .boxing-menu { padding-top: 1.45rem; }
+  .boxing-menu h1 { font-size: 2.3rem; }
+  .boxing-faceoff > div { gap: .35rem; }
+  .boxing-hud {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    gap: .6rem .8rem; padding: .5rem .75rem .65rem;
+  }
+  .boxing-hud > div:nth-child(2) { grid-column: 1/-1; grid-row: 1; flex-flow: row wrap; justify-content: center; gap: .5rem; }
+  .boxing-hud > div:nth-child(2) > div { margin: 0; }
+  .boxing-hud > div:nth-child(2) > div:nth-child(2) { display: none; }
+  .boxing-hud > div:nth-child(2) > div:nth-child(3) { padding: .1rem .55rem; gap: .2rem; }
+  .boxing-hud > div:nth-child(2) > button { margin: 0; padding: .25rem .4rem; }
+  .boxing-hud > div:not(:nth-child(2)) { align-items: flex-start; gap: .3rem; }
+  .boxing-hud img { width: 1.6rem; height: 1.6rem; }
+  .boxing-hud h2 { font-size: .77rem; letter-spacing: 0; }
+  .boxing-hud h2 span { display: block; margin: 0; }
+  .boxing-hud [aria-label="耐力、暈眩、必殺"] { width: 100%; gap: .2rem; }
+  .boxing-hud [aria-label="耐力、暈眩、必殺"] p { font-size: .65rem; }
+  .boxing-hud p.italic { margin: 0; font-size: .8rem; }
+  .boxing-hud .w-8 { width: 1.4rem; }
+  .boxing-hud .h-3 { height: .55rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boxing-shell button { transition: none; }
+}
+@media (max-width: 480px) {
+  .boxing-mode-switch { width: 100%; display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: .35rem; }
+  .boxing-mode-switch button { padding: .35rem; font-size: .83rem; letter-spacing: 0; white-space: nowrap; }
+}

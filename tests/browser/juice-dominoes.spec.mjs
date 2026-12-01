@@ -21,6 +21,41 @@ function activate(locator, isMobile) {
   return isMobile ? locator.tap() : locator.click();
 }
 
+test('block practice preserves the public pass and changes the winning decision with one hand tile', async ({ page, isMobile }) => {
+  test.skip(!includesGame('Dominoes'), 'selective CI');
+  await page.addInitScript(() => localStorage.setItem('clubhouse-dominoes-howto-seen', '1'));
+  await page.goto('./Games/Dominoes/');
+  const entry = page.getByRole('button', { name: '封鎖讀牌練習' });
+  await activate(entry, isMobile);
+  const dialog = page.getByRole('dialog', { name: '封鎖讀牌練習' });
+  const button = name => dialog.getByRole('button', { name, exact: true });
+  const act = name => activate(button(name), isMobile);
+  const result = dialog.getByRole('region', { name: '練習結算' });
+  const chain = dialog.getByRole('list', { name: '牌鏈，由左至右' });
+  const originalChain = await chain.getByRole('listitem').evaluateAll(items => items.map(item => item.getAttribute('aria-label')));
+  await expect(dialog.getByText('對手無牌可接，跳過。', { exact: true }).first()).toBeVisible();
+  await expect(result).toHaveCount(0);
+  if (isMobile) await act('2–5 接右端');
+  else {
+    await button('2–5 接右端').focus();
+    await page.keyboard.press('Enter');
+  }
+  await expect(result).toContainText('你贏得封局，得 21 分');
+  await act('換手再戰');
+  expect(await chain.getByRole('listitem').evaluateAll(items => items.map(item => item.getAttribute('aria-label')))).toEqual(originalChain);
+  await act('2–5 接右端');
+  await expect(result).toContainText('對手贏得封局，得 23 分');
+  await act('重試本局');
+  await act('5–6 接右端');
+  await act('2–5 接左端');
+  await act('無牌可接，跳過');
+  await act('3–6 接右端');
+  await expect(result).toContainText('你贏得封局，得 4 分');
+  await act('離開練習');
+  await expect(dialog).toHaveCount(0);
+  await expect(entry).toBeFocused();
+});
+
 test.beforeEach(async ({ page, baseURL }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -102,9 +137,10 @@ test('dominoes: juice settings panel in rules modal', async ({ page, isMobile })
     localStorage.setItem('clubhouse-dominoes-howto-seen', '1');
   });
   await page.goto('./Games/Dominoes/');
-  await activate(page.getByRole('button', { name: '規則', exact: true }), isMobile);
+  await activate(page.getByRole('button', { name: '由來與規則圖鑑', exact: true }).first(), isMobile);
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
+  await activate(dialog.getByRole('tab', { name: '局況與手感設定' }), isMobile);
   const panel = dialog.locator('[data-juice-settings="1"]');
   await expect(panel).toBeVisible();
   await expect(panel.getByLabel('觸覺震動')).toBeVisible();

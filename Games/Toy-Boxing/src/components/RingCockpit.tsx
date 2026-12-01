@@ -27,7 +27,7 @@ export const RingCockpit: React.FC<RingCockpitProps> = ({
       )}
 
       {/* Main 3-Column Arena Cockpit */}
-      <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr_280px] xl:grid-cols-[310px_1fr_310px] gap-4 items-start">
+      <div className="boxing-cockpit grid grid-cols-1 lg:grid-cols-[280px_1fr_280px] xl:grid-cols-[310px_1fr_310px] gap-4 items-start">
         {/* Left Wing (Desktop) */}
         <div className="hidden lg:block sticky top-4">
           {leftWing}
@@ -43,7 +43,7 @@ export const RingCockpit: React.FC<RingCockpitProps> = ({
             <div className="absolute -right-2 top-4 bottom-4 w-2 rounded-full bg-gradient-to-b from-blue-500 via-blue-600 to-blue-700 shadow-[0_0_15px_rgba(59,130,246,0.6)] pointer-events-none hidden sm:block" />
 
             {/* Canvas and overlay container */}
-            <div className="relative w-full rounded-2xl overflow-hidden bg-neutral-950 shadow-inner">
+            <div className="boxing-arena relative w-full rounded-2xl overflow-hidden bg-neutral-950 shadow-inner">
               {children}
             </div>
           </div>
@@ -56,7 +56,7 @@ export const RingCockpit: React.FC<RingCockpitProps> = ({
       </div>
 
       {/* Keypad HUD below arena */}
-      {keypadHud && (
+      {inBout && keypadHud && (
         <div className="mt-6 hidden sm:block">
           {keypadHud}
         </div>

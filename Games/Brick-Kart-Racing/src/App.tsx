@@ -4,6 +4,7 @@ import {OriginLoreModal} from '@clubhouse/shared/OriginLoreModal';
 import {BRICK_KART_LORE} from '@clubhouse/shared/lore/sportsArcade';
 import {Hud, type HudSnapshot} from './components/Hud';
 import {MainMenu} from './components/MainMenu';
+import {CornerPractice} from './components/CornerPractice';
 import {ResultScreen} from './components/ResultScreen';
 import {CupStandingsOverlay} from './components/CupStandings';
 import {TouchControls, type ControlKey} from './components/TouchControls';
@@ -141,7 +142,7 @@ type CupOverlay = {
 };
 
 export default function App() {
-  const [screen, setScreen] = useState<'menu' | 'race'>('menu');
+  const [screen, setScreen] = useState<'menu' | 'race' | 'practice'>('menu');
   const [charId, setCharId] = useState(CHARACTERS[0].id);
   const [trackId, setTrackId] = useState(TRACKS[0].id);
   const [cupId, setCupId] = useState('brick-cup');
@@ -219,6 +220,7 @@ export default function App() {
     const down = (e: KeyboardEvent) => {
       if (showLoreRef.current) return;
       const k = e.key.toLowerCase();
+      if ((k === ' ' || k === 'enter') && e.target instanceof Element && e.target.closest('button, a')) return;
       if (
         ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'shift'].includes(k) ||
         k === 'z' || k === 'w' || k === 's' || k === 'a' || k === 'd' || k === 'e' || k === 'c'
@@ -683,6 +685,11 @@ export default function App() {
     });
   }, []);
 
+  if (screen === 'practice') return <CornerPractice onExit={() => {
+    setScreen('menu');
+    requestAnimationFrame(() => document.getElementById('kart-open-practice')?.focus({preventScroll:true}));
+  }} />;
+
   if (screen === 'menu') {
     return (
       <>
@@ -704,6 +711,7 @@ export default function App() {
           onDifficulty={setDifficulty}
           onOptions={(patch) => setRaceOptions((o) => ({...o, ...patch}))}
           onStart={beginFromMenu}
+          onPractice={() => setScreen('practice')}
           onOpenLore={() => setShowLore(true)}
         />
       </>
@@ -711,7 +719,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center overflow-hidden bg-slate-950 p-1 lg:p-3 select-none">
+    <div className="kart-cockpit flex h-full w-full flex-col items-center justify-center overflow-hidden bg-slate-950 p-1 lg:p-3 select-none">
       <BackToMenu onBackToTitle={backToMenu} />
       {showLore && (
         <OriginLoreModal dossier={BRICK_KART_LORE} onClose={() => setShowLore(false)} />
@@ -761,21 +769,23 @@ export default function App() {
                 <Hud
                   snap={hud}
                   minimapRef={minimapRef}
-                  muted={muted}
-                  onPause={() => setPaused((p) => !p)}
-                  onMute={toggleMute}
-                  onOpenLore={() => setShowLore(true)}
                 />
-                <TouchControls onHold={handleHold} showItem={hud.itemsEnabled} />
               </>
             )}
 
             {paused && !result && !cupOverlay && (
               <div
-                className="absolute inset-0 z-20 grid place-items-center bg-slate-950/80 backdrop-blur-sm"
+                className="fixed inset-0 z-40 grid place-items-center bg-slate-950/80 lg:absolute lg:z-20 backdrop-blur-sm"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="kart-pause-title"
+                onKeyDown={e => {
+                  if (e.key !== 'Tab') return;
+                  const buttons = e.currentTarget.querySelectorAll('button');
+                  const first = buttons[0], last = buttons[buttons.length - 1];
+                  if (e.shiftKey && e.target === first) {e.preventDefault(); last.focus();}
+                  if (!e.shiftKey && e.target === last) {e.preventDefault(); first.focus();}
+                }}
               >
                 <div className="w-full max-w-xs rounded-2xl border border-white/10 bg-slate-900 p-6 text-center">
                   <h2 id="kart-pause-title" className="mb-4 text-2xl font-black text-white">
@@ -784,6 +794,7 @@ export default function App() {
                   <div className="space-y-2">
                     <button
                       type="button"
+                      autoFocus
                       onClick={() => setPaused(false)}
                       className="w-full min-h-[44px] rounded-xl bg-amber-400 py-3 font-black text-slate-950 touch-manipulation"
                     >
@@ -835,6 +846,21 @@ export default function App() {
               />
             )}
           </div>
+
+          {!loading && !result && !cupOverlay && !paused && (
+            <>
+              <div className="kart-race-tools" role="group" aria-label="比賽控制">
+                <div className="kart-speed"><strong>{Math.max(0, Math.round(hud.speed))}</strong> km/h
+                  <span aria-hidden="true"><i style={{width: Math.min(100, Math.max(0, hud.speed / 5)) + '%',
+                    background: hud.boosting ? '#ffaf45' : hud.slipstream > 0.2 ? '#66cfff' : '#5bdfb4'}} /></span>
+                </div>
+                <button type="button" onClick={() => setPaused(true)}>暫停</button>
+                <button type="button" aria-label={muted ? '開啟音效' : '關閉音效'} onClick={toggleMute}>{muted ? '音效關' : '音效開'}</button>
+                <button type="button" aria-label="文化源流與玩法圖鑑" onClick={() => setShowLore(true)}>圖鑑</button>
+              </div>
+              <TouchControls onHold={handleHold} showItem={hud.itemsEnabled} />
+            </>
+          )}
 
           {/* Esports Keyboard HUD */}
           <div className="w-full">

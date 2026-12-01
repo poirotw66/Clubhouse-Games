@@ -14,6 +14,7 @@ export interface DominoTileProps {
   playable?: boolean;
   hint?: boolean;
   onClick?: () => void;
+  disabled?: boolean;
   size?: 'normal' | 'small' | 'mini';
   /** Freshly placed — triggers a drop-in animation. */
   justPlaced?: boolean;
@@ -216,6 +217,7 @@ export function DominoTile({
   playable = false,
   hint = false,
   onClick,
+  disabled = false,
   size = 'normal',
   justPlaced = false,
   spinner = false,
@@ -298,14 +300,15 @@ export function DominoTile({
     onClick ? 'cursor-pointer active:scale-95' : ''
   } ${justPlaced ? 'domino-place-in' : ''} ${className}`;
 
+  const Element = onClick ? 'button' : 'div';
   return (
-    <div
-      role={onClick ? 'button' : undefined}
+    <Element
+      type={onClick ? 'button' : undefined}
+      disabled={onClick ? disabled : undefined}
+      aria-pressed={onClick ? highlight : undefined}
       className={`${rootClass} ${vertical ? 'flex-col' : 'flex-row'}`}
       style={surfaceStyle}
       onClick={onClick}
-      onKeyDown={onClick ? (e) => e.key === 'Enter' && onClick() : undefined}
-      tabIndex={onClick ? 0 : undefined}
       aria-label={spinner ? `轉軸 ${left}-${right}` : `${left}-${right}`}
     >
       {/* First Half */}
@@ -335,7 +338,7 @@ export function DominoTile({
         size={size}
         isVerticalHalf={vertical}
       />
-    </div>
+    </Element>
   );
 }
 

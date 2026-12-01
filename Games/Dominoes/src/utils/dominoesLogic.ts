@@ -219,11 +219,16 @@ export function createInitialState(
   options: CreateStateOptions = {},
 ): DominoesState {
   const playerCount: PlayerCount = options.playerCount ?? 2;
-  const handSize = handSizeFor(playerCount);
   const shuffled = options.seed
     ? shuffleWithSeed(createSet(), options.seed)
     : shuffleArray(createSet());
 
+  return dealDominoes(shuffled, ruleVariant, playerCount);
+}
+
+/** Deal an ordered double-six set using the same opening rule as a normal match. */
+export function dealDominoes(shuffled: Tile[], ruleVariant: RuleVariant, playerCount: PlayerCount): DominoesState {
+  const handSize = handSizeFor(playerCount);
   const hands: Tile[][] = [];
   for (let i = 0; i < playerCount; i++) {
     hands.push(shuffled.slice(i * handSize, (i + 1) * handSize));

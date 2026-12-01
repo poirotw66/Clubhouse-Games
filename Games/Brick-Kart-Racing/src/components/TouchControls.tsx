@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react';
-import {useCallback, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 
 export type ControlKey = 'left' | 'right' | 'throttle' | 'brake' | 'drift' | 'item';
 
@@ -22,6 +22,7 @@ function Pad({
   className?: string;
 }) {
   const [pressed, setPressed] = useState(false);
+  useEffect(() => () => onHold(keyName, false), [keyName, onHold]);
 
   const setDown = useCallback(
     (down: boolean) => {
@@ -63,8 +64,8 @@ function Pad({
 /** On-screen driving controls; shown on coarse-pointer devices. */
 export function TouchControls({onHold, showItem = true}: Props) {
   return (
-    <div className="pointer-events-none absolute inset-0 lg:hidden">
-      <div className="pointer-events-auto absolute bottom-2 left-2 flex gap-2 sm:bottom-5 sm:left-4 sm:gap-4">
+    <div className="kart-drive-pad lg:hidden">
+      <div className="kart-steer-pad">
         <Pad
           label="◀"
           ariaLabel="左轉"
@@ -80,7 +81,7 @@ export function TouchControls({onHold, showItem = true}: Props) {
           className="h-16 w-16 text-2xl sm:h-24 sm:w-24 sm:text-3xl"
         />
       </div>
-      <div className="pointer-events-auto absolute bottom-2 right-2 flex items-end gap-2 sm:bottom-5 sm:right-4 sm:gap-3">
+      <div className="kart-pedals">
         <div className="flex flex-col gap-2 sm:gap-3">
           {showItem && (
             <Pad

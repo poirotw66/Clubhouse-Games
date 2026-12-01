@@ -1,4 +1,4 @@
-import {useMemo, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import {CHARACTERS, DIFFICULTIES, type DifficultyId} from '../data/characters';
 import {CUPS} from '../data/cups';
 import {rivalForChar} from '../data/rivals';
@@ -28,6 +28,7 @@ interface Props {
   onDifficulty: (id: DifficultyId) => void;
   onOptions: (patch: Partial<RaceOptions>) => void;
   onStart: () => void;
+  onPractice: () => void;
   onOpenLore?: () => void;
 }
 
@@ -85,6 +86,7 @@ export function MainMenu({
   onDifficulty,
   onOptions,
   onStart,
+  onPractice,
   onOpenLore,
 }: Props) {
   const character = CHARACTERS.find((c) => c.id === charId) ?? CHARACTERS[0];
@@ -94,6 +96,10 @@ export function MainMenu({
   const itemsOn = !timeTrial && options.itemsEnabled;
   const mirrorOk = isMirrorUnlocked(progress);
   const [showHowTo, setShowHowTo] = useState(() => !hasSeenHowTo());
+  const startButton = useRef<HTMLButtonElement>(null);
+  const helpOpener = useRef<HTMLButtonElement | null>(null);
+  const track = TRACKS.find(t => t.id === trackId) ?? TRACKS[0];
+  const courseName = grandPrix ? CUPS.find(c => c.id === cupId)?.name : track.name;
   const ghostCount = Object.keys(progress.ghosts).length;
 
   const modeBlurb = timeTrial
@@ -104,7 +110,7 @@ export function MainMenu({
 
   return (
     <div
-      className="min-h-full w-full overflow-y-auto px-4 py-14 text-slate-100 bg-cover bg-center"
+      className="kart-garage h-dvh w-full overflow-y-auto px-4 py-14 text-slate-100 bg-cover bg-center"
       style={{
         backgroundColor: '#020617',
         backgroundImage: [
@@ -114,27 +120,43 @@ export function MainMenu({
       }}
     >
       {showHowTo && (
-        <HowToOverlay itemsEnabled={itemsOn} onClose={() => setShowHowTo(false)} />
+        <HowToOverlay itemsEnabled={itemsOn} onClose={() => {
+          setShowHowTo(false);
+          requestAnimationFrame(() => (helpOpener.current ?? startButton.current)?.focus({preventScroll: true}));
+        }} />
       )}
-      <div className="mx-auto w-full max-w-4xl">
-        <header className="mb-8 text-center">
-          <p className="text-xs font-bold tracking-[0.35em] text-amber-400">CLUBHOUSE GAMES</p>
+      <div inert={showHowTo} className="mx-auto w-full max-w-4xl">
+        <header className="kart-garage-hero" style={{backgroundImage: `linear-gradient(100deg,rgba(5,12,25,.98) 8%,rgba(5,12,25,.85) 46%,rgba(5,12,25,.2)),url(${import.meta.env.BASE_URL}tracks/${track.id}.jpg)`}}>
           <img
             src="./title-logo.svg"
             alt="Brick Kart Racing"
-            className="mx-auto mt-3 w-full max-w-md"
+            className="w-48 max-w-full sm:w-72"
           />
           <h1 className="mt-1 text-3xl font-black tracking-tight">
             <span className="text-amber-400">積木</span>賽車
           </h1>
-          <p className="mt-2 text-sm text-slate-400">{modeBlurb}</p>
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <p className="mt-2 text-sm text-slate-200">{modeBlurb}</p>
+        </header>
+        <div className="kart-launch">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-cyan-200">{grandPrix ? '大獎賽' : timeTrial ? '計時賽' : '對戰賽'} · {character.name}</p>
+            <p className="mt-1 text-base font-black leading-tight">{courseName}{options.mirror ? ' · 鏡像' : ''}</p>
+          </div>
+          <button type="button" ref={startButton} onClick={onStart} className="kart-start">
+            {timeTrial ? '開始計時' : grandPrix ? '開始大獎賽' : '開始比賽'}
+          </button>
+        </div>
+        <div className="mb-5">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setShowHowTo(true)}
+              onClick={e => {helpOpener.current = e.currentTarget; setShowHowTo(true);}}
               className="min-h-[44px] rounded-xl border border-amber-400/30 bg-slate-900/70 px-4 py-2 text-xs font-bold text-amber-300 hover:bg-slate-800 touch-manipulation"
             >
               操作教學
+            </button>
+            <button id="kart-open-practice" type="button" onClick={onPractice} className="min-h-[44px] rounded-xl border border-cyan-400/40 bg-cyan-950/70 px-4 py-2 text-xs font-bold text-cyan-200 hover:bg-cyan-900">
+              彎道飄移練習
             </button>
             {onOpenLore && (
               <button
@@ -143,7 +165,7 @@ export function MainMenu({
                 className="min-h-[44px] rounded-xl border border-amber-400/40 bg-amber-950/60 px-4 py-2 text-xs font-bold text-amber-200 hover:bg-amber-900/60 touch-manipulation"
                 aria-label="文化源流與玩法圖鑑"
               >
-                📜 文化源流與玩法圖鑑
+                文化圖鑑
               </button>
             )}
           </div>
@@ -156,11 +178,11 @@ export function MainMenu({
               {progress.racesFinished > 0 ? ` · 完賽 ${progress.racesFinished} 場` : ''}
             </p>
           )}
-        </header>
+        </div>
 
         <section className="mb-6">
           <h2 className="mb-3 text-sm font-bold tracking-widest text-slate-400">賽事模式</h2>
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex gap-2 sm:gap-3">
             <ToggleChip
               label="對戰賽"
               active={options.mode === 'versus'}
@@ -405,14 +427,6 @@ export function MainMenu({
             </div>
           </section>
         )}
-
-        <button
-          type="button"
-          onClick={onStart}
-          className="w-full rounded-2xl bg-amber-400 py-4 text-xl font-black text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300 active:scale-[0.99]"
-        >
-          {timeTrial ? '開始計時' : grandPrix ? '開始大獎賽' : '開始比賽'}
-        </button>
 
         <div className="mt-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-400">
           <p className="mb-2 font-bold text-slate-300">操作說明</p>

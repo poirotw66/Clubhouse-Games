@@ -169,13 +169,13 @@ export function nextThinkDelay(style: OpponentStyle, rng: () => number): number 
   return style.thinkMin + rng() * (style.thinkMax - style.thinkMin);
 }
 
-function pickAttackHeight(style: OpponentStyle, rng: () => number): Height {
+export function pickAttackHeight(style: OpponentStyle, rng: () => number): Height {
   // Map bias [-1,1] → probability of high.
   const highChance = 0.5 + style.highLowBias * 0.45;
   return rng() < highChance ? 'high' : 'low';
 }
 
-function pickGuardHeight(
+export function pickGuardHeight(
   style: OpponentStyle,
   habit: HabitMemory,
   lastHitHeight: Height | null,

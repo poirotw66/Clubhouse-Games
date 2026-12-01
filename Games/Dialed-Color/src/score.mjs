@@ -15,30 +15,16 @@ export function hueDelta(c1, c2) {
   return Math.min(Math.abs(c1.h - c2.h), 360 - Math.abs(c1.h - c2.h));
 }
 
-/**
- * Perceptual hue weighting factor in [0, 1].
- * Smoothly tapers when saturation is very low (near-gray) or lightness is near 0% (black) or 100% (white),
- * avoiding unfair hue penalties on swatches where hue difference is visually imperceptible.
- *
- * @param {Color} c1
- * @param {Color} c2
- * @returns {number}
- */
+/** Chroma fades near shared black and white endpoints. */
+function chromaVisibility(c1, c2) {
+  const fromBlack = Math.max(c1.l, c2.l);
+  const fromWhite = 100 - Math.min(c1.l, c2.l);
+  return Math.pow(Math.min(1, Math.min(fromBlack, fromWhite) / 10), 1.5);
+}
+
 export function perceptualHueWeight(c1, c2) {
-  const sMax = Math.max(c1.s, c2.s);
-  const lMax = Math.max(c1.l, c2.l);
-  const lMin = Math.min(c1.l, c2.l);
-
-  // Saturation taper: below 20%, hue visibility tapers smoothly to 0
-  const satRatio = Math.min(1, Math.max(0, sMax / 20));
-  const satWeight = Math.pow(satRatio, 1.5);
-
-  // Lightness taper: near black (lMax < 10%) or near white (lMin > 90%), hue visibility tapers to 0
-  const blackRatio = Math.min(1, Math.max(0, lMax / 10));
-  const whiteRatio = Math.min(1, Math.max(0, (100 - lMin) / 10));
-  const lightWeight = Math.pow(Math.min(blackRatio, whiteRatio), 1.5);
-
-  return satWeight * lightWeight;
+  const saturation = Math.min(1, Math.max(c1.s, c2.s) / 20);
+  return Math.pow(saturation, 1.5) * chromaVisibility(c1, c2);
 }
 
 /**
@@ -51,12 +37,14 @@ export function distanceComponents(c1, c2) {
   const dl = Math.abs(c1.l - c2.l) / 100;
   const hueWeight = perceptualHueWeight(c1, c2);
   const effectiveDh = dh * hueWeight;
-  const distance = Math.min(1, Math.sqrt((effectiveDh * effectiveDh + ds * ds + dl * dl) / 3));
+  const effectiveDs = ds * chromaVisibility(c1, c2);
+  const distance = Math.min(1, Math.sqrt((effectiveDh * effectiveDh + effectiveDs * effectiveDs + dl * dl) / 3));
   return {
     hueNorm: dh,
     effectiveHueNorm: effectiveDh,
     hueWeight,
     satNorm: ds,
+    effectiveSatNorm: effectiveDs,
     lightNorm: dl,
     hueDeg: hueDelta(c1, c2),
     satPct: Math.abs(c1.s - c2.s),
@@ -72,6 +60,20 @@ export function distanceComponents(c1, c2) {
 export function calculateScore(c1, c2) {
   const { distance } = distanceComponents(c1, c2);
   return Math.max(0, Math.min(999, Math.floor(999 * (1 - distance))));
+}
+
+/** Recommend the change that addresses the largest visible part of the error. */
+export function calibrationHint(target, guess) {
+  const d = distanceComponents(target, guess);
+  if (d.distance === 0) return { axis: null, text: '兩色已吻合，可以換一個新目標。' };
+  if (d.lightNorm >= Math.max(d.effectiveHueNorm, d.effectiveSatNorm)) {
+    return { axis: 'l', text: target.l > guess.l ? '猜色偏暗，先提高明度。' : '猜色偏亮，先降低明度。' };
+  }
+  if (d.effectiveSatNorm >= d.effectiveHueNorm) {
+    return { axis: 's', text: target.s > guess.s ? '猜色偏灰，先提高飽和度。' : '猜色太鮮豔，先降低飽和度。' };
+  }
+  const forward = (target.h - guess.h + 360) % 360;
+  return { axis: 'h', text: forward <= 180 ? '先調高色相角度，經過 360° 可從 0° 接續。' : '先調低色相角度，經過 0° 可從 360° 接續。' };
 }
 
 /** Wordle-style emoji band for a 0–999 score. */
