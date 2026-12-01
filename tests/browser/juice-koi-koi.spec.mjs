@@ -110,13 +110,90 @@ test('koi-koi: juice settings panel in rules modal', async ({ page, isMobile }) 
     localStorage.setItem('clubhouse-koi-koi-howto-seen', '1');
   });
   await page.goto('./Games/Koi-Koi/');
-  await activate(page.getByRole('button', { name: '遊戲規則' }), isMobile);
-  const dialog = page.getByRole('dialog', { name: '遊戲規則' });
+  await activate(page.getByRole('button', { name: '由來與規則圖鑑' }), isMobile);
+  const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
+  await activate(dialog.getByRole('tab', { name: '局況與手感設定' }), isMobile);
   const panel = dialog.locator('[data-juice-settings="1"]');
   await expect(panel).toBeVisible();
   await expect(panel.getByLabel('觸覺震動')).toBeVisible();
   await expect(panel.getByRole('group', { name: '特效強度' })).toBeVisible();
+});
+
+test('koi-koi: three public-card decisions keep the match and review separate', async ({ page, isMobile }) => {
+  test.skip(!includesGame('Koi-Koi'), 'selective CI');
+  await page.addInitScript(() => {
+    localStorage.setItem('clubhouse-koi-koi-howto-seen', '1');
+  });
+  await page.goto('./Games/Koi-Koi/');
+  await activate(page.getByRole('button', { name: '開始對局' }), isMobile);
+
+  const hand = page.locator('.kk-hand-cards');
+  const field = page.locator('[data-kk-table="1"]');
+  const cardArt = locator => locator.locator('img').evaluateAll(images => images.map(image => image.getAttribute('src')));
+  await expect(hand.locator('img[alt]')).toHaveCount(8);
+  const [initialHand, initialField] = await Promise.all([cardArt(hand), cardArt(field)]);
+
+  const launch = page.getByRole('button', { name: '來來決策練習' });
+  await activate(launch, isMobile);
+  const dialog = page.getByRole('dialog', { name: '來來決策練習' });
+  const chooseStop = dialog.getByRole('button', { name: '勝負（結算）' });
+  const chooseContinue = dialog.getByRole('button', { name: '來來（繼續）' });
+  const review = dialog.getByText('展開復盤', { exact: true });
+  const next = dialog.getByRole('button', { name: '下一局' });
+  const practiceField = dialog.getByRole('region', { name: '場牌' });
+  const opponentCaptures = dialog.getByRole('region', { name: '對手取牌' });
+
+  await expect(dialog.getByText('第 1 / 3 局')).toBeVisible();
+  await expect(practiceField.getByAltText('6月 牡丹與蝶')).toBeVisible();
+  await expect(dialog.getByText('菓子 · 1 役分')).toBeVisible();
+  await expect(review).toHaveCount(0);
+  await page.keyboard.press('1');
+  await page.keyboard.press('h');
+  await activate(chooseContinue, isMobile);
+  await expect(dialog.getByText(/六月青短能配走它/)).not.toBeVisible();
+  await activate(review, isMobile);
+  await expect(dialog.getByText(/收手可得 6 分/)).toBeVisible();
+  await activate(next, isMobile);
+
+  await expect(dialog.getByText('第 2 / 3 局')).toBeVisible();
+  await expect(opponentCaptures.getByAltText('6月 牡丹與蝶')).toBeVisible();
+  await expect(dialog.getByText('菓子 · 1 役分')).toBeVisible();
+  await activate(chooseStop, isMobile);
+  await expect(review).toBeVisible();
+  await activate(next, isMobile);
+
+  await expect(dialog.getByText('第 3 / 3 局')).toBeVisible();
+  await expect(dialog.getByText('月見酒 · 5 役分')).toBeVisible();
+  await expect(dialog.getByRole('region', { name: '你的手牌' }).getByRole('button')).toHaveCount(0);
+  await expect(dialog.getByText(/對手手牌 3 張/)).toBeVisible();
+  await activate(chooseStop, isMobile);
+  const confirm = dialog.getByRole('button', { name: '確認我的判斷' });
+  await expect(confirm).toBeDisabled();
+
+  const curtain = practiceField.getByRole('button', { name: '3月 櫻與幕' });
+  const swallow = practiceField.getByRole('button', { name: '11月 柳與燕' });
+  await activate(curtain, isMobile);
+  await expect(curtain).toHaveAttribute('aria-pressed', 'true');
+  await activate(swallow, isMobile);
+  await expect(curtain).toHaveAttribute('aria-pressed', 'false');
+  await expect(swallow).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByLabel('繼續可能的收益').fill('如果櫻與幕留在場上，可以配來加分。');
+  await dialog.getByLabel('繼續可能的風險').fill('對手先拿柳與燕，可能湊成第五張種牌。');
+  await activate(confirm, isMobile);
+  await expect(dialog.getByText('如果櫻與幕留在場上，可以配來加分。')).toBeVisible();
+  await expect(dialog.getByText('對手先拿柳與燕，可能湊成第五張種牌。')).toBeVisible();
+  await expect(dialog.getByText(/可結算 32 分/)).not.toBeVisible();
+  await activate(review, isMobile);
+  await expect(dialog.getByText(/可結算 32 分/)).toBeVisible();
+  await activate(dialog.getByRole('button', { name: '完成練習' }), isMobile);
+  await expect(dialog.getByText('三局練習完成')).toBeVisible();
+  await activate(dialog.getByRole('button', { name: '結束練習' }), isMobile);
+
+  await expect(dialog).toHaveCount(0);
+  await expect(launch).toBeEnabled();
+  expect(await cardArt(hand)).toEqual(initialHand);
+  expect(await cardArt(field)).toEqual(initialField);
 });
 
 test('koi-koi: juice match place+sparkle vibrate stub', async ({ page, isMobile }) => {

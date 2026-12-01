@@ -92,9 +92,9 @@ export const TacticalRadarRightWing: React.FC<Props> = ({
         </div>
         <span
           className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${threatCfg.badgeClass}`}
-          title={`威脅指數：${threat.score}%`}
+          title={`威脅指數 ${threat.score} / 100`}
         >
-          {threat.score}%
+          {threat.score}
         </span>
       </aside>
     );
@@ -122,7 +122,7 @@ export const TacticalRadarRightWing: React.FC<Props> = ({
             <h2 className="font-display text-sm font-bold text-gold tracking-wide">
               博弈天秤與情報
             </h2>
-            <p className="text-[10px] text-cream/55">對手手牌威脅與勝率精算</p>
+            <p className="text-[10px] text-cream/70">依已知牌面估計威脅</p>
           </div>
           <div className="w-7 h-7 rounded-lg bg-gold/15 border border-gold/40 flex items-center justify-center text-gold">
             <Scale size={16} />

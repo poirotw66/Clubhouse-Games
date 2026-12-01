@@ -42,7 +42,7 @@ export const TacticalMobileBrief: React.FC<Props> = ({
     <>
       {/* Brief Bar */}
       <div
-        className={`w-full max-w-4xl wafu-panel rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 text-xs border-gold/30 shadow-md ${className}`}
+        className={`w-full max-w-4xl wafu-panel rounded-xl px-2 flex items-center justify-between gap-1.5 text-xs border-gold/30 shadow-md ${className}`}
       >
         <div className="flex items-center gap-2 min-w-0">
           <button
@@ -51,7 +51,7 @@ export const TacticalMobileBrief: React.FC<Props> = ({
               setActiveTab('radar');
               setModalOpen(true);
             }}
-            className="flex items-center gap-1.5 hover:text-gold transition-colors text-left truncate"
+            className="flex items-center gap-1.5 min-h-[44px] hover:text-gold transition-colors text-left truncate touch-manipulation"
             title="點擊查看役種進聽雷達"
           >
             <div className="w-5 h-5 rounded bg-gold/15 text-gold flex items-center justify-center shrink-0">
@@ -70,7 +70,7 @@ export const TacticalMobileBrief: React.FC<Props> = ({
               setActiveTab('risk');
               setModalOpen(true);
             }}
-            className={`flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold transition-transform active:scale-95 ${
+            className={`flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold min-h-[44px] touch-manipulation transition-transform active:scale-95 ${
               isHighDanger
                 ? 'bg-vermillion text-cream border-vermillion animate-pulse shadow-sm'
                 : 'bg-black/30 text-cream/80 border-gold/20 hover:text-gold'
@@ -84,7 +84,7 @@ export const TacticalMobileBrief: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="wafu-btn-gold px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 min-h-[32px] flex items-center gap-1"
+            className="wafu-btn-gold px-2 py-1 rounded-lg text-[11px] font-bold shrink-0 min-h-[44px] flex items-center gap-1 touch-manipulation"
           >
             <Sparkles size={11} />
             <span>戰術雷達</span>
@@ -118,13 +118,13 @@ export const TacticalMobileBrief: React.FC<Props> = ({
                   >
                     和風戰術座艙 (Tactical Cockpit)
                   </h2>
-                  <p className="text-[10px] text-cream/60">實時殘牌透視 · 博弈期望值精算</p>
+                  <p className="text-[11px] text-cream/70">已知牌分布與對手成役進度</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-cream/60 hover:text-gold hover:bg-gold/10 transition-colors"
+                className="min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-cream/70 hover:text-gold hover:bg-gold/10 transition-colors touch-manipulation"
                 aria-label="關閉戰術座艙"
               >
                 <X size={18} />

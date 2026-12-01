@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { BookOpen, Volume2, VolumeX, HelpCircle, Lightbulb, Undo2, Sliders } from 'lucide-react';
+import { ArrowRight, BookOpen, Volume2, VolumeX, HelpCircle, Lightbulb, Scale, Undo2, Sliders } from 'lucide-react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { ResultOverlay } from '@clubhouse/shared/ResultOverlay';
 import { haptic, particles, shake } from '@clubhouse/shared/juice';
@@ -13,6 +13,7 @@ import {
   playWin,
 } from '@clubhouse/shared/synthAudio';
 import { Card as CardComponent } from './components/Card';
+import { DecisionPractice } from './components/DecisionPractice';
 import { CharacterSelect } from './components/CharacterSelect';
 import { MatchScoreboard } from './components/MatchScoreboard';
 import { CapturedPanel } from './components/CapturedPanel';
@@ -30,6 +31,7 @@ import { TacticalMobileBrief } from './components/TacticalMobileBrief';
 import { KeyboardHud } from './components/KeyboardHud';
 import { analyzeTacticalRadar } from './utils/tacticalRadar';
 import { getCharacterImageUrl } from './characters';
+import { getCardImageUrl } from './cardImages';
 import { useBgm } from './hooks/useBgm';
 import { useCharacterSelection } from './hooks/useCharacterSelection';
 import { useOpponentSelection } from './hooks/useOpponentSelection';
@@ -131,6 +133,7 @@ export default function App() {
   const [history, setHistory] = useState<GameState[]>([]);
   const [showRules, setShowRules] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
+  const [showPractice, setShowPractice] = useState(false);
   const [showFirstRun, setShowFirstRun] = useState(() => !hasSeenFirstRunGuide());
   const [stats, setStats] = useState<MatchStats>(() => loadStats());
   const [codex, setCodex] = useState<YakuCodexState>(() => loadCodex());
@@ -143,6 +146,7 @@ export default function App() {
   const [rightWingCollapsed, setRightWingCollapsed] = useState(false);
   const [cursorIndex, setCursorIndex] = useState(0);
   const [cursorMatchIndex, setCursorMatchIndex] = useState(0);
+  const decisionHeadingRef = useRef<HTMLHeadingElement>(null);
   const lockRef = useRef(false);
   const statsRecordedRef = useRef(false);
   const actionGenRef = useRef(0);
@@ -192,9 +196,15 @@ export default function App() {
   // rather than on `phase`, because phase also changes on every turn and
   // yanking the page mid-hand would be worse than the bug.
   const onSetupScreen = state.phase === 'idle';
+  const canOpenPractice = onSetupScreen || state.phase === 'player_turn_hand';
+  const isDecisionPhase = state.phase === 'player_koi_koi';
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [onSetupScreen]);
+
+  useEffect(() => {
+    if (isDecisionPhase) decisionHeadingRef.current?.focus();
+  }, [isDecisionPhase]);
 
   const applyDifficulty = useCallback((next: Difficulty) => {
     setDifficulty(next);
@@ -766,6 +776,7 @@ export default function App() {
     'player_koi_koi',
   ].includes(state.phase);
   const isBotActive = state.phase === 'bot_turn';
+  const decisionSettlement = calculateFinalRoundPoints(state.playerPoints, state.koiKoiCount.bot, sevenMonMultiplier);
 
   const tacticalRadar = useMemo(() => {
     if (state.phase === 'idle') return null;
@@ -838,6 +849,7 @@ export default function App() {
     const handleKeyDown = (e: KeyboardEvent) => {
       // One physical press performs one action; browser shortcuts keep their native behavior.
       if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (showPractice) return;
       const shortcutTarget = e.target instanceof HTMLElement ? e.target : null;
       if (shortcutTarget?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
       if ((e.key === ' ' || e.key === 'Enter') && shortcutTarget?.closest('button, a, [role="button"]')) return;
@@ -955,11 +967,11 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showRules, showCodex, showFirstRun]);
+  }, [showRules, showCodex, showFirstRun, showPractice]);
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center py-4 px-2 sm:px-6 pb-8 bg-cover bg-center"
+      className="kk-shell"
       style={{
         backgroundColor: '#0f1828',
         backgroundImage: [
@@ -968,163 +980,99 @@ export default function App() {
         ].join(', '),
       }}
     >
-      <BackToMenu onBackToTitle={state.phase !== 'idle' ? handleReturnToMenu : undefined} titleLabel="回到主選單" />
       {showFirstRun && (
         <FirstRunGuide onClose={() => setShowFirstRun(false)} />
       )}
-      {/* Header */}
-      <header className="w-full max-w-[1600px] mb-4">
-        <div className="wafu-panel rounded-2xl px-4 sm:px-6 py-4 relative overflow-hidden">
-          <button
-            type="button"
-            onClick={() => {
-              setLeftWingCollapsed(p => !p);
-              setRightWingCollapsed(p => !p);
-            }}
-            className="absolute top-3 right-[9.5rem] z-20 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-cream/60 hover:text-gold hover:bg-gold/10 transition-colors touch-manipulation"
-            aria-label="切換戰術座艙 (R)"
-            title="切換戰術座艙雷達 (快捷鍵 R)"
-          >
-            <Sliders size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowCodex(true)}
-            className="absolute top-3 right-[6.5rem] z-20 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-cream/60 hover:text-gold hover:bg-gold/10 transition-colors touch-manipulation"
-            aria-label="役種圖鑑"
-            title="役種圖鑑"
-          >
-            <BookOpen size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowRules(true)}
-            className="absolute top-3 right-14 z-20 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-cream/60 hover:text-gold hover:bg-gold/10 transition-colors touch-manipulation"
-            aria-label="由來與規則圖鑑"
-            title="由來與規則圖鑑"
-          >
-            <HelpCircle size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={toggleMute}
-            className="absolute top-3 right-3 z-20 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-cream/60 hover:text-gold hover:bg-gold/10 transition-colors touch-manipulation"
-            aria-label={muted ? '開啟背景音樂' : '關閉背景音樂'}
-            title={muted ? '開啟 BGM' : `BGM：${currentTitle}`}
-          >
-            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-          </button>
-          <div className="absolute top-2 right-12 text-vermillion/20 text-4xl select-none pointer-events-none sakura-petal">✿</div>
-          <div className="absolute bottom-2 left-4 text-gold/20 text-3xl select-none pointer-events-none sakura-petal">❀</div>
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-4 relative z-10">
-            <div className="text-center sm:text-left">
-              <p className="text-gold/80 text-xs tracking-[0.3em] mb-1">花札</p>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-gold tracking-wide">花牌</h1>
-              <p className="text-sm text-cream/70 mt-1">
-                第 {state.round} 局 · 莊家：{state.dealer === 'player' ? character.name : opponent.name}
-                {state.phase !== 'idle' ? ` · ${DIFFICULTY_LABELS[difficulty]} · ${WIN_SCORE_LABELS[winScore]}` : ''}
-              </p>
-            </div>
-            <div className="flex flex-col items-center gap-3 w-full sm:w-auto">
-              <div className="flex gap-6 sm:gap-10">
-                <div className="text-center">
-                  <p className="text-xs text-cream/60 mb-1">{opponent.name}</p>
-                  <p className="font-display text-2xl sm:text-3xl font-bold text-gold">{state.botScore}</p>
-                </div>
-                <div className="h-10 w-px bg-gold/30 self-center hidden sm:block" />
-                <div className="text-center">
-                  <p className="text-xs text-cream/60 mb-1">{character.name}</p>
-                  <p className="font-display text-2xl sm:text-3xl font-bold text-vermillion-light">{state.playerScore}</p>
-                </div>
-              </div>
-              {state.phase !== 'idle' && (
-                <MatchScoreboard
-                  playerLabel={character.name}
-                  botLabel={opponent.name}
-                  playerScore={state.playerScore}
-                  botScore={state.botScore}
-                  winScore={winScore}
-                  wins={stats.wins}
-                  losses={stats.losses}
-                  winStreak={stats.winStreak}
-                />
-              )}
-            </div>
+      <header className="kk-header" inert={isDecisionPhase}>
+        <div className="kk-topbar">
+          <BackToMenu className="kk-navigation" onBackToTitle={onSetupScreen ? undefined : handleReturnToMenu} />
+          <div className="kk-tools" role="group" aria-label="花牌工具">
+            {!onSetupScreen && (
+              <>
+                <button type="button" className="kk-icon-button kk-live-practice" onClick={() => setShowPractice(true)}
+                  disabled={!canOpenPractice} aria-label="來來決策練習" title="來來決策練習">
+                  <Scale size={18} aria-hidden="true" /><span>決策練習</span>
+                </button>
+                <button type="button" className="kk-icon-button kk-tactics-toggle" onClick={() => {
+                  setLeftWingCollapsed(value => !value);
+                  setRightWingCollapsed(value => !value);
+                }} aria-label="切換戰術座艙 (R)" title="切換戰術座艙 (R)">
+                  <Sliders size={18} aria-hidden="true" />
+                </button>
+              </>
+            )}
+            <button type="button" className="kk-icon-button" onClick={() => setShowCodex(true)} aria-label="役種圖鑑" title="役種圖鑑">
+              <BookOpen size={18} aria-hidden="true" />
+            </button>
+            <button type="button" className="kk-icon-button" onClick={() => setShowRules(true)} aria-label="由來與規則圖鑑" title="由來與規則圖鑑">
+              <HelpCircle size={18} aria-hidden="true" />
+            </button>
+            <button type="button" className="kk-icon-button" onClick={toggleMute}
+              aria-label={muted ? '開啟背景音樂' : '關閉背景音樂'} title={muted ? '開啟背景音樂' : `背景音樂・${currentTitle}`}>
+              {muted ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
+            </button>
           </div>
-          <div className="sakura-divider mt-4" />
         </div>
+        {!onSetupScreen && (
+          <div className="kk-match-header wafu-panel">
+            <div>
+              <h1>花牌 <span>第 {state.round} 局</span></h1>
+              <p>莊家 {state.dealer === 'player' ? character.name : opponent.name} · {DIFFICULTY_LABELS[difficulty]} · {WIN_SCORE_LABELS[winScore]}</p>
+            </div>
+            <MatchScoreboard
+              playerLabel={character.name}
+              botLabel={opponent.name}
+              playerScore={state.playerScore}
+              botScore={state.botScore}
+              winScore={winScore}
+              wins={stats.wins}
+              losses={stats.losses}
+              winStreak={stats.winStreak}
+            />
+          </div>
+        )}
       </header>
 
       {/* Idle screen */}
       {state.phase === 'idle' && (
-        <div className="flex-1 flex flex-col items-center w-full max-w-4xl mt-4 gap-6">
-          <div className="wafu-panel rounded-3xl p-6 sm:p-10 text-center relative w-full">
-            <div className="corner-ornament corner-ornament-tl" />
-            <div className="corner-ornament corner-ornament-tr" />
-            <div className="corner-ornament corner-ornament-bl" />
-            <div className="corner-ornament corner-ornament-br" />
-            <div className="flex justify-center items-end gap-8 sm:gap-16 mb-6">
-              <PlayerAvatar
-                role="bot"
-                name={opponent.name}
-                score={state.botScore}
-                roundPoints={0}
-                isActive={false}
-                isDealer={state.dealer === 'bot'}
-                koiKoi={false}
-                size="lg"
-                avatarSrc={opponentAvatarUrl}
-              />
-              <div className="font-display text-gold/50 text-2xl pb-8">VS</div>
-              <PlayerAvatar
-                role="player"
-                name={character.name}
-                score={state.playerScore}
-                roundPoints={0}
-                isActive={false}
-                isDealer={state.dealer === 'player'}
-                koiKoi={false}
-                size="lg"
-                avatarSrc={playerAvatarUrl}
-              />
+        <main className="kk-setup">
+          <section className="kk-hero wafu-panel">
+            <div className="kk-hero-copy">
+              <p className="kk-hero-brand" lang="ja">花札 <span lang="en">Koi-Koi</span></p>
+              <h1>花牌</h1>
+              <p className="kk-hero-description">配對同月的花札。成役後，決定要收下分數，還是喊一聲來來。</p>
+              <div className="kk-hero-actions">
+                <button id="kk-start" type="button" onClick={() => startGame(false)} className="wafu-btn-primary">
+                  開始對局 <ArrowRight size={18} aria-hidden="true" />
+                </button>
+                <button type="button" onClick={() => setShowPractice(true)} className="wafu-btn-secondary">
+                  <Scale size={18} aria-hidden="true" /> 來來決策練習
+                </button>
+              </div>
+              <p className="kk-hero-match">
+                {character.name} 對 {opponent.name} · {DIFFICULTY_LABELS[difficulty]} · {WIN_SCORE_LABELS[winScore]}
+              </p>
+              <p className="kk-hero-record">
+                戰績 {stats.wins} 勝 {stats.losses} 敗{stats.winStreak > 0 ? ` · 連勝 ${stats.winStreak}` : ''}
+              </p>
             </div>
-            <p className="text-cream/80 mb-1 font-display text-lg">歡迎來到花牌對局</p>
-            <p className="text-cream/50 text-sm mb-4 max-w-md mx-auto">
-              扮演「{character.name}」對上「{opponent.name}」（{personality.styleTag}），湊齊光牌、短冊與動物牌組成役。
-            </p>
-            <p className="text-xs text-gold/70 mb-3">
-              戰績 {stats.wins}勝 {stats.losses}敗
-              {stats.winStreak > 0 ? ` · 連勝 ${stats.winStreak}` : ''}
-            </p>
-            <div className="flex justify-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={() => setShowCodex(true)}
-                className="inline-flex items-center gap-2 text-sm text-gold/80 hover:text-gold px-3 py-2 rounded-lg hover:bg-gold/10 transition-colors touch-manipulation min-h-[44px]"
-              >
-                <BookOpen size={16} />
-                役種圖鑑
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowRules(true)}
-                className="inline-flex items-center gap-2 text-sm text-gold/80 hover:text-gold px-3 py-2 rounded-lg hover:bg-gold/10 transition-colors touch-manipulation min-h-[44px]"
-              >
-                <HelpCircle size={16} />
-                由來與規則圖鑑
-              </button>
+            <div className="kk-hero-cards" aria-hidden="true">
+              <img src={getCardImageUrl('3-1')} alt="" draggable={false} />
+              <img src={getCardImageUrl('9-1')} alt="" draggable={false} />
+              <img src={getCardImageUrl('8-1')} alt="" draggable={false} />
             </div>
-          </div>
+          </section>
 
           <div className="wafu-panel rounded-2xl p-4 sm:p-6 w-full">
-            <p className="text-xs text-cream/60 mb-3 text-center tracking-wide">難度</p>
-            <div className="flex justify-center gap-2 mb-2">
+            <h2 className="font-display text-lg font-semibold text-gold mb-3 text-center">對局設定</h2>
+            <div className="flex justify-center gap-2 mb-2" role="group" aria-label="難度">
               {(['easy', 'normal', 'hard'] as Difficulty[]).map(id => (
                 <button
                   key={id}
                   type="button"
                   onClick={() => applyDifficulty(id)}
-                  className={`px-4 py-2 rounded-lg text-sm transition-colors ${
+                  aria-pressed={difficulty === id}
+                  className={`px-4 py-2 min-h-[44px] rounded-lg text-sm transition-colors ${
                     difficulty === id
                       ? 'bg-gold/20 text-gold border border-gold/50'
                       : 'text-cream/60 border border-gold/20 hover:border-gold/40 hover:text-cream'
@@ -1154,6 +1102,7 @@ export default function App() {
                     key={target}
                     type="button"
                     onClick={() => applyWinScore(target)}
+                    aria-pressed={winScore === target}
                     className={`px-4 py-2 min-h-[44px] rounded-lg text-sm transition-colors touch-manipulation ${
                       winScore === target
                         ? 'bg-gold/20 text-gold border border-gold/50'
@@ -1200,18 +1149,15 @@ export default function App() {
             />
           </div>
 
-          <button
-            onClick={() => startGame(false)}
-            className="wafu-btn-primary px-10 py-4 rounded-xl text-lg"
-          >
-            開始對局
-          </button>
-        </div>
+          <div className="kk-setup-bottom">
+            <a href="#kk-start" className="wafu-btn-secondary">回到開始對局</a>
+          </div>
+        </main>
       )}
 
       {/* Game board */}
       {state.phase !== 'idle' && (
-        <div className="w-full max-w-[1600px] flex flex-col gap-3 flex-1">
+        <main className="w-full max-w-[1600px] flex flex-col gap-3 flex-1" inert={isDecisionPhase}>
           {/* Mobile / Compact Tactical Brief Bar (< xl) */}
           {tacticalRadar && (
             <div className="xl:hidden w-full flex justify-center">
@@ -1240,9 +1186,9 @@ export default function App() {
             {/* Center Table Column */}
             <div className="flex-1 max-w-5xl flex flex-col gap-3 min-w-0">
               {/* Opponent */}
-              <div className="wafu-panel rounded-2xl p-3 sm:p-4">
-                <div className="flex gap-3 sm:gap-4 items-start">
-                  <div className="hidden sm:block shrink-0 pt-1">
+              <div className="wafu-panel kk-seat-frame">
+                <div className="kk-seat kk-seat--bot">
+                  <div className="kk-seat-avatar">
                     <PlayerAvatar
                       role="bot"
                       name={opponent.name}
@@ -1254,17 +1200,16 @@ export default function App() {
                       avatarSrc={opponentAvatarUrl}
                     />
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs text-cream/50 mb-2 sm:hidden">{opponent.name} · 手牌 {state.botHand.length}</p>
-                    <p className="text-xs text-gold/70 mb-2 hidden sm:block">手牌 ({state.botHand.length})</p>
-                    <div className="flex gap-1 sm:gap-2 flex-wrap">
+                  <div className="min-w-0">
+                    <p className="kk-seat-title">{opponent.name} <span>手牌 {state.botHand.length} 張</span></p>
+                    <div className="kk-card-backs" aria-hidden="true">
                       {state.botHand.map(c => (
                         <CardComponent key={c.id} card={c} hidden />
                       ))}
                     </div>
                   </div>
-                  <div className="w-36 sm:w-52 shrink-0 pl-3 border-l border-gold/20">
-                    <CapturedPanel captured={state.botCaptured} />
+                  <div className="kk-seat-captured">
+                    <CapturedPanel captured={state.botCaptured} label="對手取牌" />
                   </div>
                 </div>
               </div>
@@ -1275,10 +1220,10 @@ export default function App() {
                   juiceTableRef.current = node;
                 }}
                 data-kk-table="1"
-                className="tatami-table rounded-2xl flex-1 flex flex-col items-center justify-center relative py-10 sm:py-12 min-h-[200px]"
+                className="tatami-table kk-match-table"
                 style={{
                   backgroundImage: [
-                    'linear-gradient(rgba(45,66,40,0.82), rgba(35,52,32,0.9))',
+                    'linear-gradient(rgba(44,61,40,0.70), rgba(31,48,36,0.89))',
                     `url(${import.meta.env.BASE_URL}textures/tatami.jpg)`,
                   ].join(', '),
                 }}
@@ -1288,13 +1233,11 @@ export default function App() {
                 <div className="corner-ornament corner-ornament-bl" />
                 <div className="corner-ornament corner-ornament-br" />
 
-                <div className="absolute top-3 left-1/2 -translate-x-1/2 w-[92%] max-w-lg z-20">
-                  <div className="speech-bubble rounded-xl px-4 py-2.5 text-center">
-                    <p className="font-display text-sm sm:text-base font-semibold text-indigo-deep leading-snug">
-                      {state.message}
-                    </p>
-                  </div>
+                <div className="kk-table-heading">
+                  <span>場牌 {state.field.length} 張</span>
+                  <span>山札 {state.deck.length} 張</span>
                 </div>
+                <p role="status" className="kk-table-status">{state.message}</p>
 
                 <AnimatePresence>
                   {state.drawnCard && (
@@ -1310,17 +1253,17 @@ export default function App() {
                   )}
                 </AnimatePresence>
 
-                <div className="flex flex-wrap justify-center gap-2 sm:gap-3 max-w-4xl mt-10 px-2">
+                <div className="kk-field-cards">
                   {state.field.map(c => {
-                    const isMatchCard = state.matchingFieldCards.some(mc => mc.id === c.id);
                     const matchIdx = state.matchingFieldCards.findIndex(mc => mc.id === c.id);
+                    const isMatchCard = matchIdx !== -1;
                     const isCursorMatch = isMatchCard && matchIdx === cursorMatchIndex;
 
                     return (
                       <CardComponent
                         key={c.id}
                         card={c}
-                        onClick={() => handleFieldCardClick(c)}
+                        onClick={isMatchCard ? () => handleFieldCardClick(c) : undefined}
                         highlighted={isMatchCard}
                         selected={isCursorMatch}
                         hint={hint?.fieldCardId === c.id}
@@ -1331,17 +1274,17 @@ export default function App() {
               </div>
 
               {/* Player */}
-              <div className="wafu-panel rounded-2xl p-3 sm:p-4">
-                <div className="flex gap-3 sm:gap-4 items-end">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <p className="text-xs text-gold/70">你的手牌</p>
+              <div className="wafu-panel kk-seat-frame">
+                <div className="kk-seat kk-seat--player">
+                  <div className="min-w-0">
+                    <div className="kk-hand-header">
+                      <p className="kk-seat-title">你的手牌</p>
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={handleUndo}
                           disabled={!canUndo}
-                          className="inline-flex items-center gap-1 text-xs text-cream/60 hover:text-gold px-2 py-1 rounded-lg hover:bg-gold/10 transition-colors disabled:opacity-35 disabled:hover:text-cream/60 disabled:hover:bg-transparent touch-manipulation min-h-[36px]"
+                          className="inline-flex items-center gap-1 text-xs text-cream/80 hover:text-gold px-2 py-1 rounded-lg hover:bg-gold/10 transition-colors disabled:opacity-35 disabled:hover:text-cream/60 disabled:hover:bg-transparent touch-manipulation min-h-[44px]"
                           aria-label="悔棋"
                           title="悔棋（回到出手前，快捷鍵 U）"
                         >
@@ -1352,7 +1295,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={handleHint}
-                            className="inline-flex items-center gap-1 text-xs text-cream/60 hover:text-gold px-2 py-1 rounded-lg hover:bg-gold/10 transition-colors touch-manipulation min-h-[36px]"
+                            className="inline-flex items-center gap-1 text-xs text-cream/80 hover:text-gold px-2 py-1 rounded-lg hover:bg-gold/10 transition-colors touch-manipulation min-h-[44px]"
                             aria-label="提示"
                             title="提示（快捷鍵 H）"
                           >
@@ -1362,15 +1305,15 @@ export default function App() {
                         )}
                       </div>
                     </div>
-                    <div className="flex gap-1 sm:gap-2 flex-wrap">
+                    <div className="kk-hand-cards">
                       {state.playerHand.map((c, index) => (
                         <CardComponent
                           key={c.id}
                           card={c}
-                          onClick={() => {
+                          onClick={state.phase === 'player_turn_hand' ? () => {
                             setCursorIndex(index);
                             handleHandCardClick(c);
-                          }}
+                          } : undefined}
                           selected={
                             state.selectedHandCard?.id === c.id ||
                             (state.phase === 'player_turn_hand' && cursorIndex === index)
@@ -1382,10 +1325,10 @@ export default function App() {
                       ))}
                     </div>
                   </div>
-                  <div className="w-36 sm:w-52 shrink-0 pl-3 border-l border-gold/20">
-                    <CapturedPanel captured={state.playerCaptured} />
+                  <div className="kk-seat-captured">
+                    <CapturedPanel captured={state.playerCaptured} label="你的取牌" />
                   </div>
-                  <div className="hidden sm:block shrink-0 pb-1">
+                  <div className="kk-seat-avatar">
                     <PlayerAvatar
                       role="player"
                       name={character.name}
@@ -1421,43 +1364,32 @@ export default function App() {
               </div>
             )}
           </div>
-        </div>
+        </main>
       )}
 
       {/* Koi-Koi modal */}
-      {state.phase === 'player_koi_koi' && (
-        <div className="fixed inset-0 bg-indigo-deep/90 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      {isDecisionPhase && (
+        <div className="kk-settlement-overlay" role="dialog" aria-modal="true" aria-labelledby="kk-settlement-title">
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="wafu-modal rounded-2xl p-8 text-center max-w-md w-full relative"
+            className="wafu-modal kk-settlement"
           >
             <div className="corner-ornament corner-ornament-tl" />
             <div className="corner-ornament corner-ornament-tr" />
             <div className="corner-ornament corner-ornament-bl" />
             <div className="corner-ornament corner-ornament-br" />
-            <div className="flex justify-center mb-4">
-              <PlayerAvatar
-                role="player"
-                name={character.name}
-                score={state.playerScore}
-                roundPoints={state.playerPoints}
-                isActive
-                isDealer={state.dealer === 'player'}
-                koiKoi={false}
-                size="lg"
-                avatarSrc={playerAvatarUrl}
-              />
-            </div>
-            <h2 className="font-display text-3xl font-bold text-gold mb-2">組成役！</h2>
-            <p className="text-xl text-cream mb-2">目前獲得 {state.playerPoints} 分</p>
-            <p className="text-sm text-cream/60 mb-6">
+            <h2 id="kk-settlement-title" ref={decisionHeadingRef} tabIndex={-1}
+              className="font-display text-2xl sm:text-3xl font-bold text-gold-light mb-2">組成役！</h2>
+            <p className="text-xl text-cream mb-1">現在結算可得 <strong>{decisionSettlement.finalPoints}</strong> 分</p>
+            <p className="text-sm text-cream/80 mb-4">
               {state.playerYaku.map(y => `${y.name}（${y.points}分）`).join(' ＋ ')}
+              {decisionSettlement.multiplier > 1 ? ` · 結算 × ${decisionSettlement.multiplier}` : ''}
             </p>
 
             {/* Strategic advice card right in Koi-Koi modal */}
             {tacticalRadar && (
-              <div className="mb-6 p-2.5 rounded-xl border border-gold/30 bg-black/40 text-left text-xs">
+              <div className="mb-5 p-3 rounded-xl border border-gold/30 bg-black/40 text-left text-sm">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-gold font-semibold flex items-center gap-1">
                     <Sliders size={12} />
@@ -1467,13 +1399,13 @@ export default function App() {
                     {tacticalRadar.koiKoiRisk.recommendationLabel}
                   </span>
                 </div>
-                <p className="text-[11px] text-cream/80 leading-relaxed">
+                <p className="text-sm text-cream/80 leading-relaxed">
                   {tacticalRadar.koiKoiRisk.advice}
                 </p>
               </div>
             )}
 
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <div className="kk-settlement-actions">
               <button
                 onClick={handleAgari}
                 className="wafu-btn-secondary px-6 py-3 rounded-xl flex items-center justify-center gap-2"
@@ -1554,8 +1486,9 @@ export default function App() {
 
       {showRules && <RulesModal winScore={winScore} onClose={() => setShowRules(false)} />}
       {showCodex && <YakuCodexModal codex={codex} onClose={() => setShowCodex(false)} />}
+      {showPractice && <DecisionPractice onClose={() => setShowPractice(false)} />}
 
-      <footer className="mt-6 max-w-[1600px] text-center text-[10px] text-cream/40 px-4">
+      <footer className="mt-6 max-w-[1600px] text-center text-[10px] text-cream/40 px-4" inert={isDecisionPhase}>
         牌面圖素材：Louie Mantia ·{' '}
         <a
           href="https://commons.wikimedia.org/wiki/Category:SVG_Hanafuda_with_traditional_colors_(black_border)"

@@ -30,7 +30,7 @@ export const Card: React.FC<Props> = ({
   if (hidden) {
     return (
       <div
-        className={`w-16 h-24 sm:w-20 sm:h-32 rounded-sm border-2 border-lacquer shadow-md overflow-hidden ${className}`}
+        className={`kk-playing-card kk-playing-card--back rounded-sm border-2 border-lacquer shadow-md overflow-hidden ${className}`}
         aria-hidden="true"
       >
         <img
@@ -44,12 +44,15 @@ export const Card: React.FC<Props> = ({
   }
 
   const monthNames = ['松', '梅', '櫻', '藤', '菖蒲', '牡丹', '萩', '芒', '菊', '紅葉', '柳', '桐'];
+  const Container = onClick ? 'button' : 'div';
 
   return (
-    <div
+    <Container
       onClick={onClick}
+      type={onClick ? 'button' : undefined}
+      aria-pressed={onClick && selected !== undefined ? selected : undefined}
       title={`${card.month}月 ${monthNames[card.month - 1]} · ${card.name}`}
-      className={`relative w-16 h-24 sm:w-20 sm:h-32 rounded-sm border-2 overflow-hidden cursor-pointer shadow-md transition-all duration-200 bg-washi
+      className={`kk-playing-card relative rounded-sm border-2 overflow-hidden shadow-md transition-all duration-200 bg-washi
         ${selected ? 'border-gold border-[3px] -translate-y-2 shadow-lg ring-2 ring-vermillion/50' : 'border-lacquer/80'}
         ${highlighted ? 'border-vermillion border-[3px] shadow-lg shadow-vermillion/30 animate-pulse' : ''}
         ${hint && !highlighted && !selected ? 'border-gold border-[3px] shadow-lg shadow-gold/40 ring-2 ring-gold/50 animate-pulse' : ''}
@@ -78,6 +81,6 @@ export const Card: React.FC<Props> = ({
           onError={() => setImageFailed(true)}
         />
       )}
-    </div>
+    </Container>
   );
 };

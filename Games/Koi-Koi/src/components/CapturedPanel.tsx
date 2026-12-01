@@ -59,7 +59,7 @@ export const CapturedPanel: React.FC<CapturedPanelProps> = ({
         )}
       </div>
 
-      <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+      <div className="kk-capture-list">
         {detail.yaku.map(entry => {
           const cards = entry.cardIds
             .map(id => cardById.get(id))
@@ -79,7 +79,7 @@ export const CapturedPanel: React.FC<CapturedPanelProps> = ({
                   <CardComponent
                     key={`${entry.id}-${card.id}`}
                     card={card}
-                    className="scale-[0.55] origin-top-left"
+                    className="kk-playing-card--thumb"
                   />
                 ))}
               </div>
@@ -95,7 +95,7 @@ export const CapturedPanel: React.FC<CapturedPanelProps> = ({
                 <CardComponent
                   key={card.id}
                   card={card}
-                  className="scale-[0.55] origin-top-left opacity-80"
+                  className="kk-playing-card--thumb"
                 />
               ))}
             </div>
