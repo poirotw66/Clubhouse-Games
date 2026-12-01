@@ -15,6 +15,7 @@ export function createInput(root) {
 
   const onKey = (e, down) => {
     if (down && typeof document.querySelector === 'function' && document.querySelector('[data-clubhouse-lore-modal="1"]')) return;
+    if (down && e.code === 'Space' && e.target?.closest?.('button')) return;
     if (e.repeat && down) return;
     keys[down ? 'add' : 'delete'](e.code);
     if (STEER.has(e.code)) {
@@ -51,6 +52,7 @@ export function createInput(root) {
   canvas.addEventListener('pointercancel', endDrag);
 
   let autoTrim = true;
+  let lockTrim = false;
   const held = {
     rudderLeft: false,
     rudderRight: false,
@@ -97,6 +99,7 @@ export function createInput(root) {
 
   const toggleAuto = () => {
     // Easy mode owns the sheet — don't let the player turn auto-trim off.
+    if (lockTrim) return;
     if (easy) {
       autoTrim = true;
       syncAutoBtn();
@@ -151,11 +154,14 @@ export function createInput(root) {
 
   return {
     get autoTrim() {
-      return autoTrim;
+      return lockTrim || autoTrim;
     },
     set autoTrim(v) {
       autoTrim = v;
       syncAutoBtn();
+    },
+    set lockTrim(v) {
+      lockTrim = v;
     },
     get easy() {
       return easy;
@@ -232,16 +238,16 @@ export function createInput(root) {
 
       // Manual trim disables auto so the keys always "do something".
       // Easy mode keeps auto-trim locked — Z/X are ignored there.
-      if (trimDelta && autoTrim && !easy) {
+      if (trimDelta && autoTrim && !easy && !lockTrim) {
         autoTrim = false;
         syncAutoBtn();
       }
 
       return {
         rudder,
-        trimDelta: easy ? 0 : trimDelta,
-        autoTrim: easy || holdCourse ? true : autoTrim,
-        holdCourse,
+        trimDelta: easy || lockTrim ? 0 : trimDelta,
+        autoTrim: lockTrim || easy || holdCourse || autoTrim,
+        holdCourse: !lockTrim && holdCourse,
       };
     },
   };

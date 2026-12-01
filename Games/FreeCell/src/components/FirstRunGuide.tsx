@@ -1,24 +1,6 @@
 import type { ReactElement } from 'react';
 import { BookOpen, Layers, Maximize2, ShieldAlert, Sparkles, X } from 'lucide-react';
 
-export const FIRST_RUN_GUIDE_KEY = 'clubhouse:freecell:first-run-guide';
-
-export function hasSeenFirstRunGuide(): boolean {
-  try {
-    return localStorage.getItem(FIRST_RUN_GUIDE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function markFirstRunGuideSeen(): void {
-  try {
-    localStorage.setItem(FIRST_RUN_GUIDE_KEY, '1');
-  } catch {
-    /* ignore private mode */
-  }
-}
-
 interface Props {
   isOpen: boolean;
   onClose: () => void;
@@ -28,18 +10,13 @@ interface Props {
 export function FirstRunGuide({ isOpen, onClose }: Props): ReactElement | null {
   if (!isOpen) return null;
 
-  const dismiss = () => {
-    markFirstRunGuideSeen();
-    onClose();
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="freecell-guide-title"
-      onClick={dismiss}
+      onClick={onClose}
     >
       <div
         className="w-full max-w-lg rounded-2xl border border-amber-400/30 bg-stone-900 p-6 shadow-2xl text-stone-100"
@@ -54,7 +31,7 @@ export function FirstRunGuide({ isOpen, onClose }: Props): ReactElement | null {
           </div>
           <button
             type="button"
-            onClick={dismiss}
+            onClick={onClose}
             className="p-1.5 rounded-lg text-stone-400 hover:text-white hover:bg-stone-800 transition"
             aria-label="關閉指南"
           >
@@ -114,10 +91,10 @@ export function FirstRunGuide({ isOpen, onClose }: Props): ReactElement | null {
 
         <button
           type="button"
-          onClick={dismiss}
+          onClick={onClose}
           className="mt-5 w-full rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold py-2.5 transition touch-manipulation text-sm"
         >
-          掌握戰術 · 開始挑戰
+          回到牌局
         </button>
       </div>
     </div>

@@ -37,6 +37,7 @@ import {
 import { createGhostPlayback, createGhostRecorder, loadGhost, saveGhost } from './ghost.js';
 import { createRival, pickRaceRivals } from './rivals.js';
 import { createCockpit } from './cockpit.js';
+import { createBeatPractice, createPracticeTrack, drawPracticeChart, PRACTICE_WINDS, speedTowardGate } from './beat-practice.js';
 
 const WAVE_AMP = 1.0;
 const WAVE_AMP_EASY = 0.45;
@@ -57,7 +58,7 @@ const HORIZON = [0.62, 0.74, 0.86];
 const DEEP = [0.02, 0.12, 0.22];
 const SHALLOW = [0.08, 0.38, 0.42];
 
-/** @typedef {'trial'|'race'|'regatta'} PlayMode */
+/** @typedef {'practice'|'trial'|'race'|'regatta'} PlayMode */
 
 function $(sel) {
   return document.querySelector(sel);
@@ -105,6 +106,11 @@ function startGame(gl, canvas) {
   let progress = loadProgress();
   /** @type {PlayMode} */
   let playMode = 'trial';
+  let practiceWind = 'east';
+  let practiceTrack = null;
+  const practiceRuns = { east: [], west: [] };
+  const isPractice = () => playMode === 'practice';
+  const easyHelm = () => input.easy && !isPractice();
   let courseId = 'harbor';
   let course = loadCourseDef(courseId);
   let regattaQueue = [];
@@ -218,6 +224,7 @@ function startGame(gl, canvas) {
   };
 
   const resultOverlay = createResultOverlay(document.body);
+  const practiceResult = $('#practice-result');
 
   function modeKey() {
     return input.easy ? 'easy' : 'pro';
@@ -232,7 +239,8 @@ function startGame(gl, canvas) {
   const cockpit = createCockpit(document.body, { showToast });
 
   function syncEasyUi() {
-    const easy = input.easy;
+    const easy = easyHelm();
+    input.lockTrim = isPractice();
     document.body.classList.toggle('easy-mode', easy);
     for (const g of course.gates) {
       if (g._half != null) g.halfWidth = easy ? g._half * 1.25 : g._half;
@@ -240,7 +248,7 @@ function startGame(gl, canvas) {
     if (hud.goBtn) hud.goBtn.hidden = !easy;
     if (hud.tackBtn) hud.tackBtn.hidden = !easy;
     document.querySelectorAll('[data-hold="trimIn"], [data-hold="trimOut"]').forEach((el) => {
-      el.hidden = easy;
+      el.hidden = easy || isPractice();
     });
     cockpit.syncMode(easy);
   }
@@ -251,13 +259,24 @@ function startGame(gl, canvas) {
   function refreshMenuMeta() {
     const list = $('#course-list');
     if (!list) return;
-    list.innerHTML = '';
+    list.replaceChildren();
+    list.hidden = isPractice() || playMode === 'regatta';
+    $('#practice-winds').hidden = !isPractice();
+    $('#mode-hint').textContent = {
+      practice: '固定風向，自行掌舵，穿過兩座浮標之間。完賽後可比較同一風向的兩趟航跡。',
+      trial: '選一條航線，和自己的最佳紀錄競速。',
+      race: '選一條航線，和兩艘對手船競速。',
+      regatta: '依序完成三條航線，按名次累積積分。',
+    }[playMode];
+    $('#btn-start').textContent = isPractice() ? '開始迎風練習' : '開始航行';
     for (const c of listCourses()) {
       const unlocked = isUnlocked(progress, c.id);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `course-card${courseId === c.id ? ' selected' : ''}${unlocked ? '' : ' locked'}`;
       btn.disabled = !unlocked;
+      btn.dataset.course = c.id;
+      btn.setAttribute('aria-pressed', String(courseId === c.id));
       const easyBest = bestFor(progress, c.id, 'easy');
       const proBest = bestFor(progress, c.id, 'pro');
       btn.innerHTML = `
@@ -269,17 +288,21 @@ function startGame(gl, canvas) {
         if (!unlocked) return;
         courseId = c.id;
         refreshMenuMeta();
+        list.querySelector(`[data-course="${courseId}"]`)?.focus();
       });
       list.appendChild(btn);
     }
 
-    document.querySelectorAll('[data-play-mode]').forEach((el) => {
-      el.classList.toggle('selected', el.getAttribute('data-play-mode') === playMode);
+    document.querySelectorAll('[data-play-mode], [data-practice-wind]').forEach((el) => {
+      const selected = el.dataset.playMode === playMode || el.dataset.practiceWind === practiceWind;
+      el.classList.toggle('selected', selected);
+      el.setAttribute('aria-pressed', String(selected));
     });
 
     const reg = progress.regatta;
     const meta = $('#menu-meta');
     if (meta) {
+      meta.hidden = isPractice();
       meta.textContent = `出航 ${progress.races} 次 · 海灣盃 ${reg.wins} 勝 / 最佳 ${reg.bestPoints ?? '—'} 分`;
     }
   }
@@ -306,7 +329,7 @@ function startGame(gl, canvas) {
 
   function setupRivals() {
     rivals = [];
-    if (playMode === 'trial') return;
+    if (playMode === 'trial' || isPractice()) return;
     const profiles = pickRaceRivals(courseId.length + regattaIndex);
     profiles.forEach((profile, i) => {
       const tracker = marks.createTracker();
@@ -323,10 +346,17 @@ function startGame(gl, canvas) {
   }
 
   function beginRaceSession() {
+    document.body.classList.remove('menu-screen');
+    document.body.classList.toggle('practice-session', isPractice());
+    $('#practice-hud').hidden = !isPractice();
     $('#cockpit')?.classList.remove('hidden');
     $('#cockpit-controls')?.classList.remove('hidden');
     $('#tactical-ticker')?.classList.remove('hidden');
-    if (playMode === 'regatta') {
+    if (isPractice()) {
+      course = createBeatPractice(practiceWind);
+      marks.setCourse(course);
+      syncEasyUi();
+    } else if (playMode === 'regatta') {
       regattaQueue = listCourses().map((c) => c.id);
       regattaIndex = 0;
       regattaPoints = 0;
@@ -510,7 +540,7 @@ function startGame(gl, canvas) {
   function updateStandings() {
     const el = hud.raceStandings;
     if (!el) return;
-    if (playMode === 'trial' || phase === 'menu') {
+    if (playMode === 'trial' || isPractice() || phase === 'menu') {
       el.hidden = true;
       return;
     }
@@ -540,7 +570,15 @@ function startGame(gl, canvas) {
     boat = createBoatState(course.start.heading);
     boat.x = course.start.x;
     boat.z = course.start.z;
-    boat.surge = 9.0;
+    boat.surge = course.start.surge ?? 9.0;
+    boat.speed = boat.surge;
+    if (isPractice()) {
+      wind.applyProfile(course.wind);
+      boat.vz = boat.surge;
+      boat.awa = Math.atan2(Math.sin(wind.from) * wind.speed, Math.cos(wind.from) * wind.speed + boat.surge);
+      practiceTrack = createPracticeTrack(boat);
+      practiceResult.close();
+    }
     marks.reset(boat);
     assist.reset(boat, wind);
     coach.reset();
@@ -548,7 +586,7 @@ function startGame(gl, canvas) {
     tackTarget = null;
     perfectGates = 0;
     phase = 'countdown';
-    countdown = 3.2;
+    countdown = isPractice() ? 2 : 3.2;
     raceTime = 0;
     splits = [];
     wake.length = 0;
@@ -561,7 +599,7 @@ function startGame(gl, canvas) {
     if (btnToMenu) btnToMenu.style.display = 'inline-flex';
     cockpit.reset();
     hud.countdown.hidden = false;
-    hud.countdown.textContent = '3';
+    hud.countdown.textContent = isPractice() ? '2' : '3';
     lastTrimSweet = false;
     if (hud.courseLabel) hud.courseLabel.textContent = course.name;
     if (hud.modeLabel) hud.modeLabel.textContent = modeLabelText();
@@ -573,6 +611,17 @@ function startGame(gl, canvas) {
   $('#btn-restart')?.addEventListener('click', () => {
     if (phase === 'menu') return;
     resetRace();
+  });
+  $('#practice-restart').addEventListener('click', resetRace);
+  $('#practice-again').addEventListener('click', resetRace);
+  $('#practice-mirror').addEventListener('click', () => {
+    practiceWind = practiceWind === 'east' ? 'west' : 'east';
+    beginRaceSession();
+  });
+  $('#practice-menu').addEventListener('click', openMenu);
+  practiceResult.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    openMenu();
   });
   $('#btn-help')?.addEventListener('click', () => {
     $('#help-panel').hidden = !$('#help-panel').hidden;
@@ -696,13 +745,13 @@ function startGame(gl, canvas) {
     } else if (luffing && !input.autoTrim) {
       label = '帆在抖・收帆 Z';
     } else if (!input.autoTrim) {
-      const a = Math.abs(awaDeg);
-      const windBit = `風從${windQuarter(awaDeg)}`;
+      const a = Math.abs(cueAngleDeg);
+      const windBit = `風從${windQuarter(cueAngleDeg)}`;
       if (a < 75) label = courseLabel ? `${courseLabel}・收帆 Z` : `${windBit}・收帆 Z`;
       else if (a > 115) label = courseLabel ? `${courseLabel}・放帆 X` : `${windBit}・放帆 X`;
       else if (!courseLabel) label = windBit;
     } else if (!courseLabel) {
-      label = `風從${windQuarter(awaDeg)}`;
+      label = `風從${windQuarter(cueAngleDeg)}`;
     }
     hud.windCueLabel.textContent = label;
   }
@@ -780,6 +829,26 @@ function startGame(gl, canvas) {
     hudAcc += dt;
     if (hudAcc < 0.08 && dt !== 0) return;
     hudAcc = 0;
+
+    if (isPractice()) {
+      const [gate] = course.gates;
+      const vmg = speedTowardGate(boat, gate);
+      $('#practice-speed').textContent = `${boat.speed.toFixed(1)} m/s`;
+      const progressSpeed = $('#practice-vmg');
+      progressSpeed.textContent = `${vmg >= -0.05 ? '+' : '−'}${Math.abs(vmg).toFixed(1)} m/s`;
+      progressSpeed.dataset.direction = vmg < -0.05 ? 'away' : 'toward';
+      $('#practice-distance').textContent = `${Math.hypot(gate.x - boat.x, gate.z - boat.z).toFixed(0)} m`;
+      $('#practice-wind').textContent = `${course.name} · ${wind.speed.toFixed(0)} m/s`;
+      const heading = (Math.round(boat.heading * 180 / Math.PI) % 360 + 360) % 360;
+      $('#practice-wind-angle').textContent = `航向 ${String(heading).padStart(3, '0')}° · 相對風 ${Math.abs(boat.awa * 180 / Math.PI).toFixed(0)}°`;
+      $('#practice-clock').textContent = formatTime(raceTime);
+      const status = $('#practice-status');
+      const inIrons = Math.abs(boat.awa) < NO_GO;
+      status.textContent = phase === 'countdown' ? '準備起航' : inIrons ? '頂風失速' : '帆面受風';
+      status.classList.toggle('in-irons', phase === 'racing' && inIrons);
+      drawPracticeChart($('#practice-chart'), course, { boat });
+      return;
+    }
 
     hud.wind.textContent = `真風 ${wind.speed.toFixed(1)} m/s${wind.gusting ? ' 陣' : ''}`;
     const sailAngle = input.easy ? trueWindAngle() : boat.awa;
@@ -905,6 +974,10 @@ function startGame(gl, canvas) {
   }
 
   function applyEasyHelms(controls, dt) {
+    if (isPractice()) {
+      input.consumeTack();
+      return controls;
+    }
     if (!input.easy) return controls;
     input.autoTrim = true;
     controls = applyTackAssist(controls, dt);
@@ -912,7 +985,7 @@ function startGame(gl, canvas) {
   }
 
   function waveAmpNow() {
-    return input.easy ? WAVE_AMP_EASY : WAVE_AMP;
+    return easyHelm() ? WAVE_AMP_EASY : WAVE_AMP;
   }
 
   function playerPlace() {
@@ -928,6 +1001,24 @@ function startGame(gl, canvas) {
     phase = 'finished';
     coach.reset();
     hud.coach.hidden = true;
+    if (isPractice()) {
+      const runs = practiceRuns[practiceWind];
+      runs.push(practiceTrack.finish(boat, raceTime));
+      if (runs.length > 2) runs.shift();
+      $('#practice-result-detail').textContent = `${course.name} · ${formatTime(raceTime)}${runs.length === 1 ? ' · 同風再航後可疊看兩趟' : ''}`;
+      const list = $('#practice-run-summary');
+      list.replaceChildren(...runs.map((run, i) => {
+        const row = document.createElement('li');
+        const latest = i === runs.length - 1;
+        row.className = latest ? 'latest' : 'previous';
+        row.textContent = `${latest ? '本趟' : '上趟'} · ${formatTime(run.time)} · 頂風 ${run.timeInIrons.toFixed(1)} 秒 · 掉速 ${run.speedLoss.toFixed(1)} m/s`;
+        return row;
+      }));
+      drawPracticeChart($('#practice-comparison'), course, { runs });
+      sfxFinish(false);
+      practiceResult.showModal();
+      return;
+    }
     const mode = modeKey();
     const result = recordFinish(progress, courseId, mode, raceTime);
     progress = result.progress;
@@ -1021,10 +1112,16 @@ function startGame(gl, canvas) {
 
   function openMenu() {
     phase = 'menu';
+    document.body.classList.add('menu-screen');
+    document.body.classList.remove('practice-session');
+    $('#practice-hud').hidden = true;
+    practiceResult.close();
     resultOverlay.hide();
     const btnToMenu = document.getElementById('btn-to-menu');
     if (btnToMenu) btnToMenu.style.display = 'none';
     hud.countdown.hidden = true;
+    hud.tutorial.hidden = true;
+    $('#help-panel').hidden = true;
     if (hud.raceStandings) hud.raceStandings.hidden = true;
     $('#cockpit')?.classList.add('hidden');
     $('#cockpit-controls')?.classList.add('hidden');
@@ -1035,6 +1132,7 @@ function startGame(gl, canvas) {
       document.body.appendChild(overlay);
     }
     refreshMenuMeta();
+    $('#btn-start').focus({ preventScroll: true });
   }
 
   let last = performance.now();
@@ -1044,9 +1142,9 @@ function startGame(gl, canvas) {
     const dt = clamp((now - last) / 1000, 0, 0.05);
     last = now;
 
-    if (phase !== 'menu') {
+    if (phase !== 'menu' && !practiceResult.open) {
       if (input.consumePress('KeyR')) resetRace();
-      if (input.consumePress('KeyH') || input.consumePress('Slash')) {
+      if (!isPractice() && (input.consumePress('KeyH') || input.consumePress('Slash'))) {
         $('#help-panel').hidden = !$('#help-panel').hidden;
       }
     }
@@ -1084,7 +1182,7 @@ function startGame(gl, canvas) {
     }
 
     wind.update(now * 0.001);
-    if (input.easy) {
+    if (easyHelm()) {
       wind.speed = wind.baseSpeed * 0.92 + (wind.speed - wind.baseSpeed) * 0.15;
       wind.from = wind.baseFrom + (wind.from - wind.baseFrom) * 0.25;
     }
@@ -1104,7 +1202,7 @@ function startGame(gl, canvas) {
       const raw = input.sample(dt);
       controls = { rudder: raw.rudder * 0.35, trimDelta: 0, autoTrim: true, holdCourse: raw.holdCourse };
       controls = applyEasyHelms(controls, dt);
-      stepSailing(boat, wind, controls, dt, now * 0.001, waves, input.easy);
+      if (!isPractice()) stepSailing(boat, wind, controls, dt, now * 0.001, waves, input.easy);
       for (const rival of rivals) {
         rival.step(wind, dt, now * 0.001, waves, 0, input.easy, course.gates.length);
       }
@@ -1112,7 +1210,7 @@ function startGame(gl, canvas) {
         phase = 'racing';
         raceTime = 0;
         hud.countdown.hidden = true;
-        showToast(
+        if (!isPractice()) showToast(
           playMode === 'trial'
             ? (input.easy ? '計時開始！衝過綠色目標' : '計時開始！幽靈是你的最佳紀錄')
             : '起航！盯緊對手航線與陣風'
@@ -1120,10 +1218,13 @@ function startGame(gl, canvas) {
       }
     } else if (phase === 'racing') {
       controls = applyEasyHelms(input.sample(dt), dt);
-      stepSailing(boat, wind, controls, dt, now * 0.001, waves, input.easy);
+      stepSailing(boat, wind, controls, dt, now * 0.001, waves, easyHelm());
       raceTime += dt;
-      ghostRecorder.push(dt, raceTime, boat);
-      updateCoach(dt);
+      if (isPractice()) practiceTrack.record(boat, raceTime, dt);
+      else {
+        ghostRecorder.push(dt, raceTime, boat);
+        updateCoach(dt);
+      }
 
       if (!input.autoTrim && !input.easy && boat.luffing > 0.45 && luffSfxCooldown <= 0) {
         sfxLuff();
@@ -1142,7 +1243,7 @@ function startGame(gl, canvas) {
         renderSplits();
         const left = course.gates.length - marks.nextIndex;
         const isRound = markKind(cleared.cleared) === 'round';
-        if (cleared.perfect) {
+        if (cleared.perfect && !isPractice()) {
           perfectGates += 1;
           raceTime = Math.max(0, raceTime - 1.2);
           boat.surge = Math.min(20.5, boat.surge + 4.0);
@@ -1165,7 +1266,7 @@ function startGame(gl, canvas) {
           finishRace();
         }
       }
-    } else {
+    } else if (!isPractice()) {
       controls = input.sample(dt);
       stepSailing(
         boat,
@@ -1202,7 +1303,7 @@ function startGame(gl, canvas) {
     marks.update(now * 0.001, waves);
     camera.update(boat, input.lookYaw, dt);
     camera.commit();
-    updateWindCue();
+    if (!isPractice()) updateWindCue();
     updateGateBeacon();
     updateSpeedReadout();
     renderScene(now, waves);
@@ -1322,14 +1423,18 @@ function startGame(gl, canvas) {
       refreshMenuMeta();
     });
   });
+  document.querySelectorAll('[data-practice-wind]').forEach((el) => {
+    el.addEventListener('click', () => {
+      practiceWind = el.dataset.practiceWind;
+      refreshMenuMeta();
+    });
+  });
 
   $('#btn-start')?.addEventListener('click', () => {
     overlay?.classList.add('hidden');
-    setTimeout(() => {
-      // Keep node for reopen via openMenu
-    }, 500);
-    maybeShowTutorial();
+    if (!isPractice()) maybeShowTutorial();
     beginRaceSession();
+    (isPractice() ? $('#practice-restart') : $('#btn-restart')).focus({ preventScroll: true });
   });
 
   document.getElementById('btn-to-menu')?.addEventListener('click', () => {

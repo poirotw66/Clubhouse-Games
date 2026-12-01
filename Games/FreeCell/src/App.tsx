@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { PlayingCard } from './components/PlayingCard';
 import { RulesModal } from './components/RulesModal';
-import { FirstRunGuide, hasSeenFirstRunGuide } from './components/FirstRunGuide';
+import { FirstRunGuide } from './components/FirstRunGuide';
 import { StatsPanel } from './components/StatsPanel';
 import { CardFlyLayer, type FlyCard } from './components/CardFlyLayer';
 import { WinCascade } from './components/WinCascade';
@@ -57,6 +57,7 @@ import {
   checkWin,
   executeMove,
   getHintMove,
+  getMoveCapacity,
   getSafeFoundationMoves,
   isValidSequence,
 } from './utils/gameLogic';
@@ -89,6 +90,7 @@ import {
 import { difficultyLabel, solveGame } from './utils/solver';
 
 const TIMED_LIMIT_SEC = 300;
+const SpacePractice = React.lazy(() => import('./components/SpacePractice'));
 
 function formatTime(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -164,6 +166,7 @@ export default function App() {
   const [usedUndo, setUsedUndo] = useState(false);
   const [usedFreeCell, setUsedFreeCell] = useState(false);
   const [selectedPos, setSelectedPos] = useState<Position | null>(null);
+  const [moveFeedback, setMoveFeedback] = useState('');
   const [hint, setHint] = useState<{ source: Position; dest: Position } | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [hasWon, setHasWon] = useState(false);
@@ -172,9 +175,9 @@ export default function App() {
   const [isRulesOpen, setIsRulesOpen] = useState(false);
   const [rulesInitialTab, setRulesInitialTab] = useState<'origin' | 'rules'>('origin');
   const [isFirstRunGuideOpen, setIsFirstRunGuideOpen] = useState(false);
+  const [isSpacePracticeOpen, setIsSpacePracticeOpen] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [isKeyboardHelpOpen, setIsKeyboardHelpOpen] = useState(false);
-  const [showKeyboardBadges, setShowKeyboardBadges] = useState(true);
   const [isBotPlaying, setIsBotPlaying] = useState(false);
   const [isSolving, setIsSolving] = useState(false);
   const [solutionPath, setSolutionPath] = useState<{ source: Position; dest: Position }[] | null>(
@@ -295,18 +298,15 @@ export default function App() {
     });
   }, []);
 
-  const clearHint = () => setHint(null);
+  const clearHint = () => {
+    setHint(null);
+    setMoveFeedback('');
+  };
 
   const persistSettings = (next: FreeCellSettings) => {
     setSettings(next);
     saveSettings(next);
   };
-
-  useEffect(() => {
-    if (!hasSeenFirstRunGuide()) {
-      setIsFirstRunGuideOpen(true);
-    }
-  }, []);
 
   const resetBoard = (bundle: DealBundle, nextSettings: FreeCellSettings = settings) => {
     setDealRevision((revision) => revision + 1);
@@ -501,7 +501,7 @@ export default function App() {
   };
 
   const undo = () => {
-    if (inputLocked) return;
+    if (inputLocked || !gameState.history.length) return;
     playUndoSound();
     clearHint();
     setGameState((prev) => {
@@ -535,16 +535,22 @@ export default function App() {
 
   const showHint = () => {
     if (inputLocked) return;
+    setSelectedPos(null);
+    setMoveFeedback('');
     const move = getHintMove(gameState);
-    // Filter hints that target locked free cells.
-    if (move && move.dest.zone === 'freeCell' && isFreeCellLocked(move.dest.index)) {
+    if (!move || (move.dest.zone === 'freeCell' && isFreeCellLocked(move.dest.index))) {
       setHint(null);
+      setMoveFeedback('目前沒有可建議的搬法。');
       playError();
       return;
     }
-    setHint(move);
-    if (!move) playError();
-    else playGoal();
+    const card = resolveCardAt(gameState, move.source);
+    const dest = card && move.dest.zone === 'foundation'
+      ? { ...move.dest, index: SUITS.indexOf(card.suit) }
+      : move.dest;
+    setHint({ source: move.source, dest });
+    setMoveFeedback('提示已標出起點和目標。');
+    playGoal();
   };
 
   const triggerSafeAutoMove = useCallback(() => {
@@ -631,9 +637,24 @@ export default function App() {
   };
 
   const canMoveRespectingSlots = (source: Position, dest: Position): boolean => {
+    if (source.zone === dest.zone && source.index === dest.index) return false;
     if (dest.zone === 'freeCell' && isFreeCellLocked(dest.index)) return false;
     return canMove(gameState, source, dest);
   };
+
+  const isMoveTarget = (pos: Position) => {
+    if (!selectedPos || !canMoveRespectingSlots(selectedPos, pos)) return false;
+    return pos.zone !== 'foundation' || resolveCardAt(gameState, selectedPos)?.suit === SUITS[pos.index];
+  };
+
+  const selectedCardCount = selectedPos?.zone === 'tableau' && selectedPos.cardIndex != null
+    ? gameState.tableaus[selectedPos.index].length - selectedPos.cardIndex
+    : 1;
+  const hasMoveTarget = selectedPos !== null && (
+    gameState.freeCells.some((_, index) => isMoveTarget({ zone: 'freeCell', index })) ||
+    gameState.tableaus.some((_, index) => isMoveTarget({ zone: 'tableau', index })) ||
+    SUITS.some((_, index) => isMoveTarget({ zone: 'foundation', index }))
+  );
 
   const handleCardClick = (pos: Position, hasCard: boolean, el?: HTMLElement | null) => {
     if (inputLocked) return;
@@ -646,12 +667,14 @@ export default function App() {
       }
 
       if (pos.zone === 'foundation') {
-        if (canMoveRespectingSlots(selectedPos, pos)) {
+        if (isMoveTarget(pos)) {
           handleMove(selectedPos, pos, el);
           setSelectedPos(null);
           clearBotState();
           return;
         }
+        setMoveFeedback('請選同花色的回收區，從 A 開始依序收牌。');
+        return;
       }
 
       if (pos.zone === 'freeCell' && !hasCard && !isFreeCellLocked(pos.index)) {
@@ -661,6 +684,8 @@ export default function App() {
           clearBotState();
           return;
         }
+        setMoveFeedback('暫存格一次只能放 1 張牌。');
+        return;
       }
 
       if (pos.zone === 'tableau') {
@@ -672,6 +697,13 @@ export default function App() {
           clearBotState();
           return;
         }
+        if (isBottomOrEmpty && (selectedPos.zone !== 'tableau' || selectedPos.index !== pos.index)) {
+          const { maxCards } = getMoveCapacity(gameState, pos.index);
+          if (selectedCardCount > maxCards || !hasCard) {
+            setMoveFeedback(`第 ${pos.index + 1} 列目前最多可搬 ${maxCards} 張，已選 ${selectedCardCount} 張。`);
+            return;
+          }
+        }
       }
     }
 
@@ -681,6 +713,7 @@ export default function App() {
         const col = gameState.tableaus[pos.index]!;
         const cardsToMove = col.slice(pos.cardIndex);
         if (isValidSequence(cardsToMove)) setSelectedPos(pos);
+        else setMoveFeedback('請選列尾，或選紅黑交錯且連續遞減的牌串。');
       } else {
         setSelectedPos(pos);
       }
@@ -788,10 +821,10 @@ export default function App() {
   }, [gameState]);
 
   useEffect(() => {
-    if (!timerActiveRef.current || hasWon || hasLost || timedOut) return;
+    if (!timerActiveRef.current || hasWon || hasLost || timedOut || isSpacePracticeOpen) return;
     const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
     return () => window.clearInterval(id);
-  }, [hasWon, hasLost, timedOut, dealSeed]);
+  }, [hasWon, hasLost, timedOut, dealSeed, isSpacePracticeOpen]);
 
   useEffect(() => {
     if (playMode !== 'timed' || hasWon || hasLost || timedOut) return;
@@ -917,7 +950,7 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    if (hasWon || hasLost || timedOut || isSolving) return;
+    if (hasWon || hasLost || timedOut || isSolving || isSpacePracticeOpen) return;
 
     if (autoMove && !isBotPlaying) {
       const safeMove = getSafeFoundationMoves(gameState);
@@ -953,6 +986,7 @@ export default function App() {
     timedOut,
     isBotPlaying,
     isSolving,
+    isSpacePracticeOpen,
     solutionPath,
   ]);
 
@@ -960,6 +994,7 @@ export default function App() {
     const handleKeyDown = (e: KeyboardEvent) => {
       // One physical press performs one action; browser shortcuts keep their native behavior.
       if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isSpacePracticeOpen) return;
       const shortcutTarget = e.target instanceof HTMLElement ? e.target : null;
       if (shortcutTarget?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
       if ((e.key === ' ' || e.key === 'Enter') && shortcutTarget?.closest('button, a, [role="button"]')) return;
@@ -969,6 +1004,10 @@ export default function App() {
       }
 
       if (e.key === 'Escape') {
+        if (isFirstRunGuideOpen) {
+          setIsFirstRunGuideOpen(false);
+          return;
+        }
         if (isKeyboardHelpOpen) {
           setIsKeyboardHelpOpen(false);
           return;
@@ -983,6 +1022,7 @@ export default function App() {
         }
         if (selectedPos) {
           setSelectedPos(null);
+          setMoveFeedback('');
           return;
         }
       }
@@ -995,17 +1035,18 @@ export default function App() {
         }
       }
 
-      if (inputLocked || isKeyboardHelpOpen || isRulesOpen || isStatsOpen) return;
-
-      if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
+      if ((e.key === '?' || (e.key === '/' && e.shiftKey)) && !isRulesOpen && !isStatsOpen && !isFirstRunGuideOpen) {
         e.preventDefault();
         setIsKeyboardHelpOpen((prev) => !prev);
         return;
       }
 
+      if (inputLocked || isKeyboardHelpOpen || isRulesOpen || isStatsOpen || isFirstRunGuideOpen) return;
+
       // 1 to 8: Tableau columns
       if (e.key >= '1' && e.key <= '8') {
         e.preventDefault();
+        setMoveFeedback('');
         const colIdx = parseInt(e.key, 10) - 1;
         const col = gameState.tableaus[colIdx];
 
@@ -1028,10 +1069,14 @@ export default function App() {
             setSelectedPos(null);
           } else {
             const dest: Position = { zone: 'tableau', index: colIdx };
+            const { maxCards } = getMoveCapacity(gameState, colIdx);
             if (canMoveRespectingSlots(selectedPos, dest)) {
               handleMove(selectedPos, dest);
               setSelectedPos(null);
               clearBotState();
+            } else if (selectedCardCount > maxCards) {
+              setMoveFeedback(`第 ${colIdx + 1} 列目前最多可搬 ${maxCards} 張，已選 ${selectedCardCount} 張。`);
+              playError();
             } else {
               if (col && col.length > 0) {
                 let startIdx = col.length - 1;
@@ -1059,6 +1104,7 @@ export default function App() {
       const fcMap: Record<string, number> = { q: 0, w: 1, e: 2, r: 3 };
       if (keyLower in fcMap) {
         e.preventDefault();
+        setMoveFeedback('');
         const fcIdx = fcMap[keyLower]!;
         if (isFreeCellLocked(fcIdx)) {
           playError();
@@ -1144,6 +1190,8 @@ export default function App() {
     isKeyboardHelpOpen,
     isRulesOpen,
     isStatsOpen,
+    isFirstRunGuideOpen,
+    isSpacePracticeOpen,
     freeCellSlots,
     triggerSafeAutoMove,
     handleCycleTheme,
@@ -1192,9 +1240,6 @@ export default function App() {
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold tracking-tight">
                 空當接龍
               </h1>
-              <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold border backdrop-blur-md opacity-90 border-white/20 bg-white/10">
-                {activeTheme.name}
-              </span>
               {freeCellSlots === 2 && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border border-amber-400/60 bg-amber-500/25 text-amber-200 backdrop-blur-md shadow-sm">
                   ⚡ 雙格挑戰模式（標準已校準）
@@ -1224,268 +1269,29 @@ export default function App() {
               {modeBest?.bestMoves != null ? ` · 模式最少 ${modeBest.bestMoves} 步` : ''}
             </p>
           </div>
-          <div className="flex flex-wrap justify-center gap-2 sm:gap-3 items-center">
-            {/* Luxury Workshop Theme & Audio Switcher */}
-            <div className="flex rounded-full overflow-hidden border border-white/20 bg-black/30 backdrop-blur-md shadow-sm">
-              <button
-                type="button"
-                onClick={handleCycleTheme}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold transition-colors hover:bg-white/15 touch-manipulation cursor-pointer text-amber-300"
-                title="循環切換三大奢華工坊主題（快捷鍵 T）"
-              >
-                <Palette size={15} className="text-amber-400" />
-                <span>{activeTheme.name}</span>
-                <kbd className="hidden md:inline px-1.5 py-0.2 rounded bg-white/10 text-[10px] font-mono text-white/70">T</kbd>
-              </button>
-              <button
-                type="button"
-                onClick={handleToggleSound}
-                className="flex items-center gap-1 px-3 py-2 text-xs sm:text-sm font-semibold transition-colors hover:bg-white/15 border-l border-white/15 touch-manipulation cursor-pointer text-white"
-                title={settings.soundEnabled ? '音效已開啟（快捷鍵 M 靜音）' : '已靜音（快捷鍵 M 開啟）'}
-              >
-                {settings.soundEnabled ? (
-                  <Volume2 size={15} className="text-emerald-400" />
-                ) : (
-                  <VolumeX size={15} className="opacity-40" />
-                )}
-                <span className="hidden sm:inline">{settings.soundEnabled ? '音效' : '靜音'}</span>
-                <kbd className="hidden md:inline px-1.5 py-0.2 rounded bg-white/10 text-[10px] font-mono text-white/70">M</kbd>
-              </button>
-            </div>
-            <div className="flex rounded-full overflow-hidden border border-stone-200 bg-white shadow-sm">
-              <button
-                type="button"
-                onClick={() => changePlayMode('classic')}
-                className={`px-3 py-2 text-sm font-medium transition-colors touch-manipulation ${
-                  playMode === 'classic' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-50'
-                }`}
-              >
-                經典
-              </button>
-              <button
-                type="button"
-                onClick={() => changePlayMode('timed')}
-                className={`px-3 py-2 text-sm font-medium transition-colors touch-manipulation ${
-                  playMode === 'timed' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-50'
-                }`}
-              >
-                限時 5 分
-              </button>
-            </div>
+        </div>
 
-            <div className="flex rounded-full overflow-hidden border border-stone-200 bg-white shadow-sm">
-              {(['any', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  id={d === 'easy' ? 'freecell-difficulty' : undefined}
-                  onClick={() => changeDifficulty(d)}
-                  disabled={settings.playDaily || isSolving}
-                  className={`px-2.5 py-2 text-xs sm:text-sm font-medium transition-colors touch-manipulation disabled:opacity-40 ${
-                    settings.difficulty === d && !settings.playDaily
-                      ? 'bg-amber-500 text-white'
-                      : 'text-stone-600 hover:bg-stone-50'
-                  }`}
-                >
-                  {difficultyLabel(d)}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex rounded-full overflow-hidden border border-stone-200 bg-white shadow-sm">
-              <button
-                type="button"
-                onClick={() => changeFreeCellSlots(4)}
-                disabled={isSolving}
-                className={`px-3 py-2 text-sm font-medium touch-manipulation ${
-                  freeCellSlots === 4 ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-50'
-                }`}
-              >
-                4 格
-              </button>
-              <button
-                type="button"
-                onClick={() => changeFreeCellSlots(2)}
-                disabled={isSolving}
-                className={`px-3 py-2 text-sm font-medium touch-manipulation ${
-                  freeCellSlots === 2 ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-50'
-                }`}
-                title="雙格挑戰：僅兩個暫存格"
-              >
-                2 格
-              </button>
-            </div>
-
-            <button
-              type="button"
-              id="freecell-daily"
-              onClick={toggleDaily}
-              disabled={isSolving}
-              className={`flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-full text-sm font-medium border shadow-sm touch-manipulation ${
-                settings.playDaily
-                  ? 'bg-sky-600 text-white border-sky-600'
-                  : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
-              }`}
-            >
-              <Calendar size={16} /> 每日
-            </button>
-
-            <form
-              className="flex items-center gap-1"
-              onSubmit={(e) => {
-                e.preventDefault();
-                dealFromSeedDraft();
-              }}
-            >
-              <label className="sr-only" htmlFor="freecell-seed">
-                局號
-              </label>
-              <input
-                id="freecell-seed"
-                type="text"
-                inputMode="numeric"
-                value={seedDraft}
-                onChange={(e) => setSeedDraft(e.target.value)}
-                className="w-24 px-2 py-2 text-sm rounded-full border border-stone-200 bg-white tabular-nums"
-                disabled={isSolving || settings.playDaily}
-              />
-              <button
-                type="submit"
-                disabled={isSolving || settings.playDaily}
-                className="px-3 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 disabled:opacity-40 shadow-sm touch-manipulation"
-              >
-                發此局
-              </button>
-            </form>
-
-            <label className="hidden sm:flex items-center gap-2 text-sm font-medium text-stone-500 cursor-pointer hover:text-stone-800 transition-colors px-2">
-              <input
-                type="checkbox"
-                checked={autoMove}
-                onChange={(e) => changeAutoMove(e.target.checked)}
-                className="rounded border-stone-300 text-stone-900 focus:ring-stone-900"
-              />
-              自動收牌
-            </label>
-
-            <button
-              type="button"
-              onClick={() => setIsStatsOpen(true)}
-              className="min-h-[44px] min-w-[44px] px-4 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 shadow-sm flex items-center justify-center gap-2 touch-manipulation"
-              aria-label="戰績"
-            >
-              <BarChart3 size={16} />
-              <span className="hidden sm:inline">戰績</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setRulesInitialTab('origin');
-                setIsRulesOpen(true);
-              }}
-              className="min-h-[44px] min-w-[44px] px-3.5 py-2 bg-amber-500/90 border border-amber-400 rounded-full text-sm font-bold text-stone-950 hover:bg-amber-400 shadow-sm flex items-center justify-center gap-1.5 touch-manipulation"
-              aria-label="由來與圖鑑"
-              title="文化由來與圖鑑"
-            >
-              <span>📜</span>
-              <span>圖鑑</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setRulesInitialTab('rules');
-                setIsRulesOpen(true);
-              }}
-              className="min-h-[44px] min-w-[44px] px-4 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 shadow-sm flex items-center justify-center gap-2 touch-manipulation"
-              aria-label="規則"
-            >
-              <Info size={16} />
-              <span className="hidden sm:inline">規則</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsFirstRunGuideOpen(true)}
-              className="min-h-[44px] min-w-[44px] px-4 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 shadow-sm flex items-center justify-center gap-2 touch-manipulation"
-              aria-label="戰術引導"
-              title="大師戰術首局引導"
-            >
-              <BookOpen size={16} className="text-amber-600" />
-              <span className="hidden sm:inline">引導</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsKeyboardHelpOpen(true)}
-              className="min-h-[44px] min-w-[44px] px-4 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 shadow-sm flex items-center justify-center gap-2 touch-manipulation"
-              aria-label="快捷鍵"
-              title="實體鍵盤極速操控指南（?）"
-            >
-              <Keyboard size={16} />
-              <span className="hidden sm:inline">快捷鍵</span>
-            </button>
-            <button
-              type="button"
-              onClick={showHint}
-              disabled={inputLocked}
-              className="min-h-[44px] min-w-[44px] px-4 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 disabled:opacity-40 shadow-sm flex items-center justify-center gap-2 touch-manipulation"
-              aria-label="提示"
-            >
-              <Lightbulb size={16} />
-              <span className="hidden sm:inline">提示</span>
-            </button>
-            <button
-              type="button"
-              onClick={toggleBot}
-              disabled={isSolving}
-              className={`min-h-[44px] min-w-[44px] px-4 py-2 rounded-full text-sm font-medium transition-all flex items-center justify-center gap-2 shadow-sm touch-manipulation ${
-                isSolving
-                  ? 'bg-stone-200 text-stone-500 cursor-not-allowed'
-                  : isBotPlaying
-                    ? 'bg-rose-100 text-rose-700 hover:bg-rose-200 border border-rose-200'
-                    : 'bg-stone-900 text-white hover:bg-stone-800'
-              }`}
-              aria-label={isSolving ? '思考中' : isBotPlaying ? '停止解答' : '自動解答'}
-            >
-              {isSolving ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />}
-              <span className="hidden sm:inline">
-                {isSolving ? '思考中…' : isBotPlaying ? '停止' : '解答'}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={undo}
-              disabled={gameState.history.length === 0 || isBotPlaying || isSolving}
-              className="min-h-[44px] min-w-[44px] px-4 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 disabled:opacity-40 shadow-sm flex items-center justify-center gap-2 touch-manipulation"
-              aria-label="復原"
-              title={`復原（本局 ${undoCount} 次，每次 ${pointsUndo()} 分）`}
-            >
-              <Undo2 size={16} />
-              <span className="hidden sm:inline">復原{undoCount > 0 ? ` ${undoCount}` : ''}</span>
-            </button>
-            <button
-              type="button"
-              onClick={redealSame}
-              disabled={isSolving}
-              className="min-h-[44px] min-w-[44px] px-4 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 disabled:opacity-40 shadow-sm flex items-center justify-center gap-2 touch-manipulation"
-              aria-label="重新發同局"
-            >
-              <RefreshCw size={16} />
-              <span className="hidden sm:inline">同局重發</span>
-            </button>
-            <button
-              type="button"
-              onClick={startNewGame}
-              disabled={isSolving}
-              className="min-h-[44px] min-w-[44px] px-4 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 disabled:opacity-40 shadow-sm flex items-center justify-center gap-2 touch-manipulation"
-              aria-label="新遊戲"
-            >
-              <RotateCcw size={16} />
-              <span className="hidden sm:inline">新遊戲</span>
-            </button>
-          </div>
+        <div className="fc-primary-controls" role="group" aria-label="牌局操作">
+          <button type="button" className="fc-control fc-control--primary" aria-haspopup="dialog"
+            onClick={() => setIsSpacePracticeOpen(true)}>
+            <BookOpen size={16} />留一格練習
+          </button>
+          <button type="button" className="fc-control" onClick={showHint} disabled={inputLocked} aria-keyshortcuts="H">
+            <Lightbulb size={16} />提示<kbd aria-hidden="true">H</kbd>
+          </button>
+          <button type="button" className="fc-control" onClick={undo} disabled={inputLocked || !gameState.history.length} aria-keyshortcuts="Z U">
+            <Undo2 size={16} />復原<kbd aria-hidden="true">Z</kbd>
+          </button>
+          <button type="button" className="fc-control" onClick={startNewGame} disabled={isSolving} aria-keyshortcuts="N">
+            <RotateCcw size={16} />新遊戲<kbd aria-hidden="true">N</kbd>
+          </button>
+          <button type="button" className="fc-control" onClick={() => setIsKeyboardHelpOpen(true)} aria-label="快捷鍵" aria-keyshortcuts="Shift+/">
+            <Keyboard size={17} /><span>快捷鍵</span><kbd aria-hidden="true">?</kbd>
+          </button>
         </div>
 
         {settings.playDaily && (
-          <p className="mb-4 text-sm text-sky-700">
+          <p className="mb-3 text-sm text-sky-200">
             今日挑戰（台北時間）· {dateKey()}
             {parMoves != null ? ` · 標準 ${parMoves} 步` : ''}
           </p>
@@ -1542,20 +1348,6 @@ export default function App() {
           />
         )}
 
-        <TacticalMobileBar
-          gameState={gameState}
-          freeCellSlots={freeCellSlots}
-          theme={settings.theme}
-          soundEnabled={settings.soundEnabled}
-          onToggleTheme={handleCycleTheme}
-          onToggleSound={handleToggleSound}
-          currentSeed={dealSeed}
-          onSelectDeal={handleSelectDeal}
-          onSafeAutoMove={triggerSafeAutoMove}
-          onOpenKeyboardGuide={() => setIsKeyboardHelpOpen(true)}
-          disabled={inputLocked}
-        />
-
         <div className="flex flex-col xl:flex-row gap-5 items-start justify-center">
           {/* Left Wing on Desktop */}
           <div className="hidden xl:block w-72 shrink-0 sticky top-4">
@@ -1569,106 +1361,120 @@ export default function App() {
           </div>
 
           {/* Center Arena */}
-          <div ref={boardRef} className="flex-1 min-w-0 max-w-5xl w-full">
-            <div className="flex justify-between mb-8">
-              <div className="flex gap-1 sm:gap-2 md:gap-4 w-[48%]">
-                {gameState.freeCells.map((card, i) => {
-                  const locked = isFreeCellLocked(i);
-                  const pos: Position = { zone: 'freeCell', index: i };
-                  const keyLetter = ['Q', 'W', 'E', 'R'][i];
-                  return (
-                    <div
-                      key={`fc-${i}`}
-                      className={`flex-1 flex flex-col ${locked ? 'opacity-35' : ''}`}
-                      ref={(el) => {
-                        freeCellRefs.current[i] = el;
-                      }}
-                    >
-                      <div className="flex items-center justify-between px-1 mb-1 text-[10px] sm:text-[11px] font-mono text-stone-400">
-                        <span className="hidden sm:inline">暫存{i + 1}</span>
-                        {locked && (
-                          <span className="text-[10px] font-bold text-amber-300 bg-amber-950/80 px-1 rounded border border-amber-500/40">
-                            🔒 鎖定
-                          </span>
-                        )}
-                        {showKeyboardBadges && !locked && (
-                          <kbd className="px-1.5 py-0.2 rounded bg-stone-100 text-stone-600 font-bold border border-stone-200 shadow-sm text-[10px]">
-                            {keyLetter}
-                          </kbd>
-                        )}
+          <div ref={boardRef} className="fc-main-board flex-1 min-w-0 max-w-5xl w-full">
+            <p className="fc-board-status" role="status">
+              {moveFeedback || (selectedPos
+                ? `已選 ${selectedCardCount} 張。${hasMoveTarget ? '選擇有外框的牌位，或按 Esc 取消。' : '目前沒有可放置的牌位。點原牌或按 Esc 取消。'}`
+                : '先選一張牌或一串牌，再選要移到的牌位。')}
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:gap-4 mb-4">
+              <div>
+                <h2 className="fc-board-label">暫存格</h2>
+                <div className="grid grid-cols-4 gap-1 sm:gap-2 md:gap-4">
+                  {gameState.freeCells.map((card, i) => {
+                    const locked = isFreeCellLocked(i);
+                    const pos: Position = { zone: 'freeCell', index: i };
+                    const keyLetter = ['Q', 'W', 'E', 'R'][i];
+                    return (
+                      <div
+                        key={`fc-${i}`}
+                        className={`flex-1 flex flex-col ${locked ? 'opacity-35' : ''}`}
+                        ref={(el) => {
+                          freeCellRefs.current[i] = el;
+                        }}
+                      >
+                        <div className="fc-board-slot-label">
+                          {locked && (
+                            <span className="text-[10px] font-bold text-amber-300 bg-amber-950/80 px-1 rounded border border-amber-500/40">
+                              🔒 鎖定
+                            </span>
+                          )}
+                          {!locked && (
+                            <kbd className="px-1.5 py-0.2 rounded bg-stone-100 text-stone-600 font-bold border border-stone-200 shadow-sm text-[10px]">
+                              {keyLetter}
+                            </kbd>
+                          )}
+                        </div>
+                        <PlayingCard
+                          card={locked ? null : card}
+                          placeholder={locked ? '鎖' : '空'}
+                          theme={settings.theme}
+                          isSelected={!locked && selectedPos?.zone === 'freeCell' && selectedPos.index === i}
+                          isSelectable={!locked && !!card}
+                          isMoveTarget={!locked && !card && isMoveTarget(pos)}
+                          labelContext={`暫存格 ${i + 1}`}
+                          isHinted={
+                            !locked && (isSourceHinted(pos) || (!card && isDestHinted(pos)))
+                          }
+                          onClick={locked ? undefined : () =>
+                            handleCardClick(pos, !!card, freeCellRefs.current[i] ?? undefined)
+                          }
+                          onDoubleClick={() =>
+                            !locked &&
+                            card &&
+                            handleDoubleClick(pos, freeCellRefs.current[i] ?? undefined)
+                          }
+                          draggable={false}
+                          onDragStart={(e) => !locked && handleDragStart(e, pos)}
+                          onDragOver={(e) => !locked && handleDragOver(e, pos)}
+                          onDrop={(e) => !locked && handleDrop(e, pos)}
+                        />
                       </div>
-                      <PlayingCard
-                        card={locked ? null : card}
-                        placeholder={locked ? '鎖' : undefined}
-                        theme={settings.theme}
-                        isSelected={!locked && selectedPos?.zone === 'freeCell' && selectedPos.index === i}
-                        isSelectable={!locked && !!card}
-                        isHinted={
-                          !locked && (isSourceHinted(pos) || (!card && isDestHinted(pos)))
-                        }
-                        onClick={() =>
-                          !locked &&
-                          handleCardClick(pos, !!card, freeCellRefs.current[i] ?? undefined)
-                        }
-                        onDoubleClick={() =>
-                          !locked &&
-                          card &&
-                          handleDoubleClick(pos, freeCellRefs.current[i] ?? undefined)
-                        }
-                        draggable={false}
-                        onDragStart={(e) => !locked && handleDragStart(e, pos)}
-                        onDragOver={(e) => !locked && handleDragOver(e, pos)}
-                        onDrop={(e) => !locked && handleDrop(e, pos)}
-                      />
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="flex gap-1 sm:gap-2 md:gap-4 w-[48%] justify-end">
-                {SUITS.map((suit, i) => {
-                  const rank = gameState.foundations[suit];
-                  const card =
-                    rank > 0
-                      ? ({
-                          id: `f-${suit}-${rank}`,
-                          suit,
-                          rank,
-                          color: suit === 'hearts' || suit === 'diamonds' ? 'red' : 'black',
-                        } as Card)
-                      : null;
-                  const pos: Position = { zone: 'foundation', index: i };
-                  return (
-                    <div
-                      key={`fd-${suit}`}
-                      className="flex-1 flex flex-col"
-                      ref={(el) => {
-                        foundationRefs.current[i] = el;
-                      }}
-                    >
-                      <div className="flex items-center justify-between px-1 mb-1 text-[10px] sm:text-[11px] font-mono text-stone-400">
-                        <span className="hidden sm:inline">{['黑桃', '紅心', '方塊', '梅花'][i]}</span>
-                        <span className="tabular-nums font-bold text-stone-600 text-[10px]">
-                          {rank}/13
-                        </span>
+              <div>
+                <h2 className="fc-board-label">回收區</h2>
+                <div className="grid grid-cols-4 gap-1 sm:gap-2 md:gap-4">
+                  {SUITS.map((suit, i) => {
+                    const rank = gameState.foundations[suit];
+                    const card =
+                      rank > 0
+                        ? ({
+                            id: `f-${suit}-${rank}`,
+                            suit,
+                            rank,
+                            color: suit === 'hearts' || suit === 'diamonds' ? 'red' : 'black',
+                          } as Card)
+                        : null;
+                    const pos: Position = { zone: 'foundation', index: i };
+                    return (
+                      <div
+                        key={`fd-${suit}`}
+                        className="flex-1 flex flex-col"
+                        ref={(el) => {
+                          foundationRefs.current[i] = el;
+                        }}
+                      >
+                        <div className="fc-board-slot-label">
+                          <span className="hidden sm:inline">{['黑桃', '紅心', '方塊', '梅花'][i]}</span>
+                          <span className="tabular-nums font-bold">
+                            {rank}/13
+                          </span>
+                        </div>
+                        <PlayingCard
+                          card={card}
+                          placeholder={suitSymbols[suit]}
+                          theme={settings.theme}
+                          isHinted={isDestHinted(pos)}
+                          isMoveTarget={isMoveTarget(pos)}
+                          labelContext="回收區"
+                          onClick={() =>
+                            handleCardClick(pos, false, foundationRefs.current[i] ?? undefined)
+                          }
+                          onDragOver={(e) => handleDragOver(e, pos)}
+                          onDrop={(e) => handleDrop(e, pos)}
+                        />
                       </div>
-                      <PlayingCard
-                        card={card}
-                        placeholder={suitSymbols[suit]}
-                        theme={settings.theme}
-                        isHinted={isDestHinted(pos)}
-                        onClick={() =>
-                          handleCardClick(pos, false, foundationRefs.current[i] ?? undefined)
-                        }
-                        onDragOver={(e) => handleDragOver(e, pos)}
-                        onDrop={(e) => handleDrop(e, pos)}
-                      />
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
+            <h2 className="fc-board-label">牌列</h2>
             <div className="grid grid-cols-8 gap-1 sm:gap-2 md:gap-4">
               {gameState.tableaus.map((col, colIndex) => (
                 <div
@@ -1676,18 +1482,18 @@ export default function App() {
                   className="fc-tableau-col flex flex-col"
                   data-tableau-col={colIndex}
                 >
-                  <div className="flex items-center justify-between px-1 mb-1 text-[10px] sm:text-[11px] font-mono">
-                    <span className="text-stone-400 hidden sm:inline">列{colIndex + 1}</span>
-                    {showKeyboardBadges && (
-                      <kbd className="px-1.5 py-0.2 rounded bg-stone-100 text-stone-700 font-bold border border-stone-200 shadow-sm text-[10px]">
-                        {colIndex + 1}
-                      </kbd>
-                    )}
+                  <div className="fc-board-slot-label">
+                    <kbd className="px-1.5 py-0.2 rounded bg-stone-100 text-stone-700 font-bold border border-stone-200 shadow-sm text-[10px]">
+                      {colIndex + 1}
+                    </kbd>
                   </div>
                   {col.length === 0 ? (
                     <PlayingCard
                       card={null}
+                      placeholder="空"
                       theme={settings.theme}
+                      isMoveTarget={isMoveTarget({ zone: 'tableau', index: colIndex })}
+                      labelContext={`第 ${colIndex + 1} 列`}
                       isHinted={isDestHinted({ zone: 'tableau', index: colIndex })}
                       onClick={() =>
                         handleCardClick({ zone: 'tableau', index: colIndex, cardIndex: 0 }, false)
@@ -1733,6 +1539,8 @@ export default function App() {
                             card={card}
                             isSelected={isSelected}
                             isSelectable={isSelectable}
+                            isMoveTarget={isLast && isMoveTarget(pos)}
+                            labelContext={`第 ${colIndex + 1} 列`}
                             theme={settings.theme}
                             waveIndex={waveIndex}
                             waveTotal={waveTotal}
@@ -1770,6 +1578,233 @@ export default function App() {
             />
           </div>
         </div>
+
+        <TacticalMobileBar
+          gameState={gameState}
+          freeCellSlots={freeCellSlots}
+          theme={settings.theme}
+          currentSeed={dealSeed}
+          onSelectDeal={handleSelectDeal}
+          onSafeAutoMove={triggerSafeAutoMove}
+          disabled={inputLocked}
+        />
+        <section aria-label="牌局設定" className="fc-secondary-controls">
+          {/* Luxury Workshop Theme & Audio Switcher */}
+          <div className="flex rounded-full overflow-hidden border border-white/20 bg-black/30 backdrop-blur-md shadow-sm">
+            <button
+              type="button"
+              onClick={handleCycleTheme}
+              className="flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold transition-colors hover:bg-white/15 touch-manipulation cursor-pointer text-amber-300"
+              title="循環切換三大奢華工坊主題（快捷鍵 T）"
+            >
+              <Palette size={15} className="text-amber-400" />
+              <span>{activeTheme.name}</span>
+              <kbd className="hidden md:inline px-1.5 py-0.2 rounded bg-white/10 text-[10px] font-mono text-white/70">T</kbd>
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              className="flex items-center gap-1 px-3 py-2 text-xs sm:text-sm font-semibold transition-colors hover:bg-white/15 border-l border-white/15 touch-manipulation cursor-pointer text-white"
+              title={settings.soundEnabled ? '音效已開啟（快捷鍵 M 靜音）' : '已靜音（快捷鍵 M 開啟）'}
+            >
+              {settings.soundEnabled ? (
+                <Volume2 size={15} className="text-emerald-400" />
+              ) : (
+                <VolumeX size={15} className="opacity-40" />
+              )}
+              <span className="hidden sm:inline">{settings.soundEnabled ? '音效' : '靜音'}</span>
+              <kbd className="hidden md:inline px-1.5 py-0.2 rounded bg-white/10 text-[10px] font-mono text-white/70">M</kbd>
+            </button>
+          </div>
+          <div className="flex rounded-full overflow-hidden border border-stone-200 bg-white shadow-sm">
+            <button
+              type="button"
+              onClick={() => changePlayMode('classic')}
+              className={`px-3 py-2 text-sm font-medium transition-colors touch-manipulation ${
+                playMode === 'classic' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-50'
+              }`}
+            >
+              經典
+            </button>
+            <button
+              type="button"
+              onClick={() => changePlayMode('timed')}
+              className={`px-3 py-2 text-sm font-medium transition-colors touch-manipulation ${
+                playMode === 'timed' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-50'
+              }`}
+            >
+              限時 5 分
+            </button>
+          </div>
+
+          <div className="flex rounded-full overflow-hidden border border-stone-200 bg-white shadow-sm">
+            {(['any', 'easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
+              <button
+                key={d}
+                type="button"
+                id={d === 'easy' ? 'freecell-difficulty' : undefined}
+                onClick={() => changeDifficulty(d)}
+                disabled={settings.playDaily || isSolving}
+                className={`px-2.5 py-2 text-xs sm:text-sm font-medium transition-colors touch-manipulation disabled:opacity-40 ${
+                  settings.difficulty === d && !settings.playDaily
+                    ? 'bg-amber-500 text-white'
+                    : 'text-stone-600 hover:bg-stone-50'
+                }`}
+              >
+                {difficultyLabel(d)}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex rounded-full overflow-hidden border border-stone-200 bg-white shadow-sm">
+            <button
+              type="button"
+              onClick={() => changeFreeCellSlots(4)}
+              disabled={isSolving}
+              className={`px-3 py-2 text-sm font-medium touch-manipulation ${
+                freeCellSlots === 4 ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-50'
+              }`}
+            >
+              4 格
+            </button>
+            <button
+              type="button"
+              onClick={() => changeFreeCellSlots(2)}
+              disabled={isSolving}
+              className={`px-3 py-2 text-sm font-medium touch-manipulation ${
+                freeCellSlots === 2 ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-50'
+              }`}
+              title="雙格挑戰：僅兩個暫存格"
+            >
+              2 格
+            </button>
+          </div>
+
+          <button
+            type="button"
+            id="freecell-daily"
+            onClick={toggleDaily}
+            disabled={isSolving}
+            className={`flex items-center gap-1 min-h-[44px] px-3 py-2 rounded-full text-sm font-medium border shadow-sm touch-manipulation ${
+              settings.playDaily
+                ? 'bg-sky-600 text-white border-sky-600'
+                : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
+            }`}
+          >
+            <Calendar size={16} /> 每日
+          </button>
+
+          <form
+            className="flex items-center gap-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              dealFromSeedDraft();
+            }}
+          >
+            <label className="sr-only" htmlFor="freecell-seed">
+              局號
+            </label>
+            <input
+              id="freecell-seed"
+              type="text"
+              inputMode="numeric"
+              value={seedDraft}
+              onChange={(e) => setSeedDraft(e.target.value)}
+              className="w-24 px-2 py-2 text-sm rounded-full border border-stone-200 bg-white text-stone-900 tabular-nums"
+              disabled={isSolving || settings.playDaily}
+            />
+            <button
+              type="submit"
+              disabled={isSolving || settings.playDaily}
+              className="px-3 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 disabled:opacity-40 shadow-sm touch-manipulation"
+            >
+              發此局
+            </button>
+          </form>
+
+          <label className="flex items-center gap-2 text-sm font-medium text-stone-200 cursor-pointer hover:text-white transition-colors px-2">
+            <input
+              type="checkbox"
+              checked={autoMove}
+              onChange={(e) => changeAutoMove(e.target.checked)}
+              className="rounded border-stone-300 text-stone-900 focus:ring-stone-900"
+            />
+            自動收牌
+          </label>
+
+          <button
+            type="button"
+            onClick={() => setIsStatsOpen(true)}
+            className="min-h-[44px] min-w-[44px] px-4 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 shadow-sm flex items-center justify-center gap-2 touch-manipulation"
+            aria-label="戰績"
+          >
+            <BarChart3 size={16} />
+            <span className="hidden sm:inline">戰績</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRulesInitialTab('origin');
+              setIsRulesOpen(true);
+            }}
+            className="min-h-[44px] min-w-[44px] px-3.5 py-2 bg-amber-500/90 border border-amber-400 rounded-full text-sm font-bold text-stone-950 hover:bg-amber-400 shadow-sm flex items-center justify-center gap-1.5 touch-manipulation"
+            aria-label="由來與圖鑑"
+            title="文化由來與圖鑑"
+          >
+            <span>📜</span>
+            <span>圖鑑</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRulesInitialTab('rules');
+              setIsRulesOpen(true);
+            }}
+            className="min-h-[44px] min-w-[44px] px-4 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 shadow-sm flex items-center justify-center gap-2 touch-manipulation"
+            aria-label="規則"
+          >
+            <Info size={16} />
+            <span className="hidden sm:inline">規則</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsFirstRunGuideOpen(true)}
+            className="min-h-[44px] min-w-[44px] px-4 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 shadow-sm flex items-center justify-center gap-2 touch-manipulation"
+            aria-label="戰術引導"
+            title="連鎖搬牌與空間運用"
+          >
+            <BookOpen size={16} className="text-amber-600" />
+            <span className="hidden sm:inline">引導</span>
+          </button>
+          <button
+            type="button"
+            onClick={toggleBot}
+            disabled={isSolving}
+            className={`min-h-[44px] min-w-[44px] px-4 py-2 rounded-full text-sm font-medium transition-all flex items-center justify-center gap-2 shadow-sm touch-manipulation ${
+              isSolving
+                ? 'bg-stone-200 text-stone-500 cursor-not-allowed'
+                : isBotPlaying
+                  ? 'bg-rose-100 text-rose-700 hover:bg-rose-200 border border-rose-200'
+                  : 'bg-stone-900 text-white hover:bg-stone-800'
+            }`}
+            aria-label={isSolving ? '思考中' : isBotPlaying ? '停止解答' : '自動解答'}
+          >
+            {isSolving ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />}
+            <span className="hidden sm:inline">
+              {isSolving ? '思考中…' : isBotPlaying ? '停止' : '解答'}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={redealSame}
+            disabled={isSolving}
+            className="min-h-[44px] min-w-[44px] px-4 py-2 bg-white border border-stone-200 rounded-full text-sm font-medium text-stone-600 hover:bg-stone-50 disabled:opacity-40 shadow-sm flex items-center justify-center gap-2 touch-manipulation"
+            aria-label="重新發同局"
+          >
+            <RefreshCw size={16} />
+            <span className="hidden sm:inline">同局重發</span>
+          </button>
+        </section>
       </div>
 
       <CardFlyLayer
@@ -1777,6 +1812,11 @@ export default function App() {
         onFlightDone={(id) => setFlights((prev) => prev.filter((f) => f.id !== id))}
       />
       <WinCascade active={hasWon} foundations={gameState.foundations} />
+      {isSpacePracticeOpen && (
+        <React.Suspense fallback={null}>
+          <SpacePractice theme={settings.theme} onClose={() => setIsSpacePracticeOpen(false)} />
+        </React.Suspense>
+      )}
 
       <RulesModal
         isOpen={isRulesOpen}

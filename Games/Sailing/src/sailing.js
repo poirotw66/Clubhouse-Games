@@ -64,6 +64,8 @@ export function createBoatState(startHeading = 0) {
     heading: startHeading,
     surge: 0,            // forward speed, m/s
     sway: 0,             // sideways slip (leeway), m/s
+    vx: 0,
+    vz: 0,
     yawRate: 0,
     heel: 0,
     pitch: 0,
@@ -301,7 +303,7 @@ export function stepSailing(boat, wind, input, dt, time, waveAmp, assist = false
   // Rudder needs flow, but keep a floor so you can still turn out of irons.
   const authority = clamp(0.55 + Math.abs(boat.surge) / 1.6, 0, 1.45);
   // Weather helm: mild so beginners aren't constantly fighting the boat.
-  const weatherHelm = assist ? 0 : -Math.sin(awa) * boat.heel * 0.08;
+  const weatherHelm = assist ? 0 : Math.sin(awa) * Math.abs(boat.heel) * 0.08;
   const targetYaw = (boat.rudder * turnRate * authority + weatherHelm) * Math.sign(boat.surge >= 0 ? 1 : -1);
   boat.yawRate += (targetYaw - boat.yawRate) * damp(assist ? 10 : 6, dt);
   boat.heading += boat.yawRate * dt;
@@ -315,6 +317,8 @@ export function stepSailing(boat, wind, input, dt, time, waveAmp, assist = false
   const nvZ = forwardZ * boat.surge + rightZ * boat.sway;
   boat.x += nvX * dt;
   boat.z += nvZ * dt;
+  boat.vx = nvX;
+  boat.vz = nvZ;
 
   const surface = sampleWater(boat.x, boat.z, time, waveAmp);
   boat.waterY = surface.y;

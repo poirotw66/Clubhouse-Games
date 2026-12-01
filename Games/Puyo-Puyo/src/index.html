@@ -7,8 +7,7 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <nav class="back-to-menu-nav" aria-label="導航選單" style="position:fixed;top:10px;left:10px;z-index:20;display:inline-flex;align-items:center;gap:6px;">
-      <button type="button" id="btn-to-title" class="back-to-menu" aria-label="回到主選單" style="cursor:pointer;border:1px solid rgba(45,212,191,0.5);">⌂ 回到主選單</button>
+    <nav class="back-to-menu-nav" aria-label="導航選單">
       <a class="back-to-menu" href="../../" aria-label="返回總覽">← 返回總覽</a>
     </nav>
 
@@ -19,6 +18,7 @@
           <span class="badge" id="mode-badge">1P vs CPU · 6×12 · 連鎖送垃圾</span>
           <span class="badge margin-badge" id="margin-badge" hidden>⚡ 加時壓力 · 70分=1垃圾</span>
         </div>
+        <a class="chain-practice-link" href="chain-practice.html">二連鎖練習 <span aria-hidden="true">→</span></a>
         <div class="header-actions">
           <label class="select-field">
             <span>模式</span>
@@ -240,6 +240,22 @@
               <div id="p1-chain-popup" class="chain-popup" aria-live="polite"></div>
             </div>
           </div>
+          <div class="touch-controls" aria-label="觸控操作">
+            <div class="touch-row">
+              <button type="button" id="touch-left" class="touch-button" aria-label="向左">←</button>
+              <button type="button" id="touch-down" class="touch-button" aria-label="軟降">↓</button>
+              <button type="button" id="touch-right" class="touch-button" aria-label="向右">→</button>
+            </div>
+            <div class="touch-row">
+              <button type="button" id="touch-rotate-ccw" class="touch-button" aria-label="逆時針旋轉">↺</button>
+              <button type="button" id="touch-rotate-cw" class="touch-button" aria-label="順時針旋轉">↻</button>
+              <button type="button" id="touch-drop" class="touch-button accent" aria-label="瞬間落下">落下</button>
+            </div>
+            <div class="touch-row">
+              <button type="button" id="touch-undo" class="touch-button" aria-label="復原">復原</button>
+              <button type="button" id="touch-hint" class="touch-button" aria-label="提示">提示</button>
+            </div>
+          </div>
           <div class="player-info-grid">
             <section class="panel stats">
               <div class="stat-row"><span>分數</span><span id="p1-score" class="mono">0</span></div>
@@ -389,23 +405,6 @@
           </div>
         </div>
       </section>
-
-      <div class="touch-controls">
-        <div class="touch-row">
-          <button type="button" id="touch-left" class="touch-button" aria-label="向左">←</button>
-          <button type="button" id="touch-down" class="touch-button" aria-label="軟降">↓</button>
-          <button type="button" id="touch-right" class="touch-button" aria-label="向右">→</button>
-        </div>
-        <div class="touch-row">
-          <button type="button" id="touch-rotate-ccw" class="touch-button" aria-label="逆時針旋轉">↺</button>
-          <button type="button" id="touch-rotate-cw" class="touch-button" aria-label="順時針旋轉">↻</button>
-          <button type="button" id="touch-drop" class="touch-button accent" aria-label="瞬間落下">落下</button>
-        </div>
-        <div class="touch-row">
-          <button type="button" id="touch-undo" class="touch-button" aria-label="復原">復原</button>
-          <button type="button" id="touch-hint" class="touch-button" aria-label="提示">提示</button>
-        </div>
-      </div>
 
       <p class="tip">
         同色氣泡上下左右相連 <strong>4 顆</strong> 即消除。垃圾會先顯示預告

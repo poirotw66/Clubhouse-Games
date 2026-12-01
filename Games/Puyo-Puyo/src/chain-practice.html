@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>二連鎖練習｜魔法氣泡</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="chain-practice.css" />
+  </head>
+  <body class="chain-practice">
+    <main class="practice-shell">
+      <header class="practice-header">
+        <a href="./" class="practice-back">← 回到魔法氣泡</a>
+        <h1>二連鎖練習</h1>
+        <p>同色氣泡上下左右連成至少四顆就會消除。觀察第一組消失後，哪些氣泡落下並接成第二組。</p>
+      </header>
+
+      <nav class="practice-boards" aria-label="選擇練習盤面">
+        <button type="button" data-board="a" aria-pressed="true">盤面 A</button>
+        <button type="button" data-board="b" aria-pressed="false">盤面 B</button>
+        <button type="button" data-board="challenge" aria-pressed="false">獨立挑戰</button>
+      </nav>
+
+      <div class="practice-workspace">
+        <section class="practice-stage" aria-labelledby="practice-board-title">
+          <div class="practice-stage-head">
+            <h2 id="practice-board-title">盤面 A</h2>
+            <p class="practice-pair" id="practice-pair"></p>
+          </div>
+          <div class="practice-field" id="practice-field" role="group" aria-label="氣泡盤面" aria-describedby="practice-instructions"></div>
+          <div class="practice-placement" id="practice-placement" aria-label="調整氣泡落點" hidden>
+            <button type="button" data-place="left" aria-label="向左移">←</button>
+            <button type="button" data-place="right" aria-label="向右移">→</button>
+            <button type="button" data-place="rotate" aria-label="順時針旋轉">↻ 旋轉</button>
+          </div>
+          <p class="practice-position" id="practice-position" aria-live="polite"></p>
+        </section>
+
+        <section class="practice-action" aria-labelledby="practice-action-title">
+          <h2 id="practice-action-title">先猜第二組</h2>
+          <p id="practice-instructions"></p>
+          <div class="practice-predictions" id="practice-predictions" aria-label="預測項目" hidden>
+            <button type="button" data-prediction="first" aria-pressed="true"></button>
+            <button type="button" data-prediction="fall" aria-pressed="false"></button>
+            <button type="button" data-prediction="second" aria-pressed="false"></button>
+          </div>
+          <div class="practice-selection" id="practice-selection">
+            <button type="button" id="select-none" aria-pressed="false">沒有第二組</button>
+            <button type="button" id="clear-selection">清除圈選</button>
+          </div>
+          <p class="practice-status" id="practice-status" aria-live="polite"></p>
+          <ol class="practice-steps" id="practice-steps" aria-label="連鎖步驟" hidden>
+            <li>落子</li><li>第一次消除</li><li>重力落下</li><li>第二次消除</li>
+          </ol>
+          <div class="practice-actions">
+            <button type="button" id="practice-back-step" hidden>上一步</button>
+            <button type="button" class="practice-primary" id="practice-next">落下並驗證</button>
+            <button type="button" id="practice-reset">重試本盤</button>
+          </div>
+        </section>
+      </div>
+      <p class="practice-keyboard">鍵盤可用 Tab 進入盤面、方向鍵移到氣泡，按空白鍵圈選。</p>
+    </main>
+    <script src="js/logic.js"></script>
+    <script src="js/missions.js"></script>
+    <script type="module" src="js/chain-practice.js"></script>
+  </body>
+</html>

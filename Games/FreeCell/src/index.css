@@ -49,6 +49,233 @@
   line-height: 1;
 }
 
+.fc-card-face[role="button"]:focus-visible {
+  outline: 2px solid #bae6fd;
+  outline-offset: -3px;
+}
+
+.fc-move-target {
+  outline: 2px solid #6ee7b7;
+  outline-offset: 1px;
+  box-shadow: inset 0 0 0 2px #047857;
+}
+
+.fc-primary-controls,
+.fc-secondary-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.fc-primary-controls {
+  justify-content: center;
+  margin-bottom: 0.75rem;
+}
+
+.fc-secondary-controls {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  justify-content: center;
+  border: 1px solid rgb(255 255 255 / 15%);
+  border-radius: 0.75rem;
+  background: rgb(0 0 0 / 20%);
+}
+
+.fc-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 44px;
+  padding: 0.375rem 0.65rem;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 0.6rem;
+  background: rgb(0 0 0 / 26%);
+  color: #ecfdf5;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.fc-control:not(:disabled) {
+  cursor: pointer;
+}
+
+.fc-control:not(:disabled):hover {
+  background: rgb(255 255 255 / 14%);
+}
+
+.fc-control:disabled {
+  opacity: 0.55;
+}
+
+.fc-control:focus-visible {
+  outline: 2px solid #bae6fd;
+  outline-offset: 2px;
+}
+
+.fc-control--primary,
+.fc-control--primary:not(:disabled):hover {
+  border-color: #fcd373;
+  background: #f8cf74;
+  color: #242015;
+}
+
+.fc-control--primary:not(:disabled):hover {
+  background: #ffdf95;
+}
+
+.fc-control kbd {
+  display: none;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+  background: rgb(255 255 255 / 12%);
+  font-size: 0.6875rem;
+}
+
+.fc-main-board {
+  margin-bottom: 0.75rem;
+  padding: 0.375rem;
+  border: 1px solid rgb(255 255 255 / 13%);
+  border-radius: 0.75rem;
+  background: rgb(0 0 0 / 12%);
+}
+
+.fc-board-status {
+  min-height: 2.4rem;
+  margin-bottom: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.45rem;
+  background: rgb(0 0 0 / 25%);
+  color: #ecfdf5;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.fc-board-label {
+  margin-bottom: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.fc-board-slot-label {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.15rem;
+  min-height: 1.25rem;
+  margin-bottom: 0.25rem;
+  color: #d1fae5;
+  font-size: 0.625rem;
+  white-space: nowrap;
+}
+
+.fc-practice-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(620px, calc(100% - 16px));
+  max-height: calc(100dvh - 16px);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #427e63;
+  border-radius: 1rem;
+  background: #102d23;
+  color: #f0fdf4;
+  box-shadow: 0 16px 70px rgb(0 0 0 / 65%);
+}
+
+.fc-practice-dialog::backdrop {
+  background: rgb(1 12 8 / 78%);
+}
+
+.fc-practice-content {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.75rem;
+}
+
+.fc-practice-counts {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.fc-practice-counts span {
+  padding: 0.2rem 0.5rem;
+  border: 1px solid #4a7864;
+  border-radius: 0.4rem;
+  background: #173e30;
+}
+
+.fc-practice-counts strong {
+  margin-left: 0.25rem;
+  color: #ffe29d;
+}
+
+.fc-practice-board {
+  padding: 0.35rem;
+  border-radius: 0.6rem;
+  background: #071f16;
+}
+
+.fc-practice-cap {
+  position: relative;
+  z-index: 5;
+  align-self: center;
+  width: max-content;
+  margin-top: 0.35rem;
+  padding: 0.2rem 0.35rem;
+  border-radius: 0.35rem;
+  background: #c6f7dd;
+  color: #12332a;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.fc-practice-cap--blocked {
+  background: #fbdcad;
+  color: #512b10;
+}
+
+@media (min-width: 640px) {
+  .fc-control {
+    padding-inline: 0.85rem;
+  }
+
+  .fc-control kbd {
+    display: inline;
+  }
+
+  .fc-main-board,
+  .fc-practice-content {
+    padding: 1rem;
+  }
+
+  .fc-practice-board {
+    padding: 0.75rem;
+  }
+}
+
+@media (max-width: 479px) {
+  .fc-primary-controls {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .fc-primary-controls .fc-control {
+    padding-inline: 0.25rem;
+  }
+
+  .fc-primary-controls .fc-control--primary {
+    grid-column: 1 / -1;
+  }
+}
+
 @keyframes freecell-cascade-fall {
   0% {
     transform: translate3d(0, 0, 0) rotate(var(--cascade-rot, 0deg)) scale(0.9);

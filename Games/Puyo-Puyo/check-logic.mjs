@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { PRACTICE_BOARDS, settledPlacement, tracePracticeMove, predictionMatches } from './src/js/chain-practice-rules.js';
 
 function loadScript(relPath, context) {
   const logicPath = path.join(process.cwd(), relPath);
@@ -23,6 +24,51 @@ const M = context.window.PuyoMissions;
 const D = context.window.PuyoDaily;
 const A = context.window.PuyoAudio;
 const J = context.window.PuyoJuice;
+
+function checkChainPractice() {
+  const [a, b, challenge] = PRACTICE_BOARDS;
+  const aBoard = M.boardFromLines(a.lines);
+  const bBoard = M.boardFromLines(b.lines);
+  const differences = new Set();
+  for (let row = 0; row < L.ROWS; row += 1) {
+    for (let col = 0; col < L.COLS; col += 1) {
+      if (aBoard[row][col] !== bBoard[row][col]) differences.add(`${row}:${col}`);
+    }
+  }
+  assert.deepEqual(differences, new Set(['11:2']));
+  assert.deepEqual(a.placement, b.placement);
+  assert.equal(a.axis, b.axis);
+  assert.equal(a.child, b.child);
+  assert.equal(challenge.placement, undefined, 'independent challenge has no prescribed drop');
+
+  const replays = [a, b, challenge].map((definition) => {
+    const board = M.boardFromLines(definition.lines);
+    const pair = M.pairOf(definition.axis, definition.child, definition.placement?.col, definition.placement?.rot);
+    const placements = definition.placement ? [pair] : L.enumeratePlacements(board, pair);
+    assert.equal(L.findGroups(board).length, 0, 'board waits for the player to place the pair');
+    return placements.map((placement) => {
+      const placed = settledPlacement(L, board, placement);
+      const replay = tracePracticeMove(L, placed.board);
+      const final = L.applyGravity(replay.afterSecond).board;
+      const actual = L.simulateLock(board, L.dropPair(board, placement), 70);
+      assert.deepEqual(final, actual.board);
+      assert.equal(Number(replay.first.length > 0) + Number(replay.second.length > 0), actual.chain);
+      return replay;
+    });
+  });
+
+  const [[before], [after], alternatives] = replays;
+  assert.equal(before.first[0].color, 'red');
+  assert.equal(after.first[0].color, 'red');
+  assert.ok(before.expected.fall.includes('10:2'));
+  assert.ok(!after.expected.fall.includes('10:2'));
+  assert.equal(before.second[0].color, 'blue');
+  assert.ok(predictionMatches(new Set(['10:2', '11:1', '12:0', '12:1']), before.expected.second));
+  assert.ok(!predictionMatches(new Set(['11:2', '11:1', '12:0', '12:1']), before.expected.second));
+  assert.equal(after.second.length, 0);
+  assert.ok(alternatives.some(({ expected }) => expected.first.length && expected.fall.length && expected.second.length));
+  assert.ok(alternatives.some(({ second }) => second.length === 0), 'placement affects the independent board');
+}
 
 function runTests() {
   const board = L.createBoard();
@@ -1144,4 +1190,5 @@ function runTests() {
 }
 
 runTests();
+checkChainPractice();
 console.log('Puyo logic checks passed.');

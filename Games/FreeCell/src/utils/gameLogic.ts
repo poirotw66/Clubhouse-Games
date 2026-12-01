@@ -30,6 +30,13 @@ export function getMaxMoveCount(
   return (emptyFreeCells + 1) * Math.pow(2, effectiveEmptyTableaus);
 }
 
+export function getMoveCapacity(state: GameState, targetColumn: number) {
+  const emptyFreeCells = state.freeCells.filter((card) => card === null).length;
+  const emptyTableaus = state.tableaus.filter((column) => column.length === 0).length;
+  const maxCards = getMaxMoveCount(emptyFreeCells, emptyTableaus, state.tableaus[targetColumn].length === 0);
+  return { emptyFreeCells, emptyTableaus, maxCards };
+}
+
 function isLockedFreeCellCard(card: Card | null | undefined): boolean {
   return Boolean(card && card.id.startsWith("locked-"));
 }
@@ -77,14 +84,8 @@ export function canMove(
 
   if (dest.zone === "tableau") {
     const destCol = state.tableaus[dest.index];
-    const emptyFreeCells = state.freeCells.filter((c) => c === null).length;
-    const emptyTableaus = state.tableaus.filter((t) => t.length === 0).length;
-    const isDestEmpty = destCol.length === 0;
-
-    const maxMove = getMaxMoveCount(emptyFreeCells, emptyTableaus, isDestEmpty);
-    if (cardsToMove.length > maxMove) return false;
-
-    if (isDestEmpty) return true;
+    if (cardsToMove.length > getMoveCapacity(state, dest.index).maxCards) return false;
+    if (destCol.length === 0) return true;
 
     const targetCard = destCol[destCol.length - 1];
     const bottomCard = cardsToMove[0];

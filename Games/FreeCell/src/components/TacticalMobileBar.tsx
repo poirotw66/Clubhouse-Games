@@ -1,11 +1,7 @@
 import React, { useState } from 'react';
 import {
   Compass,
-  Keyboard,
   Layers,
-  Palette,
-  Volume2,
-  VolumeX,
   X,
   Zap,
 } from 'lucide-react';
@@ -22,13 +18,9 @@ interface TacticalMobileBarProps {
   gameState: GameState;
   freeCellSlots: FreeCellSlots;
   theme?: WorkshopTheme;
-  soundEnabled?: boolean;
-  onToggleTheme?: () => void;
-  onToggleSound?: () => void;
   currentSeed: number;
   onSelectDeal: (seed: number) => void;
   onSafeAutoMove: () => void;
-  onOpenKeyboardGuide: () => void;
   disabled?: boolean;
 }
 
@@ -36,13 +28,9 @@ export const TacticalMobileBar: React.FC<TacticalMobileBarProps> = ({
   gameState,
   freeCellSlots,
   theme = 'royal-velvet',
-  soundEnabled = true,
-  onToggleTheme,
-  onToggleSound,
   currentSeed,
   onSelectDeal,
   onSafeAutoMove,
-  onOpenKeyboardGuide,
   disabled = false,
 }) => {
   const [activeModal, setActiveModal] = useState<'none' | 'left' | 'right'>('none');
@@ -97,30 +85,6 @@ export const TacticalMobileBar: React.FC<TacticalMobileBarProps> = ({
 
         {/* Right drawer buttons */}
         <div className="flex items-center gap-1">
-          {onToggleTheme && (
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors border border-white/15 touch-manipulation cursor-pointer"
-              aria-label="切換主題 (快捷鍵 T)"
-              title="切換主題 (T)"
-            >
-              <Palette size={14} />
-            </button>
-          )}
-
-          {onToggleSound && (
-            <button
-              type="button"
-              onClick={onToggleSound}
-              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors border border-white/15 touch-manipulation cursor-pointer"
-              aria-label={soundEnabled ? '靜音 (快捷鍵 M)' : '開啟音效 (快捷鍵 M)'}
-              title={soundEnabled ? '靜音 (M)' : '開啟音效 (M)'}
-            >
-              {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} className="opacity-50" />}
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => setActiveModal('left')}
@@ -139,15 +103,6 @@ export const TacticalMobileBar: React.FC<TacticalMobileBarProps> = ({
             <span>盤號工坊</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenKeyboardGuide}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors border border-white/15 touch-manipulation cursor-pointer"
-            aria-label="快捷鍵指南 (?)"
-            title="快捷鍵指南 (?)"
-          >
-            <Keyboard size={14} />
-          </button>
         </div>
       </div>
 

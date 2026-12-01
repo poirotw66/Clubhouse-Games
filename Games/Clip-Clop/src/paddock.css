@@ -20,6 +20,10 @@
 #titleScreen .paddock-start:hover{background:#b54e20;filter:none;transform:translateY(-1px)}
 #titleScreen .paddock-start:active{transform:translateY(3px);box-shadow:0 2px 0 #8e3b1d}
 .paddock-start>span:last-child{font-size:27px;font-weight:500}
+.paddock-quick-actions{display:flex;gap:8px;margin-top:10px}
+.paddock-quick-actions>*{flex:1}
+#titleScreen .paddock-practice{border:1px solid #335743;border-radius:9px;background:#244c3d;color:#fff7e8;padding:0 10px}
+#titleScreen .paddock-practice:hover{background:#325f4c}
 .paddock-shortcut{display:flex;gap:8px;justify-content:center;align-items:center;font-size:10px;color:#77755d;margin-top:13px}
 .paddock-shortcut kbd{padding:1px 6px;border:1px solid #c9c8b1;border-radius:4px;background:#fffdf3;font-family:inherit;font-size:10px}
 .paddock-opponents{display:flex;align-items:center;gap:13px;margin-top:24px}

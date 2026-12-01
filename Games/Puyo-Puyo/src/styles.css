@@ -51,6 +51,34 @@ body {
   touch-action: manipulation;
 }
 
+.back-to-menu-nav .back-to-menu {
+  min-height: 38px;
+  background: #25193d;
+}
+
+.page-header .title-group h1 {
+  font-size: clamp(1.55rem, 3vw, 2.35rem);
+}
+
+.page-header .header-actions { width: 100%; }
+
+.chain-practice-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 15px;
+  border: 1px solid #ffe079;
+  border-radius: 9px;
+  background: #ffe079;
+  color: #261634;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.chain-practice-link:hover { background: #fff0a5; }
+.chain-practice-link:focus-visible { outline: 3px solid #fff0a5; outline-offset: 3px; }
+
 .page {
   max-width: 1440px;
   margin: 0 auto;
@@ -1647,5 +1675,12 @@ body.solo-mode .player-card-p1 {
 
   .touch-controls {
     display: flex;
+    margin-inline: auto;
   }
+
+  .page-header { order: -4; }
+  .match-status { order: -3; }
+  #quest-panel { order: -2; }
+  .arcade-station { order: -1; }
+  .page-header .title-group { gap: 5px 8px; }
 }

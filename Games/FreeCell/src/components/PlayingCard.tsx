@@ -9,6 +9,8 @@ export interface PlayingCardProps {
   isSelected?: boolean;
   isSelectable?: boolean;
   isHinted?: boolean;
+  isMoveTarget?: boolean;
+  labelContext?: string;
   theme?: WorkshopTheme;
   waveIndex?: number;
   waveTotal?: number;
@@ -39,6 +41,8 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   isSelected,
   isSelectable,
   isHinted,
+  isMoveTarget,
+  labelContext,
   theme = 'royal-velvet',
   waveIndex,
   waveTotal,
@@ -61,9 +65,10 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
     return (
       <div
         className={cn(
-          "fc-card-face w-full aspect-[2/3] rounded-xl border-2 border-dashed flex items-center justify-center overflow-hidden bg-cover bg-center transition-colors duration-200",
+          "fc-card-face w-full aspect-[2/3] rounded-md sm:rounded-xl border-2 border-dashed flex items-center justify-center overflow-hidden bg-cover bg-center transition-colors duration-200",
           slotStyles,
           isHinted && "ring-4 ring-sky-400 bg-sky-900/40",
+          isMoveTarget && "fc-move-target",
           className,
         )}
         style={
@@ -76,7 +81,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
         onClick={onClick}
         role={onClick ? 'button' : undefined}
         tabIndex={onClick ? 0 : undefined}
-        aria-label={placeholder ? `空牌位 ${placeholder}` : '空牌位'}
+        aria-label={[placeholder ? `空牌位 ${placeholder}` : '空牌位', labelContext, isMoveTarget ? '可放置' : null].filter(Boolean).join('，')}
         onKeyDown={(e) => {
           if (onClick && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault();
@@ -136,7 +141,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      aria-label={`${{ spades: '黑桃', hearts: '紅心', diamonds: '方塊', clubs: '梅花' }[card.suit]} ${rankStr}`}
+      aria-label={[`${{ spades: '黑桃', hearts: '紅心', diamonds: '方塊', clubs: '梅花' }[card.suit]} ${rankStr}`, labelContext, isMoveTarget ? '可放置' : null].filter(Boolean).join('，')}
       aria-pressed={onClick ? Boolean(isSelected) : undefined}
       onKeyDown={(e) => {
         if (onClick && (e.key === 'Enter' || e.key === ' ')) {
@@ -151,11 +156,12 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
       onDragOver={onDragOver}
       onDrop={onDrop}
       className={cn(
-        "focus-visible:outline focus-visible:outline-4 focus-visible:outline-sky-300 fc-card-face relative w-full aspect-[2/3] rounded-xl shadow-[0_3px_10px_rgba(0,0,0,0.18)] border border-stone-200/90 flex flex-col select-none cursor-pointer overflow-hidden bg-cover bg-center touch-manipulation transition-[box-shadow,border-color] duration-200",
+        "fc-card-face relative w-full aspect-[2/3] rounded-md sm:rounded-xl shadow-[0_3px_10px_rgba(0,0,0,0.18)] border border-stone-200/90 flex flex-col select-none cursor-pointer overflow-hidden bg-cover bg-center touch-manipulation transition-[box-shadow,border-color] duration-200",
         isRed ? "text-rose-600" : "text-stone-900",
         isSelectable && "hover:-translate-y-2 hover:shadow-[0_8px_20px_rgba(0,0,0,0.22)]",
         isSelected && cn("z-50", themeRing),
         isHinted && !isSelected && "ring-4 ring-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.65)] z-40",
+        isMoveTarget && "fc-move-target",
         className,
       )}
       style={faceStyle}

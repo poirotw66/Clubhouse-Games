@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>達達馬蹄 Clip-Clop｜Clubhouse Games</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -45,7 +45,6 @@ canvas{display:block}
 .key span{font-size:21px;font-weight:800;line-height:1}
 .key small{font-size:11px;font-weight:700;opacity:.92}
 .key.down{transform:translateY(4px);box-shadow:0 1px 0 rgba(74,47,24,.5);filter:brightness(.82)}
-.gap{display:flex;align-items:center;justify-content:center}
 
 /* Diagonal pair badges on keys */
 .pair-badge{position:absolute;top:-8px;right:-4px;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:900;border:2px solid #4a2f18;box-shadow:0 2px 0 rgba(74,47,24,.3);color:#fff;letter-spacing:.04em;line-height:1.2}
@@ -53,14 +52,6 @@ canvas{display:block}
 .pair-b-badge{background:#2c6e49}
 .key.pair-suggest{box-shadow:0 0 16px 4px rgba(255,230,0,.85), 0 5px 0 rgba(74,47,24,.5);filter:brightness(1.15);animation:suggestPulse .4s infinite alternate}
 @keyframes suggestPulse{from{transform:translateY(0)}to{transform:translateY(-2px)}}
-
-/* Rhythm Dock between W and O */
-.rhythm-dock{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff6e8;border:3px solid #4a2f18;border-radius:16px;padding:4px 8px;box-shadow:0 4px 0 rgba(74,47,24,.3);min-width:64px;height:60px}
-.cadence-title{font-size:9.5px;font-weight:900;opacity:.7;letter-spacing:.06em;line-height:1}
-.beat-dots{display:flex;align-items:center;gap:4px;margin-top:4px}
-.beat-node{width:22px;height:22px;border-radius:50%;border:2px solid #4a2f18;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;background:#ede2cf;color:#785a3a;transition:all .15s}
-.beat-node.active{background:#f5a524;color:#fff;transform:scale(1.16);box-shadow:0 0 10px rgba(245,165,36,.85)}
-.beat-arrow{font-size:11px;font-weight:900;color:#9b7a5a}
 
 /* Speedometer pill & dynamic gait badge */
 .pill.speed{background:#fffbf2;border-color:#4a2f18;position:relative;overflow:hidden;gap:6px}
@@ -104,10 +95,6 @@ canvas{display:block}
 .cadence-arrow{font-size:18px;font-weight:900;color:#b06a2c}
 
 /* Fall prompt */
-#fallPrompt{position:absolute;bottom:126px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#d34a3a,#b03a2e);color:#fff;border:3px solid #fce79f;border-radius:999px;padding:11px 26px;font-weight:800;font-size:17px;white-space:nowrap;box-shadow:0 4px 0 rgba(74,47,24,.4),0 0 20px rgba(211,74,58,0.75);animation:fallGlow .55s infinite alternate;pointer-events:auto;cursor:pointer;touch-action:manipulation;user-select:none;z-index:10;transition:transform .12s cubic-bezier(0.16,1,0.3,1),box-shadow .12s}
-#fallPrompt:hover{box-shadow:0 4px 0 rgba(74,47,24,.4),0 0 26px rgba(239,68,68,0.95);filter:brightness(1.08)}
-#fallPrompt:active{transform:translateX(-50%) translateY(3px);box-shadow:0 1px 0 rgba(74,47,24,.4),0 0 14px rgba(211,74,58,0.6);filter:brightness(1.2)}
-@keyframes fallGlow{0%{filter:brightness(1);box-shadow:0 4px 0 rgba(74,47,24,.4),0 0 16px rgba(211,74,58,0.6)}100%{filter:brightness(1.2);box-shadow:0 4px 0 rgba(74,47,24,.4),0 0 28px rgba(239,68,68,0.95)}}
 
 /* GO banner */
 #goBanner{position:absolute;top:36%;left:50%;transform:translate(-50%,-50%);font-size:92px;font-weight:800;color:#fff;-webkit-text-stroke:4px #4a2f18;text-shadow:0 6px 0 rgba(74,47,24,.35);animation:goPop .85s forwards}
@@ -968,9 +955,6 @@ h1{font-size:44px;line-height:1.05}
   h1{font-size:34px}
   .key{min-width:76px;height:52px;padding:0 8px}
   .key span{font-size:17px}
-  .rhythm-dock{min-width:44px;height:52px;padding:2px 4px}
-  .beat-node{width:18px;height:18px;font-size:9.5px}
-  .cadence-title{font-size:8px}
   .pill{min-width:0;padding:4px 8px}
   .pill b{font-size:15px}
   #goBanner{font-size:64px}
@@ -1003,11 +987,6 @@ h1{font-size:44px;line-height:1.05}
     width: 34px;
     height: 42px;
     font-size: 12px;
-  }
-  #fallPrompt {
-    bottom: 122px;
-    padding: 9px 20px;
-    font-size: 15px;
   }
 }
 
@@ -1061,8 +1040,14 @@ h1{font-size:44px;line-height:1.05}
   </div>
 
   <section id="strideCoach" class="hidden" aria-labelledby="coachTitle">
-    <div class="coach-heading"><span><i class="coach-beat-dot" aria-hidden="true"></i><span id="coachTitle"></span></span><span id="coachStreak"></span></div>
-    <p id="coachCue"></p><div class="coach-hold" aria-hidden="true"><span id="coachHoldFill"></span></div>
+    <div class="coach-heading">
+      <span id="coachTitle"></span><button id="runGuideToggle" type="button" class="guide-toggle" aria-pressed="true" data-i18n="coach_guide"></button>
+    </div>
+    <div id="coachGuidance">
+      <div class="coach-beat-row"><p id="coachCue"></p><span id="coachStreak"></span></div>
+      <div class="coach-hold" aria-hidden="true"><span id="coachHoldFill"></span></div>
+    </div>
+    <div id="coachUnguided" class="hidden"><p id="coachUnguidedGoal" data-i18n="coach_unguided_goal"></p><output id="coachUnguidedScore" aria-live="polite">0 / 3</output></div>
     <div id="coachPractice" class="hidden">
       <div class="coach-drill-heading"><span id="coachDrillStatus" role="status" aria-live="polite"></span><div class="coach-drill-dots" aria-hidden="true"><span data-coach-drill="0"></span><span data-coach-drill="1"></span><span data-coach-drill="2"></span></div></div>
       <div class="coach-drill-row"><span id="coachDrillTitle"></span><span id="coachDrillValue"></span></div>
@@ -1085,60 +1070,70 @@ h1{font-size:44px;line-height:1.05}
   <div id="lbTop" class="lb hidden"><span class="lbLabel">REPLAY</span></div>
   <div id="lbBot" class="lb hidden"><span class="lbSkip" id="lbSkip" data-i18n="replay_skip"></span></div>
 
-  <div id="fallPrompt" class="hidden" role="button" tabindex="0"><span data-i18n="fallen"></span></div>
+  <section id="fallReview" class="hidden" aria-labelledby="fallReviewTitle">
+    <header class="fall-review-heading">
+      <h2 id="fallReviewTitle" tabindex="-1" data-i18n="review_title"></h2>
+      <span id="fallReviewClock" data-i18n="review_clock"></span>
+    </header>
+    <p id="fallDiagnosis"></p>
+    <div class="fall-review-scroll" tabindex="0">
+      <table class="fall-review-table">
+        <thead><tr><th scope="col" data-i18n="review_trace"></th><th scope="col" id="reviewStepOne"></th><th scope="col" id="reviewStepTwo"></th></tr></thead>
+        <tbody>
+          <tr><th scope="row" data-i18n="review_inputs"></th><td id="reviewInputOne"></td><td id="reviewInputTwo"></td></tr>
+          <tr><th scope="row" data-i18n="review_contacts"></th><td id="reviewContactOne"></td><td id="reviewContactTwo"></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="fall-review-actions">
+      <button id="fallPrompt" type="button"><span data-i18n="fallen"></span></button>
+      <button id="retryFromStart" type="button" data-i18n="review_retry"></button>
+    </div>
+  </section>
   <div id="goBanner" class="hidden">GO!</div>
   <div id="countNum" class="hidden">3</div>
   <div id="dailyBanner" class="hidden"></div>
 
   <div id="keysBar" class="hidden">
-    <div class="key" id="key-KeyQ" style="--kc:#e66900">
+    <button class="key" id="key-KeyQ" type="button" style="--kc:#985324">
       <span class="pair-badge pair-a-badge" data-i18n="pair_a_badge">A組</span>
       <span>Q</span>
       <small data-i18n="legQ"></small>
-    </div>
-    <div class="key" id="key-KeyW" style="--kc:#00b04d">
+    </button>
+    <button class="key" id="key-KeyW" type="button" style="--kc:#315b44">
       <span class="pair-badge pair-b-badge" data-i18n="pair_b_badge">B組</span>
       <span>W</span>
       <small data-i18n="legW"></small>
-    </div>
-    <div class="gap">
-      <div class="rhythm-dock" id="rhythmDock" title="對角步態節奏引導">
-        <div class="cadence-title" data-i18n="cadence_dock_title">步態節奏</div>
-        <div class="beat-dots">
-          <div class="beat-node active" id="beatA">A</div>
-          <div class="beat-arrow">⇄</div>
-          <div class="beat-node" id="beatB">B</div>
-        </div>
-      </div>
-    </div>
-    <div class="key" id="key-KeyO" style="--kc:#e356a2">
+    </button>
+    <button class="key" id="key-KeyO" type="button" style="--kc:#315b44">
       <span class="pair-badge pair-b-badge" data-i18n="pair_b_badge">B組</span>
       <span>O</span>
       <small data-i18n="legO"></small>
-    </div>
-    <div class="key" id="key-KeyP" style="--kc:#2e91ff">
+    </button>
+    <button class="key" id="key-KeyP" type="button" style="--kc:#985324">
       <span class="pair-badge pair-a-badge" data-i18n="pair_a_badge">A組</span>
       <span>P</span>
       <small data-i18n="legP"></small>
-    </div>
+    </button>
   </div>
 
   <div id="titleScreen" class="screen">
     <div class="card paddock-card">
       <section class="paddock-hero" aria-labelledby="paddockTitle">
-        <div class="paddock-eyebrow"><span class="paddock-live" aria-hidden="true"></span> <span data-i18n="paddock_eyebrow">草地開放賽 · 隨時起跑</span><span class="paddock-edition">NO. 01</span></div>
-        <div class="subtitle">CLIP–CLOP / THE PADDOCK</div>
+        <div class="subtitle">CLIP–CLOP</div>
         <h1 id="paddockTitle" data-i18n="title">達達馬蹄</h1>
         <p class="paddock-headline" data-i18n="paddock_headline">四隻腳，一場不太優雅的衝刺。</p>
         <p class="paddock-description" data-i18n="paddock_description">不用先學會跑。找到兩拍節奏，跌倒了再笑著站起來。</p>
         <div class="paddock-racefacts">
           <div><strong>50<span>m</span></strong><span data-i18n="paddock_distance">到終點的距離</span></div>
           <div><strong>90<span>s</span></strong><span data-i18n="paddock_time">你的挑戰時間</span></div>
-          <div class="paddock-race-symbol" aria-hidden="true">↗</div>
         </div>
         <div class="paddock-start-area">
           <button id="startBtn" class="btn paddock-start"><span data-i18n="start">衝向終點</span><span aria-hidden="true">↗</span></button>
-          <div class="paddock-shortcut"><kbd>Space</kbd> <span data-i18n="paddock_shortcut">隨時起跑 · 也能直接點擊</span></div>
+          <div class="paddock-quick-actions">
+            <button id="practiceBtn" type="button" class="paddock-practice" data-i18n="practice"></button>
+            <button id="titleGuideToggle" type="button" class="guide-toggle" aria-pressed="true" data-i18n="coach_guide"></button>
+          </div>
         </div>
         <div class="paddock-opponents">
           <span class="paddock-label" data-i18n="paddock_opponent">選個對手</span>
@@ -1162,7 +1157,6 @@ h1{font-size:44px;line-height:1.05}
         <h2 id="paddockSchoolTitle" data-i18n="paddock_school_title">跑起來，只要兩拍。</h2>
         <p class="paddock-school-copy" data-i18n="paddock_school_copy">點擊下方蹄印，或按住對角按鍵再放開。</p>
         <div class="paddock-horse-stage" id="gaitStage" data-pair="">
-          <span class="paddock-stage-label">THE TWO-BEAT CLUB</span>
           <svg class="paddock-horse" viewBox="0 0 420 210" aria-hidden="true">
             <defs><pattern id="paddockTrack" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M0 30L30 0" stroke="#fff" stroke-opacity=".055"/></pattern></defs>
             <rect width="420" height="210" fill="url(#paddockTrack)"/>
@@ -1195,7 +1189,7 @@ h1{font-size:44px;line-height:1.05}
         <details class="paddock-controls"><summary data-i18n="paddock_controls">完整操作與小訣竅</summary><ul class="how"><li data-i18n="how1"></li><li data-i18n="how2"></li><li data-i18n="how3"></li></ul><p class="tip" data-i18n="tip"></p></details>
       </section>
       <footer class="paddock-footer">
-        <div class="paddock-modes"><span class="paddock-label" data-i18n="paddock_more">換個玩法</span><div class="btnRow"><button id="practiceBtn" class="btn small alt" data-i18n="practice"></button><button id="dailyBtn" class="btn small alt3" data-i18n="daily"></button><button id="duelBtn" class="btn small alt2" data-i18n="duel"></button><button id="tourBtn" class="btn small alt" data-i18n="tour"></button></div></div>
+        <div class="paddock-modes"><span class="paddock-label" data-i18n="paddock_more">換個玩法</span><div class="btnRow"><button id="dailyBtn" class="btn small alt3" data-i18n="daily"></button><button id="duelBtn" class="btn small alt2" data-i18n="duel"></button><button id="tourBtn" class="btn small alt" data-i18n="tour"></button></div></div>
         <div class="paddock-bottom"><div id="dailyInfo" class="dailyInfo"></div><div class="paddock-links"><button id="titleLoreBtn" type="button" class="linkBtn" style="min-height:44px;padding:6px 10px;display:inline-flex;align-items:center;" data-i18n="lore_btn" aria-haspopup="dialog"></button><button id="boardBtn" class="linkBtn" data-i18n="board"></button><button id="codeImportBtn" class="linkBtn" data-i18n="code_import"></button></div></div>
         <div class="credit" data-i18n="credit"></div>
       </footer>

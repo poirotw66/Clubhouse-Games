@@ -17,7 +17,7 @@ import {
   rivalPoseFrom,
   formatLeaderboardPayload,
 } from './paddock.js';
-import { StrideCoach, mountStrideCoach } from './stride-coach.js';
+import { HOOF_KEYS, hoofMask, StrideCoach, mountStrideCoach, mountFallReview } from './stride-coach.js';
 import { CFG, LEG_CFG, MOD, dailyInfo, todayStr, makeLegStates, makeHorseState, simHorse, PHYSICS_TIERS, setPhysicsTier } from './physics.js';
 import { SteeplechaseManager } from './steeplechase.js';
 import { CockpitManager } from './cockpit.js';
@@ -56,8 +56,32 @@ const I18N = {
     coach_drill_2:"第三課 · 累積前進 5 公尺",
     coach_drill_3:"練習完成！繼續練，或正式開跑。",
     coach_race:"把節奏帶上賽道 →",
-    coach_tumble:"翻滾中 · 點擊或按 R 預約起身",
-    coach_queued:"已預約起身 · 落地後自動站起",
+    coach_tumble:"落地後起身 · R",
+    coach_queued:"已預約起身",
+    coach_guide:"節拍提示",
+    coach_unguided_goal:"連續 3 拍交替落地",
+    coach_unguided_done:"3 / 3 · 達成",
+    review_title:"失衡復盤",
+    review_clock:"賽程繼續計時",
+    review_trace:"失衡前",
+    review_step:"第 {n} 步",
+    review_inputs:"實際操作",
+    review_contacts:"蹄印落地",
+    review_press:"按住 {keys}",
+    review_release:"放開 {keys}",
+    review_held:"已按住 {keys}",
+    review_no_input:"沒有按鍵變化",
+    review_empty:"失衡前沒有落蹄",
+    review_first:"對角落地",
+    review_alternate:"對角交替成功",
+    review_crowded:"接觸太近，未形成下一拍",
+    review_repeat:"重複同組對角，未交替",
+    review_late:"換組間隔太久，節拍中斷",
+    review_partial:"缺少對角搭檔，未形成一拍",
+    review_issue:"{step}沒有形成對角交替。",
+    review_after:"這兩步已交替落地，之後才失衡。",
+    review_only_one:"失衡前僅記錄到一拍。",
+    review_retry:"從起點重試",
     paddock_eyebrow:"草地開放賽 · 隨時起跑",
     paddock_headline:"四隻腳，一場不太優雅的衝刺。",
     paddock_description:"不用先學會跑。找到兩拍節奏，跌倒了再笑著站起來。",
@@ -87,7 +111,7 @@ const I18N = {
     start:'衝向終點',
     credit:'靈感致敬：tsuyatt《おうまパカパカ Clip-Clop》',
     hud_time:'時間', hud_dist:'剩餘', hud_falls:'跌倒',
-    fallen:'跌倒了！點擊或按 R 起身',
+    fallen:'起身繼續 · R',
     result_title:'RESULT · 比賽結果', rank_label:'RANK · 稱號',
     st_time:'用時（秒）', st_falls:'跌倒次數', st_steps:'總步數', st_speed:'最高時速',
     dnf:'時間到！', retry:'再跑一次 (Space / Enter / R)',
@@ -154,8 +178,8 @@ const I18N = {
     mat_reset:'起身重整',
     mob_btn_aero:'破風',
     mob_btn_jump:'跨欄',
-    mob_btn_reset:'重整 (R)',
-    mob_btn_getup:'起身 (R)',
+    mob_btn_reset:'重整',
+    mob_btn_getup:'起身',
     perfect_hurdle:'★ PERFECT HURDLE 完美跨欄！',
     great_hurdle:'順利跨欄！',
     hurdle_clatter:'💥 撞倒障礙欄架！',
@@ -171,8 +195,8 @@ const I18N = {
     radar_final_sprint:'🏁 終點衝刺直道！',
     radar_ghost:'幽靈挑戰者',
     radar_benchmark:'標準對照馬',
-    delta_lead_target:'領先 {name} {sec}s',
-    delta_lag_target:'落後 {name} {sec}s',
+    delta_lead_target:'領先 {name}',
+    delta_lag_target:'落後 {name}',
     wind_breeze:'微風 (平穩)',
     wind_tailwind:'順風推進 (助跑)',
     wind_headwind:'強逆風 (阻力)',
@@ -212,8 +236,32 @@ const I18N = {
     coach_drill_2:"Drill 3 · Travel 5 m",
     coach_drill_3:"Ready to race! Keep practicing or go for it.",
     coach_race:"Take your rhythm to the race →",
-    coach_tumble:"Tumbling · tap or press R to queue recovery",
-    coach_queued:"Recovery queued · stand up on landing",
+    coach_tumble:"Get up on landing · R",
+    coach_queued:"Recovery queued",
+    coach_guide:"Beat cues",
+    coach_unguided_goal:"Land 3 alternating beats in a row",
+    coach_unguided_done:"3 / 3 · Complete",
+    review_title:"Fall review",
+    review_clock:"Race clock still running",
+    review_trace:"Before fall",
+    review_step:"Step {n}",
+    review_inputs:"Your input",
+    review_contacts:"Hoof contacts",
+    review_press:"Hold {keys}",
+    review_release:"Release {keys}",
+    review_held:"Already holding {keys}",
+    review_no_input:"No input change",
+    review_empty:"No hoof contact before the fall",
+    review_first:"Diagonal landed",
+    review_alternate:"Alternated diagonals",
+    review_crowded:"Contacts too close to form another beat",
+    review_repeat:"Same diagonal landed again",
+    review_late:"Too long between diagonals",
+    review_partial:"Missing the diagonal partner",
+    review_issue:"{step} didn’t form an alternating beat.",
+    review_after:"Both steps alternated. The fall came afterwards.",
+    review_only_one:"Only one beat landed before the fall.",
+    review_retry:"Retry from start",
     paddock_eyebrow:"OPEN PADDOCK · READY WHEN YOU ARE",
     paddock_headline:"Four legs. One gloriously wobbly race.",
     paddock_description:"Find your two-beat rhythm. Take a tumble. Get up laughing and go again.",
@@ -243,7 +291,7 @@ const I18N = {
     start:'Let’s race',
     credit:'Homage to "Clip-Clop / Oumapakapaka" by tsuyatt',
     hud_time:'TIME', hud_dist:'TO GO', hud_falls:'FALLS',
-    fallen:'Whoops! Tap or press R to get up',
+    fallen:'Get up and continue · R',
     result_title:'RESULT', rank_label:'RANK',
     st_time:'Time (s)', st_falls:'Falls', st_steps:'Steps', st_speed:'Top speed',
     dnf:"TIME'S UP!", retry:'Run Again (Space / Enter / R)',
@@ -310,8 +358,8 @@ const I18N = {
     mat_reset:'GET UP',
     mob_btn_aero:'AERO',
     mob_btn_jump:'JUMP',
-    mob_btn_reset:'Reset (R)',
-    mob_btn_getup:'Get Up (R)',
+    mob_btn_reset:'Reset',
+    mob_btn_getup:'Get up',
     perfect_hurdle:'★ PERFECT HURDLE!',
     great_hurdle:'GREAT HURDLE!',
     hurdle_clatter:'💥 HURDLE HIT!',
@@ -327,8 +375,8 @@ const I18N = {
     radar_final_sprint:'🏁 FINAL SPRINT!',
     radar_ghost:'GHOST RIVAL',
     radar_benchmark:'BENCHMARK',
-    delta_lead_target:'LEAD {name} {sec}s',
-    delta_lag_target:'BEHIND {name} {sec}s',
+    delta_lead_target:'LEAD {name}',
+    delta_lag_target:'BEHIND {name}',
     wind_breeze:'BREEZE (CALM)',
     wind_tailwind:'TAILWIND (BOOST)',
     wind_headwind:'HEADWIND (DRAG)',
@@ -382,11 +430,10 @@ const hudEl=$('hud'), hudTime=$('hudTime'), hudDist=$('hudDist'), hudFalls=$('hu
       hudSpeed=$('hudSpeed'), gaitBadge=$('gaitBadge'),
       balanceMeter=$('balanceMeter'), gyroBubble=$('gyroBubble'),
       cadenceBanner=$('cadenceBanner'), cadenceText=$('cadenceText'), cadenceCombo=$('cadenceCombo'),
-      beatA=$('beatA'), beatB=$('beatB'),
       keyQ=$('key-KeyQ'), keyW=$('key-KeyW'), keyO=$('key-KeyO'), keyP=$('key-KeyP'),
       fallsPill=$('fallsPill'), aiPill=$('aiPill'), hudAi=$('hudAi'),
       langBtn=$('langBtn'), muteBtn=$('muteBtn'), ghostBtn=$('ghostBtn'),
-      fallPromptEl=$('fallPrompt'), goBanner=$('goBanner'), countNumEl=$('countNum'), keysBar=$('keysBar'),
+      goBanner=$('goBanner'), countNumEl=$('countNum'), keysBar=$('keysBar'),
       tipWarnEl=$('tipWarn'), lbTop=$('lbTop'), lbBot=$('lbBot'),
       titleScreen=$('titleScreen'), startBtn=$('startBtn'), practiceBtn=$('practiceBtn'), duelBtn=$('duelBtn'),
       boardBtn=$('boardBtn'), boardScreen=$('boardScreen'), boardClose=$('boardClose'),
@@ -1884,6 +1931,7 @@ const G = {
   doneT:0, finishTime:0, dnf:false, resultShown:false, nPlant:4,
   lastBeepSec:99, countdown:0, lastCount:0,
   elapsed:0, practice:false, replay:null, daily:false, dailyData:null, weather:'day',
+  rhythmGuide:store.get('cc_rhythmGuide', true),
   ghostOn:true, ghostData:null, rec:[], recAcc:0,
 };
 const held = {
@@ -1896,6 +1944,36 @@ const steeplechase = new SteeplechaseManager();
 const cockpit = new CockpitManager({ tr });
 const strideCoach = new StrideCoach();
 const drawStrideCoach = mountStrideCoach({ tr, onRace: () => startRun(false) });
+const drawFallReview = mountFallReview({
+  tr,
+  onRecover: tryGetUp,
+  onRetry: () => startRun(G.practice, G.daily),
+});
+const runGuideToggle = $('runGuideToggle');
+const guideToggles = [$('titleGuideToggle'), runGuideToggle];
+
+function syncGuideControls() {
+  const pressed = String(G.rhythmGuide);
+  for (const button of guideToggles) {
+    if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+  }
+  const ui = $('ui');
+  if (ui.dataset.beatCues !== pressed) ui.dataset.beatCues = pressed;
+  runGuideToggle.classList.toggle('hidden', G.state !== 'run' || !!G.fallPose);
+}
+
+for (const button of guideToggles) {
+  button.addEventListener('click', () => {
+    G.rhythmGuide = !G.rhythmGuide;
+    store.set('cc_rhythmGuide', G.rhythmGuide);
+    strideCoach.resetGuideChallenge();
+    hideCadenceBanner();
+    syncGuideControls();
+    drawStrideCoach(strideCoach, G, held);
+    updateKeySuggestions();
+  });
+}
+syncGuideControls();
 
 function triggerHurdleJump(){
   if(G.state!=='run'||G.fallPose)return;
@@ -1936,6 +2014,7 @@ function resetLegsNeutral(){
 
 function startRun(practice,daily){
   sfx.ensure();
+  for (const key of HOOF_KEYS) setHeld(key, false);
   G.state='run';
   G.practice=!!practice;
   G.daily=!!daily&&!G.practice;
@@ -1979,7 +2058,8 @@ function startRun(practice,daily){
   steeplechase.reset();
   cockpit.reset();
   cockpit.show();
-  fallPromptEl.classList.add('hidden');
+  drawFallReview(null, G);
+  syncGuideControls();
   goBanner.classList.add('hidden');
   countNumEl.textContent='3';
   countNumEl.classList.remove('hidden');
@@ -2020,7 +2100,8 @@ function toTitle(){
   applyI18n();   // resets duel-specific button labels
   hudEl.classList.add('hidden');
   keysBar.classList.add('hidden');
-  fallPromptEl.classList.add('hidden');
+  drawFallReview(null, G);
+  syncGuideControls();
   goBanner.classList.add('hidden');
   countNumEl.classList.add('hidden');
   resultScreen.classList.add('hidden');
@@ -2036,7 +2117,7 @@ function tryGetUp(){
   }
   p.rise=1e-6;
   p.from={roll:p.roll,pitch:p.pitch,y:p.y,yaw:p.yaw,z:p.z};
-  fallPromptEl.classList.add('hidden');
+  drawFallReview(null, G);
 }
 
 function finishRace(){
@@ -2055,7 +2136,7 @@ function finishRace(){
   buzz([60,50,60,50,180]);
   camShake = 0.65;
   burstConfetti(G.x,0);
-  fallPromptEl.classList.add('hidden');
+  drawFallReview(null, G);
   if(!startReplay())G.doneT=0.9;   // no replay (short/DNF) -> result comes sooner
 }
 function timeUp(){
@@ -2072,7 +2153,7 @@ function timeUp(){
   sfx.sadNeigh();
   sfx.buzz();
   buzz(300);
-  fallPromptEl.classList.add('hidden');
+  drawFallReview(null, G);
 }
 
 const RANK_ICONS=['🏆','🥇','🐴','🍼'];
@@ -2216,7 +2297,7 @@ function showResult(){
   hudEl.classList.add('hidden');
   keysBar.classList.add('hidden');
   cockpit.hide();
-  fallPromptEl.classList.add('hidden');
+  drawFallReview(null, G);
   aiPill.classList.add('hidden');
   resultScreen.classList.remove('hidden');
 }
@@ -2226,7 +2307,7 @@ function showResult(){
 ================================================================ */
 let cadenceBannerTimer = null;
 function triggerCadenceHit(combo){
-  if(combo < 2) return;
+  if(!G.rhythmGuide || combo < 2) return;
   // Soft musical chime only on milestone gait promotions to keep rhythm pure and uncluttered
   if(combo === 4 || combo === 8 || combo === 16 || (combo > 16 && combo % 10 === 0)){
     sfx.cadenceChime(combo);
@@ -2305,6 +2386,7 @@ function simStep(dt){
 
       const beat = strideCoach.recordStep(e.leg, G.elapsed, G.x);
       if(beat){
+        if (!G.rhythmGuide) strideCoach.recordUnguidedBeat(beat);
         cockpit.recordStep(G.elapsed); // actual diagonal beats, not individual hoof chatter
         G.cadenceCombo = beat.streak;
         G.suggestedPair = strideCoach.nextPair;
@@ -2312,7 +2394,7 @@ function simStep(dt){
       }
     }else if(e.type==='fall'){
       G.state='fallen'; G.falls++;
-      strideCoach.breakStride();
+      strideCoach.captureFall(G.elapsed);
       G.cadenceCombo = 0;
       G.lastStepPair = null;
       G.suggestedPair = 'A';
@@ -2320,17 +2402,16 @@ function simStep(dt){
       sfx.fall(); sfx.sadNeigh(); camShake=0.5;
       buzz([90,50,140]);
       dustAt(G.x,0,4); dustAt(G.x-0.6,0,2); dustAt(G.x+0.6,0,2);
-      fallPromptEl.classList.add('hidden');
     }else if(e.type==='thud'){
       sfx.thud();
       buzz(50);
     }else if(e.type==='landed'){
-      fallPromptEl.classList.remove('hidden');
       if(G.fallPose&&G.fallPose.wantsRise){
         tryGetUp();
       }
     }else if(e.type==='up'){
       G.state='run';
+      strideCoach.beginRecovery(G.elapsed, hoofMask(held));
       G.suggestedPair = 'A';
       sfx.getup(); dustAt(G.x,0,2);
     }
@@ -2363,10 +2444,13 @@ function updateDone(dt){
    Input
 ================================================================ */
 function setHeld(code,v){
-  if(!(code in held))return;
+  if(!(code in held)||held[code]===v)return;
   held[code]=v;
   const el=$('key-'+code);
   if(el)el.classList.toggle('down',v);
+  if(HOOF_KEYS.includes(code) && G.state==='run' && !G.fallPose && G.countdown<=0){
+    strideCoach.recordInput(G.elapsed, hoofMask(held));
+  }
 }
 function primaryAction(){
   if(G.state==='title'){startRun(false);return;}
@@ -2390,6 +2474,7 @@ function isTextEntryTarget(el){
 addEventListener('keydown',e=>{
   if(document.querySelector('[data-clubhouse-lore-modal="1"]'))return;
   if(isTextEntryTarget(e.target)||isTextEntryTarget(document.activeElement))return;
+  if((e.code==='Space'||e.code==='Enter')&&e.target.closest?.('button, summary, a'))return;
   if(e.code==='Space'){
     e.preventDefault();
     if(e.repeat)return;
@@ -2430,10 +2515,22 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden)for(const 
 
 for(const c of LEG_CFG){
   const el=$('key-'+c.key);
-  el.addEventListener('pointerdown',e=>{e.preventDefault();sfx.ensure();setHeld(c.key,true);});
-  el.addEventListener('pointerup',  ()=>setHeld(c.key,false));
-  el.addEventListener('pointercancel',()=>setHeld(c.key,false));
-  el.addEventListener('pointerleave',()=>setHeld(c.key,false));
+  el.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    sfx.ensure();
+    setHeld(c.key,true);
+  });
+  el.addEventListener('lostpointercapture',()=>setHeld(c.key,false));
+  const activate = (event, value) => {
+    if(event.code!=='Space'&&event.code!=='Enter')return;
+    event.preventDefault();
+    setHeld(c.key,value);
+  };
+  el.addEventListener('keydown',e=>activate(e,true));
+  el.addEventListener('keyup',e=>activate(e,false));
+  el.addEventListener('blur',()=>setHeld(c.key,false));
   el.addEventListener('contextmenu',e=>e.preventDefault());
 }
 
@@ -2539,20 +2636,6 @@ function setupMobileCockpitTouch(){
     btnTrimR.addEventListener('contextmenu', e => e.preventDefault());
   }
 
-  if(fallPromptEl){
-    fallPromptEl.addEventListener('keydown', e => {
-      if(e.code === 'Enter'){ e.preventDefault(); e.stopPropagation(); tryGetUp(); }
-    });
-    fallPromptEl.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      sfx.ensure();
-      tryGetUp();
-    });
-    fallPromptEl.addEventListener('click', e => {
-      e.preventDefault();
-      tryGetUp();
-    });
-  }
 }
 
 startBtn.addEventListener('click',()=>{startBtn.blur();startRun(false);});
@@ -3090,13 +3173,8 @@ function syncVisuals(dt){
 ================================================================ */
 function updateHud(){
   drawStrideCoach(strideCoach, G, held);
-  const recovering = (G.state === 'run' || G.state === 'fallen') && G.fallPose && G.fallPose.rise <= 0;
-  fallPromptEl.classList.toggle('hidden', !recovering);
-  if(recovering){
-    const pose = G.fallPose;
-    fallPromptEl.dataset.recovery = pose.wantsRise ? 'queued' : pose.landed ? 'landed' : 'tumbling';
-    fallPromptEl.firstElementChild.textContent = tr(pose.wantsRise ? 'coach_queued' : pose.landed ? 'fallen' : 'coach_tumble');
-  }
+  drawFallReview(strideCoach.fallReview, G);
+  syncGuideControls();
   hudTime.textContent=G.elapsed.toFixed(1);
   hudDist.textContent=Math.max(0,CFG.finishX-G.x).toFixed(1)+' m';
   hudFalls.textContent=G.falls;
@@ -3144,22 +3222,7 @@ function updateHud(){
     }
   }
 
-  // Rhythm dock & key suggestion
-  if(beatA && beatB){
-    const targetA = G.suggestedPair !== 'B';
-    beatA.classList.toggle('active', targetA);
-    beatB.classList.toggle('active', !targetA);
-
-    const isRunning = G.state === 'run' && !G.fallPose && G.countdown <= 0;
-    if(keyQ && keyP) {
-      keyQ.classList.toggle('pair-suggest', isRunning && targetA);
-      keyP.classList.toggle('pair-suggest', isRunning && targetA);
-    }
-    if(keyW && keyO) {
-      keyW.classList.toggle('pair-suggest', isRunning && !targetA);
-      keyO.classList.toggle('pair-suggest', isRunning && !targetA);
-    }
-  }
+  updateKeySuggestions();
 
   const aiOn=!!AI.level&&G.state!=='title';
   aiPill.classList.toggle('hidden',!aiOn);
@@ -3168,6 +3231,15 @@ function updateHud(){
       ? AI.finishTime.toFixed(1)+'s ✓'
       : Math.max(0,CFG.finishX-AI.S.x).toFixed(1)+' m';
   }
+}
+
+function updateKeySuggestions() {
+  const show = G.rhythmGuide && G.state === 'run' && !G.fallPose && G.countdown <= 0;
+  const targetA = G.suggestedPair !== 'B';
+  keyQ.classList.toggle('pair-suggest', show && targetA);
+  keyP.classList.toggle('pair-suggest', show && targetA);
+  keyW.classList.toggle('pair-suggest', show && !targetA);
+  keyO.classList.toggle('pair-suggest', show && !targetA);
 }
 
 const clock=new THREE.Clock();
@@ -3185,6 +3257,7 @@ function tick(dt,noRender){
       sfx.beep();
     }
     if(G.countdown<=0){
+      strideCoach.beginRecovery(G.elapsed, hoofMask(held));
       countNumEl.classList.add('hidden');
       dailyBannerEl.classList.add('hidden');
       goBanner.classList.remove('hidden');

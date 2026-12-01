@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { StrideCoach } from './stride-coach.js';
+import { HOOF_KEYS, hoofMask, StrideCoach } from './stride-coach.js';
 import { CFG, makeHorseState, makeLegStates, simHorse } from './physics.js';
 
 function land(coach, pair, time, distance = 1) {
@@ -53,7 +53,10 @@ function simulate(observe) {
     const input = Math.floor(i / 70) % 2
       ? [true, false, false, true, false] : [false, true, true, false, false];
     for (const event of simHorse(state, legs, input, CFG.STEP)) {
-      if (observe && event.type === 'step') coach.recordStep(event.leg, time, state.x);
+      if (observe && event.type === 'step') {
+        const beat = coach.recordStep(event.leg, time, state.x);
+        if (beat) coach.recordUnguidedBeat(beat);
+      }
     }
     if (observe) coach.advance(time, state.x);
   }
@@ -67,6 +70,7 @@ function simulate(observe) {
   assert.ok(observed.state.x >= 5);
   assert.ok(observed.coach.beats > 6);
   assert.ok(observed.coach.beats <= observed.state.steps / 2, 'Two real hooves make one beat');
+  assert.equal(observed.coach.guideFreeComplete, true, 'The unguided goal uses the same real diagonals');
   assert.deepEqual(observed.coach.drills, [true, true, true]);
   observed.coach.breakStride();
   assert.equal(observed.coach.streak, 0);
@@ -76,4 +80,39 @@ function simulate(observe) {
   assert.deepEqual(observed.coach.drills, [false, false, false], 'A new session starts fresh');
   assert.equal(observed.coach.beats, 0);
 }
-console.log('check-stride-coach: ok (real contacts, no phantom beats, cadence expiry, practice progression, physics parity)');
+
+// Real keyboard transitions drive a fall. The review retains the last two actual contact moments.
+{
+  const state = makeHorseState(), legs = makeLegStates();
+  const coach = new StrideCoach();
+  const observed = [];
+  for (let index = 0; index < 2400 && !state.fallPose; index++) {
+    const time = index * CFG.STEP;
+    const active = Math.floor(index / 12) % 2;
+    const input = HOOF_KEYS.map((_, leg) => leg === active);
+    coach.recordInput(time, hoofMask(Object.fromEntries(HOOF_KEYS.map((key, leg) => [key, input[leg]]))));
+    for (const event of simHorse(state, legs, input, CFG.STEP)) {
+      if (event.type === 'step') {
+        observed.push({ time, mask: 1 << event.leg });
+        coach.recordStep(event.leg, time, state.x);
+      }
+      if (event.type === 'fall') coach.captureFall(time);
+    }
+  }
+  assert.ok(state.fallPose);
+  assert.equal(coach.fallReview.length, 2);
+  assert.ok(coach.fallReview.some(window => window.landing.mask !== 9 && window.landing.mask !== 6));
+  assert.ok(coach.fallReview.some(window => window.inputs.some(event => event.pressed)));
+  assert.ok(coach.fallReview.some(window => window.inputs.some(event => event.released)));
+  for (const { landing } of coach.fallReview) {
+    for (const { mask, time } of landing.contacts) {
+      assert.equal(mask, observed.filter(event => event.time === time).reduce((all, event) => all | event.mask, 0));
+    }
+  }
+  const snapshot = JSON.stringify(coach.fallReview);
+  coach.recordInput(11, 0);
+  assert.equal(JSON.stringify(coach.fallReview), snapshot, 'Later input may never change the frozen review');
+  coach.beginRecovery(13, 0);
+  assert.equal(coach.fallReview, null);
+}
+console.log('check-stride-coach: ok (real contacts, no phantom beats, cadence expiry, practice and unguided progression, physics parity, frozen fall review)');

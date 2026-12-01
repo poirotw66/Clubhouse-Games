@@ -874,12 +874,12 @@ export class CockpitManager {
       const key = `${isLead ? '+' : '-'}${absVal}_${rivalName}`;
       if (key !== this._lastDeltaStr) {
         if (isLead) {
-          this.elDeltaBadge.textContent = this.tr('delta_lead_target', { rival: rivalName });
+          this.elDeltaBadge.textContent = this.tr('delta_lead_target', { name: rivalName });
           this.elDeltaBadge.className = 'delta-badge lead';
           this.elDeltaValue.textContent = `+${absVal}s`;
           this.elDeltaValue.style.color = '#10b981';
         } else {
-          this.elDeltaBadge.textContent = this.tr('delta_lag_target', { rival: rivalName });
+          this.elDeltaBadge.textContent = this.tr('delta_lag_target', { name: rivalName });
           this.elDeltaBadge.className = 'delta-badge lag';
           this.elDeltaValue.textContent = `-${absVal}s`;
           this.elDeltaValue.style.color = '#f59e0b';
@@ -968,10 +968,10 @@ export class CockpitManager {
 
     const keys = [
       ['matKeyShift', !!heldKeys.ShiftLeft || !!heldKeys.ShiftRight || this.aeroActive, false],
-      ['matKeyQ', !!heldKeys.KeyQ, game.suggestedPair === 'A'],
-      ['matKeyW', !!heldKeys.KeyW, game.suggestedPair === 'B'],
-      ['matKeyO', !!heldKeys.KeyO, game.suggestedPair === 'B'],
-      ['matKeyP', !!heldKeys.KeyP, game.suggestedPair === 'A'],
+      ['matKeyQ', !!heldKeys.KeyQ, game.rhythmGuide && game.suggestedPair === 'A'],
+      ['matKeyW', !!heldKeys.KeyW, game.rhythmGuide && game.suggestedPair === 'B'],
+      ['matKeyO', !!heldKeys.KeyO, game.rhythmGuide && game.suggestedPair === 'B'],
+      ['matKeyP', !!heldKeys.KeyP, game.rhythmGuide && game.suggestedPair === 'A'],
       ['matKeySpace', !!heldKeys.Space, !!(approach && approach.inPerfectZone)],
       ['matKeyLeft', !!heldKeys.ArrowLeft || !!heldKeys.KeyA, false],
       ['matKeyRight', !!heldKeys.ArrowRight || !!heldKeys.KeyD, false],

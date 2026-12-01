@@ -8,11 +8,13 @@ import {
   executeMove,
   getHintMove,
   getMaxMoveCount,
+  getMoveCapacity,
   getSafeFoundationMoves,
   isValidSequence,
   INITIAL_FOUNDATIONS,
 } from './utils/gameLogic.ts';
-import { dealForDifficulty, dealGame, VERIFIED_DIFFICULTY_SEEDS } from './utils/deck.ts';
+import { createDeck, dealForDifficulty, dealGame, VERIFIED_DIFFICULTY_SEEDS } from './utils/deck.ts';
+import { spaceAssessment, spaceLesson } from './utils/spacePractice.ts';
 import { classifyDifficulty, estimateParMoves, solveSync } from './utils/solver.ts';
 import { computeStreak, dailyBaseSeed, dailySeedCode, dateKey } from './utils/daily.ts';
 import { evaluateChallenges, isChallengeCleared, CHALLENGES } from './utils/challenges.ts';
@@ -1119,6 +1121,32 @@ function emptyState(overrides = {}) {
       }
     }
   }
+}
+
+for (const { state, sourceColumn, targetColumn } of [spaceLesson, spaceAssessment]) {
+  const remaining = [...state.freeCells.filter(Boolean), ...state.tableaus.flat()];
+  const expected = createDeck().filter((card) => card.rank > state.foundations[card.suit]);
+  assert.deepEqual(remaining.map((card) => card.id).sort(), expected.map((card) => card.id).sort());
+  assert.deepEqual(getMoveCapacity(state, targetColumn), { emptyFreeCells: 1, emptyTableaus: 0, maxCards: 2 });
+
+  const pair = { zone: 'tableau', index: sourceColumn, cardIndex: 0 };
+  const target = { zone: 'tableau', index: targetColumn };
+  const blocker = { ...target, cardIndex: state.tableaus[targetColumn].length - 1 };
+  const lastCell = { zone: 'freeCell', index: state.freeCells.indexOf(null) };
+  const alternateColumn = state.tableaus.findIndex((_, index) =>
+    index !== targetColumn && canMove(state, blocker, { zone: 'tableau', index }),
+  );
+  assert.equal(canMove(state, pair, target), false);
+  assert.equal(canMove(state, blocker, lastCell), true);
+  assert.notEqual(alternateColumn, -1);
+
+  const spentSpace = executeMove(state, blocker, lastCell);
+  assert.deepEqual(getMoveCapacity(spentSpace, targetColumn), { emptyFreeCells: 0, emptyTableaus: 0, maxCards: 1 });
+  assert.equal(canMove(spentSpace, pair, target), false);
+
+  const savedSpace = executeMove(state, blocker, { zone: 'tableau', index: alternateColumn });
+  assert.deepEqual(getMoveCapacity(savedSpace, targetColumn), { emptyFreeCells: 1, emptyTableaus: 0, maxCards: 2 });
+  assert.equal(canMove(savedSpace, pair, target), true);
 }
 
 console.log('check-freecell: ok');
