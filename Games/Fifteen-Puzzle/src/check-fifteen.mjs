@@ -42,6 +42,7 @@ import {
 } from './campaign.ts';
 import { computeStreak, dailyConfig, dailySeedNumber, dateKey } from './daily.ts';
 import { createRng, hashString } from './rng.ts';
+import { completesRowLesson, keepsFirstRow, ROW_LESSON_SIZE, ROW_LESSON_STAGES } from './rowLesson.ts';
 
 // ============================================================================
 // Section 1: Core Board Invariants & Geometry Across All Board Sizes (3, 4, 5, 6)
@@ -987,6 +988,45 @@ for (const size of BOARD_SIZES) {
   assert.ok(bonus, 'Bonus stage bonus-stone-4 must exist in campaign');
   assert.equal(bonus.hasObstacle, true);
   assert.equal(bonus.size, 4);
+}
+
+// Row lesson clears on its row goal and allows safe detours.
+{
+  const solutions = [
+    [7, 8, 12, 15, 11, 7, 8],
+    [10, 14, 15, 12, 8, 11, 7, 8],
+    [8, 11, 15, 8, 7, 10, 14, 12, 11, 15, 8, 7],
+  ];
+
+  function finishRow(board, tiles) {
+    for (const tile of tiles) {
+      assert.equal(completesRowLesson(board), false);
+      const next = slide(board, board.indexOf(tile), ROW_LESSON_SIZE);
+      assert.ok(next, `Tile ${tile} must be adjacent to the empty slot`);
+      assert.ok(keepsFirstRow(next));
+      board = next;
+    }
+    assert.ok(completesRowLesson(board));
+    assert.equal(isSolved(board, ROW_LESSON_SIZE), false);
+    return board;
+  }
+
+  for (const [index, stage] of ROW_LESSON_STAGES.entries()) {
+    assert.ok(isSolvable(stage.board, ROW_LESSON_SIZE));
+    finishRow(stage.board, solutions[index]);
+  }
+
+  const start = ROW_LESSON_STAGES[0].board;
+  const upperRowAttempt = slide(start, start.indexOf(4), ROW_LESSON_SIZE);
+  assert.ok(upperRowAttempt);
+  assert.equal(keepsFirstRow(upperRowAttempt), false);
+
+  const direct = finishRow(start, solutions[0]);
+  const detour = finishRow(start, [7, 8, 12, 14, 10, 15, 11, 7, 8]);
+  assert.notDeepEqual(direct, detour);
+  const disturbedWithSecondRowIntact = [...direct];
+  [disturbedWithSecondRowIntact[0], disturbedWithSecondRowIntact[11]] = [null, 1];
+  assert.equal(completesRowLesson(disturbedWithSecondRowIntact), false);
 }
 
 console.log('fifteen-puzzle check ok');

@@ -34,6 +34,8 @@ type SparkParticle = {
   color: string;
 };
 
+export type SlotAnnotation = { slot: number; kind: 'preserve' | 'maneuver' | 'goal' };
+
 type Props = {
   board: Board;
   size: BoardSize;
@@ -48,6 +50,10 @@ type Props = {
   showGhost?: boolean;
   onTileHover?: (tile: number | null) => void;
   obstacleIndex?: number | null;
+  annotations?: readonly SlotAnnotation[];
+  protectedSlots?: readonly number[];
+  showInPlace?: boolean;
+  describePositions?: boolean;
 };
 
 function prefersReducedMotion(): boolean {
@@ -72,6 +78,10 @@ export function PuzzleBoard({
   showGhost = false,
   onTileHover,
   obstacleIndex = null,
+  annotations,
+  protectedSlots,
+  showInPlace = true,
+  describePositions = false,
 }: Props): ReactElement {
   const boardRef = useRef<HTMLDivElement>(null);
   const pointerStart = useRef<{ x: number; y: number; index: number | null } | null>(null);
@@ -90,7 +100,7 @@ export function PuzzleBoard({
   useEffect(() => {
     const prev = prevBoardRef.current;
     prevBoardRef.current = board;
-    if (reduced.current) return;
+    if (reduced.current || !showInPlace) return;
 
     const newlyLocked: { tile: number; index: number }[] = [];
     for (let i = 0; i < board.length; i++) {
@@ -139,7 +149,7 @@ export function PuzzleBoard({
 
       return () => window.clearTimeout(clearTimer);
     }
-  }, [board, size, theme]);
+  }, [board, showInPlace, size, theme]);
 
   const trySlideTile = useCallback(
     (tileIndex: number) => {
@@ -255,11 +265,14 @@ export function PuzzleBoard({
         const sTop = `calc(${sRow} * (${cell} + ${gap}px))`;
         const targetNum = slotIdx + 1;
         const isGoalLast = slotIdx === size * size - 1;
+        const describeEmpty = describePositions && slotIdx === eIdx;
 
         return (
           <div
             key={`slot-${slotIdx}`}
             className="fp-slot absolute rounded-xl flex items-center justify-center pointer-events-none select-none transition-all"
+            role={describeEmpty ? 'gridcell' : undefined}
+            aria-label={describeEmpty ? `空格，第 ${sRow + 1} 列、第 ${sCol + 1} 欄` : undefined}
             style={{
               width: cell,
               height: cell,
@@ -280,6 +293,22 @@ export function PuzzleBoard({
           </div>
         );
       })}
+
+      {annotations?.map(({ slot, kind }) => (
+        <div
+          key={slot}
+          className={`fp-lesson-mark fp-lesson-mark--${kind}`}
+          style={{
+            width: cell,
+            height: cell,
+            left: `calc(${slot % size} * (${cell} + ${gap}px))`,
+            top: `calc(${Math.floor(slot / size)} * (${cell} + ${gap}px))`,
+          }}
+          aria-hidden="true"
+        >
+          {kind === 'goal' && <span>目標 {slot + 1}</span>}
+        </div>
+      ))}
 
       {/* Tiles: direct neighbors first for accessible navigation */}
       {Array.from({ length: board.length }, (_, i) => i)
@@ -342,9 +371,10 @@ export function PuzzleBoard({
         const gRow = Math.floor(goal / size);
         const gCol = goal % size;
         const isHint = hintIndex === i;
-        const canMove = canMultiSlide(board, i, size);
-        const isInPlace = goal === i;
-        const isMultiPush = canMove && (Math.abs(row - eRow) > 1 || Math.abs(col - eCol) > 1);
+        const canMove = !disabled && canMultiSlide(board, i, size);
+        const hasSlideAffordance = canMove && !protectedSlots?.includes(i);
+        const isInPlace = showInPlace && goal === i;
+        const isMultiPush = hasSlideAffordance && (Math.abs(row - eRow) > 1 || Math.abs(col - eCol) > 1);
         const isSpotlight = highlightedTile === tile;
         const dist = tileManhattan(tile, i, size, obstacleIndex);
         const isSnapped = snappedTiles.has(tile);
@@ -377,7 +407,7 @@ export function PuzzleBoard({
             key={tile}
             type="button"
             role="gridcell"
-            disabled={!canMove || disabled}
+            disabled={!canMove}
             onPointerDown={(ev) => onPointerDown(i, ev)}
             onClick={(ev) => {
               // Pointer taps are handled on release; keyboard/assistive clicks have no pointer.
@@ -396,7 +426,7 @@ export function PuzzleBoard({
                   ? 'border-amber-300 ring-4 ring-amber-400/90 z-20 animate-pulse'
                   : heatClass
             } ${isSnapped ? 'fp-gear-snapped z-20' : ''} ${
-              canMove ? 'hover:brightness-110 cursor-pointer active:scale-95' : 'opacity-95'
+              hasSlideAffordance ? 'hover:brightness-110 cursor-pointer active:scale-95' : 'opacity-95'
             }`}
             style={{
               width: cell,
@@ -412,7 +442,7 @@ export function PuzzleBoard({
                   : undefined,
               ...pictureStyle,
             }}
-            aria-label={`第 ${tile} 格${isInPlace ? '（已歸位）' : ''}${isHint ? '（建議）' : ''}`}
+            aria-label={`第 ${tile} 格${isInPlace ? '（已歸位）' : ''}${isHint ? '（建議）' : ''}${describePositions ? `，第 ${row + 1} 列、第 ${col + 1} 欄` : ''}`}
           >
             {/* Solved Latch Lock / In-Place Indicator */}
             {isInPlace && (
@@ -441,7 +471,7 @@ export function PuzzleBoard({
             )}
 
             {/* Multi-slide train indicator on distant tiles */}
-            {isMultiPush && canMove && (
+            {isMultiPush && (
               <span className="absolute bottom-1 left-1.5 text-[9px] font-mono text-emerald-950 bg-emerald-300/80 rounded px-1 py-0.2 leading-none font-bold shadow-sm">
                 連動
               </span>

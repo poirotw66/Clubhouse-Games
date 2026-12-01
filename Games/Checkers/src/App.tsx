@@ -35,6 +35,7 @@ import {
   colLabels,
 } from './utils/checkersLogic';
 import { Board3D } from './components/Board3D';
+import { CapturePractice } from './components/CapturePractice';
 import {
   ThreatRadarLeft,
   ThreatRadarRight,
@@ -245,6 +246,7 @@ export default function App() {
   const [showRules, setShowRules] = useState(false);
   const [rulesInitialTab, setRulesInitialTab] = useState<'origin' | 'rules'>('origin');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [practiceOpen, setPracticeOpen] = useState(false);
   const [lastMove, setLastMove] = useState<LastMove | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [hintMove, setHintMove] = useState<Move | null>(null);
@@ -271,6 +273,15 @@ export default function App() {
   const statsRecordedRef = useRef(false);
   const animLock = useRef(false);
   const boardShellRef = useRef<HTMLDivElement | null>(null);
+  const practiceButton = useRef<HTMLButtonElement>(null);
+  const restorePracticeFocus = useRef(false);
+
+  useEffect(() => {
+    if (!practiceOpen && restorePracticeFocus.current) {
+      practiceButton.current?.focus();
+      restorePracticeFocus.current = false;
+    }
+  }, [practiceOpen]);
 
   const theme = BOARD_THEMES[themeId];
 
@@ -452,7 +463,7 @@ export default function App() {
   }, [state.phase, autoSelectKey, humanCanPlay, isBotTurn]);
 
   useEffect(() => {
-    if (!isBotTurn || botScheduled.current || animLock.current) return;
+    if (practiceOpen || !isBotTurn || botScheduled.current || animLock.current) return;
     botScheduled.current = true;
     const timer = setTimeout(() => {
       const botColor: PieceColor = playerSide === 'black' ? 'white' : 'black';
@@ -517,8 +528,12 @@ export default function App() {
       setSelected(null);
       botScheduled.current = false;
     }, BOT_DELAY_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      botScheduled.current = false;
+    };
   }, [
+    practiceOpen,
     isBotTurn,
     state.board,
     state.currentTurn,
@@ -841,6 +856,7 @@ export default function App() {
   }, [canHint, state.board, state.currentTurn, state.continuationFrom, ruleset, gameMode]);
 
   useEffect(() => {
+    if (practiceOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       // Preserve browser shortcuts and native form/button keyboard controls.
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented) return;
@@ -923,6 +939,7 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    practiceOpen,
     showRules,
     focusedSquare,
     selected,
@@ -936,7 +953,7 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    if (state.phase !== 'over' || showReview || showRules) return;
+    if (practiceOpen || state.phase !== 'over' || showReview || showRules) return;
     const handleOverKeyDown = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLInputElement ||
@@ -954,7 +971,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleOverKeyDown);
     return () => window.removeEventListener('keydown', handleOverKeyDown);
-  }, [state.phase, showReview, showRules, gameMode, match.matchOver, matchTarget, resetGame]);
+  }, [practiceOpen, state.phase, showReview, showRules, gameMode, match.matchOver, matchTarget, resetGame]);
 
   const hintPathSet = hintMove
     ? new Set(hintMove.path.map(([r, c]) => sq(r, c)))
@@ -1053,6 +1070,8 @@ export default function App() {
           ? `系列賽 ${match.scoreA}–${match.scoreB}`
           : `對戰・${opponent.name}`;
 
+  if (practiceOpen) return <CapturePractice onExit={() => setPracticeOpen(false)} />;
+
   return (
     <div
       className="min-h-screen text-white flex flex-col items-center p-3 pb-6 min-w-0 bg-cover bg-center"
@@ -1133,6 +1152,18 @@ export default function App() {
           />
         </div>
       </header>
+
+      <button
+        ref={practiceButton}
+        type="button"
+        onClick={() => {
+          restorePracticeFocus.current = true;
+          setPracticeOpen(true);
+        }}
+        className="w-full max-w-[480px] min-h-[44px] mb-2 px-3 rounded-xl border border-amber-400/55 bg-amber-600/25 text-amber-50 text-sm font-semibold hover:bg-amber-600/40 touch-manipulation"
+      >
+        戰術練習・跳吃與反擊
+      </button>
 
       {/* Ruleset */}
       <div className="w-full max-w-[480px] flex gap-2 mb-2" role="group" aria-label="規則變體">

@@ -23,6 +23,7 @@ import { GameCanvas } from './components/GameCanvas';
 import { GaragePanel } from './components/GaragePanel';
 import { MobileControlsOverlay } from './components/MobileControlsOverlay';
 import { MobileTacticalRibbon } from './components/MobileTacticalRibbon';
+import { PursuitTrial } from './components/PursuitTrial';
 import {
   RUN_CHALLENGES,
   applyChallengeResult,
@@ -71,7 +72,7 @@ import { THEMES, type ThemeId } from './game/themes';
 import type { PlayerInput, RunConfig, RunState } from './game/types';
 import { FirstRunGuide, hasSeenFirstRunGuide } from './components/FirstRunGuide';
 
-type Screen = 'menu' | 'playing';
+type Screen = 'menu' | 'playing' | 'pursuit';
 
 function formatTime(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -659,6 +660,10 @@ export default function App(): React.ReactElement {
   const selectedTheme =
     THEMES.find((t) => t.id === meta.selectedThemeId) ?? THEMES[0];
 
+  if (screen === 'pursuit') {
+    return <PursuitTrial onExit={() => setScreen('menu')} />;
+  }
+
   if (screen === 'menu') {
     return (
       <div
@@ -699,6 +704,14 @@ export default function App(): React.ReactElement {
             </span>
           </div>
         </header>
+
+        <section className="sr-trial-entry w-full max-w-3xl" aria-labelledby="sr-trial-entry-title">
+          <div>
+            <h2 id="sr-trial-entry-title">追車距離演練</h2>
+            <p>同一岔口，兩種車距。試跑後看這條路賺到或丟掉多少距離。</p>
+          </div>
+          <button type="button" onClick={() => setScreen('pursuit')}>開始車距演練 <span aria-hidden="true">→</span></button>
+        </section>
 
         {/* Fleet & Resource Telemetry Bar */}
         <div className="sr-panel rounded-2xl px-5 py-3.5 w-full max-w-3xl flex flex-wrap items-center justify-between gap-3 text-xs">

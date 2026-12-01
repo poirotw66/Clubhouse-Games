@@ -6,6 +6,7 @@ import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
 import { FIFTEEN_PUZZLE_LORE } from '@clubhouse/shared/originLoreData';
 import { haptic, particles, shake } from '@clubhouse/shared/juice';
 import { playLose, playWin } from '@clubhouse/shared/synthAudio';
+import { ArrowRight, BookOpen } from 'lucide-react';
 import {
   CAMPAIGN_STAGES,
   clearStageAndPersist,
@@ -23,6 +24,7 @@ import {
   dailySeedNumber,
   dateKey,
 } from './daily.ts';
+import { FifteenLesson } from './FifteenLesson.tsx';
 import {
   BOARD_SIZES,
   PAR_LABEL,
@@ -86,7 +88,7 @@ const TIER_OPTIONS: { id: ScrambleTier; label: string }[] = [
 
 const THEME_CYCLE: ThemeId[] = ['walnut', 'obsidian', 'cyber'];
 
-type Screen = 'title' | 'play' | 'campaign';
+type Screen = 'title' | 'play' | 'campaign' | 'lesson';
 
 type Session = {
   mode: PlayMode;
@@ -559,6 +561,15 @@ export default function App() {
   const remain =
     session?.timeLimitSec != null ? Math.max(0, session.timeLimitSec - elapsed) : null;
 
+  if (screen === 'lesson') {
+    const backToTitle = () => setScreen('title');
+    return (
+      <Shell onBackToTitle={backToTitle}>
+        <FifteenLesson theme={theme} onExit={backToTitle} />
+      </Shell>
+    );
+  }
+
   if (screen === 'title') {
     const cfg = dailyConfig(today);
     return (
@@ -587,6 +598,12 @@ export default function App() {
             </button>
           </div>
         </div>
+
+        <button type="button" className="fp-lesson-entry" onClick={() => setScreen('lesson')}>
+          <BookOpen size={21} aria-hidden="true" />
+          <span><strong>一列最後兩塊</strong><small>用三個短盤面練習排好一列</small></span>
+          <ArrowRight size={18} aria-hidden="true" />
+        </button>
 
         {/* Board & Theme Settings */}
         <section className="w-full max-w-md flex flex-col gap-3 p-4 rounded-2xl bg-slate-900/80 border border-slate-700/60 shadow-xl">

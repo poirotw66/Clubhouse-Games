@@ -76,6 +76,10 @@ import {
   parseMetaJson,
 } from '../src/game/progress.js';
 import { RUNNERS } from '../src/game/profiles.js';
+import {
+  PURSUIT_ROUTES, createPursuitRun, predictClosingRoute, pursuitResult, pursuitTrial,
+  type PursuitRoute, type PursuitTrialId,
+} from '../src/game/pursuitTrial.js';
 import { hashString, mulberry32, shuffle, streamRng } from '../src/game/rng.js';
 import { isDefaultLoadout, resolveRunParams } from '../src/game/runConfig.js';
 import { THEMES } from '../src/game/themes.js';
@@ -1748,6 +1752,71 @@ function pilotChallengeRun(
   assert.equal(resSlide2.slideTimer, 0, 'slide must be canceled when buffered lane change triggers');
 
   ok('lane switch buffering and canceling during final 0.08s of jump and slide');
+}
+
+// ── 30) Pursuit drill uses one junction at two different opening gaps ───────
+{
+  const comfortable = pursuitTrial('comfortable');
+  const tight = pursuitTrial('tight');
+  assert.deepEqual(comfortable.routes, tight.routes);
+  assert.equal(comfortable.lockDistance, tight.lockDistance);
+  assert.ok(comfortable.gap > tight.gap);
+
+  function fly(trialId: PursuitTrialId, route: PursuitRoute, dodge: boolean) {
+    const trial = pursuitTrial(trialId);
+    let state = createPursuitRun(trialId, route);
+    assert.equal(pursuitResult(state, trial.gap), null);
+    for (let tick = 0; tick < 1_000; tick++) {
+      const branch = state.activeBranch;
+      let input: PlayerInput = IDLE;
+      if (branch) {
+        assert.equal(branch.templateId, trial.routes[route].templateId);
+        const obstacle = dodge && pickUpcoming(branch.obstacles, state.lane, state.distance, currentSpeed(state));
+        if (obstacle && obstacle.kind === 'hurdle' && state.jumpTimer <= 0) input = { ...IDLE, jump: true };
+        if (obstacle && obstacle.kind === 'beam' && state.slideTimer <= 0) input = { ...IDLE, slide: true };
+        if (obstacle && obstacle.kind === 'wall' && state.laneChangeCooldown <= 0) {
+          const safe = chooseSafeLane(branch.obstacles, state.lane, state.distance);
+          input = { ...IDLE, laneStep: safe > state.lane ? 1 : -1 };
+        }
+      }
+      state = step(state, input, FIXED_DT);
+      const result = pursuitResult(state, trial.gap);
+      if (result) {
+        assert.equal(result.endGap, state.buffer);
+        assert.equal(result.delta, state.buffer - trial.gap);
+        return result;
+      }
+    }
+    assert.fail(`${trialId}/${route} never finished`);
+  }
+
+  const slower = predictClosingRoute(comfortable.routes);
+  const faster = slower === 'left' ? 'right' : 'left';
+  const comfortableSlow = fly('comfortable', slower, true);
+  const tightSlow = fly('tight', slower, true);
+  assert.equal(comfortableSlow.hits, 0);
+  assert.equal(tightSlow.hits, 0);
+  assert.ok(!comfortableSlow.caught && comfortableSlow.delta < -100);
+  assert.ok(tightSlow.caught && tightSlow.delta === -tight.gap);
+  for (const id of ['comfortable', 'tight'] as const) {
+    const result = fly(id, faster, true);
+    assert.ok(!result.caught && result.hits === 0 && result.delta > 0);
+    const idle = fly(id, faster, false);
+    assert.ok(idle.hits > 0 && idle.delta < result.delta);
+  }
+  ok('same routes and obstacle layout isolate opening gap and report simulated gain or loss');
+
+  const transfer = pursuitTrial('transfer');
+  const transferSlower = predictClosingRoute(transfer.routes);
+  assert.notEqual(transferSlower, slower);
+  for (const route of PURSUIT_ROUTES) {
+    assert.notEqual(transfer.routes[route].templateId, comfortable.routes[route].templateId);
+    const result = fly('transfer', route, true);
+    assert.ok(!result.caught && result.hits === 0);
+    assert.equal(result.delta < 0, route === transferSlower);
+    if (route === transferSlower) assert.ok(result.endGap < 40);
+  }
+  ok('transfer changes lane positions and gives both clean routes a meaningful outcome');
 }
 
 console.log(`\nself-check: ok (${passed} checks)`);

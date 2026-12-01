@@ -8,6 +8,7 @@ interface Props {
   stateRef: React.MutableRefObject<RunState | null>;
   fxRef: React.MutableRefObject<FxState>;
   paused: boolean;
+  showNextJunction?: boolean;
 }
 
 const LANE_W = FIELD_W / LANE_COUNT;
@@ -371,7 +372,7 @@ function drawParticles(ctx: CanvasRenderingContext2D, fx: FxState): void {
  * snapshot, reading through a ref rather than props so React never re-renders
  * at 60fps — the HUD updates a few times a second, the canvas draws itself.
  */
-export function GameCanvas({ stateRef, fxRef, paused }: Props): React.ReactElement {
+export function GameCanvas({ stateRef, fxRef, paused, showNextJunction = true }: Props): React.ReactElement {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef(0);
   const lastDrawRef = useRef(performance.now());
@@ -480,11 +481,13 @@ export function GameCanvas({ stateRef, fxRef, paused }: Props): React.ReactEleme
 
       ctx.restore();
 
-      ctx.save();
-      ctx.translate((cssW - FIELD_W * scale) / 2 + shake.x * scale, (cssH - FIELD_H * scale) / 2 + shake.y * scale);
-      ctx.scale(scale, scale);
-      drawPreviewStrip(ctx, s, pal);
-      ctx.restore();
+      if (showNextJunction) {
+        ctx.save();
+        ctx.translate((cssW - FIELD_W * scale) / 2 + shake.x * scale, (cssH - FIELD_H * scale) / 2 + shake.y * scale);
+        ctx.scale(scale, scale);
+        drawPreviewStrip(ctx, s, pal);
+        ctx.restore();
+      }
 
       if (paused) {
         ctx.fillStyle = 'rgba(4,10,7,0.6)';
@@ -494,7 +497,7 @@ export function GameCanvas({ stateRef, fxRef, paused }: Props): React.ReactEleme
 
     rafRef.current = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [stateRef, fxRef, paused]);
+  }, [stateRef, fxRef, paused, showNextJunction]);
 
   return <canvas ref={canvasRef} className="w-full h-full block touch-none" aria-label="岔道跑道" />;
 }

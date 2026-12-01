@@ -43,7 +43,7 @@ import type {
 
 // ── Junction generation ──────────────────────────────────────────────────────
 
-function placedFromTemplate(t: BranchTemplate, lane: number, lockDistance: number): PlacedBranch {
+export function placeBranch(t: BranchTemplate, lane: number, lockDistance: number): PlacedBranch {
   return {
     templateId: t.id,
     name: t.name,
@@ -114,7 +114,7 @@ export function placeJunction(
   return {
     id,
     lockDistance,
-    branches: chosen.map((t, i) => placedFromTemplate(t, lanes[i], lockDistance)),
+    branches: chosen.map((t, i) => placeBranch(t, lanes[i], lockDistance)),
   };
 }
 
