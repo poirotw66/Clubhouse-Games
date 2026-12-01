@@ -10,11 +10,11 @@
  * is always produced. Example: node scripts/build-for-pages.mjs --jobs 4 Memory
  */
 
-import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { mapPool, resolveJobCount } from './lib/parallel.mjs';
+import { spawnNpm } from './lib/spawn-npm.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
@@ -114,7 +114,7 @@ function getGameFolders() {
 function runGameBuild(name, baseUrl) {
   return new Promise((resolve) => {
     const gameDir = path.join(root, 'Games', name);
-    const child = spawn('npm', ['run', 'build'], {
+    const child = spawnNpm(['run', 'build'], {
       cwd: gameDir,
       env: { ...process.env, BASE_URL: baseUrl },
       shell: false,

@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const gameDir = fileURLToPath(new URL('..', import.meta.url));
+const outDir = path.join(gameDir, 'dist');
+const excluded = new Set(['dist', 'node_modules']);
+const shouldCopy = (source) => !excluded.has(path.basename(source));
+
+fs.rmSync(outDir, { recursive: true, force: true });
+fs.mkdirSync(outDir);
+// Copy each source separately because the output lives inside the game directory.
+for (const entry of fs.readdirSync(gameDir).filter(shouldCopy)) {
+  fs.cpSync(path.join(gameDir, entry), path.join(outDir, entry), {
+    recursive: true,
+    filter: shouldCopy,
+  });
+}

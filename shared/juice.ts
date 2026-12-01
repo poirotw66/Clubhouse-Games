@@ -15,6 +15,7 @@ import {
 } from './synthAudio.ts';
 
 export const JUICE_STORAGE_KEY = 'clubhouse:juice';
+const JUICE_CHANGE_EVENT = 'clubhouse:juice-change';
 
 export type JuiceFxLevel = 'off' | 'low' | 'full';
 
@@ -156,6 +157,8 @@ export function saveJuiceSettings(next: Partial<JuiceSettings>): JuiceSettings {
     } catch {
       /* quota / private mode */
     }
+    // The browser only emits a storage event in other documents.
+    window.dispatchEvent(new CustomEvent(JUICE_CHANGE_EVENT, { detail: merged }));
   }
   for (const listener of settingsListeners) listener(merged);
   return merged;

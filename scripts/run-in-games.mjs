@@ -21,11 +21,11 @@
  * as substrings. Example: node scripts/run-in-games.mjs check Coin Big-Two
  */
 
-import { spawn } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { spawnNpm } from './lib/spawn-npm.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
@@ -149,7 +149,7 @@ function parseArgs(argv) {
 
 function runNpmScript(gameDir, scriptName) {
   return new Promise((resolve) => {
-    const child = spawn('npm', ['run', scriptName], {
+    const child = spawnNpm(['run', scriptName], {
       cwd: gameDir,
       shell: false,
       env: process.env,

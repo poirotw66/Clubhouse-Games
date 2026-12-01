@@ -22,6 +22,7 @@
   const RECENT_LIMIT = 4;
   /** Same key as shared/juice.ts — lobby FX must respect clubhouse juice settings. */
   const JUICE_STORAGE_KEY = 'clubhouse:juice';
+  const JUICE_CHANGE_EVENT = 'clubhouse:juice-change';
 
   let currentQuery = '';
   let currentCategory = 'all';
@@ -32,12 +33,21 @@
 
   /* ---------- juice / reduced-motion gate for lobby FX ---------- */
 
-  function prefersReducedMotion() {
+  function mediaQuery(query) {
     try {
-      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      return window.matchMedia(query);
     } catch {
-      return false;
+      return null;
     }
+  }
+
+  const reducedMotion = mediaQuery('(prefers-reduced-motion: reduce)');
+  const coarsePointer = mediaQuery('(pointer: coarse)');
+  let juiceFx = readJuiceFx();
+  let lobbyFxMultiplier = 0;
+
+  function prefersReducedMotion() {
+    return reducedMotion?.matches ?? false;
   }
 
   function readJuiceFx() {
@@ -54,21 +64,11 @@
     return 'full';
   }
 
-  function fxMultiplier() {
-    if (prefersReducedMotion()) return 0;
-    const fx = readJuiceFx();
-    if (fx === 'off') return 0;
-    if (fx === 'low') return 0.35;
-    return 1;
-  }
-
   function syncJuiceAttr() {
-    const fx = prefersReducedMotion() ? 'off' : readJuiceFx();
+    const fx = prefersReducedMotion() ? 'off' : juiceFx;
+    lobbyFxMultiplier = { off: 0, low: 0.35, full: 1 }[fx];
     document.documentElement.setAttribute('data-juice-fx', fx);
-    return fx;
   }
-
-  syncJuiceAttr();
 
   /* ---------- filtering ---------- */
 
@@ -263,22 +263,29 @@
 
   let currentSpotlightIndex = 0;
   let spotlightAutoTimer = null;
+  let spotlightTransition = null;
+  let spotlightHovered = heroSpotlight?.matches(':hover');
+  let spotlightFocused = heroSpotlight?.contains(document.activeElement);
 
-  function renderSpotlightPips() {
-    if (!spotlightPips) return;
-    spotlightPips.textContent = '';
-    SPOTLIGHT_GAMES.forEach((_, idx) => {
-      const pip = document.createElement('button');
-      pip.type = 'button';
-      pip.className = `spotlight-pip${idx === currentSpotlightIndex ? ' is-active' : ''}`;
-      pip.setAttribute('aria-label', `焦點項目 ${idx + 1}`);
-      pip.setAttribute('role', 'tab');
-      pip.setAttribute('aria-selected', String(idx === currentSpotlightIndex));
-      pip.addEventListener('click', () => {
-        setSpotlight(idx);
-        restartSpotlightTimer();
-      });
-      spotlightPips.appendChild(pip);
+  const spotlightPipButtons = spotlightPips ? SPOTLIGHT_GAMES.map((_, idx) => {
+    const pip = document.createElement('button');
+    pip.type = 'button';
+    pip.className = 'spotlight-pip';
+    pip.setAttribute('aria-label', `焦點項目 ${idx + 1}`);
+    pip.setAttribute('role', 'tab');
+    pip.addEventListener('click', () => {
+      setSpotlight(idx);
+      restartSpotlightTimer();
+    });
+    spotlightPips.appendChild(pip);
+    return pip;
+  }) : [];
+
+  function updateSpotlightPips() {
+    spotlightPipButtons.forEach((pip, idx) => {
+      const isActive = idx === currentSpotlightIndex;
+      pip.classList.toggle('is-active', isActive);
+      pip.setAttribute('aria-selected', String(isActive));
     });
   }
 
@@ -287,44 +294,45 @@
     if (index >= SPOTLIGHT_GAMES.length) index = 0;
     currentSpotlightIndex = index;
     const item = SPOTLIGHT_GAMES[index];
+    updateSpotlightPips();
 
-    if (spotlightActiveCard) {
-      spotlightActiveCard.style.opacity = '0.7';
-      spotlightActiveCard.style.transform = 'scale(0.98)';
-      setTimeout(() => {
-        if (spotlightImgWebp) {
-          spotlightImgWebp.srcset = `assets/covers/optimized/${item.folder}-320.webp 320w, assets/covers/optimized/${item.folder}-640.webp 640w`;
-        }
-        if (spotlightImg) {
-          spotlightImg.src = `assets/covers/optimized/${item.folder}-640.jpg`;
-          spotlightImg.alt = `${item.name} ${item.en}`;
-        }
-        if (spotlightBadgeText) spotlightBadgeText.textContent = item.badge;
-        if (spotlightTitle) spotlightTitle.textContent = item.name;
-        if (spotlightSub) spotlightSub.textContent = item.en;
-        if (spotlightDesc) spotlightDesc.textContent = item.desc;
-        if (spotlightPlayLink) spotlightPlayLink.href = item.href;
-
-        if (spotlightTags) {
-          spotlightTags.textContent = '';
-          item.tags.forEach((tag) => {
-            const span = document.createElement('span');
-            span.className = 'spotlight-tag';
-            span.textContent = tag;
-            spotlightTags.appendChild(span);
-          });
-        }
-
-        renderSpotlightPips();
-        spotlightActiveCard.style.opacity = '1';
-        spotlightActiveCard.style.transform = 'none';
-      }, 120);
+    if (spotlightImgWebp) {
+      spotlightImgWebp.srcset = `assets/covers/optimized/${item.folder}-320.webp 320w, assets/covers/optimized/${item.folder}-640.webp 640w`;
     }
+    if (spotlightImg) {
+      spotlightImg.src = `assets/covers/optimized/${item.folder}-640.jpg`;
+      spotlightImg.alt = `${item.name} ${item.en}`;
+    }
+    if (spotlightBadgeText) spotlightBadgeText.textContent = item.badge;
+    if (spotlightTitle) spotlightTitle.textContent = item.name;
+    if (spotlightSub) spotlightSub.textContent = item.en;
+    if (spotlightDesc) spotlightDesc.textContent = item.desc;
+    if (spotlightPlayLink) spotlightPlayLink.href = item.href;
+
+    if (spotlightTags) {
+      const tags = item.tags.map((tag) => {
+        const span = document.createElement('span');
+        span.className = 'spotlight-tag';
+        span.textContent = tag;
+        return span;
+      });
+      spotlightTags.replaceChildren(...tags);
+    }
+
+    if (!spotlightActiveCard || prefersReducedMotion()) return;
+    clearTimeout(spotlightTransition);
+    spotlightActiveCard.style.opacity = '0.7';
+    spotlightActiveCard.style.transform = 'scale(0.98)';
+    spotlightTransition = setTimeout(() => {
+      spotlightActiveCard.style.opacity = '1';
+      spotlightActiveCard.style.transform = 'none';
+    }, 120);
   }
 
   function restartSpotlightTimer() {
-    if (spotlightAutoTimer) clearInterval(spotlightAutoTimer);
-    if (!prefersReducedMotion()) {
+    clearInterval(spotlightAutoTimer);
+    spotlightAutoTimer = null;
+    if (heroSpotlight && !spotlightHovered && !spotlightFocused && !prefersReducedMotion()) {
       spotlightAutoTimer = setInterval(() => {
         setSpotlight(currentSpotlightIndex + 1);
       }, 6000);
@@ -342,14 +350,27 @@
   });
 
   heroSpotlight?.addEventListener('mouseenter', () => {
-    if (spotlightAutoTimer) clearInterval(spotlightAutoTimer);
-  });
-
-  heroSpotlight?.addEventListener('mouseleave', () => {
+    spotlightHovered = true;
     restartSpotlightTimer();
   });
 
-  renderSpotlightPips();
+  heroSpotlight?.addEventListener('mouseleave', () => {
+    spotlightHovered = false;
+    restartSpotlightTimer();
+  });
+
+  heroSpotlight?.addEventListener('focusin', () => {
+    spotlightFocused = true;
+    restartSpotlightTimer();
+  });
+
+  heroSpotlight?.addEventListener('focusout', (event) => {
+    if (heroSpotlight.contains(event.relatedTarget)) return;
+    spotlightFocused = false;
+    restartSpotlightTimer();
+  });
+
+  updateSpotlightPips();
   restartSpotlightTimer();
 
   /* ---------- feeling lucky arcade roulette ---------- */
@@ -718,12 +739,10 @@
   let activeTiltTile = null;
 
   function dustBudget() {
-    const mult = fxMultiplier();
-    if (mult <= 0) return 0;
-    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    if (lobbyFxMultiplier <= 0) return 0;
     const narrow = window.innerWidth < 768;
-    const base = coarse || narrow ? 28 : 56;
-    return Math.max(0, Math.round(base * mult));
+    const base = coarsePointer?.matches || narrow ? 28 : 56;
+    return Math.round(base * lobbyFxMultiplier);
   }
 
   function resizeLobbyCanvas() {
@@ -772,7 +791,7 @@
   }
 
   function paintDust(now) {
-    if (!lobbyCanvas || fxMultiplier() <= 0) return;
+    if (!lobbyCanvas || lobbyFxMultiplier <= 0) return;
     const ctx = lobbyCanvas.getContext('2d');
     if (!ctx) return;
     const w = window.innerWidth;
@@ -780,7 +799,7 @@
     ctx.clearRect(0, 0, w, h);
 
     // Soft aurora ribbons (cheap path strokes).
-    const ribbonCount = fxMultiplier() >= 1 ? 3 : 1;
+    const ribbonCount = lobbyFxMultiplier >= 1 ? 3 : 1;
     for (let i = 0; i < ribbonCount; i += 1) {
       const y0 = h * (0.18 + i * 0.16);
       ctx.beginPath();
@@ -829,7 +848,7 @@
   }
 
   function applyParallax() {
-    const mult = fxMultiplier();
+    const mult = lobbyFxMultiplier;
     if (mult <= 0) {
       parallaxOrbs.forEach((orb) => {
         orb.style.transform = '';
@@ -862,7 +881,7 @@
 
   function tick(now) {
     rafId = 0;
-    if (!pageVisible || fxMultiplier() <= 0) {
+    if (!pageVisible || lobbyFxMultiplier <= 0) {
       if (lobbyCanvas) {
         const ctx = lobbyCanvas.getContext('2d');
         ctx?.clearRect(0, 0, window.innerWidth, window.innerHeight);
@@ -879,7 +898,7 @@
   }
 
   function startFxLoop() {
-    if (rafId || fxMultiplier() <= 0 || !pageVisible) return;
+    if (rafId || lobbyFxMultiplier <= 0 || !pageVisible) return;
     rafId = requestAnimationFrame(tick);
   }
 
@@ -893,7 +912,13 @@
     resizeLobbyCanvas();
     seedDust();
     stopFxLoop();
-    if (fxMultiplier() > 0) startFxLoop();
+    if (lobbyFxMultiplier > 0) {
+      startFxLoop();
+    } else {
+      applyParallax();
+      clearTilt(activeTiltTile);
+      activeTiltTile = null;
+    }
   }
 
   function clearTilt(tile) {
@@ -904,7 +929,7 @@
   }
 
   function spawnRipple(tile, clientX, clientY) {
-    if (fxMultiplier() <= 0) return;
+    if (lobbyFxMultiplier <= 0) return;
     const rect = tile.getBoundingClientRect();
     const size = Math.max(rect.width, rect.height) * 1.1;
     const ripple = document.createElement('span');
@@ -921,13 +946,12 @@
     tile.addEventListener(
       'pointermove',
       (event) => {
-        if (fxMultiplier() <= 0) return;
-        if (window.matchMedia('(pointer: coarse)').matches) return;
+        if (lobbyFxMultiplier <= 0 || coarsePointer?.matches) return;
         const rect = tile.getBoundingClientRect();
         const px = (event.clientX - rect.left) / Math.max(1, rect.width);
         const py = (event.clientY - rect.top) / Math.max(1, rect.height);
-        const rotY = (px - 0.5) * 14 * fxMultiplier();
-        const rotX = (0.5 - py) * 10 * fxMultiplier();
+        const rotY = (px - 0.5) * 14 * lobbyFxMultiplier;
+        const rotX = (0.5 - py) * 10 * lobbyFxMultiplier;
         tile.style.setProperty('--tilt-x', `${rotX.toFixed(2)}deg`);
         tile.style.setProperty('--tilt-y', `${rotY.toFixed(2)}deg`);
         tile.classList.add('is-tilting');
@@ -940,10 +964,11 @@
       'pointerdown',
       (event) => {
         spawnRipple(tile, event.clientX, event.clientY);
-        if (window.matchMedia('(pointer: coarse)').matches && fxMultiplier() > 0) {
+        if (coarsePointer?.matches && lobbyFxMultiplier > 0) {
           tile.classList.add('is-tilting');
           tile.style.setProperty('--tilt-x', '4deg');
           tile.style.setProperty('--tilt-y', '-3deg');
+          activeTiltTile = tile;
           window.setTimeout(() => clearTilt(tile), 220);
         }
       },
@@ -954,7 +979,7 @@
   window.addEventListener(
     'pointermove',
     (event) => {
-      if (fxMultiplier() <= 0) return;
+      if (lobbyFxMultiplier <= 0) return;
       pointerX = event.clientX / Math.max(1, window.innerWidth);
       pointerY = event.clientY / Math.max(1, window.innerHeight);
     },
@@ -976,17 +1001,33 @@
     else stopFxLoop();
   });
 
-  try {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onMotionChange = () => bootLobbyFx();
-    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onMotionChange);
-    else if (typeof mq.addListener === 'function') mq.addListener(onMotionChange);
-  } catch {
-    /* ignore */
+  const onMotionChange = () => {
+    bootLobbyFx();
+    restartSpotlightTimer();
+  };
+  if (typeof reducedMotion?.addEventListener === 'function') {
+    reducedMotion.addEventListener('change', onMotionChange);
+  } else if (typeof reducedMotion?.addListener === 'function') {
+    reducedMotion.addListener(onMotionChange);
   }
 
+  function setJuiceFx(fx) {
+    if (fx === juiceFx) return;
+    juiceFx = fx;
+    bootLobbyFx();
+  }
+
+  window.addEventListener(JUICE_CHANGE_EVENT, (event) => {
+    const fx = event.detail?.fx;
+    if (fx === 'off' || fx === 'low' || fx === 'full') setJuiceFx(fx);
+  });
+
   window.addEventListener('storage', (event) => {
-    if (event.key === JUICE_STORAGE_KEY) bootLobbyFx();
+    if (event.key === JUICE_STORAGE_KEY || event.key === null) setJuiceFx(readJuiceFx());
+  });
+
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) setJuiceFx(readJuiceFx());
   });
 
   if (cursorGlow) {

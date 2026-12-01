@@ -7,8 +7,10 @@ import { after, test } from 'node:test';
 
 // Isolated fixture: never alter the real games to test missing coverage.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'clubhouse-runner-'));
-fs.mkdirSync(path.join(root, 'scripts'));
+fs.mkdirSync(path.join(root, 'scripts/lib'), { recursive: true });
 fs.copyFileSync(new URL('./run-in-games.mjs', import.meta.url), path.join(root, 'scripts/run-in-games.mjs'));
+fs.copyFileSync(new URL('./run-quick.mjs', import.meta.url), path.join(root, 'scripts/run-quick.mjs'));
+fs.copyFileSync(new URL('./lib/spawn-npm.mjs', import.meta.url), path.join(root, 'scripts/lib/spawn-npm.mjs'));
 for (const [name, scripts] of Object.entries({
   Covered: { lint: 'node -e "process.exit(0)"', check: 'node -e "process.exit(0)"' },
   Missing: {},
@@ -72,4 +74,26 @@ test('invalid validation profiles fail before any selected checks run', () => {
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /CLUBHOUSE_TEST_PROFILE must be quick or full/);
+});
+
+test('the quick entry point sets the profile and forwards runner options and game filters', () => {
+  const runQuick = (jobs, ...args) => spawnSync(process.execPath, [
+    path.join(root, 'scripts/run-quick.mjs'), 'games', ...args, 'Covered',
+  ], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, CHECK_JOBS: jobs, CLUBHOUSE_TEST_PROFILE: 'full' },
+  });
+
+  const defaults = runQuick('');
+  assert.equal(defaults.status, 0, defaults.stderr);
+  assert.match(defaults.stdout, /Game check profile: quick/);
+
+  const invalidEnv = runQuick('invalid');
+  assert.equal(invalidEnv.status, 1);
+  assert.match(invalidEnv.stderr, /Invalid --jobs value/);
+
+  const explicitJobs = runQuick('invalid', '--jobs', '1');
+  assert.equal(explicitJobs.status, 0, explicitJobs.stderr);
+  assert.match(explicitJobs.stdout, /passed in 1 game/);
 });

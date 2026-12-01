@@ -10,7 +10,7 @@
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "check": "npm run check:logic",
-    "check:logic": "rm -rf .self-check && mkdir -p .self-check && npx esbuild scripts/self-check.ts --bundle --platform=node --format=cjs --outfile=.self-check/self-check.cjs && node ./.self-check/self-check.cjs",
+    "check:logic": "node ../../scripts/check-game-logic.mjs esbuild",
     "balance": "rm -rf .balance && mkdir -p .balance && npx esbuild scripts/balance.ts --bundle --platform=node --format=cjs --outfile=.balance/balance.cjs && node ./.balance/balance.cjs"
   },
   "dependencies": {

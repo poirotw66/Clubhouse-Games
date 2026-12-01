@@ -58,6 +58,7 @@ var ClubhouseJuice = (() => {
 
   // ../../shared/juice.ts
   var JUICE_STORAGE_KEY = "clubhouse:juice";
+  var JUICE_CHANGE_EVENT = "clubhouse:juice-change";
   var DEFAULT_SETTINGS = {
     haptics: true,
     fx: "full"
@@ -125,6 +126,7 @@ var ClubhouseJuice = (() => {
         window.localStorage.setItem(JUICE_STORAGE_KEY, JSON.stringify(merged));
       } catch (e) {
       }
+      window.dispatchEvent(new CustomEvent(JUICE_CHANGE_EVENT, { detail: merged }));
     }
     for (const listener of settingsListeners) listener(merged);
     return merged;

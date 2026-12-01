@@ -7,10 +7,9 @@ Games/**/.git-embedded/
 # and by the Pages workflow on every push to main.
 dist/
 
-# Transient output of each game's `npm run check:logic` (compiled game logic
-# plus the self-check runner). Regenerated on every run. `.balance/` is the
-# same thing for Pick-Red's `npm run balance`.
+# Transient output of each game's `npm run check:logic` or `npm run balance`.
 .self-check/
+.self-check-*/
 .balance/
 # Ad-hoc measurement runners get their own outDir so they never collide with a
 # balance run in progress; same throwaway status as the two above.
