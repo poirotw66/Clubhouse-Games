@@ -13,7 +13,7 @@ export const TOWER_HOTKEYS: Record<string, TowerType> = {
 };
 
 export interface GameHotkeysOptions {
-  screen: 'setup' | 'playing';
+  screen: 'setup' | 'playing' | 'practice';
   stateRef: React.RefObject<GameState | null>;
   togglePause: () => void;
   toggleSpeed: () => void;
@@ -48,9 +48,10 @@ export function useGameHotkeys({
   flashMessage,
 }: GameHotkeysOptions): void {
   useEffect(() => {
+    if (screen === 'practice') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+      const target = e.target;
+      if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)) {
         return;
       }
 
@@ -68,7 +69,7 @@ export function useGameHotkeys({
 
       if (screen !== 'playing') return;
 
-      if (e.key === 'Tab' || e.key === 't' || e.key === 'T') {
+      if (e.key === 't' || e.key === 'T') {
         e.preventDefault();
         toggleSpeed();
         return;
@@ -99,6 +100,7 @@ export function useGameHotkeys({
       }
 
       if (e.key === ' ') {
+        if (target instanceof HTMLElement && target.closest('button, a, summary')) return;
         e.preventDefault();
         const cur = stateRef.current;
         if (!cur) return;

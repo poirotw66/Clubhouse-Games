@@ -1,0 +1,210 @@
+#root > .ck-lab.ck-lab {
+  min-height: 100svh;
+  padding: 5rem 1.25rem 3rem;
+  color: #f7efdb;
+  background:
+    radial-gradient(ellipse at 23% 15%, #353120 0, transparent 48%),
+    linear-gradient(150deg, #1a211b, #111715 65%);
+}
+
+.ck-lab-shell {
+  width: min(100%, 72rem);
+  margin-inline: auto;
+}
+
+.ck-lab-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: .7rem 1rem;
+  flex-wrap: wrap;
+  padding-bottom: .9rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid #595342;
+}
+
+.ck-lab-header p {
+  color: #eac08a;
+  font-size: .79rem;
+  font-weight: 700;
+  letter-spacing: .11em;
+  margin-bottom: .3rem;
+}
+
+.ck-lab-header h1 {
+  font-weight: 800;
+  line-height: 1.15;
+  font-size: clamp(1.8rem, 5vw, 3.5rem);
+}
+
+.ck-lab-header h1:focus { outline: none; }
+.ck-lab-header span { color: #d5c7ae; font-size: .85rem; }
+.ck-lab-header span b { color: #dba462; }
+
+.ck-lab-console {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, .44fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.ck-lab-field,
+.ck-lab-controls,
+.ck-lab-debrief {
+  min-width: 0;
+  border: 1px solid #5c5845;
+  border-radius: 14px;
+  background: #212722;
+  box-shadow: 0 14px 35px #0d13104d;
+}
+
+.ck-lab-field { padding: clamp(.5rem, 2vw, 1rem); }
+.ck-lab-controls, .ck-lab-debrief { padding: clamp(.75rem, 2vw, 1.2rem); }
+.ck-lab-controls h2, .ck-lab-debrief h2 { font-size: 1.12rem; font-weight: 750; margin-bottom: .35rem; }
+.ck-lab-controls p, .ck-lab-debrief p { font-size: .85rem; line-height: 1.65; color: #d5c7ae; }
+.ck-lab-figure { margin: 0; }
+
+.ck-lab-map {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid #677366;
+  background: #182420;
+}
+
+.ck-lab-map svg { width: 100%; height: 100%; display: block; }
+.ck-lab-radius { fill: #eab67018; stroke: #f7c779; stroke-width: .035; stroke-dasharray: .14 .09; }
+.ck-lab-route, .ck-lab-segment, .ck-lab-covered { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ck-lab-route { stroke: #b5bdb2; stroke-width: .096; stroke-dasharray: .14 .11; }
+.ck-lab-covered { stroke: #ffc363; stroke-width: .115; }
+.ck-lab-segment { stroke-width: .12; }
+.ck-lab-segment--entry { stroke: #83dbcd; stroke-dasharray: .28 .09; }
+.ck-lab-segment--bottom { stroke: #f2aeec; }
+.ck-lab-map-label { font-size: .35px; font-weight: 900; paint-order: stroke; stroke: #152220; stroke-width: .05; }
+.ck-lab-map-label--entry { fill: #83dbcd; }
+.ck-lab-map-label--bottom { fill: #f2aeec; }
+.ck-lab-port rect { fill: #1e4942; stroke: #83dbcd; stroke-width: .032; }
+.ck-lab-port--exit rect { fill: #3d3a30; stroke: #ddd1a0; }
+.ck-lab-port--leak rect { fill: #71382f; stroke: #ff998a; }
+.ck-lab-port text { fill: #fff4d4; text-anchor: middle; dominant-baseline: central; font-size: .33px; font-weight: 800; }
+.ck-lab-port .ck-lab-leak-label { fill: #ffc3b9; font-size: .285px; }
+.ck-lab-tower circle { fill: #3b3225; stroke: #ffd080; stroke-width: .055; }
+.ck-lab-tower path { fill: none; stroke: #ffeac6; stroke-width: .038; stroke-linecap: round; stroke-linejoin: round; }
+.ck-lab-shot { fill: #fffae3; stroke: #1b2320; stroke-width: .022; }
+.ck-lab-tracer { stroke: #fffac8; stroke-width: .05; }
+.ck-lab-enemy rect { fill: #ee805f; stroke: #302520; stroke-width: .03; }
+.ck-lab-enemy path { fill: none; stroke: #ffe8a9; stroke-width: .031; stroke-linecap: round; }
+
+.ck-lab-map-choice {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ck-lab-map-choice span {
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 1px dashed #e8bb7f;
+  border-radius: 50%;
+  background: #19231f;
+  color: #f8d595;
+  font-size: .77rem;
+  font-weight: 800;
+}
+
+.ck-lab-map-choice[aria-pressed="true"] span {
+  align-self: start;
+  justify-self: end;
+  margin: -.35rem -.25rem 0 0;
+  background: #eec58a;
+  border: 0;
+  color: #291d11;
+}
+
+.ck-lab-map-choice:disabled { cursor: default; }
+.ck-lab-map-choice:focus-visible { outline: 2px solid #fff0aa; outline-offset: -2px; }
+
+.ck-lab-legend {
+  margin-block: .56rem .7rem;
+  display: flex;
+  align-items: center;
+  gap: .42rem .85rem;
+  flex-wrap: wrap;
+  color: #d4ccbb;
+  font-size: .73rem;
+}
+
+.ck-lab-legend span { display: inline-flex; align-items: center; gap: .33rem; }
+.ck-lab-key { display: block; width: .65rem; height: .65rem; }
+.ck-lab-key--route { height: 0; border-bottom: 2px dashed #b5bdb2; }
+.ck-lab-key--range { border: 2px solid #ffc363; border-radius: 50%; }
+.ck-lab-key--shot { width: .4rem; height: .4rem; border-radius: 50%; background: #fffae3; }
+.ck-lab-key--leak { background: #ff998a; border-radius: 2px; }
+
+.ck-lab-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #4e5143; }
+.ck-lab-stats div { min-width: 0; padding: .5rem .25rem 0 .5rem; border-left: 1px solid #4e5143; }
+.ck-lab-stats div:first-child { border: 0; padding-left: 0; }
+.ck-lab-stats dt { color: #d5c7ae; font-size: .73rem; }
+.ck-lab-stats dd { margin: .12rem 0 0; font: 750 clamp(1.1rem, 4vw, 1.65rem)/1.2 ui-monospace, monospace; color: #fdd398; }
+.ck-lab-stats small { font: 600 .7rem system-ui, sans-serif; color: #d5c7ae; }
+
+.ck-lab-options { display: grid; gap: .5rem; margin-block: .85rem; }
+.ck-lab-options button, .ck-lab-primary, .ck-lab-secondary {
+  min-height: 44px;
+  padding: .55rem .85rem;
+  border: 1px solid #77705c;
+  border-radius: 8px;
+  color: #f8edde;
+  font-size: .88rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ck-lab-options button { background: #292f26; text-align: left; }
+.ck-lab-options button:hover, .ck-lab-secondary:hover { background: #414437; }
+.ck-lab-options button[aria-pressed="true"] { border-color: #e8ba7b; background: #47392a; }
+.ck-lab-options button b { color: #f8c681; margin-right: .12rem; }
+.ck-lab-options .ck-lab-choice--entry { border-left: 3px dashed #83dbcd; }
+.ck-lab-options .ck-lab-choice--bottom { border-left: 3px solid #f2aeec; }
+.ck-lab-options .ck-lab-choice--entry[aria-pressed="true"] { border-color: #83dbcd; background: #284141; }
+.ck-lab-options .ck-lab-choice--bottom[aria-pressed="true"] { border-color: #f2aeec; background: #48384b; }
+.ck-lab-options .ck-lab-observed, .ck-lab-controls p.ck-lab-observed { color: #aee3c2; }
+.ck-lab-options .ck-lab-observed { float: right; font-size: .74rem; }
+.ck-lab-primary { background: #f0c388; color: #292015; border-color: #f0c388; }
+.ck-lab-primary:hover { background: #ffdbad; }
+.ck-lab-controls > .ck-lab-primary { width: 100%; }
+.ck-lab-controls > .ck-lab-observed { margin-top: .6rem; }
+.ck-lab-secondary { background: #2d332b; }
+.ck-lab button:disabled:not(.ck-lab-map-choice) { opacity: .58; cursor: default; }
+.ck-lab button:focus-visible { outline: 2px solid #fff0aa; outline-offset: 3px; }
+.ck-lab-controls .ck-lab-running { min-height: 44px; display: grid; place-items: center; color: #ffe1a5; }
+
+.ck-lab-debrief { margin-top: 1rem; }
+.ck-lab-debrief table { width: 100%; margin-block: .55rem .7rem; border-collapse: collapse; font-size: .84rem; font-variant-numeric: tabular-nums; }
+.ck-lab-debrief th, .ck-lab-debrief td { padding: .53rem .25rem; text-align: center; border-bottom: 1px solid #514e40; }
+.ck-lab-debrief th:first-child { text-align: left; }
+.ck-lab-debrief thead th { color: #e0c8a4; font-weight: 650; }
+.ck-lab-debrief > button { margin-top: .65rem; }
+.ck-lab-prediction-counts { display: flex; gap: .55rem 1rem; flex-wrap: wrap; margin-block: .35rem; }
+.ck-lab-prediction-counts span:first-child { color: #83dbcd; }
+.ck-lab-prediction-counts span:last-child { color: #f2aeec; }
+
+@media (max-width: 760px) {
+  #root > .ck-lab.ck-lab { padding: 4.25rem .75rem 1.6rem; }
+  .ck-lab-console { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+  .ck-lab-header { margin-bottom: .65rem; }
+  .ck-lab-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ck-lab-options button { padding-inline: .55rem; }
+  .ck-lab-debrief { margin-top: .65rem; }
+  .ck-lab-debrief table { font-size: .72rem; }
+}

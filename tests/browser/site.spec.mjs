@@ -159,6 +159,7 @@ test('memory match: touch/click cards, change difficulty and restart', { tag: in
   await page.goto('./Games/Memory-Match/');
   const activate = (locator) => isMobile ? locator.tap() : locator.click();
   // PAIR_OPTIONS start at 6 pairs (depth update); HUD copy is "翻牌 N".
+  await activate(page.getByRole('button', { name: /^設定 ·/ }));
   await activate(page.getByRole('button', { name: '簡單 · 6 對' }));
   await expect(page.getByRole('button', { name: /，背面牌$/ })).toHaveCount(12);
   await activate(page.getByRole('button', { name: /，背面牌$/ }).first());
@@ -1169,7 +1170,7 @@ test('clockwork-keep: map unlocks, branch panel, and mission pack size', async (
   await activate(page.getByRole('button', { name: '分岔', exact: true }), isMobile);
   await expect(page.getByRole('button', { name: '分岔', exact: true })).toHaveClass(/border-amber-400/);
   // Accessible name comes from aria-label「開啟任務包。…」, not the visible label.
-  await activate(page.getByRole('button', { name: /開啟任務包.*2\/10/ }), isMobile);
+  await activate(page.getByRole('button', { name: /開啟任務包.*2\s*\/\s*10/ }), isMobile);
   await expect(page.getByRole('dialog', { name: /任務包/ })).toBeVisible();
   await expect(page.getByText('07・分岔試煉')).toBeVisible();
   await expect(page.getByText('08・群島嚴苛')).toBeVisible();

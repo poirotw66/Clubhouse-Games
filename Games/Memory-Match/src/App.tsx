@@ -123,6 +123,7 @@ import { BrainTelemetryWing } from './BrainTelemetryWing';
 import { FeverBanner } from './FeverBanner';
 import { playFeverChord, playTactileFlip } from './feverAudio';
 import { TactileCard } from './TactileCard';
+import { SwapPractice } from './SwapPracticeView';
 
 const HINT_PEEK_MS = 900;
 const INSIGHT_PEEK_MS = 1200;
@@ -139,7 +140,7 @@ const CPU_SECOND_FLIP_MS = 420;
 const TIPS_KEY = 'clubhouse-memory-match-tips';
 
 type TurnOwner = 'player' | 'cpu';
-type Screen = 'play' | 'campaign' | 'roster';
+type Screen = 'play' | 'practice' | 'campaign' | 'roster';
 
 function loadTipsDismissed(): boolean {
   try {
@@ -260,7 +261,7 @@ export default function App() {
   const [assistMode, setAssistMode] = useState<boolean>(() => defaultAssistForMode('classic'));
   const [runAssisted, setRunAssisted] = useState(false);
   const [cpuMemory, setCpuMemory] = useState<CpuMemory>(() => emptyCpuMemory());
-  const [settingsOpen, setSettingsOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [showTip, setShowTip] = useState(() => !loadTipsDismissed());
   const [dailyRecords, setDailyRecords] = useState<DailyRecord[]>(() => loadDaily());
   const [campaign, setCampaign] = useState<CampaignProgress>(() => loadCampaignProgress());
@@ -610,13 +611,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (won || lost || versusOutcome) return;
+    if (screen !== 'play' || won || lost || versusOutcome) return;
     const id = window.setInterval(() => {
       elapsedRef.current += 1;
       setElapsed(elapsedRef.current);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [won, lost, versusOutcome, cards]);
+  }, [screen, won, lost, versusOutcome, cards]);
 
   useEffect(() => {
     if (won || lost || versusOutcome) return;
@@ -634,7 +635,7 @@ export default function App() {
 
   // Campaign swap mechanic — periodically swap two face-down cards and invalidate stale memory sightings.
   useEffect(() => {
-    if (mode !== 'campaign' || swapEverySec == null) return;
+    if (screen !== 'play' || mode !== 'campaign' || swapEverySec == null) return;
     if (won || lost) return;
     const id = window.setInterval(() => {
       if (endedRef.current || resolvingRef.current) return;
@@ -651,7 +652,7 @@ export default function App() {
       showFlash('牌位互換！', 'neutral');
     }, swapEverySec * 1000);
     return () => window.clearInterval(id);
-  }, [mode, swapEverySec, won, lost, showFlash]);
+  }, [screen, mode, swapEverySec, won, lost, showFlash]);
 
   useEffect(() => {
     if ((flipped.length > 0 || moves > 0) && settingsOpen) setSettingsOpen(false);
@@ -1380,6 +1381,42 @@ export default function App() {
     startVersusOpponent,
   ]);
 
+  const gameNav = (
+    <nav className="mm-play-nav" aria-label="記憶配對選單">
+      <button
+        type="button"
+        className="mm-btn"
+        aria-current={screen === 'play' ? 'page' : undefined}
+        onClick={() => setScreen('play')}
+      >正式對局</button>
+      <button
+        type="button"
+        className="mm-btn mm-btn--primary"
+        aria-current={screen === 'practice' ? 'page' : undefined}
+        onClick={() => setScreen('practice')}
+        disabled={screen === 'play' && (locks || flipped.length >= flipNeed || (mode === 'versus' && turnOwner === 'cpu'))}
+      >換位練習</button>
+      <button
+        type="button"
+        onClick={() => setShowLore(true)}
+        className="mm-btn mm-btn--ghost"
+      >由來與決策心法</button>
+    </nav>
+  );
+
+  if (screen === 'practice') {
+    return (
+      <div className="mm-shell flex flex-col items-center justify-start p-3 sm:p-4 gap-2 sm:gap-3" style={shellBg()}>
+        <BackToMenu onBackToTitle={() => setScreen('play')} />
+        <h1 className="mm-title">記憶配對</h1>
+        <p className="mm-title-sub">Memory Match</p>
+        {gameNav}
+        <SwapPractice />
+        {showLore && <OriginLoreModal dossier={MEMORY_MATCH_LORE} onClose={() => setShowLore(false)} />}
+      </div>
+    );
+  }
+
   if (screen === 'campaign') {
     return (
       <div
@@ -1577,17 +1614,7 @@ export default function App() {
       <BackToMenu onBackToTitle={screen !== 'play' || mode !== 'classic' ? () => { setScreen('play'); setMode('classic'); restart(pairCount, 'classic'); } : undefined} />
       <h1 className="mm-title">記憶配對</h1>
       <p className="mm-title-sub">Memory Match</p>
-      <div className="flex items-center justify-center gap-2">
-        <button
-          type="button"
-          onClick={() => setShowLore(true)}
-          className="min-h-[44px] px-4 py-1.5 rounded-xl border border-cyan-400/50 bg-cyan-950/60 hover:bg-cyan-900/70 text-cyan-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors touch-manipulation shadow-sm"
-          aria-label="由來與決策心法"
-        >
-          <span>📜</span>
-          <span>由來與決策心法</span>
-        </button>
-      </div>
+      {gameNav}
 
       <div className="mm-cockpit-shell">
         {/* Left Wing: Brain Telemetry Radar Cockpit */}
@@ -1618,8 +1645,7 @@ export default function App() {
           {showTip && (
             <div className="mm-tip" role="note">
               <p className="flex-1 leading-snug">
-                點牌翻開配對。可玩每日盤（同日同局）、短戰役（星數解鎖章節），或挑戰有個性的 CPU
-                名冊。大盤面可先收合設定。
+                點牌翻開，找出相同圖案。可從設定切換模式、主題和牌數。
               </p>
               <button type="button" onClick={dismissTip} aria-label="關閉提示">
                 知道了
@@ -1735,7 +1761,7 @@ export default function App() {
         )}
       </div>
 
-      <div className="mm-hud" aria-live="polite">
+      <div className="mm-hud" aria-label="本局進度">
         {hudCells}
       </div>
 
@@ -1820,10 +1846,16 @@ export default function App() {
       )}
 
       <div className={`mm-board-stage ${boardWide}${feverState.tier >= 2 ? ' is-fever' : ''}`}>
+        <div className="mm-board-heading">
+          <h2>{modeLabel(mode, sprintLimit)}</h2>
+          <span>已配對 {Math.floor(cards.filter((card) => card.matched).length / flipNeed)} ／ {faceLike}</span>
+        </div>
         <div
           ref={gridRef}
           data-mm-grid="1"
           className={`relative grid ${gridColsClass(faceLike)} ${gridGapClass(faceLike)} w-full`}
+          role="group"
+          aria-label="正式對局牌桌"
         >
           {flashText && (
             <ScoreFlash text={flashText} tone={flashTone} flashKey={flashKey} onDone={() => setFlashText('')} />
@@ -2274,7 +2306,8 @@ function nearestPairCount(faceCount: number): PairCount {
 }
 
 function shellBg(): CSSProperties {
+  const image = new URL(`${import.meta.env.BASE_URL}table-bg.jpg`, document.baseURI);
   return {
-    ['--mm-table-image' as string]: `url(${import.meta.env.BASE_URL}table-bg.jpg)`,
+    ['--mm-table-image' as string]: `url("${image.href}")`,
   };
 }

@@ -58,10 +58,8 @@ import {
   drawBatterSprite,
   drawPitcherSprite,
 } from './fieldArt';
-import {
-  FirstRunGuide,
-  hasSeenFirstRunGuide,
-} from './components/FirstRunGuide';
+import { FirstRunGuide } from './components/FirstRunGuide';
+import { BattingPractice } from './components/BattingPractice';
 import {
   MOUND,
   MIN_STRIKE_Z,
@@ -69,11 +67,13 @@ import {
   PITCH_TYPES,
   STEER_WINDOW_SEC,
   STRIKE_HALF_WIDTH,
+  applyBallDrag,
   applyPitchFlight,
   chooseCpuPitch,
   cpuReadsPitch,
   initialPitchVelocity,
   isPlateStrike,
+  moveBall,
   type PitchLoc,
   type PitchType,
 } from './pitching';
@@ -86,7 +86,7 @@ import {
   type DefenseAlignment,
   type FielderId,
 } from './fielding';
-import { computeHitLaunch, type SwingDir } from './hitting';
+import { canBatContact, computeHitLaunch, type SwingDir } from './hitting';
 import { createRng, freshSeed, type Rng } from './rng';
 import {
   PLAYER_TEAM_ID,
@@ -275,7 +275,6 @@ function LineScoreTable({
 const CANVAS_WIDTH = 800;
 const CANVAS_HEIGHT = 600;
 const GRAVITY = 600;
-const AIR_RESISTANCE = 0.2;
 
 type GameMode = 'menu' | 'playing' | 'gameOver';
 type BallState = 'idle' | 'pitching' | 'flying';
@@ -792,15 +791,7 @@ class GameEngine {
         t.alpha *= 0.9;
       });
 
-      const speed = Math.sqrt(
-        this.state.ballVel.x ** 2 + this.state.ballVel.y ** 2 + this.state.ballVel.z ** 2,
-      );
-      if (speed > 0) {
-        const drag = AIR_RESISTANCE * speed * dt;
-        this.state.ballVel.x -= (this.state.ballVel.x / speed) * drag;
-        this.state.ballVel.y -= (this.state.ballVel.y / speed) * drag;
-        this.state.ballVel.z -= (this.state.ballVel.z / speed) * drag;
-      }
+      applyBallDrag(this.state.ballVel, dt);
 
       if (this.state.ballState === 'pitching' && this.state.pitchType) {
         this.state.pitchAge += dt;
@@ -814,16 +805,11 @@ class GameEngine {
         );
       }
 
-      this.state.ballPos.x += this.state.ballVel.x * dt;
-      this.state.ballPos.y += this.state.ballVel.y * dt;
-      this.state.ballPos.z += this.state.ballVel.z * dt;
+      moveBall(this.state.ballPos, this.state.ballVel, dt);
 
       if (this.state.ballState === 'pitching') {
         if (this.state.swingTime !== null && this.state.swingTime > -0.14) {
-          const dist = Math.sqrt(
-            (this.state.ballPos.x - 400) ** 2 + (this.state.ballPos.y - 450) ** 2,
-          );
-          if (dist < this.cfg.hitRadius) {
+          if (canBatContact(this.state.ballPos, this.cfg.hitRadius)) {
             this.processHitPhysics();
             return;
           }
@@ -1674,6 +1660,7 @@ function playBatCrack(grade: ContactGrade | null): void {
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
+  const practiceEntryRef = useRef<HTMLButtonElement>(null);
 
   const [gameState, setGameState] = useState<GameState>(() => {
     const tempEngine = new GameEngine(() => {});
@@ -1688,7 +1675,10 @@ export default function App() {
     null,
   );
   const [bestsMap, setBestsMap] = useState<BestsMap>(() => loadBestsMap());
-  const [showFirstRun, setShowFirstRun] = useState(() => !hasSeenFirstRunGuide());
+  const [showFirstRun, setShowFirstRun] = useState(false);
+  const [showPractice, setShowPractice] = useState(false);
+  const showPracticeRef = useRef(false);
+  showPracticeRef.current = showPractice;
   const [showLore, setShowLore] = useState(false);
   const showLoreRef = useRef(false);
   showLoreRef.current = showLore;
@@ -1829,17 +1819,17 @@ export default function App() {
     const loop = (time: number) => {
       const dt = Math.min(0.05, (time - lastTime) / 1000);
       lastTime = time;
-      if (!showLoreRef.current) {
-        engine.update(dt);
+      if (!showPracticeRef.current) {
+        if (!showLoreRef.current) engine.update(dt);
+        engine.draw(ctx);
       }
-      engine.draw(ctx);
       animationFrameId = requestAnimationFrame(loop);
     };
 
     animationFrameId = requestAnimationFrame(loop);
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (showLoreRef.current) return;
+      if (showLoreRef.current || showPracticeRef.current) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('button') && (e.code === 'Space' || e.code === 'Enter')) return;
       if (e.metaKey || e.ctrlKey || e.altKey || target?.isContentEditable ||
@@ -2058,25 +2048,26 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-zinc-950 overflow-x-hidden w-full">
+    <div className={`min-h-screen flex flex-col items-center p-2 pt-16 sm:px-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-zinc-950 overflow-x-hidden w-full ${showPractice ? 'justify-start' : 'justify-center'}`}>
       <BackToMenu onBackToTitle={gameState.mode === 'playing' ? handleReset : undefined} />
       {showFirstRun && <FirstRunGuide onClose={() => setShowFirstRun(false)} />}
+      {showPractice && <BattingPractice onClose={() => {
+        setShowPractice(false);
+        requestAnimationFrame(() => practiceEntryRef.current?.focus());
+      }} handedness={gameState.handedness} />}
       {showLore && (
         <OriginLoreModal dossier={TOY_BASEBALL_LORE} onClose={() => setShowLore(false)} />
       )}
-      <div className="w-full max-w-[1440px] flex flex-col items-center gap-3">
+      <div className={showPractice ? 'hidden' : 'w-full max-w-[1440px] flex flex-col items-center gap-3'}>
         {/* Cockpit Status Header */}
-        <div className="flex items-center justify-between w-full max-w-[800px] lg:max-w-none px-2 text-zinc-400">
+        <div className={`${gameState.mode === 'menu' ? 'hidden' : 'flex'} items-center justify-between w-full max-w-[800px] lg:max-w-none px-2 text-zinc-400`}>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse" />
             <span className="text-xs font-bold tracking-widest text-zinc-200">
-              TABLETOP BALLPARK COCKPIT · 復古球場雙翼座艙
+              玩具棒球
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono text-zinc-500 hidden sm:inline">
-              STATCAST &amp; DUGOUT HUD READY
-            </span>
             <button
               type="button"
               onClick={() => setShowLore(true)}
@@ -2242,7 +2233,7 @@ export default function App() {
             ref={canvasRef}
             width={CANVAS_WIDTH}
             height={CANVAS_HEIGHT}
-            className="block w-full max-w-full h-auto"
+            className={`block w-full max-w-full h-auto ${gameState.mode === 'menu' ? 'absolute invisible' : ''}`}
           />
 
           {flash && gameState.mode === 'playing' && (
@@ -2256,11 +2247,8 @@ export default function App() {
 
           <AnimatePresence>
             {gameState.mode === 'menu' && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="absolute inset-0 backdrop-blur-sm flex flex-col items-center justify-start sm:justify-center z-20 p-4 overflow-y-auto bg-cover bg-center"
+              <section
+                className="relative flex flex-col items-center z-20 p-4 sm:p-6 bg-cover bg-center"
                 style={{
                   backgroundColor: '#09090b',
                   backgroundImage: [
@@ -2293,6 +2281,16 @@ export default function App() {
 
                 {menuView === 'home' && (
                   <>
+                    <button
+                      ref={practiceEntryRef}
+                      type="button"
+                      onClick={() => setShowPractice(true)}
+                      aria-describedby="toy-baseball-practice-description"
+                      className="mb-5 w-full max-w-md shrink-0 rounded-2xl border border-amber-300/50 bg-amber-300 px-4 py-3 text-left text-zinc-950 transition hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-200 touch-manipulation"
+                    >
+                      <span className="flex items-center justify-between gap-3 text-lg font-extrabold">打擊節奏練習 <ChevronRight aria-hidden="true" className="size-5" /></span>
+                      <span id="toy-baseball-practice-description" aria-hidden="true" className="mt-0.5 block text-xs font-semibold sm:text-sm">同樣的投球動作，兩種球速。比較進壘與揮棒時間。</span>
+                    </button>
                     <div className="w-full max-w-md mb-4 grid grid-cols-3 gap-2">
                       {(['match', 'season', 'derby'] as PlayMode[]).map((m) => (
                         <button
@@ -2314,6 +2312,29 @@ export default function App() {
                         </button>
                       ))}
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (gameState.playMode === 'season') {
+                          if (season && season.phase !== 'complete') resumeSeasonHub();
+                          else startNewSeason();
+                        } else {
+                          handleStart();
+                        }
+                      }}
+                      className="group relative flex items-center gap-3 bg-white text-black mb-4 w-full max-w-md px-4 py-2.5 justify-center rounded-xl font-bold text-base hover:scale-105 transition-all active:scale-95 min-h-[52px]"
+                    >
+                      <Play aria-hidden="true" className="size-4 fill-current" />
+                      {gameState.playMode === 'derby'
+                        ? '開始大賽'
+                        : gameState.playMode === 'season'
+                          ? season && season.phase !== 'complete'
+                            ? '續玩球季'
+                            : '開打球季'
+                          : '開始比賽'}
+                      <div className="absolute -inset-1 bg-white/20 rounded-full blur opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </button>
 
                     {(gameState.playMode === 'match' || gameState.playMode === 'season') && (
                       <div className="w-full max-w-md mb-4">
@@ -2405,28 +2426,6 @@ export default function App() {
                     </p>
 
                     <div className="flex flex-col sm:flex-row items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (gameState.playMode === 'season') {
-                            if (season && season.phase !== 'complete') resumeSeasonHub();
-                            else startNewSeason();
-                          } else {
-                            handleStart();
-                          }
-                        }}
-                        className="group relative flex items-center gap-3 bg-white text-black px-10 py-4 rounded-full font-bold text-xl hover:scale-105 transition-all active:scale-95 min-h-[52px]"
-                      >
-                        <Play className="fill-current" />
-                        {gameState.playMode === 'derby'
-                          ? '開始大賽'
-                          : gameState.playMode === 'season'
-                            ? season && season.phase !== 'complete'
-                              ? '續玩球季'
-                              : '開打球季'
-                            : '開始比賽'}
-                        <div className="absolute -inset-1 bg-white/20 rounded-full blur opacity-0 group-hover:opacity-100 transition-opacity" />
-                      </button>
                       <button
                         type="button"
                         onClick={() => setShowFirstRun(true)}
@@ -2598,7 +2597,7 @@ export default function App() {
                     )}
                   </div>
                 )}
-              </motion.div>
+              </section>
             )}
 
             {gameState.mode === 'gameOver' && (
@@ -2665,39 +2664,15 @@ export default function App() {
         </div>
 
         {gameState.mode === 'playing' && (
-          <TacticalHudBar
-            isPlayerBatting={isPlayerBatting}
-            pitchTelemetry={gameState.pitchTelemetry}
-            hitTelemetry={gameState.hitTelemetry}
-            strikeZonePitches={gameState.strikeZonePitches}
-            currentPitch={gameState.currentStrikeZonePitch}
-            activePitchType={gameState.pitchType}
-            pitcherProfile={opponentTeam?.pitcher ?? null}
-            defenseAlignment={gameState.defenseAlignment}
-            bases={gameState.bases}
-            outs={gameState.outs}
-            strikes={gameState.strikes}
-            balls={gameState.balls}
-            parkFenceDist={gameState.parkFenceDist}
-            parkGapMul={gameState.parkGapMul}
-            parkName={opponentTeam?.parkName}
-            isBunting={gameState.isBunting}
-            onToggleBunt={handleToggleBunt}
-            canBunt={canBunt}
-            stealAttempt={gameState.stealAttempt}
-            onTriggerSteal={handleTriggerSteal}
-            canSteal={canSteal}
-          />
-        )}
-
-        {gameState.mode === 'playing' && (
           <motion.div
             initial={{ y: 12, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             className="w-full flex flex-col gap-2"
           >
-            {waitingForCpuPitch && (
-              <p className="text-center text-xs text-zinc-400 animate-pulse">投手準備中…讀球種！</p>
+            {isPlayerBatting && (
+              <p className="text-center text-xs font-medium text-zinc-300">
+                {waitingForCpuPitch ? '投手準備中' : gameState.ballState === 'pitching' ? '球近本壘時揮棒' : '打擊 · 空白鍵或點揮棒'}
+              </p>
             )}
 
             {isPlayerBatting ? (
@@ -2750,7 +2725,7 @@ export default function App() {
                   >
                     {gameState.isBunting ? '短打中' : '短打'}
                   </button>
-                  <TouchButton label="揮棒" ariaLabel="揮棒" accent onClick={handleBattingSwing} />
+                  <TouchButton label="揮棒" ariaLabel="揮棒" accent onPress={handleBattingSwing} />
                 </div>
               </>
             ) : (
@@ -2837,6 +2812,32 @@ export default function App() {
               </>
             )}
           </motion.div>
+        )}
+
+        {gameState.mode === 'playing' && (
+          <TacticalHudBar
+            isPlayerBatting={isPlayerBatting}
+            pitchTelemetry={gameState.pitchTelemetry}
+            hitTelemetry={gameState.hitTelemetry}
+            strikeZonePitches={gameState.strikeZonePitches}
+            currentPitch={gameState.currentStrikeZonePitch}
+            activePitchType={gameState.pitchType}
+            pitcherProfile={opponentTeam?.pitcher ?? null}
+            defenseAlignment={gameState.defenseAlignment}
+            bases={gameState.bases}
+            outs={gameState.outs}
+            strikes={gameState.strikes}
+            balls={gameState.balls}
+            parkFenceDist={gameState.parkFenceDist}
+            parkGapMul={gameState.parkGapMul}
+            parkName={opponentTeam?.parkName}
+            isBunting={gameState.isBunting}
+            onToggleBunt={handleToggleBunt}
+            canBunt={canBunt}
+            stealAttempt={gameState.stealAttempt}
+            onTriggerSteal={handleTriggerSteal}
+            canSteal={canSteal}
+          />
         )}
 
         {gameState.mode !== 'playing' && (

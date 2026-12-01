@@ -57,6 +57,10 @@ export interface CommandResult {
   reason?: string;
 }
 
+export type CombatEvent =
+  | { kind: 'shot'; towerId: number; x: number; y: number }
+  | { kind: 'leak'; x: number; y: number };
+
 // ── State construction & cloning ────────────────────────────────────────────
 
 export interface MissionStateOptions {
@@ -521,7 +525,7 @@ function moveFlyingEnemy(enemy: Enemy, dt: number, exit: { x: number; y: number 
 
 // ── Tower firing ─────────────────────────────────────────────────────────────
 
-function fireTower(tower: Tower, enemies: Enemy[], dt: number): void {
+function fireTower(tower: Tower, enemies: Enemy[], dt: number, onCombatEvent?: (event: CombatEvent) => void): void {
   const def = TOWER_DEFS[tower.type];
   const stats = resolveTowerStats(tower);
   const splashRadius = stats.splashRadius ?? def.splashRadius;
@@ -548,6 +552,8 @@ function fireTower(tower: Tower, enemies: Enemy[], dt: number): void {
   const primary = selectPrimaryTarget(inRange);
   if (!primary) return;
 
+  onCombatEvent?.({ kind: 'shot', towerId: tower.id, x: primary.worldX, y: primary.worldY });
+
   if (splashRadius > 0) {
     for (const e of splashTargets(inRange, primary.worldX, primary.worldY, splashRadius)) {
       applyDamage(e, stats.damage, pierce);
@@ -564,7 +570,7 @@ function fireTower(tower: Tower, enemies: Enemy[], dt: number): void {
 
 // ── Fixed-timestep step ──────────────────────────────────────────────────────
 
-export function step(state: GameState, dt: number): GameState {
+export function step(state: GameState, dt: number, onCombatEvent?: (event: CombatEvent) => void): GameState {
   if (state.phase === 'won' || state.phase === 'lost') return state;
 
   const next = cloneState(state);
@@ -613,6 +619,7 @@ export function step(state: GameState, dt: number): GameState {
     if (e.reachedExit && !e.dead) {
       next.lives -= e.lifeCost;
       e.dead = true;
+      onCombatEvent?.({ kind: 'leak', x: e.worldX, y: e.worldY });
     }
   }
   if (next.lives <= 0) {
@@ -636,7 +643,7 @@ export function step(state: GameState, dt: number): GameState {
   // 4) Towers fire using the freshly-updated positions/targets.
   // Overdrive accelerates mechanical gear rotation and fire rate by 1.6x.
   const towerDt = next.overdriveRemaining > 0 ? dt * 1.6 : dt;
-  for (const t of next.towers) fireTower(t, next.enemies, towerDt);
+  for (const t of next.towers) fireTower(t, next.enemies, towerDt, onCombatEvent);
 
   // 5) Cleanup: remove dead enemies, crediting kill reward only for damage kills.
   const survivors: Enemy[] = [];

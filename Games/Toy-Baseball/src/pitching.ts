@@ -133,6 +133,22 @@ export const STEER_WINDOW_SEC = 0.28;
 
 export const MOUND = { x: 400, y: 150, z: 20 };
 export const PLATE_Y = 450;
+const AIR_RESISTANCE = 0.2;
+
+export type BallVector = typeof MOUND;
+
+export function applyBallDrag(velocity: BallVector, dt: number): void {
+  const remaining = 1 - AIR_RESISTANCE * dt;
+  velocity.x *= remaining;
+  velocity.y *= remaining;
+  velocity.z *= remaining;
+}
+
+export function moveBall(position: BallVector, velocity: BallVector, dt: number): void {
+  position.x += velocity.x * dt;
+  position.y += velocity.y * dt;
+  position.z += velocity.z * dt;
+}
 
 export function locTargetX(loc: PitchLoc): number {
   if (loc === 'left') return 368;

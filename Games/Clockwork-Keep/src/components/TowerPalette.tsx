@@ -32,6 +32,7 @@ export function TowerPalette({
             key={type}
             type="button"
             disabled={!affordable}
+            aria-pressed={active}
             onClick={() => {
               if (!allowed) {
                 flashMessage('此任務不開放該塔種');

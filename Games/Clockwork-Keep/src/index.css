@@ -9,6 +9,112 @@ body {
   background: #0b0f14;
 }
 
+#root > .ck-title.ck-title {
+  padding: 4.75rem 1rem 2rem;
+}
+
+.ck-title-layout {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 68rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(19rem, .88fr);
+  align-items: center;
+  gap: clamp(1.2rem, 4vw, 3.5rem);
+}
+
+.ck-title-hero h1 {
+  font-size: clamp(2.5rem, 7.8vw, 6.2rem);
+  font-weight: 850;
+  letter-spacing: .035em;
+  line-height: 1.03;
+  text-shadow: 0 5px 25px #170c07;
+}
+
+.ck-title-hero > p:first-of-type {
+  font-size: clamp(.95rem, 1.6vw, 1.25rem);
+  color: #f1dcc2;
+  line-height: 1.6;
+  margin-block: .9rem 1.25rem;
+}
+
+.ck-title-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .62rem;
+  max-width: 30rem;
+}
+
+.ck-title-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  padding: .63rem .9rem;
+  min-height: 64px;
+  border: 1px solid #daa264;
+  border-radius: 9px;
+  text-align: left;
+  line-height: 1.25;
+  font-size: 1.12rem;
+  font-weight: 780;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ck-title-actions button span { margin-top: .28rem; font-size: .75rem; font-weight: 650; opacity: .84; }
+.ck-title-play { background: #f3bd79; color: #25190f; box-shadow: 0 6px 22px #1d130d7a; }
+.ck-title-play:hover { background: #ffda9c; }
+.ck-title-actions .ck-title-practice { background: #203a33; color: #f6ead5; border-color: #80aa92; box-shadow: 0 6px 22px #151b16a0; }
+.ck-title-practice:hover { background: #315046; }
+
+.ck-title-demo {
+  color: #e1d2bc;
+  font-size: .73rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .22rem .55rem;
+  margin-top: .8rem;
+}
+
+.ck-title-config {
+  padding: clamp(.85rem, 2vw, 1.4rem);
+  background: #211a13ed;
+  border: 1px solid #a17a4d92;
+  border-radius: 13px;
+  box-shadow: 0 16px 36px #0b0907b3;
+}
+
+.ck-title-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+.ck-title-tools button { min-height: 44px; padding-inline: .25rem; background: #2e251b; color: #f2dfc9; border: 1px solid #6b5136; border-radius: 8px; font-size: .78rem; cursor: pointer; touch-action: manipulation; }
+.ck-title-tools button:hover { background: #453420; }
+
+#root > .ck-battle-shell.ck-battle-shell {
+  padding-top: 4.5rem;
+  background: radial-gradient(ellipse at top, #343221 0, #21241b 36%, #151813 77%);
+}
+
+.ck-battle-header { padding: .72rem .82rem; border: 1px solid #796340; border-radius: 11px; background: #272118; box-shadow: 0 9px 24px #1014105e; }
+.ck-battle-header h1 { letter-spacing: .035em; }
+.ck-battle-vitals { padding-block: .35rem; color: #f6e5cc; }
+.ck-battle-vitals b { font-family: ui-monospace, monospace; }
+.ck-battle-support { margin-top: .8rem; }
+.ck-title :is(button, a):focus-visible, .ck-battle-shell :is(button, a, canvas):focus-visible {
+  outline: 2px solid #ffdc8b;
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  #root > .ck-title.ck-title { padding-top: 4.25rem; justify-content: start; }
+  .ck-title-layout { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
+  .ck-title-hero > p:first-of-type { margin-block: .68rem .9rem; }
+  .ck-title-actions { max-width: none; }
+  #root > .ck-battle-shell.ck-battle-shell { padding-top: 4.15rem; }
+  .ck-battle-header { padding: .55rem .6rem; }
+  .ck-battle-vitals { width: 100%; order: 2; border-top: 1px solid #634d34; }
+}
+
 @keyframes ck-shake-soft {
   0%,
   100% {

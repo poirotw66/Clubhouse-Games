@@ -33,6 +33,7 @@ import {
   turnsToEmpty,
 } from '../src/game/cpu.js';
 import { advise } from '../src/game/hints.js';
+import { ENDGAMES, loadEndgame, publicEndgame, reviewEndgame } from '../src/game/endgamePractice.js';
 import {
   buildDailyShareText,
   computeDailyStreak,
@@ -1676,6 +1677,55 @@ function expectAiEvaluationLeadStrategiesAndTaipeiDeterminism(): void {
   assert.equal(computeDailyStreak(brokenRecords, '2026-03-31'), 2);
 }
 
+function expectEndgamePractice() {
+  const [oneFixture, twoFixture, readFixture] = ENDGAMES;
+  const one = loadEndgame(oneFixture);
+  const two = loadEndgame(twoFixture);
+  const read = loadEndgame(readFixture);
+  for (const state of [one, two, read]) {
+    assert.equal(state.turn, HUMAN);
+    assert.equal(state.table, null);
+    const cards = [...state.hands.flat(), ...state.log.flatMap((entry) => entry.play?.cards ?? [])];
+    assert.equal(cards.length, 52);
+    assert.deepEqual(new Set(cards.map((card) => card.id)), new Set(buildDeck().map((card) => card.id)));
+    for (let seat = 0; seat < SEATS; seat++) {
+      const played = state.log.filter((entry) => entry.seat === seat);
+      assert.equal(state.hands[seat].length + played.flatMap((entry) => entry.play?.cards ?? []).length, HAND_SIZE);
+    }
+  }
+
+  const a = publicEndgame(one);
+  const b = publicEndgame(two);
+  assert.deepEqual(a.cards, b.cards);
+  assert.deepEqual(a.leads, b.leads);
+  assert.deepEqual(a.counts, [3, 1, 3, 2]);
+  assert.deepEqual(b.counts, [3, 2, 3, 2]);
+  const pair = a.leads.find((lead) => lead.type === 'pair');
+  const highest = a.leads.find((lead) => lead.cards[0]?.id === 'diamonds-11');
+  const low = a.leads.find((lead) => lead.type === 'single' && lead.cards[0]?.id === 'hearts-7');
+  assert.ok(pair && highest && low);
+  const blocked = reviewEndgame(one, pair);
+  assert.deepEqual(blocked.decision, { kind: 'lead', seat: HUMAN });
+  assert.deepEqual(blocked.replies.map(({ seat, options }) => [seat, options.length]), [[1, 0], [2, 0], [3, 0]]);
+  const legalSingle = reviewEndgame(one, highest).decision;
+  assert.equal(legalSingle.kind, 'winner');
+  assert.equal(legalSingle.seat, 1);
+  assert.equal(legalSingle.dingDaViolator, null);
+  const dingDa = reviewEndgame(one, low).decision;
+  assert.equal(dingDa.kind, 'winner');
+  assert.equal(dingDa.dingDaViolator, HUMAN);
+  assert.equal(reviewEndgame(two, pair).decision.seat, 1);
+  assert.deepEqual(reviewEndgame(two, highest).decision, { kind: 'lead', seat: HUMAN });
+
+  const third = publicEndgame(read);
+  const thirdPair = third.leads.find((lead) => lead.type === 'pair');
+  assert.ok(thirdPair);
+  const alternate = { ...read, hands: [read.hands[0], read.hands[2], read.hands[1], read.hands[3]] };
+  assert.deepEqual(third, publicEndgame(alternate));
+  assert.equal(reviewEndgame(read, thirdPair).decision.seat, 2);
+  assert.equal(reviewEndgame(alternate, thirdPair).decision.seat, 1);
+}
+
 const CHECKS: [string, () => void][] = [
   ['card order (2 is highest)', expectCardOrder],
   ['play detection', expectPlayDetection],
@@ -1708,6 +1758,7 @@ const CHECKS: [string, () => void][] = [
   ['match MVP stats', expectMatchMvp],
   ['named opponent ladder', expectNamedOpponentLadder],
   ['tactical radar and danger detection', expectTacticalRadar],
+  ['endgame practice fixtures, legal responses and visible information', expectEndgamePractice],
 ];
 
 const QUICK_CORE = new Set([
@@ -1717,7 +1768,7 @@ const QUICK_CORE = new Set([
   expectPenaltyCalculationDeep, expectAntiCollusionDingDa,
   expectDealIsSound, expectTurnsToEmpty, expectAiEvaluationLeadStrategiesAndTaipeiDeterminism,
   expectStatsTracking, expectPersonalities,
-  expectCardMemory, expectNamedOpponentLadder, expectTacticalRadar,
+  expectCardMemory, expectNamedOpponentLadder, expectTacticalRadar, expectEndgamePractice,
 ]);
 const selectedChecks: [string, () => void][] = TEST_PROFILE === 'quick'
   ? [...CHECKS.filter(([, check]) => QUICK_CORE.has(check)), ['bounded replay and match contracts', expectQuickStateContracts]]

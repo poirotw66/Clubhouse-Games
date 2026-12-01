@@ -3,10 +3,14 @@
  * Uses injected RNG so checks stay deterministic.
  */
 
-import type { PitchLoc } from './pitching.ts';
+import { MOUND, PLATE_Y, type BallVector, type PitchLoc } from './pitching.ts';
 import type { Rng } from './rng.ts';
 
 export type SwingDir = 'left' | 'center' | 'right';
+
+export function canBatContact(ball: BallVector, radius: number): boolean {
+  return Math.hypot(ball.x - MOUND.x, ball.y - PLATE_Y) < radius;
+}
 
 export interface HitLaunch {
   vel: { x: number; y: number; z: number };

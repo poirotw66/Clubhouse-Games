@@ -986,6 +986,8 @@ export function Battlefield({
   isAttract = false,
 }: BattlefieldProps): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [keyboardCell, setKeyboardCell] = useState<Cell>({ x: 1, y: 4 });
+  const [keyboardFocused, setKeyboardFocused] = useState(false);
   const [, setSpritesTick] = useState(0);
 
   const vfxRef = useRef<VfxManager>(createVfxManager(isAttract));
@@ -1112,17 +1114,58 @@ export function Battlefield({
     <div className="w-full max-w-3xl mx-auto" style={{ aspectRatio: `${GRID_W} / ${GRID_H}` }}>
       <canvas
         ref={canvasRef}
-        style={{ width: '100%', height: '100%', display: 'block', borderRadius: 12, touchAction: 'none' }}
+        style={{ width: '100%', height: '100%', display: 'block', borderRadius: 12, touchAction: 'pan-y' }}
         className="border border-amber-900/50 shadow-2xl"
-        onPointerMove={(e) => onCellHover(cellFromEvent(e))}
-        onPointerLeave={() => onCellHover(null)}
-        onPointerDown={(e) => {
-          const cell = cellFromEvent(e);
-          if (cell) onCellClick(cell.x, cell.y);
+        onPointerMove={(e) => {
+          if (!isAttract && e.pointerType !== 'touch' && !keyboardFocused) onCellHover(cellFromEvent(e));
         }}
-        role="img"
+        onPointerLeave={() => {
+          if (!keyboardFocused) onCellHover(null);
+        }}
+        onClick={(e) => {
+          const cell = cellFromEvent(e);
+          if (!isAttract && cell) onCellClick(cell.x, cell.y);
+        }}
+        onFocus={(e) => {
+          if (!e.currentTarget.matches(':focus-visible')) return;
+          setKeyboardFocused(true);
+          onCellHover(keyboardCell);
+        }}
+        onBlur={() => {
+          setKeyboardFocused(false);
+          onCellHover(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            onCellClick(keyboardCell.x, keyboardCell.y);
+            return;
+          }
+          const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft');
+          const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp');
+          if (!dx && !dy) return;
+          e.preventDefault();
+          const next = {
+            x: Math.max(0, Math.min(GRID_W - 1, keyboardCell.x + dx)),
+            y: Math.max(0, Math.min(GRID_H - 1, keyboardCell.y + dy)),
+          };
+          setKeyboardFocused(true);
+          setKeyboardCell(next);
+          onCellHover(next);
+        }}
+        tabIndex={isAttract ? undefined : 0}
+        role={isAttract ? 'img' : 'application'}
         aria-label="發條守城戰場"
+        aria-describedby={isAttract ? undefined : 'ck-battleboard-instructions'}
       />
+      {!isAttract && (
+        <p id="ck-battleboard-instructions" className="sr-only">
+          使用方向鍵移動，按 Enter 放塔或選塔。
+        </p>
+      )}
+      {keyboardFocused && (
+        <p className="sr-only" aria-live="polite">第 {keyboardCell.x + 1} 欄，第 {keyboardCell.y + 1} 列</p>
+      )}
     </div>
   );
 }

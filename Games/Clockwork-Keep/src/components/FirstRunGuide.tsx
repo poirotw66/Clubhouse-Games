@@ -1,33 +1,10 @@
 import type { ReactElement } from 'react';
 
-const HOWTO_KEY = 'clockwork-keep:howto-seen';
-
-export function hasSeenFirstRunGuide(): boolean {
-  try {
-    return localStorage.getItem(HOWTO_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function markFirstRunGuideSeen(): void {
-  try {
-    localStorage.setItem(HOWTO_KEY, '1');
-  } catch {
-    /* ignore quota / private mode */
-  }
-}
-
 interface Props {
   onClose: () => void;
 }
 
-/** Soft first-session overlay: enough to place a tower and start a wave. */
 export function FirstRunGuide({ onClose }: Props): ReactElement {
-  const dismiss = () => {
-    markFirstRunGuideSeen();
-    onClose();
-  };
 
   return (
     <div
@@ -35,7 +12,7 @@ export function FirstRunGuide({ onClose }: Props): ReactElement {
       role="dialog"
       aria-modal="true"
       aria-labelledby="clockwork-keep-first-run-title"
-      onClick={dismiss}
+      onClick={onClose}
     >
       <div
         className="w-full max-w-sm rounded-2xl border border-amber-900/50 bg-[#1c1409] p-6 shadow-2xl"
@@ -70,7 +47,7 @@ export function FirstRunGuide({ onClose }: Props): ReactElement {
 
         <button
           type="button"
-          onClick={dismiss}
+          onClick={onClose}
           className="mt-6 w-full rounded-xl bg-amber-600 py-3 font-bold text-amber-50 transition hover:bg-amber-500 min-h-[44px] touch-manipulation"
         >
           知道了

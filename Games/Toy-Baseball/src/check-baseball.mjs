@@ -22,6 +22,7 @@ import {
   MIN_STRIKE_Z,
   PITCH_DEFS,
   PITCH_TYPES,
+  PLATE_Y,
   STEER_WINDOW_SEC,
   STRIKE_HALF_WIDTH,
   applyPitchFlight,
@@ -30,6 +31,14 @@ import {
   initialPitchVelocity,
   isPlateStrike,
 } from './pitching.ts';
+import {
+  PRACTICE_TIMELINE_MS,
+  WINDUP_MS,
+  practiceBallAt,
+  practiceDelivery,
+  practiceImprovement,
+  practiceResult,
+} from './battingPractice.ts';
 import {
   FENCE_DIST,
   gapScore,
@@ -71,6 +80,27 @@ import {
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
+}
+
+{
+  const fast = practiceDelivery('fastball');
+  const change = practiceDelivery('changeup');
+  assert(practiceBallAt(fast, WINDUP_MS - 1) === null && practiceBallAt(change, WINDUP_MS - 1) === null, 'both pitches hold the ball for the full windup');
+  assert(JSON.stringify(practiceBallAt(fast, WINDUP_MS)) === JSON.stringify(practiceBallAt(change, WINDUP_MS)), 'release position is identical');
+  assert(change.plateMs > fast.plateMs + 500, 'changeup takes over half a second longer');
+  assert(practiceBallAt(change, fast.plateMs).y < PLATE_Y, 'visible changeup stays short while the fastball crosses');
+  for (const delivery of [fast, change]) {
+    assert(Math.abs(practiceBallAt(delivery, delivery.plateMs).y - PLATE_Y) < 1e-8, 'plate timestamp is interpolated from ball motion');
+    assert(delivery.endMs <= PRACTICE_TIMELINE_MS, 'every attempt uses the same timeline');
+    assert(practiceResult(delivery, delivery.plateMs).contact, 'plate swing makes contact');
+    const first = practiceResult(delivery, delivery.plateMs - 490);
+    const retry = practiceResult(delivery, delivery.plateMs - 310);
+    assert(!first.contact && !retry.contact && practiceImprovement(first, retry) === 180, 'timing improvement is independent of contact');
+    assert(practiceResult(delivery, delivery.plateMs + 150).deltaMs === 150, 'swing after crossing has a positive error');
+    assert(practiceResult(delivery, null).kind === 'take', 'taking a pitch has no swing error');
+  }
+  assert(practiceDelivery('mixed', () => 0.05) === fast && practiceDelivery('mixed', () => 0.95) === change, 'blind mode draws from the same deliveries');
+  assert(practiceImprovement(practiceResult(fast, 0), practiceResult(change, 0)) === null, 'different deliveries cannot be compared as retries');
 }
 
 // --- Six distinct pitch types ---

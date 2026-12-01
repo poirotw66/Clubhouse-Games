@@ -13,7 +13,8 @@ const SHORTCUTS = [
   { key: 'A / B', action: '選擇進階分支', desc: '選取 Lv.1 塔時，直接選擇分支 A 或分支 B' },
   { key: 'S', action: '售出塔', desc: '退還選取塔已投入金幣的 70%' },
   { key: 'Z', action: '撤銷操作', desc: '撤銷準備階段尚未開始時的最後一次放置或升級' },
-  { key: 'Tab / T', action: '切換遊戲倍速', desc: '在 1x、2x、3x 三檔倍速之間快速循環' },
+  { key: 'T', action: '切換遊戲倍速', desc: '在 1x、2x、3x 三檔倍速之間快速循環' },
+  { key: '方向鍵 / Enter', action: '選取戰場格位', desc: '用 Tab 移到戰場，方向鍵移動，按 Enter 放塔或選塔' },
   { key: 'Esc / P', action: '暫停／取消選取', desc: '暫停遊戲或取消目前選取的塔' },
 ];
 

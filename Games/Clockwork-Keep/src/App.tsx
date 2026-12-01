@@ -2,10 +2,11 @@ import { useState, type ReactElement } from 'react';
 import { CLOCKWORK_KEEP_LORE } from '@clubhouse/shared/lore/puzzleStrategy';
 import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
 import { EnemyCodexModal } from './components/EnemyCodexModal';
-import { FirstRunGuide, hasSeenFirstRunGuide } from './components/FirstRunGuide';
+import { FirstRunGuide } from './components/FirstRunGuide';
 import { HotkeysCheatsheetModal } from './components/HotkeysCheatsheetModal';
 import { MissionsModal } from './components/MissionsModal';
 import { PlayingHud } from './components/PlayingHud';
+import { RoutePractice } from './components/RoutePractice';
 import { SetupScreen } from './components/SetupScreen';
 import type { Difficulty, MapId } from './game/constants';
 import { continueMissionIndex, missionById } from './game/missions';
@@ -16,6 +17,7 @@ type Screen = 'setup' | 'playing';
 
 export default function App(): ReactElement {
   const [screen, setScreen] = useState<Screen>('setup');
+  const [practice, setPractice] = useState(false);
   const [difficulty, setDifficulty] = useState<Difficulty>('standard');
   const [mapId, setMapId] = useState<MapId>('open');
   const [endless, setEndless] = useState(false);
@@ -24,7 +26,7 @@ export default function App(): ReactElement {
   const [bestScore, setBestScore] = useState(0);
   const [bestTime, setBestTime] = useState(0);
 
-  const [showFirstRun, setShowFirstRun] = useState(() => !hasSeenFirstRunGuide());
+  const [showFirstRun, setShowFirstRun] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
   const [showHotkeys, setShowHotkeys] = useState(false);
   const [showLore, setShowLore] = useState(false);
@@ -43,7 +45,7 @@ export default function App(): ReactElement {
   });
 
   useGameHotkeys({
-    screen,
+    screen: practice ? 'practice' : screen,
     stateRef: session.stateRef,
     togglePause: session.togglePause,
     toggleSpeed: session.toggleSpeed,
@@ -63,6 +65,8 @@ export default function App(): ReactElement {
   const activeMission = session.activeMissionId ? (missionById(session.activeMissionId) ?? null) : null;
   const packContinue = continueMissionIndex(session.missionProgress.clearedCount);
 
+  if (practice) return <RoutePractice onBack={() => setPractice(false)} />;
+
   return (
     <>
       {screen === 'setup' || !session.state ? (
@@ -80,6 +84,7 @@ export default function App(): ReactElement {
           bestScore={bestScore}
           bestTime={bestTime}
           onStartGame={session.startGame}
+          onStartPractice={() => setPractice(true)}
           onStartDaily={session.startDaily}
           onOpenGuide={() => setShowFirstRun(true)}
           onOpenCodex={() => setShowCodex(true)}

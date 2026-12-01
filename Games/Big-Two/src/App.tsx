@@ -15,6 +15,7 @@ import {
   playWin,
 } from '@clubhouse/shared/synthAudio';
 import { CardView } from './components/CardView';
+import { EndgamePractice } from './components/EndgamePractice';
 import {
   FirstRunGuide,
   hasSeenFirstRunGuide,
@@ -126,6 +127,7 @@ const SEAT_NAMES = ['你', '下家', '對家', '上家'];
 
 export default function App(): React.ReactElement {
   const [screen, setScreen] = useState<Screen>('setup');
+  const [showPractice, setShowPractice] = useState(false);
   const [setupTab, setSetupTab] = useState<SetupTab>('play');
   const [stats, setStats] = useState(EMPTY_STATS);
   const [config, setConfig] = useState<MatchConfig>(() => defaultMatchConfig());
@@ -154,6 +156,7 @@ export default function App(): React.ReactElement {
   const prevTableRef = useRef<string | null>(null);
   const prevLogLenRef = useRef(0);
   const feltRef = useRef<HTMLElement | null>(null);
+  const returnFromPractice = useRef(false);
 
   useEffect(() => {
     const saved = loadStats();
@@ -198,6 +201,12 @@ export default function App(): React.ReactElement {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [screen, setupTab]);
+
+  useEffect(() => {
+    if (showPractice || !returnFromPractice.current) return;
+    returnFromPractice.current = false;
+    document.getElementById(screen === 'game' ? 'bt-table-practice' : 'bt-lobby-practice')?.focus();
+  }, [showPractice, screen]);
 
   const beginHand = useCallback((nextMatch: MatchState) => {
     const dealt = dealHand(nextMatch);
@@ -281,7 +290,7 @@ export default function App(): React.ReactElement {
 
   // CPU seats act on a delay so the table is readable.
   useEffect(() => {
-    if (!state || state.phase !== 'playing' || state.turn === HUMAN) return;
+    if (showPractice || !state || state.phase !== 'playing' || state.turn === HUMAN) return;
     const timer = setTimeout(() => {
       setState((current) => {
         if (!current || current.phase !== 'playing' || current.turn === HUMAN) return current;
@@ -290,7 +299,7 @@ export default function App(): React.ReactElement {
       });
     }, CPU_DELAY);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [state, showPractice]);
 
   // Presentation juice + callouts whenever the table play changes (rules untouched).
   useEffect(() => {
@@ -578,7 +587,7 @@ export default function App(): React.ReactElement {
   }, [state?.hands]);
 
   useEffect(() => {
-    if (screen !== 'game' || !state || state.phase !== 'playing' || state.turn !== HUMAN || showRulesModal || showLore) {
+    if (showPractice || screen !== 'game' || !state || state.phase !== 'playing' || state.turn !== HUMAN || showRulesModal || showLore) {
       return;
     }
 
@@ -646,7 +655,19 @@ export default function App(): React.ReactElement {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [screen, state, playable, canUndo, cursorIndex, showRulesModal, showLore, toggle, submit, doPass, showHint, handleUndo]);
+  }, [screen, state, playable, canUndo, cursorIndex, showPractice, showRulesModal, showLore, toggle, submit, doPass, showHint, handleUndo]);
+
+  if (showPractice) {
+    return (
+      <EndgamePractice
+        exitLabel={screen === 'game' ? '回到對局' : '返回選單'}
+        onExit={() => {
+          returnFromPractice.current = true;
+          setShowPractice(false);
+        }}
+      />
+    );
+  }
 
   if (screen === 'setup') {
     return (
@@ -671,6 +692,7 @@ export default function App(): React.ReactElement {
           onStartLadder={startLadder}
           onResume={resumeMatch}
           onOpenLore={() => setShowLore(true)}
+          onPractice={() => setShowPractice(true)}
         />
         {showLore && (
           <OriginLoreModal dossier={BIG_TWO_LORE} onClose={() => setShowLore(false)} />
@@ -781,7 +803,12 @@ export default function App(): React.ReactElement {
                 })}
               </div>
 
-              <Table state={state} seatLabel={seatLabel} feltRef={feltRef} />
+              <Table
+                state={state}
+                seatLabel={seatLabel}
+                feltRef={feltRef}
+                onPractice={() => setShowPractice(true)}
+              />
 
               {callout && (
                 <ScoreFlash
@@ -1213,10 +1240,12 @@ function Table({
   state,
   seatLabel,
   feltRef,
+  onPractice,
 }: {
   state: GameState;
   seatLabel: (seat: number) => string;
   feltRef: React.RefObject<HTMLElement | null>;
+  onPractice: () => void;
 }): React.ReactElement {
   const tableKey = state.table
     ? `${state.tableOwner}-${state.table.cards.map((c) => c.id).join(',')}`
@@ -1257,14 +1286,27 @@ function Table({
             ))}
           </div>
           <p className="text-xs text-indigo-200/80 font-medium">
-            {seatLabel(state.tableOwner ?? 0)} 打出的 {TYPE_LABEL[state.table.type]}
+            {seatLabel(state.tableOwner ?? 0)}打出{TYPE_LABEL[state.table.type]} · 接牌需 {state.table.cards.length} 張
           </p>
         </>
-      ) : (
+      ) : isOpeningPlay(state) ? (
         <p className="text-indigo-200/50 text-sm">
-          {isOpeningPlay(state) ? '開局：持 ♣3 者先出，且必須包含 ♣3' : '新的一輪，任意出牌'}
+          開局：持 ♣3 者先出，且必須包含 ♣3
         </p>
+      ) : (
+        <div className="bt-table-lead">
+          <strong>{seatLabel(state.turn)}領出</strong>
+          <p className="text-sm text-indigo-100/80">領出的一手牌決定這輪接牌的張數</p>
+        </div>
       )}
+      <button
+        type="button"
+        id="bt-table-practice"
+        onClick={onPractice}
+        className="self-center min-h-[44px] px-3 rounded-lg border border-indigo-400/55 bg-slate-900/80 text-xs font-bold text-indigo-100 hover:bg-indigo-950 touch-manipulation"
+      >
+        末盤練習
+      </button>
     </section>
   );
 }
@@ -1356,6 +1398,7 @@ function Setup({
   onStartLadder,
   onResume,
   onOpenLore,
+  onPractice,
 }: {
   config: MatchConfig;
   setConfig: React.Dispatch<React.SetStateAction<MatchConfig>>;
@@ -1375,6 +1418,7 @@ function Setup({
   onStartLadder: (index: number) => void;
   onResume: () => void;
   onOpenLore: () => void;
+  onPractice: () => void;
 }): React.ReactElement {
   const setDifficulty = (id: DifficultyId) =>
     setConfig((prev) => ({ ...prev, difficulty: id }));
@@ -1406,7 +1450,7 @@ function Setup({
         <header className="bt-title-hero text-center">
           <h1 className="text-4xl font-black tracking-tight">大老二</h1>
           <p className="text-indigo-200/60 text-sm mt-1">
-            單局・系列賽・每日牌桌 · 四人各 {HAND_SIZE} 張 · 2 最大
+            四人各 {HAND_SIZE} 張 · 2 最大
           </p>
           <div className="mt-3 flex justify-center">
             <button
@@ -1503,6 +1547,32 @@ function Setup({
           </section>
         ) : (
           <>
+            <div className="bt-lobby-actions" role="group" aria-label="選擇牌桌">
+              <button
+                type="button"
+                onClick={onStart}
+                className="rounded-xl bg-indigo-600 hover:bg-indigo-500 text-base font-black touch-manipulation"
+              >
+                {isSeriesMode(config.mode) ? '開始系列賽' : '開始單局'}
+              </button>
+              <button
+                type="button"
+                id="bt-lobby-practice"
+                onClick={onPractice}
+                className="rounded-xl border border-amber-400/65 bg-slate-900/90 px-3 font-bold text-amber-100 hover:bg-slate-800 touch-manipulation"
+              >
+                末盤練習
+              </button>
+            </div>
+            {resumeAvailable && (
+              <button
+                type="button"
+                onClick={onResume}
+                className="min-h-[48px] rounded-2xl border border-amber-400/40 bg-amber-500/10 text-amber-100 font-bold touch-manipulation hover:bg-amber-500/20"
+              >
+                繼續未完的對局
+              </button>
+            )}
             <section
               className="bt-felt rounded-2xl p-4 text-sm"
               style={feltBackgroundStyle()}
@@ -1725,24 +1795,6 @@ function Setup({
                 className="mt-1 w-full min-h-[44px] rounded-xl bg-slate-900 border border-slate-700 px-3 focus:border-indigo-400 outline-none"
               />
             </label>
-
-            {resumeAvailable && (
-              <button
-                type="button"
-                onClick={onResume}
-                className="min-h-[48px] rounded-2xl border border-amber-400/40 bg-amber-500/10 text-amber-100 font-bold touch-manipulation hover:bg-amber-500/20"
-              >
-                繼續未完的對局
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onStart}
-              className="min-h-[52px] rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-lg font-black touch-manipulation"
-            >
-              {isSeriesMode(config.mode) ? '開始系列賽' : '開始單局'}
-            </button>
 
             {(stats.games > 0 || Object.values(stats.formats).some((f) => f.played > 0)) && (
               <div className="text-center text-xs text-indigo-100/50 leading-relaxed">

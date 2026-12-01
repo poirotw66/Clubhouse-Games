@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
 import {
+  GUIDED_BOARD,
+  PRACTICE_SLOTS,
+  TRANSFER_BOARDS,
+  checkPracticeAnswer,
+  faceAfterSwap,
+  getPracticeEvidence,
+  previewFace,
+} from './swapPractice.ts';
+import {
   FACE_IDS,
   FACE_EMOJI,
   FACE_TINT,
@@ -618,5 +627,23 @@ const fever5 = computeFeverState(5);
 assert.equal(fever5.tier, 3);
 assert.equal(fever5.multiplier, 5);
 assert.ok(fever5.label.includes('思維極限'));
+
+for (const board of [GUIDED_BOARD, ...TRANSFER_BOARDS]) {
+  const seen = PRACTICE_SLOTS.filter((slot) => previewFace(board, slot) !== undefined);
+  const { certain, possible } = getPracticeEvidence(board);
+  assert.equal(seen.length, 4);
+  assert.equal(certain.length, 2);
+  assert.equal(possible.length, 2);
+  assert.equal(faceAfterSwap(board, certain[0]), faceAfterSwap(board, certain[1]));
+  assert.equal(possible.filter((slot) => faceAfterSwap(board, slot) === board.target).length, 1);
+  assert.ok(seen.some((slot) => previewFace(board, slot) === board.target));
+  assert.ok(board.swap.some((slot) => certain.includes(slot)));
+  for (const candidate of [...PRACTICE_SLOTS, 'uncertain']) {
+    const answer = checkPracticeAnswer(board, [...certain].reverse(), candidate);
+    assert.equal(answer.pairConfirmed, true);
+    assert.equal(answer.candidateSupported, candidate === 'uncertain' || possible.includes(candidate));
+  }
+  assert.equal(checkPracticeAnswer(board, possible, 'uncertain').pairConfirmed, false);
+}
 
 console.log('memory-match check ok');

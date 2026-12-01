@@ -61,6 +61,7 @@ export interface SetupScreenProps {
   bestScore: number;
   bestTime: number;
   onStartGame: () => void;
+  onStartPractice: () => void;
   onStartDaily: () => void;
   onOpenGuide: () => void;
   onOpenCodex: () => void;
@@ -83,6 +84,7 @@ export function SetupScreen({
   bestScore,
   bestTime,
   onStartGame,
+  onStartPractice,
   onStartDaily,
   onOpenGuide,
   onOpenCodex,
@@ -96,8 +98,8 @@ export function SetupScreen({
   const packSubtitle = `${missionProgress.clearedCount} / ${missionCount()} 通關`;
 
   return (
-    <div
-      className="relative min-h-screen overflow-x-hidden text-amber-50 flex flex-col items-center justify-center p-4 bg-cover bg-center"
+    <main
+      className="ck-title relative min-h-screen overflow-x-hidden text-amber-50 flex flex-col items-center justify-center bg-cover bg-center"
       style={{
         backgroundColor: '#0b0804',
         backgroundImage: [
@@ -109,59 +111,29 @@ export function SetupScreen({
       <AttractBackdrop onWaveChange={setAttractWave} />
       <BackToMenu />
 
-      <div
-        className="relative z-10 mt-12 sm:mt-0 mb-2.5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/60 border border-amber-500/35 backdrop-blur-md text-[11px] text-amber-200/90 shadow-lg pointer-events-none"
-        data-testid="attract-status-pill"
-      >
-        <span className={`w-2 h-2 rounded-full ${attractBiomeStyle.dotClass} ck-attract-dot`} />
-        <span>自動演武展示中・第 {Math.max(1, attractWave)} 波</span>
-        <span className="text-amber-500/50">|</span>
-        <span>波次氛圍：{attractBiome.name}</span>
-      </div>
+      <div className="ck-title-layout">
+        <section className="ck-title-hero">
+          <h1>發條守城</h1>
+          <p>擺塔改寫敵人的最短路，讓敵軍在火力內多停一會。</p>
+          <div className="ck-title-actions">
+            <button type="button" onClick={onStartGame} className="ck-title-play">
+              開始遊戲
+              <span aria-hidden="true">{MAP_LABELS[mapId]}・{DIFFICULTY_LABELS[difficulty]}</span>
+            </button>
+            <button type="button" onClick={onStartPractice} className="ck-title-practice">
+              塔位實驗
+              <span aria-hidden="true">同波比較・新圖預測</span>
+            </button>
+          </div>
+          <p className="ck-title-demo" data-testid="attract-status-pill">
+            <span className={`w-2 h-2 rounded-full ${attractBiomeStyle.dotClass} ck-attract-dot`} />
+            自動演武展示中・第 {Math.max(1, attractWave)} 波
+            <span>波次氛圍：{attractBiome.name}</span>
+          </p>
+        </section>
 
-      <div className="relative z-10 w-full max-w-md bg-[#160f07]/82 border border-amber-500/35 rounded-2xl p-6 shadow-[0_24px_64px_rgba(0,0,0,0.85)] backdrop-blur-md">
-        <h1 className="text-2xl font-bold mb-1">發條守城</h1>
-        <p className="text-amber-200/70 text-sm mb-4">
-          塔就是牆：擺塔改寫敵人的最短路，但不得完全封死出口。
-        </p>
-
-        <button
-          type="button"
-          onClick={onOpenGuide}
-          className="mb-2 w-full py-2 rounded-lg border border-amber-900/50 bg-black/20 text-sm font-medium text-amber-200/80 hover:bg-black/30 transition-colors min-h-[44px] touch-manipulation"
-        >
-          操作教學
-        </button>
-
-        <div className="flex gap-2 mb-3">
-          <button
-            type="button"
-            onClick={onOpenCodex}
-            className="flex-1 py-2 rounded-lg border border-amber-900/50 bg-black/20 text-xs font-semibold text-amber-200/85 hover:bg-black/30 transition-colors min-h-[44px] touch-manipulation flex items-center justify-center gap-1.5"
-          >
-            <span>📖</span>
-            <span>敵軍圖鑑</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenHotkeys}
-            className="flex-1 py-2 rounded-lg border border-amber-900/50 bg-black/20 text-xs font-semibold text-amber-200/85 hover:bg-black/30 transition-colors min-h-[44px] touch-manipulation flex items-center justify-center gap-1.5"
-          >
-            <span>⌨️</span>
-            <span>快捷鍵指南</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={onOpenLore}
-          className="mb-3 w-full py-2 rounded-lg border border-amber-500/45 bg-amber-950/50 text-xs font-semibold text-amber-200 hover:bg-amber-900/60 transition-colors min-h-[44px] touch-manipulation flex items-center justify-center gap-1.5"
-          aria-label="由來與決策心法"
-        >
-          <span>📜</span>
-          <span>由來與決策心法</span>
-        </button>
-
+        <section className="ck-title-config" aria-labelledby="ck-title-config">
+        <h2 id="ck-title-config" className="text-lg font-bold mb-3">守城設定</h2>
         <button
           type="button"
           onClick={onOpenMissions}
@@ -174,7 +146,7 @@ export function SetupScreen({
         <button
           type="button"
           onClick={onStartDaily}
-          className="mb-6 w-full py-2.5 rounded-lg border border-sky-500/45 bg-sky-900/35 text-sm font-semibold text-sky-100 hover:bg-sky-800/45 transition-colors min-h-[44px] touch-manipulation text-left px-3"
+          className="mb-4 w-full py-2.5 rounded-lg border border-sky-500/45 bg-sky-900/35 text-sm font-semibold text-sky-100 hover:bg-sky-800/45 transition-colors min-h-[44px] touch-manipulation text-left px-3"
           aria-label={`開始每日挑戰 ${dailyChallenge.date}`}
         >
           <span className="block">每日挑戰・{dailyChallenge.date}</span>
@@ -195,7 +167,8 @@ export function SetupScreen({
                 key={d}
                 type="button"
                 onClick={() => setDifficulty(d)}
-                className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                aria-pressed={difficulty === d}
+                className={`min-h-[44px] flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${
                   difficulty === d
                     ? 'border-amber-400 bg-amber-500/20 text-amber-100'
                     : 'border-amber-900/50 bg-black/20 text-amber-200/70 hover:bg-black/30'
@@ -218,6 +191,7 @@ export function SetupScreen({
                   type="button"
                   disabled={!unlocked}
                   onClick={() => setMapId(m)}
+                  aria-pressed={mapId === m}
                   className={`py-2 rounded-lg border text-sm font-medium transition-colors min-h-[44px] ${
                     !unlocked
                       ? 'border-amber-900/30 bg-black/10 text-amber-200/30 cursor-not-allowed'
@@ -242,13 +216,14 @@ export function SetupScreen({
           </p>
         </div>
 
-        <div className="mb-6">
+        <div className="mb-4">
           <p className="text-xs text-amber-300/80 mb-2 font-semibold">模式</p>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setEndless(false)}
-              className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${
+              aria-pressed={!endless}
+              className={`min-h-[44px] flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${
                 !endless
                   ? 'border-amber-400 bg-amber-500/20 text-amber-100'
                   : 'border-amber-900/50 bg-black/20 text-amber-200/70 hover:bg-black/30'
@@ -259,7 +234,8 @@ export function SetupScreen({
             <button
               type="button"
               onClick={() => setEndless(true)}
-              className={`flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${
+              aria-pressed={endless}
+              className={`min-h-[44px] flex-1 py-2 rounded-lg border text-sm font-medium transition-colors ${
                 endless
                   ? 'border-amber-400 bg-amber-500/20 text-amber-100'
                   : 'border-amber-900/50 bg-black/20 text-amber-200/70 hover:bg-black/30'
@@ -270,31 +246,19 @@ export function SetupScreen({
           </div>
         </div>
 
-        <p className="text-xs text-amber-200/60 mb-4">
+        <p className="text-xs text-amber-200/75 mb-3">
           最佳波次 {bestWave} ・ 最佳分數 {bestScore}
           {bestTime > 0 ? ` ・ 最短時間 ${bestTime}s` : ''}
         </p>
 
-        <button
-          type="button"
-          onClick={onStartGame}
-          className="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-500 active:bg-amber-700 font-bold text-lg transition-colors cursor-pointer"
-        >
-          開始遊戲
-        </button>
-
-        <details className="mt-4 text-xs text-amber-200/70">
-          <summary className="cursor-pointer select-none">操作說明</summary>
-          <ul className="mt-2 space-y-1 list-disc pl-4">
-            <li>點擊底部塔欄選塔（或按 1–6），點擊格子放置</li>
-            <li>點擊已放置的塔可升級或售出</li>
-            <li>空白鍵：戰鬥中按下可「強行加壓」——把下一波直接疊上來，依場上未解決的敵人數換取金幣</li>
-            <li>Z：撤銷本波尚未開始前的最後一次放置／升級</li>
-            <li>Tab / T：切換 1x / 2x / 3x 倍速</li>
-            <li>P／Esc：暫停</li>
-          </ul>
-        </details>
+        <div className="ck-title-tools" aria-label="遊戲說明">
+          <button type="button" onClick={onOpenGuide}>操作教學</button>
+          <button type="button" onClick={onOpenCodex}>敵軍圖鑑</button>
+          <button type="button" onClick={onOpenHotkeys}>快捷鍵指南</button>
+          <button type="button" onClick={onOpenLore}>由來與決策心法</button>
+        </div>
+        </section>
       </div>
-    </div>
+    </main>
   );
 }

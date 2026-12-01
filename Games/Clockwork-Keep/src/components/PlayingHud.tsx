@@ -146,12 +146,12 @@ export function PlayingHud({
   }
 
   return (
-    <div
-      className={`min-h-screen bg-[#120c06] text-amber-50 flex flex-col items-center p-3 pb-8 min-w-0 ${shakeClass}`}
+    <main
+      className={`ck-battle-shell min-h-screen text-amber-50 flex flex-col items-center px-3 pb-8 min-w-0 ${shakeClass}`}
     >
       <BackToMenu onBackToTitle={backToSetup} />
 
-      <header className="w-full max-w-3xl flex flex-wrap items-center justify-between gap-2 mb-3 mt-1 text-sm">
+      <header className="ck-battle-header w-full max-w-3xl flex flex-wrap items-center justify-between gap-2 mb-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-lg font-bold">
             發條守城
@@ -168,11 +168,11 @@ export function PlayingHud({
             <span>波次氛圍：{biome.name}</span>
           </span>
         </div>
-        <div className="flex items-center gap-3 font-mono tabular-nums">
+        <div className="ck-battle-vitals flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
           <span>{waveLabel}</span>
-          <span className="text-rose-300">❤ {state.lives}</span>
-          <span className="text-amber-300">⚙ {state.gold}</span>
-          <span className="text-sky-300">★ {Math.round(state.score)}</span>
+          <span className="text-rose-300">城防 <b>{state.lives}</b></span>
+          <span className="text-amber-300">金幣 <b>{state.gold}</b></span>
+          <span className="text-sky-300">得分 <b>{Math.round(state.score)}</b></span>
         </div>
         <div className="flex items-center gap-1">
           <button
@@ -180,7 +180,7 @@ export function PlayingHud({
             onClick={toggleSpeed}
             className="min-h-[44px] px-2.5 rounded-lg bg-amber-950/40 border border-amber-700/50 hover:bg-amber-900/50 active:scale-95 text-amber-300 font-mono text-xs font-bold transition-all touch-manipulation inline-flex items-center justify-center gap-1 shadow-sm"
             aria-label={`切換遊戲速度（目前 ${gameSpeed}x）`}
-            title="倍速 (Tab 或 T)"
+            title="倍速 (T)"
           >
             ⚡ {gameSpeed}x
           </button>
@@ -254,29 +254,11 @@ export function PlayingHud({
         </div>
       )}
 
-      <WaveThreatRadar
-        currentWave={state.wave}
-        totalWaves={winWave}
-        phase={state.phase}
-        onOpenCodex={onOpenCodex}
-        onOpenHotkeys={onOpenHotkeys}
-      />
-
-      <ClockworkOverdriveGauge
-        phase={state.phase}
-        steamPressure={state.steamPressure}
-        overdriveRemaining={state.overdriveRemaining}
-        mainspringCooldown={state.mainspringCooldown}
-        currentCombo={state.currentCombo}
-        onTriggerOverdrive={handleTriggerOverdrive}
-        onWindMainspring={handleWindMainspring}
-      />
-
       {/* Maze Path Telemetry Bar */}
       <div className="w-full max-w-3xl mb-2 py-1.5 px-3 rounded-xl bg-[#1c1409]/90 border border-amber-900/50 text-xs flex flex-wrap items-center justify-between gap-2 shadow-lg backdrop-blur-sm">
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1 font-semibold text-amber-200">
-            <span className="text-amber-400">⚙</span> 迷宮步數：
+            迷宮步數
             <span className="font-mono text-sm text-amber-100 font-bold">
               {currentPathLen === Infinity ? '—' : currentPathLen}
             </span> 格
@@ -305,12 +287,12 @@ export function PlayingHud({
             </span>
           )}
         </div>
-        <div className="text-[11px] text-amber-200/60 font-sans hidden sm:block">
+        <div className="text-xs text-amber-200/75">
           {isSealed
-            ? '此放置將使入口無法到達出口，依規則無效'
+            ? '保留一條通往出口的路'
             : previewDelta && previewDelta > 0
-            ? '✨ 成功拉長行進路線，大幅增加防守射程！'
-            : '擺塔改寫最短路，拉長步數最大化火力'}
+            ? '路線變長。觀察有多少路段穿過射程。'
+            : '圈線標示塔的射程'}
         </div>
       </div>
 
@@ -407,6 +389,25 @@ export function PlayingHud({
           onClose={() => setSelectedTowerId(null)}
         />
       )}
+
+      <div className="ck-battle-support w-full max-w-3xl">
+        <WaveThreatRadar
+          currentWave={state.wave}
+          totalWaves={winWave}
+          phase={state.phase}
+          onOpenCodex={onOpenCodex}
+          onOpenHotkeys={onOpenHotkeys}
+        />
+        <ClockworkOverdriveGauge
+          phase={state.phase}
+          steamPressure={state.steamPressure}
+          overdriveRemaining={state.overdriveRemaining}
+          mainspringCooldown={state.mainspringCooldown}
+          currentCombo={state.currentCombo}
+          onTriggerOverdrive={handleTriggerOverdrive}
+          onWindMainspring={handleWindMainspring}
+        />
+      </div>
 
       {paused && !isOver && (
         <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/70">
@@ -530,6 +531,6 @@ export function PlayingHud({
           onSecondary={backToSetup}
         />
       )}
-    </div>
+    </main>
   );
 }

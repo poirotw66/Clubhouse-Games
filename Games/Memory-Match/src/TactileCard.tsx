@@ -98,100 +98,102 @@ export const TactileCard = memo(function TactileCard({
         className={`${cardClasses} w-full h-full touch-manipulation disabled:cursor-default`}
         aria-label={`${coordinate}，${isRevealed ? card.face : '背面牌'}${card.matched ? '，已配對' : ''}`}
       >
-        {/* Physical 3D thickness bevel */}
-        <span className="mm-card-bevel" aria-hidden />
+        <span className="mm-card-slab">
+          {/* Physical 3D thickness bevel */}
+          <span className="mm-card-bevel" aria-hidden />
 
-        {/* Back face with memory palace coordinate and phosphor luminescence */}
-        <span
-          className="mm-face mm-face-back"
-          style={{ backgroundImage: `url(${import.meta.env.BASE_URL}card-back.jpg)` }}
-        >
-          {/* Spatial memory coordinate */}
-          <span className="mm-coord-badge" aria-hidden>
-            {coordinate}
+          {/* Back face with memory palace coordinate and phosphor luminescence */}
+          <span
+            className="mm-face mm-face-back"
+            style={{ backgroundImage: `url(${import.meta.env.BASE_URL}card-back.jpg)` }}
+          >
+            {/* Spatial memory coordinate */}
+            <span className="mm-coord-badge" aria-hidden>
+              {coordinate}
+            </span>
+
+            {/* Deduction mode domain clue hint on card back */}
+            {card.backHint && !card.matched && (
+              <span
+                className="absolute bottom-1 inset-x-1 text-center font-mono text-[9px] sm:text-[10px] py-0.5 rounded bg-black/75 text-amber-200 border border-amber-400/30 truncate backdrop-blur-sm pointer-events-none"
+                title={`推演線索領域：${card.backHint}`}
+              >
+                {card.backHint}
+              </span>
+            )}
+
+            {/* Memory Palace Phosphor Glow */}
+            {phosphorLevel > 0 && !card.matched && !show && (
+              <span
+                className={`mm-phosphor mm-phosphor--l${phosphorLevel}${echoReady ? ' is-ready' : ''}`}
+                title={phosphorTitle}
+                aria-hidden
+              >
+                <span className="mm-phosphor-core" />
+                <span className="mm-phosphor-halo" />
+                {echoReady && <span className="mm-phosphor-ring" />}
+              </span>
+            )}
+
+            {/* Specular sheen sweep */}
+            <span className="mm-specular-sheen" aria-hidden />
           </span>
 
-          {/* Deduction mode domain clue hint on card back */}
-          {card.backHint && !card.matched && (
-            <span
-              className="absolute bottom-1 inset-x-1 text-center font-mono text-[9px] sm:text-[10px] py-0.5 rounded bg-black/75 text-amber-200 border border-amber-400/30 truncate backdrop-blur-sm pointer-events-none"
-              title={`推演線索領域：${card.backHint}`}
-            >
-              {card.backHint}
+          {/* Front face with luxury foil perimeter */}
+          <span
+            className={`mm-face mm-face-front ${card.kind === 'insight' ? 'is-insight' : ''} ${
+              card.kind === 'scan' ? 'is-scan' : ''
+            } ${card.kind === 'shield' ? 'is-shield' : ''} ${
+              card.kind === 'bomb' ? 'is-bomb' : ''
+            } ${hinted ? 'mm-face--hint' : ''}`}
+            style={cardFaceStyle(card.face, card.kind)}
+          >
+            <span className="mm-coord-badge mm-coord-badge--front" aria-hidden>
+              {coordinate}
             </span>
-          )}
 
-          {/* Memory Palace Phosphor Glow */}
-          {phosphorLevel > 0 && !card.matched && !show && (
-            <span
-              className={`mm-phosphor mm-phosphor--l${phosphorLevel}${echoReady ? ' is-ready' : ''}`}
-              title={phosphorTitle}
-              aria-hidden
-            >
-              <span className="mm-phosphor-core" />
-              <span className="mm-phosphor-halo" />
-              {echoReady && <span className="mm-phosphor-ring" />}
-            </span>
-          )}
+            {(card.clue || card.answer) && (
+              <span className="absolute top-1 inset-x-1 text-center font-mono font-bold text-[10px] sm:text-xs py-0.5 rounded bg-black/60 text-amber-200 border border-amber-300/40 backdrop-blur-sm truncate">
+                {card.isClueCard ? card.clue : card.answer}
+              </span>
+            )}
 
-          {/* Specular sheen sweep */}
-          <span className="mm-specular-sheen" aria-hidden />
-        </span>
+            {!faceUsesPhoto(card.face) && (
+              <span className="mm-emoji" aria-hidden>
+                {FACE_EMOJI[card.face]}
+              </span>
+            )}
 
-        {/* Front face with luxury foil perimeter */}
-        <span
-          className={`mm-face mm-face-front ${card.kind === 'insight' ? 'is-insight' : ''} ${
-            card.kind === 'scan' ? 'is-scan' : ''
-          } ${card.kind === 'shield' ? 'is-shield' : ''} ${
-            card.kind === 'bomb' ? 'is-bomb' : ''
-          } ${hinted ? 'mm-face--hint' : ''}`}
-          style={cardFaceStyle(card.face, card.kind)}
-        >
-          <span className="mm-coord-badge mm-coord-badge--front" aria-hidden>
-            {coordinate}
+            {card.kind === 'insight' && (
+              <span className="absolute bottom-0.5 right-0.5 rounded-[0.3rem] bg-amber-400 px-1 text-[9px] sm:text-[10px] font-bold text-amber-950 shadow-[0_0_10px_rgba(251,191,36,0.55)]">
+                洞察
+              </span>
+            )}
+
+            {card.kind === 'scan' && (
+              <span className="absolute bottom-0.5 right-0.5 rounded-[0.3rem] bg-cyan-400 px-1 text-[9px] sm:text-[10px] font-bold text-cyan-950 shadow-[0_0_10px_rgba(34,211,238,0.55)]">
+                掃描
+              </span>
+            )}
+
+            {card.kind === 'shield' && (
+              <span className="absolute bottom-0.5 right-0.5 rounded-[0.3rem] bg-emerald-400 px-1 text-[9px] sm:text-[10px] font-bold text-emerald-950 shadow-[0_0_10px_rgba(52,211,153,0.55)]">
+                護盾
+              </span>
+            )}
+
+            {card.kind === 'bomb' && (
+              <span className="absolute bottom-0.5 right-0.5 rounded-[0.3rem] bg-rose-500 px-1 text-[9px] sm:text-[10px] font-bold text-rose-50 shadow-[0_0_10px_rgba(244,63,94,0.55)]">
+                炸彈
+              </span>
+            )}
+
+            {/* Front specular highlight */}
+            <span className="mm-specular-sheen" aria-hidden />
           </span>
 
-          {(card.clue || card.answer) && (
-            <span className="absolute top-1 inset-x-1 text-center font-mono font-bold text-[10px] sm:text-xs py-0.5 rounded bg-black/60 text-amber-200 border border-amber-300/40 backdrop-blur-sm truncate">
-              {card.isClueCard ? card.clue : card.answer}
-            </span>
-          )}
-
-          {!faceUsesPhoto(card.face) && (
-            <span className="mm-emoji" aria-hidden>
-              {FACE_EMOJI[card.face]}
-            </span>
-          )}
-
-          {card.kind === 'insight' && (
-            <span className="absolute bottom-0.5 right-0.5 rounded-[0.3rem] bg-amber-400 px-1 text-[9px] sm:text-[10px] font-bold text-amber-950 shadow-[0_0_10px_rgba(251,191,36,0.55)]">
-              洞察
-            </span>
-          )}
-
-          {card.kind === 'scan' && (
-            <span className="absolute bottom-0.5 right-0.5 rounded-[0.3rem] bg-cyan-400 px-1 text-[9px] sm:text-[10px] font-bold text-cyan-950 shadow-[0_0_10px_rgba(34,211,238,0.55)]">
-              掃描
-            </span>
-          )}
-
-          {card.kind === 'shield' && (
-            <span className="absolute bottom-0.5 right-0.5 rounded-[0.3rem] bg-emerald-400 px-1 text-[9px] sm:text-[10px] font-bold text-emerald-950 shadow-[0_0_10px_rgba(52,211,153,0.55)]">
-              護盾
-            </span>
-          )}
-
-          {card.kind === 'bomb' && (
-            <span className="absolute bottom-0.5 right-0.5 rounded-[0.3rem] bg-rose-500 px-1 text-[9px] sm:text-[10px] font-bold text-rose-50 shadow-[0_0_10px_rgba(244,63,94,0.55)]">
-              炸彈
-            </span>
-          )}
-
-          {/* Front specular highlight */}
-          <span className="mm-specular-sheen" aria-hidden />
+          {matchPulse && <span className="mm-burst" aria-hidden />}
         </span>
-
-        {matchPulse && <span className="mm-burst" aria-hidden />}
       </button>
     </div>
   );

@@ -16,3 +16,37 @@ body {
 canvas {
   image-rendering: pixelated;
 }
+
+.baseball-practice-button {
+  border: 1px solid #515a51;
+  border-radius: 0.65rem;
+  background: #222b25;
+  color: #edf0e9;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+
+.baseball-practice-button:not(:disabled):hover {
+  border-color: #f1db9e;
+}
+
+.baseball-practice-button:focus-visible {
+  outline: 2px solid #8bf2e1;
+  outline-offset: 2px;
+}
+
+.baseball-practice-button[aria-pressed='true'] {
+  border-color: #f6cf74;
+  background: #473918;
+  color: #ffe8ab;
+}
+
+.baseball-practice-button:disabled {
+  opacity: 0.6;
+}
+
+.baseball-practice-swing {
+  border-color: #f5ca69;
+  background: #f5ca69;
+  color: #252011;
+}
