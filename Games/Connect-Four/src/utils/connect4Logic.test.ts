@@ -50,7 +50,10 @@ import {
   seriesProgressLabel,
 } from './match';
 import {
+  DOUBLE_THREAT_PRACTICE,
   PUZZLES,
+  doubleThreatDefense,
+  findDoubleThreat,
   getPuzzleById,
   loadPuzzleBoard,
   puzzleRules,
@@ -797,6 +800,59 @@ describe('puzzle pack', () => {
       expect(board).toHaveLength(rules.rows);
       expect(board[0]).toHaveLength(rules.cols);
       expect(verifyPuzzleSolution(puzzle)).toBe(true);
+    }
+  });
+
+  it.each([
+    {
+      puzzle: DOUBLE_THREAT_PRACTICE[0],
+      opening: [3, 3, 2, 3, 2, 7, 3, 7, 7, 7],
+      forkColumn: 4,
+      winningColumns: [1, 5],
+    },
+    {
+      puzzle: DOUBLE_THREAT_PRACTICE[1],
+      opening: [4, 2, 1, 7, 7, 3, 7, 1, 6, 6, 2, 2, 6, 5],
+      forkColumn: 7,
+      winningColumns: [5, 7],
+    },
+  ])('$puzzle.name starts from legal play and forces one of two distinct winning drops', ({
+    puzzle, opening, forkColumn, winningColumns,
+  }) => {
+    const rules = puzzleRules(puzzle);
+    const board = loadPuzzleBoard(puzzle);
+    let replay = createInitialBoard(rules);
+    for (const [index, column] of opening.entries()) {
+      const next = dropPiece(replay, column - 1, index % 2 ? 'yellow' : 'red', rules);
+      if (!next) throw new Error('practice opening must use legal drops');
+      expect(getWinningCells(next, rules)).toBeNull();
+      replay = next;
+    }
+    expect(replay).toEqual(board);
+    expect(analyzeTactics(board, 'red', rules).ownThreats).toEqual([]);
+    expect(verifyPuzzleSolution(puzzle)).toBe(true);
+
+    const first = { kind: 'drop', col: forkColumn - 1 } satisfies Move;
+    const qualifyingColumns = getLegalMoves(board, 'red', rules)
+      .filter((move) => findDoubleThreat(board, move, 'red', rules))
+      .map((move) => move.col + 1);
+    expect(qualifyingColumns).toEqual([forkColumn]);
+    const fork = findDoubleThreat(board, first, 'red', rules);
+    const afterFirst = applyMove(board, first, 'red', rules);
+    if (!fork || !afterFirst) throw new Error('practice solution must create a double threat');
+    expect(fork.winningDrops.map(({ col }) => col + 1)).toEqual(winningColumns);
+    expect(doubleThreatDefense(fork)).toEqual({ kind: 'drop', col: winningColumns[0] - 1 });
+
+    for (const reply of getLegalMoves(afterFirst, 'yellow', rules)) {
+      const afterReply = applyMove(afterFirst, reply, 'yellow', rules);
+      if (!afterReply) throw new Error('defense must be legal');
+      expect(getWinningCells(afterReply, rules)).toBeNull();
+      const remaining = analyzeTactics(afterReply, 'red', rules).ownThreats.map((col) => col + 1);
+      if (winningColumns.includes(reply.col + 1)) {
+        expect(remaining).toEqual(winningColumns.filter((column) => column !== reply.col + 1));
+      } else {
+        expect(remaining).toEqual(expect.arrayContaining(winningColumns));
+      }
     }
   });
 });

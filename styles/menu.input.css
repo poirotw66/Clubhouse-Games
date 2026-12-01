@@ -775,7 +775,7 @@
   }
 
   .search-field {
-    @apply relative w-full;
+    @apply relative min-w-0 flex-1;
   }
 
   .toolbar-search-row {
@@ -783,15 +783,23 @@
   }
 
   .toolbar-lucky-btn {
-    @apply shrink-0 inline-flex items-center justify-center gap-1.5 h-[3.25rem] px-3.5 sm:px-4 text-xs sm:text-sm font-bold text-rose-200 bg-rose-950/70 border border-rose-500/40 rounded-xl cursor-pointer transition-all duration-200 hover:bg-rose-900 hover:text-white hover:border-rose-400 hover:shadow-[0_0_18px_rgba(244,63,94,0.45)];
+    @apply shrink-0 max-w-[42%] inline-flex items-center justify-center gap-1.5 h-[3.25rem] px-2.5 sm:px-4 text-xs sm:text-sm font-bold text-rose-200 bg-rose-950/70 border border-rose-500/40 rounded-xl cursor-pointer transition-all duration-200 hover:bg-rose-900 hover:text-white hover:border-rose-400 hover:shadow-[0_0_18px_rgba(244,63,94,0.45)];
+  }
+
+  .toolbar-lucky-btn [data-lucky-label] {
+    @apply min-w-0 truncate;
+  }
+
+  .toolbar-lucky-btn [aria-hidden="true"] {
+    @apply shrink-0;
   }
 
   .search-icon {
-    @apply absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none;
+    @apply absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 pointer-events-none;
   }
 
   .search-input {
-    @apply w-full border border-cyan-400/25 bg-dreamCard/90 text-slate-100 placeholder:text-slate-400 pl-11 pr-20 py-3.5 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 focus-visible:ring-offset-dream;
+    @apply w-full border border-cyan-400/25 bg-dreamCard/90 text-slate-100 placeholder:text-slate-400 pl-9 pr-10 sm:pl-11 sm:pr-20 py-3.5 text-base focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 focus-visible:ring-offset-dream;
     border-radius: 0.85rem;
     transition: border-color 200ms ease, box-shadow 200ms ease;
   }
@@ -821,7 +829,7 @@
   }
 
   .search-clear {
-    @apply absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-400 transition-colors duration-200 hover:text-white hover:bg-white/10;
+    @apply absolute right-1 sm:right-2.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-400 transition-colors duration-200 hover:text-white hover:bg-white/10;
   }
 
   .search-clear svg {

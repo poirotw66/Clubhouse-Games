@@ -96,6 +96,7 @@
     });
 
     if (emptyState) emptyState.hidden = visible > 0;
+    updateLuckyButtons();
 
     if (searchStatus) {
       if (!needle && currentCategory === 'all') {
@@ -384,8 +385,11 @@
   const rouletteRerollBtn = document.getElementById('roulette-reroll-btn');
   const rouletteLaunchBtn = document.getElementById('roulette-launch-btn');
   const rouletteCountdownNum = document.getElementById('roulette-countdown-num');
-  const heroLuckyBtn = document.getElementById('hero-lucky-btn');
-  const toolbarLuckyBtn = document.getElementById('toolbar-lucky-btn');
+  const luckyButtons = [...document.querySelectorAll('[data-lucky-label]')].map((label) => ({
+    label,
+    button: label.closest('button'),
+    defaultLabel: label.textContent,
+  }));
 
   let rouletteTimer = null;
   let rouletteCountdownTimer = null;
@@ -397,24 +401,45 @@
   }
 
   function getPlayableCandidates() {
-    const visibleTiles = tiles.filter((t) => !t.hidden && t.querySelector('a.tile-play'));
-    if (visibleTiles.length >= 3) return visibleTiles;
-    // Fallback to all playable tiles
-    return tiles.filter((t) => t.querySelector('a.tile-play'));
+    return getVisibleTiles().filter((tile) => tile.querySelector('a.tile-play[href]'));
   }
 
-  function openRoulette() {
+  function updateLuckyButtons() {
+    const candidates = getPlayableCandidates();
+    const action = candidates.length === 0
+      ? '重設篩選'
+      : candidates.length === 1
+        ? `玩《${candidates[0].dataset.name}》`
+        : null;
+    for (const { button, label, defaultLabel } of luckyButtons) {
+      label.textContent = action ?? defaultLabel;
+      button.title = `${action ?? '隨機挑選遊戲開玩'} (R)`;
+    }
+  }
+
+  function pickLuckyGame() {
+    const candidates = getPlayableCandidates();
+    if (candidates.length === 0) {
+      if (isRouletteOpen()) closeRoulette();
+      requestResetFilters();
+      return;
+    }
+    if (candidates.length === 1) {
+      if (isRouletteOpen()) closeRoulette();
+      candidates[0].querySelector('a.tile-play[href]').click();
+      return;
+    }
     if (!rouletteDialog) return;
-    if (typeof rouletteDialog.showModal === 'function') {
+    if (!isRouletteOpen() && typeof rouletteDialog.showModal === 'function') {
       try {
         rouletteDialog.showModal();
       } catch {
         rouletteDialog.setAttribute('open', '');
       }
-    } else {
+    } else if (!isRouletteOpen()) {
       rouletteDialog.setAttribute('open', '');
     }
-    spinRoulette();
+    spinRoulette(candidates);
   }
 
   function closeRoulette() {
@@ -452,16 +477,17 @@
     `;
   }
 
-  function spinRoulette() {
+  function spinRoulette(candidates) {
     if (isRouletteSpinning) return;
     if (rouletteCountdownTimer) clearInterval(rouletteCountdownTimer);
 
-    const candidates = getPlayableCandidates();
-    if (candidates.length === 0) return;
-
     isRouletteSpinning = true;
+    chosenRouletteGame = null;
     if (rouletteResult) rouletteResult.hidden = true;
-    if (rouletteLaunchBtn) rouletteLaunchBtn.classList.add('is-disabled');
+    if (rouletteLaunchBtn) {
+      rouletteLaunchBtn.classList.add('is-disabled');
+      rouletteLaunchBtn.removeAttribute('href');
+    }
 
     const totalSteps = 20;
     let step = 0;
@@ -470,7 +496,6 @@
     // Pick random target winner
     const winnerIndex = Math.floor(Math.random() * candidates.length);
     const winnerTile = candidates[winnerIndex];
-    chosenRouletteGame = winnerTile;
 
     function stepSpin() {
       step++;
@@ -492,6 +517,7 @@
 
   function finishSpin(winnerTile) {
     isRouletteSpinning = false;
+    chosenRouletteGame = winnerTile;
     const name = winnerTile.dataset.name || '';
     const playLink = winnerTile.querySelector('a.tile-play');
     const href = playLink?.getAttribute('href') || '#';
@@ -526,12 +552,12 @@
     }, 1000);
   }
 
-  heroLuckyBtn?.addEventListener('click', openRoulette);
-  toolbarLuckyBtn?.addEventListener('click', openRoulette);
+  for (const { button } of luckyButtons) button.addEventListener('click', pickLuckyGame);
   rouletteClose?.addEventListener('click', closeRoulette);
-  rouletteRerollBtn?.addEventListener('click', spinRoulette);
+  rouletteRerollBtn?.addEventListener('click', pickLuckyGame);
 
   rouletteLaunchBtn?.addEventListener('click', () => {
+    if (rouletteCountdownTimer) clearInterval(rouletteCountdownTimer);
     if (chosenRouletteGame) {
       const name = chosenRouletteGame.dataset.name || '';
       const playLink = chosenRouletteGame.querySelector('a.tile-play');
@@ -587,7 +613,7 @@
         closeRoulette();
       } else if ((event.key === 'r' || event.key === 'R' || event.key === ' ') && !typing) {
         event.preventDefault();
-        spinRoulette();
+        pickLuckyGame();
       }
       return;
     }
@@ -604,7 +630,7 @@
       // Hotkey 'R' opens Lucky Draw
       if (event.key === 'r' || event.key === 'R') {
         event.preventDefault();
-        openRoulette();
+        pickLuckyGame();
         return;
       }
 

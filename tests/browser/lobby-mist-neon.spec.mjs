@@ -58,6 +58,107 @@ test('lobby search still works under mist-neon chrome', async ({ page }) => {
   await expect(page.locator('#game-search')).toHaveValue('');
 });
 
+test('lobby searches introductions and actual same-device modes', async ({ page }) => {
+  await page.goto('./');
+  const search = page.locator('#game-search');
+  const visibleNames = page.locator('.game-tile:visible .tile-name');
+
+  await search.fill('同色四顆消除');
+  await expect(visibleNames).toHaveText(['魔法氣泡']);
+
+  for (const query of ['雙人', '兩人', '双人', '两人', '2 人', '2人']) {
+    await search.fill(query);
+    const matches = await page.locator('.game-tile:visible').evaluateAll((tiles) =>
+      tiles.map((tile) => tile.dataset.folder));
+    expect(matches).toEqual(['Reversi', 'Checkers', 'Connect-Four', 'Dominoes',
+      'Clip-Clop', 'Puyo-Puyo', 'Instant-Flash', 'Astra-train']);
+  }
+
+  await search.fill('本机对战');
+  await expect(visibleNames).toHaveCount(7);
+  await expect(page.locator('[data-folder="Astra-train"]')).toBeHidden();
+
+  await search.fill('1 人');
+  await expect(page.locator('[data-folder="Toy-Baseball"]')).toBeVisible();
+  await expect(page.locator('[data-folder="Connect-Four"]')).toBeVisible();
+});
+
+test('lucky draw stays within the two filtered games, including on reroll', async ({ page }) => {
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1_000));
+  await page.goto('./?q=玩具&cat=sports');
+  await expect(page.locator('.game-tile:visible')).toHaveCount(2);
+  const dialog = page.locator('#roulette-dialog');
+  const name = dialog.locator('.roulette-card-name');
+  const result = dialog.locator('#roulette-result');
+  const launch = dialog.locator('#roulette-launch-btn');
+  const possibleNames = /^(玩具拳擊|玩具棒球)$/;
+  const possibleHrefs = /^Games\/Toy-(Boxing|Baseball)\/$/;
+
+  await page.locator('#toolbar-lucky-btn').click();
+  await expect(dialog).toBeVisible();
+  await expect(name).toHaveText(possibleNames);
+  await page.clock.runFor(2_500);
+  await expect(result).toBeVisible();
+  await expect(launch).toHaveAttribute('href', possibleHrefs);
+  await page.keyboard.press('r');
+  await expect(name).toHaveText(possibleNames);
+  await page.clock.runFor(2_500);
+  await expect(launch).toHaveAttribute('href', possibleHrefs);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('lucky controls reset empty filters, launch a single result, and draw from the full lobby', async ({ page }) => {
+  await page.goto('./?q=no-matching-game&cat=board');
+  const hero = page.locator('#hero-lucky-btn');
+  const toolbar = page.locator('#toolbar-lucky-btn');
+  const search = page.locator('#game-search');
+  const dialog = page.locator('#roulette-dialog');
+  await expect(hero).toHaveText(/重設篩選/);
+  await expect(toolbar).toHaveText(/重設篩選/);
+  await hero.click();
+  await expect(search).toHaveValue('');
+  await expect(page.locator('[data-filter="all"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(toolbar).toHaveText(/好手氣/);
+  await expect(hero).toHaveText(/好手氣開局/);
+  await hero.click();
+  await expect(dialog).toBeVisible();
+  await page.locator('#roulette-close').click();
+
+  for (const entry of ['hero', 'toolbar', 'keyboard']) {
+    await page.goto('./?q=Connect+Four');
+    await expect(hero).toHaveText(/玩《四子棋》/);
+    await expect(toolbar).toHaveText(/玩《四子棋》/);
+    // Observe the selected route without requiring the destination game to boot.
+    await page.route('**/Games/Connect-Four/', (route) =>
+      route.fulfill({ body: '<title>Connect Four</title>', contentType: 'text/html' }));
+    if (entry === 'hero') await hero.click();
+    else if (entry === 'toolbar') await toolbar.click();
+    else await page.keyboard.press('r');
+    await expect(page).toHaveURL(/\/Games\/Connect-Four\/$/);
+    await expect(dialog).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('clubhouse:recent-games'))[0])).toEqual({
+      name: '四子棋', href: 'Games/Connect-Four/',
+    });
+  }
+});
+
+test('single-game lucky label fits alongside usable search on narrow phones', async ({ page }) => {
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto('./?q=FreeCell');
+    const search = page.locator('#game-search');
+    const lucky = page.getByRole('button', { name: '玩《連環新接龍（FreeCell）》', exact: true }).last();
+    await expect(lucky).toBeVisible();
+    const input = await search.boundingBox();
+    const button = await lucky.boundingBox();
+    expect(input.width).toBeGreaterThanOrEqual(140);
+    expect(button.x + button.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
 test('spotlight keeps pagination focus and waits until both focus and hover leave', async ({ page }) => {
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now() + 1_000));

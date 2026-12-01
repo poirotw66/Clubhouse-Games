@@ -35,6 +35,16 @@ export interface PuzzleDef {
   solution: Move[];
 }
 
+interface DropCell {
+  row: number;
+  col: number;
+}
+
+export interface DoubleThreatFork {
+  first: DropCell;
+  winningDrops: [DropCell, DropCell];
+}
+
 function parseBoard(encoded: string, rules: RulesConfig): Board {
   const rows = encoded.split('/');
   if (rows.length !== rules.rows) {
@@ -85,6 +95,37 @@ function stacksToEncoded(
   return grid.map((row) => row.join('')).join('/');
 }
 
+export const DOUBLE_THREAT_PRACTICE: [PuzzleDef, PuzzleDef] = [
+  {
+    id: 'p04-fork-2',
+    name: '雙殺兩步',
+    blurb: '先自己完成兩步雙殺，再換一張棋盤練習。',
+    maxMoves: 2,
+    variant: 'classic',
+    preset: '7x6',
+    sideToMove: 'red',
+    board: '......./......./..R...Y/..Y...R/.RY...Y/.RR...Y',
+    solution: [
+      { kind: 'drop', col: 3 },
+      { kind: 'drop', col: 4 },
+    ],
+  },
+  {
+    id: 'p04-fork-transfer',
+    name: '雙殺兩步 · 換盤練習',
+    blurb: '換個局面，再找兩個下一手就能連四的位置。',
+    maxMoves: 2,
+    variant: 'classic',
+    preset: '7x6',
+    sideToMove: 'red',
+    board: '......./......./......./.Y...RR/YR...YR/RYYRYRY',
+    solution: [
+      { kind: 'drop', col: 6 },
+      { kind: 'drop', col: 6 },
+    ],
+  },
+];
+
 export const PUZZLES: PuzzleDef[] = [
   {
     id: 'p01-horiz-1',
@@ -119,20 +160,7 @@ export const PUZZLES: PuzzleDef[] = [
     board: stacksToEncoded(['R', 'YR', 'YYR', 'YYY', '', '', ''], 6, 7),
     solution: [{ kind: 'drop', col: 3 }],
   },
-  {
-    id: 'p04-fork-2',
-    name: '雙殺兩步',
-    blurb: '一子做出雙威脅，對手擋不住',
-    maxMoves: 2,
-    variant: 'classic',
-    preset: '7x6',
-    sideToMove: 'red',
-    board: '......./......./......./......./..RR.Y./YRRYRYY',
-    solution: [
-      { kind: 'drop', col: 1 },
-      { kind: 'drop', col: 4 },
-    ],
-  },
+  DOUBLE_THREAT_PRACTICE[0],
   {
     id: 'p05-center-1',
     name: '中路決勝',
@@ -214,6 +242,43 @@ export const PUZZLES: PuzzleDef[] = [
 
 export function getPuzzleById(id: string): PuzzleDef | undefined {
   return PUZZLES.find((p) => p.id === id);
+}
+
+function immediateWinningDrops(board: Board, color: PieceColor, rules: RulesConfig): DropCell[] {
+  const winners: DropCell[] = [];
+  for (const move of getLegalMoves(board, color, rules)) {
+    if (move.kind !== 'drop') continue;
+    const row = getDropRow(board, move.col, rules);
+    if (row === null) continue;
+    const next = applyMove(board, move, color, rules);
+    if (next && hasWonAt(next, row, move.col, color, rules)) {
+      winners.push({ row, col: move.col });
+    }
+  }
+  return winners;
+}
+
+export function findDoubleThreat(
+  board: Board,
+  firstMove: Move,
+  attacker: PieceColor,
+  rules: RulesConfig,
+): DoubleThreatFork | null {
+  if (firstMove.kind !== 'drop') return null;
+  const col = firstMove.col;
+  const row = getDropRow(board, col, rules);
+  if (row === null) return null;
+  const after = applyMove(board, firstMove, attacker, rules);
+  if (!after || hasWonAt(after, row, col, attacker, rules)) return null;
+  const defender = attacker === 'red' ? 'yellow' : 'red';
+  if (immediateWinningDrops(after, defender, rules).length > 0) return null;
+  const [firstWin, secondWin, extra] = immediateWinningDrops(after, attacker, rules);
+  if (!firstWin || !secondWin || extra) return null;
+  return { first: { row, col }, winningDrops: [firstWin, secondWin] };
+}
+
+export function doubleThreatDefense(fork: DoubleThreatFork): Move {
+  return { kind: 'drop', col: fork.winningDrops[0].col };
 }
 
 function pickDefense(

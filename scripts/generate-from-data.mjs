@@ -30,6 +30,10 @@ const CATEGORY_SVG = {
 };
 
 const DEFAULT_ACCENT = '#2dd4bf';
+const LOCAL_PLAY_TERMS = {
+  versus: '本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus',
+  coop: '雙人合作 双人合作 同機合作 同机合作 local co-op',
+};
 
 function escapeHtml(s) {
   return String(s)
@@ -136,9 +140,14 @@ function generateMenuHtml(categories) {
       const hasPlay = !!href;
       const isCockpit = Boolean(!game.playPath && game.gameFolder);
       const folderKey = game.gameFolder || href.replace(/\/$/, '').split('/').pop();
+      const localPlay = hasPlay && LOCAL_PLAY_TERMS[game.localPlay];
       const searchTerms = [
         game.name,
         game.en,
+        game.desc,
+        game.players,
+        game.players?.startsWith('1') && '單人 单人 一人 1 人 1人 solo',
+        localPlay && `雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players ${localPlay}`,
         shortLabel,
         isCockpit ? '雙翼座艙 cockpit pro 戰術雷達 遙測' : '',
         game.gameFolder,

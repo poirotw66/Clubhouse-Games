@@ -22,6 +22,7 @@ interface ResultOverlayProps {
   subtitle?: string;
   badge?: string;
   stats?: ResultStat[];
+  children?: React.ReactNode;
   primaryLabel?: string;
   onPrimary: () => void;
   /** Optional second action (e.g. 回到主選單). Shown only when `onSecondary` is set. */
@@ -102,6 +103,7 @@ export function ResultOverlay({
   subtitle,
   badge,
   stats = [],
+  children,
   primaryLabel = '再玩一局',
   onPrimary,
   secondaryLabel = '回到主選單',
@@ -171,6 +173,8 @@ export function ResultOverlay({
               ))}
             </dl>
           )}
+
+          {children}
 
           <div className={`result-overlay__actions ${stats.length === 0 ? 'is-tight' : ''}`}>
             <button type="button" onClick={onPrimary} className={`${BTN_BASE} result-overlay__primary`}>

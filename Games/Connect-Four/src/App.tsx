@@ -58,9 +58,13 @@ import {
   type SeriesState,
 } from './utils/match';
 import {
+  DOUBLE_THREAT_PRACTICE,
   PUZZLES,
+  doubleThreatDefense,
+  findDoubleThreat,
   loadPuzzleBoard,
   puzzleRules,
+  type DoubleThreatFork,
   type PuzzleDef,
 } from './utils/puzzles';
 import {
@@ -109,6 +113,53 @@ interface DropFx {
   row: number;
   col: number;
   key: number;
+}
+
+function DoubleThreatReview({ board, fork }: { board: Board; fork: DoubleThreatFork }) {
+  const columns = board[0]?.length ?? 0;
+  const describeCell = ({ col, row }: DoubleThreatFork['first']) =>
+    `第 ${col + 1} 欄（從底數第 ${board.length - row} 格）`;
+
+  return (
+    <figure className="relative z-10 mx-auto mb-4 w-full text-center text-sm">
+      <figcaption className="mb-1 font-semibold text-slate-100">第一手落子後，黃方防守前</figcaption>
+      <table className="mx-auto mb-2 w-48 max-w-full table-fixed border-separate border-spacing-0.5 rounded-lg border border-sky-700 bg-slate-900 p-1" aria-label="雙威脅複盤棋面">
+        <thead className="text-[10px] text-slate-300">
+          <tr>
+            <td />
+            {Array.from({ length: columns }, (_, col) => (
+              <th key={col} scope="col"><span className="sr-only">第 </span>{col + 1}<span className="sr-only"> 欄</span></th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {board.map((line, row) => (
+            <tr key={row}>
+              <th scope="row" className="text-[10px] font-normal text-slate-400">
+                <span className="sr-only">從底數第 </span>{board.length - row}<span className="sr-only"> 格</span>
+              </th>
+              {line.map((piece, col) => {
+                const first = fork.first.row === row && fork.first.col === col;
+                const win = fork.winningDrops.some((cell) => cell.row === row && cell.col === col);
+                const color = piece === 'red' ? 'bg-rose-600' : piece === 'yellow' ? 'bg-amber-300' : 'bg-slate-950';
+                const marker = first ? 'border-white' : win ? 'border-dashed border-cyan-300 text-cyan-200' : 'border-slate-700';
+                return (
+                  <td key={col}>
+                    <span aria-hidden="true" className={`flex aspect-square items-center justify-center rounded-full border text-xs font-bold leading-none ${color} ${marker}`}>
+                      {first ? '1' : win ? '★' : ''}
+                    </span>
+                    <span className="sr-only">{first ? '紅子，第一手' : win ? '空格，可立即連四' : piece === 'red' ? '紅子' : piece === 'yellow' ? '黃子' : '空格'}</span>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mb-1 text-slate-100"><span aria-hidden="true" className="font-bold">① </span>你的第一手 · {describeCell(fork.first)}</p>
+      <p className="text-cyan-200"><span aria-hidden="true" className="font-bold">★ </span>下一手的兩個勝點 · {fork.winningDrops.map(describeCell).join('、')}</p>
+    </figure>
+  );
 }
 
 function persistSeriesSnapshot(opts: {
@@ -204,6 +255,10 @@ export default function App() {
   const [puzzleStatus, setPuzzleStatus] = useState<
     'playing' | 'won' | 'failed'
   >('playing');
+  const [doubleThreatFork, setDoubleThreatFork] = useState<DoubleThreatFork | null>(null);
+  const isFirstDoubleThreatBoard = screen === 'puzzles' && activePuzzle === DOUBLE_THREAT_PRACTICE[0];
+  const isTransferBoard = screen === 'puzzles' && activePuzzle === DOUBLE_THREAT_PRACTICE[1];
+  const isDoubleThreatPractice = isFirstDoubleThreatBoard || isTransferBoard;
 
   type ChassisTheme = 'cyber' | 'acrylic' | 'classic';
   type ThreatRayMode = 'all' | 'immediate' | 'off';
@@ -437,17 +492,11 @@ export default function App() {
       setHintMove(null);
       playMoveFx(nextBoard, move, color, Boolean(winner));
 
-      // Dynamic move quality evaluation & combat fanfare
-      const moveEval = evaluateMoveQuality(
-        state.board,
-        nextBoard,
-        move,
-        color,
-        rules,
-        Boolean(winner),
-      );
-      setActiveMoveEval({ eval: moveEval, col: move.col, key: Date.now() });
-      arcadeAudio.playMoveQualityFanfare(moveEval.quality);
+      if (!isDoubleThreatPractice) {
+        const moveEval = evaluateMoveQuality(state.board, nextBoard, move, color, rules, Boolean(winner));
+        setActiveMoveEval({ eval: moveEval, col: move.col, key: Date.now() });
+        arcadeAudio.playMoveQualityFanfare(moveEval.quality);
+      }
 
       const nextState: GameState = {
         board: nextBoard,
@@ -461,10 +510,21 @@ export default function App() {
       if (screen === 'puzzles' && activePuzzle && fromHuman) {
         const plies = puzzlePlies + 1;
         setPuzzlePlies(plies);
+        if (isDoubleThreatPractice && plies === 1) {
+          const fork = findDoubleThreat(state.board, move, color, rules);
+          setDoubleThreatFork(fork);
+          if (!fork) {
+            setPuzzleStatus('failed');
+            playLose();
+          }
+          return;
+        }
         if (winner === activePuzzle.sideToMove) {
           setPuzzleStatus('won');
           playWin();
-          const progress = markPuzzleSolved(puzzleProgress, activePuzzle.id, plies);
+          if (isFirstDoubleThreatBoard) return;
+          const progressId = isTransferBoard ? DOUBLE_THREAT_PRACTICE[0].id : activePuzzle.id;
+          const progress = markPuzzleSolved(puzzleProgress, progressId, plies);
           setPuzzleProgress(progress);
           savePuzzleProgress(progress);
           const solved = countSolvedPuzzles(progress);
@@ -487,6 +547,9 @@ export default function App() {
       playMoveFx,
       screen,
       activePuzzle,
+      isDoubleThreatPractice,
+      isFirstDoubleThreatBoard,
+      isTransferBoard,
       puzzlePlies,
       puzzleProgress,
     ],
@@ -497,13 +560,15 @@ export default function App() {
     botScheduled.current = true;
     const timer = setTimeout(() => {
       const botColor: PieceColor = state.currentTurn;
-      const move = pickBotMove(
-        state.board,
-        botColor,
-        screen === 'puzzles' ? 'hard' : difficulty,
-        screen === 'puzzles' ? 'blocker' : personality,
-        rules,
-      );
+      const move = isDoubleThreatPractice && doubleThreatFork
+        ? doubleThreatDefense(doubleThreatFork)
+        : pickBotMove(
+            state.board,
+            botColor,
+            screen === 'puzzles' ? 'hard' : difficulty,
+            screen === 'puzzles' ? 'blocker' : personality,
+            rules,
+          );
       botScheduled.current = false;
       if (!move) return;
       // Inline bot commit to avoid stale closure on commitMove deps.
@@ -530,16 +595,11 @@ export default function App() {
       const isDraw = noMoves || repDraw;
       playMoveFx(nextBoard, move, botColor, Boolean(winner));
 
-      const moveEval = evaluateMoveQuality(
-        state.board,
-        nextBoard,
-        move,
-        botColor,
-        rules,
-        Boolean(winner),
-      );
-      setActiveMoveEval({ eval: moveEval, col: move.col, key: Date.now() });
-      arcadeAudio.playMoveQualityFanfare(moveEval.quality);
+      if (!isDoubleThreatPractice) {
+        const moveEval = evaluateMoveQuality(state.board, nextBoard, move, botColor, rules, Boolean(winner));
+        setActiveMoveEval({ eval: moveEval, col: move.col, key: Date.now() });
+        arcadeAudio.playMoveQualityFanfare(moveEval.quality);
+      }
 
       setState({
         board: nextBoard,
@@ -560,6 +620,8 @@ export default function App() {
     };
   }, [
     isBotTurn,
+    isDoubleThreatPractice,
+    doubleThreatFork,
     screen,
     state.board,
     state.currentTurn,
@@ -697,11 +759,12 @@ export default function App() {
     if (screen === 'puzzles') {
       setPuzzlePlies((n) => Math.max(0, n - 1));
       setPuzzleStatus('playing');
+      setDoubleThreatFork(null);
     }
   }, [canUndo, history, screen]);
 
   const handleHint = useCallback(() => {
-    if (!humanCanAct) return;
+    if (!humanCanAct || isDoubleThreatPractice) return;
     const move = pickBotMove(
       state.board,
       state.currentTurn,
@@ -710,7 +773,7 @@ export default function App() {
       rules,
     );
     setHintMove(move);
-  }, [humanCanAct, state.board, state.currentTurn, rules]);
+  }, [humanCanAct, isDoubleThreatPractice, state.board, state.currentTurn, rules]);
 
   const handleColumnClick = useCallback(
     (col: number) => {
@@ -744,6 +807,9 @@ export default function App() {
     });
     setHistory([]);
     setHintMove(null);
+    setHoverCol(null);
+    setActiveMoveEval(null);
+    setDoubleThreatFork(null);
     setPuzzlePlies(0);
     setPuzzleStatus('playing');
     setDropFx(null);
@@ -871,7 +937,11 @@ export default function App() {
           ? '未在步數內取勝'
           : isBotTurn
             ? '對手應著中…'
-            : `${activePuzzle.sideToMove === 'red' ? '紅方' : '黃方'} · ${activePuzzle.maxMoves} 步內取勝（已用 ${puzzlePlies}）`
+            : isDoubleThreatPractice
+              ? puzzlePlies === 0
+                ? '紅方先下。用一手做出兩個下一手就能連四的落點。'
+                : '黃方已落子。找出還能連四的落點。'
+              : `${activePuzzle.sideToMove === 'red' ? '紅方' : '黃方'} · ${activePuzzle.maxMoves} 步內取勝（已用 ${puzzlePlies}）`
       : state.phase === 'over'
         ? state.winner === 'draw'
           ? isPopOutRepetitionDraw(state.positionCounts, state.board, state.currentTurn, rules)
@@ -890,7 +960,7 @@ export default function App() {
 
   const resultTitle = (() => {
     if (screen === 'puzzles') {
-      if (puzzleStatus === 'won') return '謎題完成！';
+      if (puzzleStatus === 'won') return isDoubleThreatPractice ? '雙威脅複盤' : '謎題完成！';
       if (puzzleStatus === 'failed') return '再試一次';
       return '';
     }
@@ -910,42 +980,61 @@ export default function App() {
 
   const showOverlay =
     (screen === 'play' && state.phase === 'over') ||
-    (screen === 'puzzles' &&
+    (screen === 'puzzles' && activePuzzle !== null &&
       (puzzleStatus === 'won' || puzzleStatus === 'failed'));
+
+  const handleResultPrimary = useCallback(() => {
+    if (screen === 'puzzles' && activePuzzle) {
+      if (puzzleStatus === 'failed') {
+        openPuzzle(activePuzzle);
+      } else if (isFirstDoubleThreatBoard) {
+        openPuzzle(DOUBLE_THREAT_PRACTICE[1]);
+      } else {
+        const cataloguePuzzle = isTransferBoard ? DOUBLE_THREAT_PRACTICE[0] : activePuzzle;
+        const next = PUZZLES[PUZZLES.indexOf(cataloguePuzzle) + 1];
+        if (next) openPuzzle(next);
+        else setActivePuzzle(null);
+      }
+      return;
+    }
+    if (series.seriesOver) startNewSeries();
+    else resetBoard();
+    prevPhaseRef.current = 'playing';
+  }, [screen, activePuzzle, puzzleStatus, isFirstDoubleThreatBoard, isTransferBoard,
+    series.seriesOver, openPuzzle, startNewSeries, resetBoard]);
 
   useEffect(() => {
     if (!showOverlay || showRules) return;
     const handleOverlayKey = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.target instanceof HTMLTextAreaElement ||
+        e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey
       ) {
         return;
       }
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'r' || e.key === 'R') {
+        if ((e.key === ' ' || e.key === 'Enter') &&
+            e.target instanceof Element && e.target.closest('button, a')) return;
         e.preventDefault();
-        if (screen === 'puzzles' && activePuzzle) {
-          if (puzzleStatus === 'won') {
-            const idx = PUZZLES.findIndex((p) => p.id === activePuzzle.id);
-            const next = PUZZLES[idx + 1];
-            if (next) openPuzzle(next);
-            else setActivePuzzle(null);
-          } else {
-            openPuzzle(activePuzzle);
-          }
-          return;
-        }
-        if (series.seriesOver) {
-          startNewSeries();
-        } else {
-          resetBoard();
-        }
-        prevPhaseRef.current = 'playing';
+        handleResultPrimary();
       }
     };
-    window.addEventListener('keydown', handleOverlayKey);
-    return () => window.removeEventListener('keydown', handleOverlayKey);
-  }, [showOverlay, showRules, screen, activePuzzle, puzzleStatus, series.seriesOver, openPuzzle, startNewSeries, resetBoard]);
+    window.addEventListener('keydown', handleOverlayKey, true);
+    return () => window.removeEventListener('keydown', handleOverlayKey, true);
+  }, [showOverlay, showRules, handleResultPrimary]);
+
+  const forkReview = isDoubleThreatPractice && puzzleStatus === 'won' ? doubleThreatFork : null;
+  const reviewBoard = forkReview && activePuzzle
+    ? applyMove(loadPuzzleBoard(activePuzzle), { kind: 'drop', col: forkReview.first.col }, activePuzzle.sideToMove, rules)
+    : null;
+  const resultSubtitle = forkReview
+    ? `黃方擋住第 ${forkReview.winningDrops[0].col + 1} 欄，你在第 ${forkReview.winningDrops[1].col + 1} 欄連四。若黃方改擋另一邊，原來的落點仍能連四。`
+    : isDoubleThreatPractice && puzzleStatus === 'failed'
+      ? puzzlePlies === 1
+        ? '試著讓第一手同時留下兩個能立即落子連四的位置。'
+        : '黃方只能占住一個勝點。找出下一手仍可落子連四的位置。'
+      : undefined;
 
   const resultVariant =
     screen === 'puzzles'
@@ -1051,7 +1140,7 @@ export default function App() {
           >
             <Undo2 className="w-5 h-5" />
           </button>
-          <button
+          {!isDoubleThreatPractice && <button
             type="button"
             onClick={handleHint}
             disabled={!humanCanAct}
@@ -1060,7 +1149,7 @@ export default function App() {
             aria-label="提示"
           >
             <Lightbulb className="w-5 h-5" />
-          </button>
+          </button>}
           <button
             type="button"
             onClick={() => {
@@ -1370,7 +1459,7 @@ export default function App() {
       {(screen === 'play' || activePuzzle) && (
         <div className="c4-cockpit-shell">
           {/* Left Wing: TACTICAL RADAR & TELEMETRY */}
-          <aside className="c4-wing c4-wing--left">
+          {!isDoubleThreatPractice && <aside className="c4-wing c4-wing--left">
             <div className="flex items-center justify-between pb-2 mb-3 border-b border-red-500/20">
               <span className="text-xs font-bold text-red-400 tracking-wider uppercase flex items-center gap-1.5">
                 <span>📡</span>
@@ -1497,12 +1586,12 @@ export default function App() {
                 <span className="text-slate-300 font-mono">立架主題 / 靜音</span>
               </div>
             </div>
-          </aside>
+          </aside>}
 
           {/* Center Main Board */}
           <main className="c4-board-center">
             {/* Mobile compact threat banner */}
-            <div className="w-full max-w-md px-3 py-1.5 rounded-lg text-xs flex items-center justify-between mb-2 bg-slate-900/80 border border-slate-700/60 lg:hidden">
+            {!isDoubleThreatPractice && <div className="w-full max-w-md px-3 py-1.5 rounded-lg text-xs flex items-center justify-between mb-2 bg-slate-900/80 border border-slate-700/60 lg:hidden">
               <span className="flex items-center gap-1 font-medium">
                 <span>優勢:</span>
                 <span className="text-red-400 font-bold">{tactics.redAdvantagePct}% 紅</span>
@@ -1520,7 +1609,13 @@ export default function App() {
               ) : (
                 <span className="text-slate-400">中路平穩</span>
               )}
-            </div>
+            </div>}
+
+            {isDoubleThreatPractice && (
+              <h2 className="mb-2 text-center text-base font-bold text-amber-200">
+                {isTransferBoard ? '第 2 / 2 題 · 換盤練習' : '第 1 / 2 題 · 雙殺兩步'}
+              </h2>
+            )}
 
             <div className="flex items-center justify-center gap-6 mb-2 text-sm">
               <div
@@ -1557,7 +1652,7 @@ export default function App() {
               </div>
             </div>
 
-            <p className="text-slate-200 text-sm mb-2">{statusMessage}</p>
+            <p className="text-center text-slate-200 text-sm mb-2" role={isDoubleThreatPractice ? 'status' : undefined}>{statusMessage}</p>
             {rules.allowPopOut && humanCanAct && (
               <div
                 className="flex items-center gap-2 mb-2 text-xs"
@@ -1601,7 +1696,7 @@ export default function App() {
               style={{ maxWidth: boardMaxWidth }}
             >
               {/* Floating Move Evaluation Badge */}
-              {activeMoveEval && (
+              {!isDoubleThreatPractice && activeMoveEval && (
                 <div
                   key={activeMoveEval.key}
                   className="absolute -top-14 z-30 c4-move-badge flex flex-col items-center pointer-events-none"
@@ -1662,7 +1757,7 @@ export default function App() {
                   </button>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button
+                  {!isDoubleThreatPractice && <button
                     type="button"
                     onClick={cycleThreatRayMode}
                     className="flex items-center gap-1 text-slate-300 hover:text-amber-300 transition-colors cursor-pointer"
@@ -1670,7 +1765,7 @@ export default function App() {
                   >
                     <Crosshair className={`w-3 h-3 ${threatRayMode !== 'off' ? 'text-amber-400' : 'text-slate-500'}`} />
                     <span className="text-[10px]">{threatRayMode === 'all' ? '雷射:全開' : threatRayMode === 'immediate' ? '雷射:致命' : '雷射:關閉'}</span>
-                  </button>
+                  </button>}
                   <button
                     type="button"
                     onClick={toggleMute}
@@ -1716,9 +1811,9 @@ export default function App() {
                     const popOk = popSet.has(c) && actionMode === 'pop';
                     const enabled = humanCanAct && (dropOk || popOk);
                     const isHint = hintMove?.col === c;
-                    const isOwnThreat = ownThreatSet.has(c);
-                    const isOppThreat = oppThreatSet.has(c);
-                    const isBlunder = blunderSet.has(c) && !isOwnThreat;
+                    const isOwnThreat = !isDoubleThreatPractice && ownThreatSet.has(c);
+                    const isOppThreat = !isDoubleThreatPractice && oppThreatSet.has(c);
+                    const isBlunder = !isDoubleThreatPractice && blunderSet.has(c) && !isOwnThreat;
                     const isHovered = hoverCol === c && enabled;
 
                     return (
@@ -1854,7 +1949,7 @@ export default function App() {
                     )}
 
                     {/* Threat Rays (3-in-a-row tactical laser lines) */}
-                    {threatRayMode !== 'off' &&
+                    {!isDoubleThreatPractice && threatRayMode !== 'off' &&
                       tactics.threatSegments.map((seg, idx) => {
                         if (threatRayMode === 'immediate' && !seg.isImmediate) return null;
                         const startX = seg.cells[0].col * 100 + 50;
@@ -2054,7 +2149,7 @@ export default function App() {
           </main>
 
           {/* Right Wing: OPPONENT DOSSIER & WORKSHOP */}
-          <aside className="c4-wing c4-wing--right">
+          {!isDoubleThreatPractice && <aside className="c4-wing c4-wing--right">
             <div className="flex items-center justify-between pb-2 mb-3 border-b border-yellow-500/20">
               <span className="text-xs font-bold text-yellow-400 tracking-wider uppercase flex items-center gap-1.5">
                 <span>🎯</span>
@@ -2181,13 +2276,14 @@ export default function App() {
                 </span>
               </div>
             </div>
-          </aside>
+          </aside>}
         </div>
       )}
 
       {showOverlay && (
         <ResultOverlay
           title={resultTitle}
+          subtitle={resultSubtitle}
           variant={resultVariant}
           badge={
             screen === 'puzzles'
@@ -2201,7 +2297,7 @@ export default function App() {
                   : undefined
           }
           stats={
-            screen === 'puzzles' && activePuzzle
+            forkReview ? undefined : screen === 'puzzles' && activePuzzle
               ? [
                   { label: '謎題', value: activePuzzle.name },
                   { label: '使用步數', value: String(puzzlePlies) },
@@ -2239,30 +2335,12 @@ export default function App() {
                     : []),
                 ]
           }
-          onPrimary={() => {
-            if (screen === 'puzzles' && activePuzzle) {
-              if (puzzleStatus === 'won') {
-                const idx = PUZZLES.findIndex((p) => p.id === activePuzzle.id);
-                const next = PUZZLES[idx + 1];
-                if (next) openPuzzle(next);
-                else {
-                  setActivePuzzle(null);
-                }
-              } else {
-                openPuzzle(activePuzzle);
-              }
-              return;
-            }
-            if (series.seriesOver) {
-              startNewSeries();
-            } else {
-              resetBoard();
-            }
-            prevPhaseRef.current = 'playing';
-          }}
+          onPrimary={handleResultPrimary}
           primaryLabel={
             screen === 'puzzles'
-              ? puzzleStatus === 'won'
+              ? puzzleStatus === 'won' && isFirstDoubleThreatBoard
+                ? '換盤練習 (Space / Enter / R)'
+                : puzzleStatus === 'won'
                 ? '下一題 (Space / Enter / R)'
                 : '再試一次 (Space / Enter / R)'
               : series.seriesOver
@@ -2271,16 +2349,18 @@ export default function App() {
                   : '新系列賽 (Space / Enter / R)'
                 : '再玩一局 (Space / Enter / R)'
           }
-          secondaryLabel="回到主選單"
+          secondaryLabel={isDoubleThreatPractice ? '回到謎題列表' : '回到主選單'}
           onSecondary={() => {
             if (screen === 'puzzles') {
               setActivePuzzle(null);
-              setScreen('play');
+              if (!isDoubleThreatPractice) setScreen('play');
             } else {
               startNewSeries();
             }
           }}
-        />
+        >
+          {forkReview && reviewBoard && <DoubleThreatReview board={reviewBoard} fork={forkReview} />}
+        </ResultOverlay>
       )}
 
       {showRules && (
