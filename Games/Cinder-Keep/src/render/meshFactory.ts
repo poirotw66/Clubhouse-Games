@@ -14,9 +14,26 @@ const cylinderGeom = new THREE.CylinderGeometry(0.5, 0.5, 1, 16);
 const sphereGeom = new THREE.SphereGeometry(0.5, 16, 16);
 const torusGeom = new THREE.TorusGeometry(0.4, 0.1, 12, 24);
 const coneGeom = new THREE.ConeGeometry(0.5, 1, 16);
+const cliffGeom = new THREE.IcosahedronGeometry(1, 0);
+const pavingShape = new THREE.Shape();
+pavingShape.moveTo(-0.38, -0.43);
+pavingShape.lineTo(0.37, -0.43);
+pavingShape.lineTo(0.43, -0.36);
+pavingShape.lineTo(0.43, 0.37);
+pavingShape.lineTo(0.35, 0.43);
+pavingShape.lineTo(-0.37, 0.43);
+pavingShape.lineTo(-0.43, 0.35);
+pavingShape.lineTo(-0.43, -0.34);
+pavingShape.closePath();
+const tileGeometry = new THREE.ExtrudeGeometry(pavingShape, {
+  depth: 0.21, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.044, bevelSegments: 1,
+}).translate(0, 0, -0.098);
+const tileUv = tileGeometry.attributes.uv;
+for (let index = 0; index < tileUv.count; index++) {
+  tileUv.setXY(index, tileUv.getX(index) + 0.5, tileUv.getY(index) + 0.5);
+}
 
 export function createTileMesh(isFrost: boolean): THREE.Mesh {
-  const geom = new THREE.BoxGeometry(0.94, 0.94, 0.35);
   const texture = getStoneTexture(isFrost);
   const mat = new THREE.MeshStandardMaterial({
     color: isFrost ? 0x94a3b8 : 0x9c888b,
@@ -24,7 +41,7 @@ export function createTileMesh(isFrost: boolean): THREE.Mesh {
     roughness: 0.75,
     metalness: 0.1,
   });
-  const mesh = new THREE.Mesh(geom, mat);
+  const mesh = new THREE.Mesh(tileGeometry, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
@@ -38,16 +55,16 @@ export function createRockMesh(isFrost: boolean): THREE.Group {
     metalness: 0.15,
   });
 
-  const b1 = new THREE.Mesh(boxGeom, mat);
-  b1.scale.set(0.7, 0.7, 0.8);
+  const b1 = new THREE.Mesh(cliffGeom, mat);
+  b1.scale.set(0.43, 0.4, 0.52);
   b1.position.set(0, 0, 0.4);
   b1.rotation.set(0.1, 0.2, 0.15);
   b1.castShadow = true;
   b1.receiveShadow = true;
   group.add(b1);
 
-  const b2 = new THREE.Mesh(boxGeom, mat);
-  b2.scale.set(0.5, 0.5, 0.5);
+  const b2 = new THREE.Mesh(cliffGeom, mat);
+  b2.scale.set(0.3, 0.25, 0.31);
   b2.position.set(0.2, -0.15, 0.25);
   b2.rotation.set(-0.2, 0.3, -0.1);
   b2.castShadow = true;
@@ -60,39 +77,45 @@ export function createRockMesh(isFrost: boolean): THREE.Group {
 export function createEntranceArch(isFrost: boolean): THREE.Group {
   const group = new THREE.Group();
   const stoneMat = new THREE.MeshStandardMaterial({
-    color: isFrost ? 0x475569 : 0x443336,
+    color: isFrost ? 0x657e94 : 0x655a62,
     roughness: 0.8,
   });
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0x827369, roughness: 0.86 });
   const runeMat = new THREE.MeshBasicMaterial({
     color: isFrost ? 0x38bdf8 : 0xf97316,
   });
-
-  // Left pillar
-  const p1 = new THREE.Mesh(boxGeom, stoneMat);
-  p1.scale.set(0.25, 0.25, 1.4);
-  p1.position.set(0, -0.4, 0.7);
-  p1.castShadow = true;
-  group.add(p1);
-
-  // Right pillar
-  const p2 = new THREE.Mesh(boxGeom, stoneMat);
-  p2.scale.set(0.25, 0.25, 1.4);
-  p2.position.set(0, 0.4, 0.7);
-  p2.castShadow = true;
-  group.add(p2);
-
-  // Top lintel
-  const lintel = new THREE.Mesh(boxGeom, stoneMat);
-  lintel.scale.set(0.35, 1.15, 0.3);
-  lintel.position.set(0, 0, 1.45);
-  lintel.castShadow = true;
-  group.add(lintel);
-
-  // Glowing gate rune
-  const rune = new THREE.Mesh(sphereGeom, runeMat);
-  rune.scale.set(0.18, 0.18, 0.18);
-  rune.position.set(0.1, 0, 1.45);
-  group.add(rune);
+  for (const side of [-1, 1]) {
+    for (let level = 0; level < 4; level++) {
+      const column = new THREE.Mesh(boxGeom, level % 3 === 0 ? edgeMat : stoneMat);
+      column.scale.set(0.36 + (level === 0 ? 0.13 : 0), 0.20, 0.26);
+      column.position.set(level % 2 === 0 ? 0.02 : -0.015, side * 0.4, 0.13 + level * 0.255);
+      column.castShadow = true;
+      column.receiveShadow = true;
+      group.add(column);
+    }
+    const torch = new THREE.Mesh(cliffGeom, runeMat);
+    torch.position.set(-0.22, side * 0.48, 0.77);
+    torch.scale.set(0.034, 0.055, 0.085);
+    group.add(torch);
+    const buttress = new THREE.Mesh(cliffGeom, stoneMat);
+    buttress.position.set(0.06, side * 0.52, 0.13);
+    buttress.scale.set(0.28, 0.20, 0.23);
+    group.add(buttress);
+  }
+  for (let piece = 0; piece < 7; piece++) {
+    const angle = piece * Math.PI / 6;
+    const cap = new THREE.Mesh(boxGeom, piece === 3 ? edgeMat : stoneMat);
+    cap.position.set(0, Math.cos(angle) * 0.402, 0.95 + Math.sin(angle) * 0.435);
+    cap.rotation.x = angle;
+    cap.scale.set(piece === 3 ? 0.46 : 0.33, 0.205, 0.223);
+    cap.castShadow = true;
+    cap.receiveShadow = true;
+    group.add(cap);
+  }
+  const keystone = new THREE.Mesh(cliffGeom, runeMat);
+  keystone.scale.set(0.014, 0.046, 0.066);
+  keystone.position.set(-0.237, 0, 1.40);
+  group.add(keystone);
 
   return group;
 }
@@ -110,10 +133,26 @@ export function createBeaconSpire(isFrost: boolean): THREE.Group {
 
   // Base stone pedestal
   const base = new THREE.Mesh(cylinderGeom, brassMat);
-  base.scale.set(0.7, 0.7, 0.5);
-  base.position.set(0, 0, 0.25);
+  base.rotation.x = Math.PI / 2;
+  base.scale.set(0.8, 0.26, 0.8);
+  base.position.set(0, 0, 0.15);
   base.castShadow = true;
   group.add(base);
+
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x555160, roughness: 0.89 });
+  for (let index = 0; index < 5; index++) {
+    const angle = index * Math.PI * 2 / 5;
+    const brace = new THREE.Mesh(boxGeom, stoneMat);
+    brace.position.set(Math.cos(angle) * 0.32, Math.sin(angle) * 0.32, 0.38);
+    brace.scale.set(0.145, 0.18, 0.65);
+    brace.rotation.set(Math.sin(angle) * 0.23, -Math.cos(angle) * 0.23, angle);
+    brace.castShadow = true;
+    group.add(brace);
+    const light = new THREE.Mesh(cliffGeom, crystalMat);
+    light.scale.set(0.041, 0.041, 0.12);
+    light.position.set(Math.cos(angle) * 0.347, Math.sin(angle) * 0.347, 0.72);
+    group.add(light);
+  }
 
   // Ring 1
   const ring1 = new THREE.Mesh(torusGeom, brassMat);
@@ -456,11 +495,12 @@ export function createEnemyMesh(
 
   if (type === 'grunt') {
     // Skeleton Grunt with ribbed skull, ribs, scythe and bone buckler
-    const boneMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 });
+    const boneMat = new THREE.MeshStandardMaterial({ color: 0xcdc7b7, roughness: 0.83 });
     const rustMat = new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.6 });
+    const shadowMat = new THREE.MeshStandardMaterial({ color: 0x282633, roughness: 1 });
 
     const torso = new THREE.Mesh(boxGeom, boneMat);
-    torso.scale.set(0.24, 0.16, 0.35);
+    torso.scale.set(0.15, 0.19, 0.28);
     torso.position.set(0, 0, 0.35);
     torso.castShadow = true;
     root.add(torso);
@@ -478,6 +518,24 @@ export function createEnemyMesh(
     skull.position.set(0, 0, 0.62);
     skull.castShadow = true;
     root.add(skull);
+
+    const eyes = new THREE.Mesh(boxGeom, shadowMat);
+    eyes.scale.set(0.024, 0.139, 0.044);
+    eyes.position.set(0.111, 0, 0.64);
+    root.add(eyes);
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Group();
+      leg.name = side === 1 ? 'strideL' : 'strideR';
+      leg.position.set(-0.02, side * 0.074, 0.255);
+      const shin = new THREE.Mesh(boxGeom, boneMat);
+      shin.scale.set(0.049, 0.053, 0.23);
+      shin.position.z = -0.095;
+      const foot = new THREE.Mesh(boxGeom, rustMat);
+      foot.scale.set(0.13, 0.058, 0.046);
+      foot.position.set(0.021, 0, -0.22);
+      leg.add(shin, foot);
+      root.add(leg);
+    }
 
     // Curved scythe/blade
     const blade = new THREE.Mesh(boxGeom, rustMat);
@@ -529,6 +587,18 @@ export function createEnemyMesh(
     eyes.scale.set(0.08, 0.18, 0.06);
     eyes.position.set(0.42, 0, 0.42);
     root.add(eyes);
+    for (const front of [-1, 1]) {
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Group();
+        leg.name = front * side === 1 ? 'strideL' : 'strideR';
+        leg.position.set(front * 0.16, side * 0.105, 0.27);
+        const paw = new THREE.Mesh(boxGeom, furMat);
+        paw.scale.set(0.068, 0.066, 0.23);
+        paw.position.z = -0.10;
+        leg.add(paw);
+        root.add(leg);
+      }
+    }
   } else if (type === 'golem') {
     // Heavy Armored Stone Golem
     const stoneMat = new THREE.MeshStandardMaterial({
@@ -876,8 +946,18 @@ export function createTorqueLinkMesh(
 /**
  * Creates procedural River Ribbon along diorama perimeter.
  */
-export function createRiverRibbonMesh(gridW: number, gridH: number): THREE.Mesh {
-  const geom = new THREE.PlaneGeometry(gridW + 4, 1.4, 32, 4);
+export function createRiverRibbonMesh(gridW: number): THREE.Mesh {
+  const geom = new THREE.PlaneGeometry(gridW + 1.8, 1.45, 48, 6);
+  const positions = geom.attributes.position;
+  for (let index = 0; index < positions.count; index++) {
+    const x = positions.getX(index);
+    const proportion = THREE.MathUtils.clamp(x / (gridW + 1.8) + 0.5, 0, 1);
+    const edges = Math.sin(proportion * Math.PI) ** 0.52;
+    const curve = Math.sin(proportion * 10) * 0.25 + Math.sin(proportion * 23) * 0.11;
+    positions.setXYZ(index, x, positions.getY(index) * (0.31 + 0.74 * edges) + curve,
+      -(Math.max(0, (proportion - 0.885) * 8) ** 1.7));
+  }
+  geom.computeVertexNormals();
   const mat = new THREE.ShaderMaterial({
     ...RiverShader,
     transparent: true,
@@ -886,7 +966,7 @@ export function createRiverRibbonMesh(gridW: number, gridH: number): THREE.Mesh 
   const mesh = new THREE.Mesh(geom, mat);
   mesh.name = 'riverRibbon';
   // Position along southern edge of diorama plateau
-  mesh.position.set(gridW / 2 - 0.5, -1.2, -0.05);
+  mesh.position.set(gridW / 2 - 0.5, -1.12, -0.65);
   mesh.receiveShadow = true;
   return mesh;
 }

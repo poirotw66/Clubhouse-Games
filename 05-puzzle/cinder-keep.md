@@ -1,5 +1,7 @@
 # 餘燼守城（Cinder Keep）
 
+從大廳進入會直接開始「烽火戰役」。本模式整合 Kevin Ngo 的 MIT 授權遊戲 [Cinderwatch](https://github.com/kevintngo/cinderwatch)，提供繁體中文介面，AI 自動佈防，點選塔位即可接手。選擇「築迷宮」可切換至下述的發條扭力玩法。
+
 ## 類別
 
 串聯拼砌類型 / 3D 即時戰術

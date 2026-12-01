@@ -197,7 +197,7 @@ export const BIOME_CONFIGS = {
     beaconColor: 0xff7a18,
     weatherParticleColor: 0xff6622,
     slabBaseColor: 0x2a2426,
-    slabTopColor: 0x3d3336,
+    slabTopColor: 0x77717a,
     waterColor: 0xff4500, // Lava river
   },
   frostfall: {
@@ -212,7 +212,7 @@ export const BIOME_CONFIGS = {
     beaconColor: 0x38bdf8,
     weatherParticleColor: 0xe0f2fe,
     slabBaseColor: 0x1e293b,
-    slabTopColor: 0x334155,
+    slabTopColor: 0x93afc7,
     waterColor: 0x38bdf8, // Frozen stream
   },
   mirefen: {
@@ -227,7 +227,7 @@ export const BIOME_CONFIGS = {
     beaconColor: 0x22c55e,
     weatherParticleColor: 0x4ade80,
     slabBaseColor: 0x14281d,
-    slabTopColor: 0x1e3a2b,
+    slabTopColor: 0x617f6f,
     waterColor: 0x10b981, // Bog water
   },
   emberscar: {
@@ -242,7 +242,7 @@ export const BIOME_CONFIGS = {
     beaconColor: 0xef4444,
     weatherParticleColor: 0xf87171,
     slabBaseColor: 0x2b1512,
-    slabTopColor: 0x3d201c,
+    slabTopColor: 0x805f5e,
     waterColor: 0xdc2626, // Molten magma
   },
   duskmesa: {
@@ -257,7 +257,7 @@ export const BIOME_CONFIGS = {
     beaconColor: 0xeab308,
     weatherParticleColor: 0xfde047,
     slabBaseColor: 0x2b2416,
-    slabTopColor: 0x3d3422,
+    slabTopColor: 0xb49373,
     waterColor: 0xca8a04, // Desert sand river
   },
 } as const;

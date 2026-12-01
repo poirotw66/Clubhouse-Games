@@ -28,33 +28,61 @@ export function getStoneTexture(isFrost: boolean = false): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
   if (!ctx) return new THREE.CanvasTexture(canvas);
 
-  // Base background
-  ctx.fillStyle = isFrost ? '#3b4d61' : '#4a3b3d';
+  let seed = isFrost ? 3104 : 49035;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+  ctx.fillStyle = isFrost ? '#afbfc7' : '#b3aca1';
   ctx.fillRect(0, 0, 256, 256);
+
+  for (let index = 0; index < 60; index++) {
+    const x = random() * 256;
+    const y = random() * 256;
+    const radius = 7 + random() * 65;
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    gradient.addColorStop(0, index % 2 ? '#fff7e831' : '#30203048');
+    gradient.addColorStop(1, '#64554c00');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
 
   // Micro-texture noise
   for (let i = 0; i < 4000; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
-    const alpha = 0.04 + Math.random() * 0.08;
-    const light = Math.random() > 0.5;
+    const x = random() * 256;
+    const y = random() * 256;
+    const alpha = 0.06 + random() * 0.2;
+    const light = random() > 0.5;
 
     ctx.fillStyle = light
       ? isFrost ? `rgba(224, 242, 254, ${alpha})` : `rgba(254, 215, 170, ${alpha})`
       : `rgba(0, 0, 0, ${alpha * 1.5})`;
 
-    ctx.fillRect(x, y, 1.5, 1.5);
+    ctx.fillRect(x, y, 1 + random() * 3, 1 + random() * 3);
   }
 
-  // Stone slab tile border lines
-  ctx.strokeStyle = isFrost ? 'rgba(15, 23, 42, 0.6)' : 'rgba(20, 14, 16, 0.6)';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, 252, 252);
+  for (let index = 0; index < 18; index++) {
+    const horizontal = index % 2;
+    const edge = index % 4 < 2 ? 1 : 255;
+    const seedX = horizontal ? random() * 256 : edge;
+    const seedY = horizontal ? edge : random() * 256;
+    let x = seedX;
+    let y = seedY;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let step = 0; step < 6; step++) {
+      x += horizontal ? (random() - 0.5) * 17 : (x < 128 ? 1 : -1) * random() * 13;
+      y += horizontal ? (y < 128 ? 1 : -1) * random() * 13 : (random() - 0.5) * 17;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineWidth = 0.7 + random() * 1.5;
+    ctx.strokeStyle = isFrost ? '#e0eff0a0' : '#4f363b89';
+    ctx.stroke();
+  }
 
-  // Inner subtle highlight
-  ctx.strokeStyle = isFrost ? 'rgba(186, 230, 253, 0.2)' : 'rgba(251, 146, 60, 0.15)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(6, 6, 244, 244);
+  ctx.strokeStyle = isFrost ? '#e7f8f86b' : '#d4bb9c76';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(5, 5, 246, 246);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;

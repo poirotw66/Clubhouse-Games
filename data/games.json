@@ -268,7 +268,7 @@
         {
           "name": "餘燼守城",
           "en": "Cinder Keep",
-          "desc": "3D 微縮模型築迷宮塔防：高低差浮島要塞、發條扭力網絡與巨獸動態尋路。",
+          "desc": "五境烽火戰役與發條築迷宮雙模式。AI 先行守城，點選塔位即可接手。",
           "players": "1 人",
           "specPath": "05-puzzle/cinder-keep.md",
           "gameFolder": "Cinder-Keep"

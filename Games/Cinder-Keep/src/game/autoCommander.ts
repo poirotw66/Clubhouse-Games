@@ -1,9 +1,7 @@
 import { ENTRANCES, EXIT, GRID_H, GRID_W, TOWER_DEFS } from './constants.ts';
-import { placeTower, startNextWave, upgradeTower } from './engine.ts';
-import { reconstructPath, wouldSealExit } from './pathfinding.ts';
+import { inspectPlacement, placeTower, startNextWave, upgradeTower } from './engine.ts';
+import { reconstructFlowPath } from './pathfinding.ts';
 import type { GameState, TowerType } from './types.ts';
-
-let aiCooldown = 0.5;
 
 /**
  * Autonomous AI Commander that navigates, mazes, and defends the keep automatically.
@@ -11,16 +9,16 @@ let aiCooldown = 0.5;
  */
 export function runAutoCommander(state: GameState, dt: number): void {
   // If player has taken manual control, AI stops intervening
-  if (state.isManual || state.gameOver) return;
+  if (state.isManual || state.gameOver || state.isPaused || state.biome.transitionPhase !== 'idle') return;
 
-  aiCooldown -= dt;
-  if (aiCooldown > 0) return;
-  aiCooldown = 0.6; // AI decision cadence
+  state.commanderCooldown -= dt * state.speed;
+  if (state.commanderCooldown > 0) return;
+  state.commanderCooldown = 0.6;
 
   // 1. Check if we should call next wave early
   if (!state.inWave && state.timeUntilNextWave > 1.5 && state.towers.length >= 2) {
     startNextWave(state, true);
-    aiCooldown = 1.0;
+    state.commanderCooldown = 1.0;
     return;
   }
 
@@ -63,7 +61,7 @@ export function runAutoCommander(state: GameState, dt: number): void {
   // Try to place new tower if we have enough gold and not overpopulated
   if (state.gold >= cost && state.towers.length < 16) {
     // Current shortest path length
-    const currentPath = reconstructPath(state.occupancy, GRID_W, GRID_H, ENTRANCES[0], EXIT);
+    const currentPath = reconstructFlowPath(state.flowField, ENTRANCES[0], EXIT);
     const currentPathLength = currentPath ? currentPath.length : 0;
 
     let bestCell: { x: number; y: number } | null = null;
@@ -73,14 +71,9 @@ export function runAutoCommander(state: GameState, dt: number): void {
     // Focus primarily on inner corridors (x: 2 to 9, y: 1 to 6)
     for (let y = 1; y < GRID_H - 1; y++) {
       for (let x = 2; x < GRID_W - 2; x++) {
-        if (state.occupancy[y][x]) continue;
-        if (wouldSealExit(state.occupancy, x, y, GRID_W, GRID_H, ENTRANCES, EXIT)) continue;
-
-        // Simulate trial
-        state.occupancy[y][x] = true;
-        const trialPath = reconstructPath(state.occupancy, GRID_W, GRID_H, ENTRANCES[0], EXIT);
-        state.occupancy[y][x] = false;
-
+        const placement = inspectPlacement(state, desiredType, x, y);
+        if (placement.kind !== 'ready') continue;
+        const trialPath = reconstructFlowPath(placement.flowField, ENTRANCES[0], EXIT);
         if (!trialPath) continue;
 
         // Path lengthening score
@@ -118,7 +111,7 @@ export function runAutoCommander(state: GameState, dt: number): void {
     if (bestCell) {
       const placed = placeTower(state, desiredType, bestCell.x, bestCell.y);
       if (placed) {
-        aiCooldown = 0.8;
+        state.commanderCooldown = 0.8;
         return;
       }
     }
@@ -136,6 +129,6 @@ export function runAutoCommander(state: GameState, dt: number): void {
     upgradableTowers.sort((a, b) => b.kills * 2 + b.torqueSynergy - (a.kills * 2 + a.torqueSynergy));
     const targetTower = upgradableTowers[0];
     upgradeTower(state, targetTower.id);
-    aiCooldown = 0.8;
+    state.commanderCooldown = 0.8;
   }
 }

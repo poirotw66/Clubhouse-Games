@@ -1,13 +1,15 @@
 import React from 'react';
-import ReactDOM from 'react-dom/client';
-import App from './App.tsx';
-import './index.css';
+import { createRoot } from 'react-dom/client';
 
-const rootElement = document.getElementById('root');
-if (rootElement) {
-  ReactDOM.createRoot(rootElement).render(
-    <React.StrictMode>
-      <App />
-    </React.StrictMode>,
-  );
+async function openGame() {
+  const root = createRoot(document.getElementById('root')!);
+  if (new URLSearchParams(location.search).get('mode') === 'maze') {
+    const [{ default: Maze }] = await Promise.all([import('./App'), import('./index.css')]);
+    root.render(<React.StrictMode><Maze /></React.StrictMode>);
+  } else {
+    const { default: Campaign } = await import('./Campaign');
+    root.render(<Campaign />);
+  }
 }
+
+void openGame();

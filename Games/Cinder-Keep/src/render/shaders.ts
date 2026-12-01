@@ -1,65 +1,12 @@
 import * as THREE from 'three';
 
 /**
- * Tilt-shift miniature depth-of-field blur shader.
- * Produces crisp focus in horizontal center band and smooth progressive blur at top and bottom.
- */
-export const TiltShiftShader = {
-  uniforms: {
-    tDiffuse: { value: null as THREE.Texture | null },
-    focusY: { value: 0.5 },
-    focusRange: { value: 0.38 },
-    blurStrength: { value: 0.003 },
-    texSize: { value: new THREE.Vector2(1024, 768) },
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform sampler2D tDiffuse;
-    uniform float focusY;
-    uniform float focusRange;
-    uniform float blurStrength;
-    uniform vec2 texSize;
-    varying vec2 vUv;
-
-    void main() {
-      float dist = abs(vUv.y - focusY);
-      float blurFactor = smoothstep(focusRange * 0.5, focusRange * 1.6, dist);
-
-      if (blurFactor < 0.01) {
-        gl_FragColor = texture2D(tDiffuse, vUv);
-        return;
-      }
-
-      vec4 sum = vec4(0.0);
-      float totalWeight = 0.0;
-      float stepSize = blurStrength * blurFactor;
-
-      // 9-tap progressive blur kernel
-      for (float i = -4.0; i <= 4.0; i += 1.0) {
-        float weight = exp(-0.5 * (i * i) / 4.0);
-        vec2 offset = vec2(0.0, i * stepSize);
-        sum += texture2D(tDiffuse, vUv + offset) * weight;
-        totalWeight += weight;
-      }
-
-      gl_FragColor = sum / totalWeight;
-    }
-  `,
-};
-
-/**
  * Bright-pass extraction shader for bloom.
  */
 export const BloomExtractShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
-    threshold: { value: 0.72 },
+    threshold: { value: 0.77 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -75,12 +22,31 @@ export const BloomExtractShader = {
 
     void main() {
       vec4 color = texture2D(tDiffuse, vUv);
-      float brightness = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
-      if (brightness > threshold) {
-        gl_FragColor = vec4((color.rgb - vec3(threshold)) / (1.0 - threshold), color.a);
-      } else {
-        gl_FragColor = vec4(0.0, 0.0, 0.0, color.a);
-      }
+      float brightness = max(color.r, max(color.g, color.b));
+      float usefulLight = smoothstep(threshold, threshold + 0.43, brightness);
+      gl_FragColor = vec4(max(vec3(0.0), color.rgb) * usefulLight, 1.0);
+    }
+  `,
+};
+
+export const BloomBlurShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    stride: { value: new THREE.Vector2() },
+  },
+  vertexShader: BloomExtractShader.vertexShader,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform vec2 stride;
+    varying vec2 vUv;
+
+    void main() {
+      vec3 glow = texture2D(tDiffuse, vUv).rgb * 0.227027;
+      glow += (texture2D(tDiffuse, vUv - stride * 1.384615).rgb
+        + texture2D(tDiffuse, vUv + stride * 1.384615).rgb) * 0.316216;
+      glow += (texture2D(tDiffuse, vUv - stride * 3.230769).rgb
+        + texture2D(tDiffuse, vUv + stride * 3.230769).rgb) * 0.070270;
+      gl_FragColor = vec4(glow, 1.0);
     }
   `,
 };
@@ -247,11 +213,15 @@ export const RiverShader = {
 export const CompositeShader = {
   uniforms: {
     tScene: { value: null as THREE.Texture | null },
+    tDepth: { value: null as THREE.Texture | null },
     tBloom: { value: null as THREE.Texture | null },
     tSSAO: { value: null as THREE.Texture | null },
-    bloomIntensity: { value: 0.35 },
-    vignetteStrength: { value: 0.28 },
+    bloomIntensity: { value: 0.68 },
+    vignetteStrength: { value: 0.14 },
     useSSAO: { value: 1.0 },
+    resolution: { value: new THREE.Vector2(1024, 768) },
+    atmosphere: { value: new THREE.Color(0x292339) },
+    focusDepth: { value: 0.2 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -262,11 +232,15 @@ export const CompositeShader = {
   `,
   fragmentShader: `
     uniform sampler2D tScene;
+    uniform sampler2D tDepth;
     uniform sampler2D tBloom;
     uniform sampler2D tSSAO;
     uniform float bloomIntensity;
     uniform float vignetteStrength;
     uniform float useSSAO;
+    uniform vec2 resolution;
+    uniform vec3 atmosphere;
+    uniform float focusDepth;
     varying vec2 vUv;
 
     // ACES Filmic tone mapping curve
@@ -303,13 +277,44 @@ export const CompositeShader = {
       return 5.0 / 16.0;
     }
 
-    void main() {
-      vec4 scene = texture2D(tScene, vUv);
-      vec4 bloom = texture2D(tBloom, vUv);
-      vec4 ssao = texture2D(tSSAO, vUv);
+    float hash(vec2 point) {
+      return fract(sin(dot(point, vec2(127.1, 311.7))) * 43758.5453);
+    }
 
-      float aoFactor = mix(1.0, ssao.r, useSSAO * 0.45);
-      vec3 color = scene.rgb * aoFactor + bloom.rgb * bloomIntensity;
+    float fogNoise(vec2 point) {
+      vec2 whole = floor(point);
+      vec2 fraction = fract(point);
+      fraction = fraction * fraction * (3.0 - 2.0 * fraction);
+      return mix(mix(hash(whole), hash(whole + vec2(1.0, 0.0)), fraction.x),
+        mix(hash(whole + vec2(0.0, 1.0)), hash(whole + 1.0), fraction.x), fraction.y);
+    }
+
+    vec3 sky(vec2 uv) {
+      vec2 center = uv - vec2(0.49, 0.57);
+      center.x *= resolution.x / resolution.y;
+      float fog = fogNoise(uv * vec2(4.0, 11.0)) * 0.62 + fogNoise(uv * vec2(9.0, 19.0)) * 0.38;
+      float glow = exp(-dot(center, center) * 3.6) * (0.33 + fog * 0.81);
+      return vec3(0.004, 0.005, 0.01) + atmosphere * glow;
+    }
+
+    void main() {
+      float depth = texture2D(tDepth, vUv).r;
+      vec2 texel = 1.0 / resolution;
+      vec3 scene = texture2D(tScene, vUv).rgb;
+      float blur = smoothstep(0.024, 0.060, abs(depth - focusDepth));
+      vec2 blurStep = texel * (0.6 + blur * 2.3);
+      if (depth < 0.999 && blur > 0.05) {
+        vec3 blurred = texture2D(tScene, vUv + vec2(blurStep.x, 0.0)).rgb
+          + texture2D(tScene, vUv - vec2(blurStep.x, 0.0)).rgb
+          + texture2D(tScene, vUv + vec2(0.0, blurStep.y)).rgb
+          + texture2D(tScene, vUv - vec2(0.0, blurStep.y)).rgb;
+        scene = mix(scene, blurred * 0.25, blur * 0.46);
+      }
+      float ssao = texture2D(tSSAO, vUv).r;
+      float aoFactor = mix(1.0, ssao, useSSAO * 0.56);
+      vec3 color = max(vec3(0.0), depth < 0.999 ? scene * aoFactor : max(scene, sky(vUv)));
+
+      color += texture2D(tBloom, vUv).rgb * bloomIntensity;
 
       // ACES Tone Map
       color = acesFilmic(color);
@@ -323,7 +328,7 @@ export const CompositeShader = {
       color = pow(max(color, vec3(0.0)), vec3(1.0 / 2.2));
 
       // Bayer Dither to banish banding
-      float dither = (bayer4(gl_FragCoord.xy) - 0.5) / 255.0;
+      float dither = (bayer4(gl_FragCoord.xy) - 0.5) / 155.0;
       color += vec3(dither);
 
       gl_FragColor = vec4(color, 1.0);

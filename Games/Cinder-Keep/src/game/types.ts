@@ -214,6 +214,8 @@ export interface GameState {
   isPaused: boolean;
   isManual: boolean; // false = autonomous AI demo; true = player manual command
   inWave: boolean;
+  pendingSpawns: { type: EnemyType; timeRemaining: number }[];
+  commanderCooldown: number;
   timeUntilNextWave: number;
   towers: Tower[];
   footmen: Footman[];

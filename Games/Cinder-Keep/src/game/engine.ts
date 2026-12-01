@@ -24,10 +24,11 @@ import {
 import {
   cloneOccupancy,
   computeFlowField,
+  distanceToExit,
   inBounds,
   makeEmptyOccupancy,
+  reconstructFlowPath,
   reconstructPath,
-  wouldSealExit,
 } from './pathfinding.ts';
 import { resolveTorqueNetwork } from './torque.ts';
 import type {
@@ -39,14 +40,6 @@ import type {
   TowerType,
 } from './types.ts';
 import { getBiomeForWave, getWaveConfig, instantiateEnemy, isBossWave } from './waves.ts';
-
-interface PendingSpawn {
-  type: import('./types.ts').EnemyType;
-  timeRemaining: number;
-}
-
-// In-memory queue of pending spawns for the active wave
-let pendingSpawns: PendingSpawn[] = [];
 
 export function createInitialState(): GameState {
   const occupancy = makeEmptyOccupancy(GRID_W, GRID_H);
@@ -71,6 +64,8 @@ export function createInitialState(): GameState {
     isPaused: false,
     isManual: false, // Starts in autonomous AI demo mode!
     inWave: false,
+    pendingSpawns: [],
+    commanderCooldown: 0.5,
     timeUntilNextWave: 4.0, // Auto-starts wave 1 after 4s
     towers: [],
     footmen: [],
@@ -104,33 +99,36 @@ export function createInitialState(): GameState {
   };
 }
 
-export function placeTower(
-  state: GameState,
-  type: TowerType,
-  x: number,
-  y: number,
-): boolean {
-  if (!inBounds(x, y)) return false;
-  if (state.occupancy[y][x]) return false;
-
-  // Cannot block exit or entrances
-  if (x === EXIT.x && y === EXIT.y) return false;
-  for (const ent of ENTRANCES) {
-    if (x === ent.x && y === ent.y) return false;
+export function inspectPlacement(state: GameState, type: TowerType, x: number, y: number) {
+  if (state.gameOver || state.biome.transitionPhase !== 'idle') return { kind: 'transition' } as const;
+  if (!Number.isInteger(x) || !Number.isInteger(y) || !inBounds(x, y) || state.occupancy[y][x]
+      || [EXIT, ...ENTRANCES].some((cell) => cell.x === x && cell.y === y)) {
+    return { kind: 'blocked' } as const;
   }
+  const occupiedByEnemy = state.enemies.some((enemy) => !enemy.isAir
+    && Math.round(enemy.x) === x && Math.round(enemy.y) === y);
+  if (occupiedByEnemy) return { kind: 'occupied' } as const;
+
+  const trial = cloneOccupancy(state.occupancy);
+  trial[y][x] = true;
+  const flowField = computeFlowField(trial, GRID_W, GRID_H, EXIT);
+  const origins = ENTRANCES.concat(state.enemies.filter((enemy) => !enemy.isAir)
+    .map((enemy) => ({ x: Math.round(enemy.x), y: Math.round(enemy.y) })));
+  if (origins.some((cell) => distanceToExit(flowField, cell.x, cell.y) === Infinity)) {
+    return { kind: 'sealed' } as const;
+  }
+  if (state.gold < TOWER_DEFS[type].cost[0]) return { kind: 'unaffordable' } as const;
+  return { kind: 'ready', flowField } as const;
+}
+
+export function placeTower(state: GameState, type: TowerType, x: number, y: number): boolean {
+  const placement = inspectPlacement(state, type, x, y);
+  if (placement.kind !== 'ready') return false;
 
   const def = TOWER_DEFS[type];
-  const cost = def.cost[0];
-  if (state.gold < cost) return false;
-
-  // Verify non-sealing condition
-  if (wouldSealExit(state.occupancy, x, y, GRID_W, GRID_H, ENTRANCES, EXIT)) {
-    return false;
-  }
-
-  state.gold -= cost;
+  state.gold -= def.cost[0];
   state.occupancy[y][x] = true;
-  state.flowField = computeFlowField(state.occupancy, GRID_W, GRID_H, EXIT);
+  state.flowField = placement.flowField;
 
   const newTower: Tower = {
     id: `tower_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -167,7 +165,7 @@ export function placeTower(
   for (const enemy of state.enemies) {
     if (!enemy.isAir) {
       const curCell = { x: Math.round(enemy.x), y: Math.round(enemy.y) };
-      const newPath = reconstructPath(state.occupancy, GRID_W, GRID_H, curCell, EXIT);
+      const newPath = reconstructFlowPath(state.flowField, curCell);
       if (newPath) {
         enemy.path = newPath;
         enemy.pathIndex = 0;
@@ -254,7 +252,7 @@ export function sellTower(state: GameState, towerId: string): boolean {
 }
 
 export function startNextWave(state: GameState, earlyCall: boolean = false): void {
-  if (state.gameOver) return;
+  if (state.gameOver || state.inWave || state.isPaused || state.biome.transitionPhase !== 'idle') return;
 
   if (earlyCall && state.timeUntilNextWave > 0) {
     // Early wave bonus!
@@ -268,7 +266,7 @@ export function startNextWave(state: GameState, earlyCall: boolean = false): voi
   state.timeUntilNextWave = 0;
 
   const waveCfg = getWaveConfig(state.wave);
-  pendingSpawns = waveCfg.spawns.map((s) => ({
+  state.pendingSpawns = waveCfg.spawns.map((s) => ({
     type: s.type,
     timeRemaining: s.delay,
   }));
@@ -287,8 +285,7 @@ export function triggerBiomeTransition(state: GameState): void {
 }
 
 export function stepGame(state: GameState, rawDt: number): SoundEvent[] {
-  state.soundEvents = [];
-  if (state.isPaused || state.gameOver) return [];
+  if (state.isPaused || state.gameOver) return state.soundEvents.splice(0);
 
   const dt = Math.min(rawDt, 0.1) * state.speed;
 
@@ -312,7 +309,9 @@ export function stepGame(state: GameState, rawDt: number): SoundEvent[] {
   }
 
   // 2. Wave Timer & Spawn Management
-  if (!state.inWave) {
+  if (state.biome.transitionPhase !== 'idle') {
+    return state.soundEvents.splice(0);
+  } else if (!state.inWave) {
     if (state.timeUntilNextWave > 0) {
       state.timeUntilNextWave -= dt;
       if (state.timeUntilNextWave <= 0) {
@@ -321,6 +320,7 @@ export function stepGame(state: GameState, rawDt: number): SoundEvent[] {
     }
   } else {
     // Process pending spawns
+    const pendingSpawns = state.pendingSpawns;
     for (let i = pendingSpawns.length - 1; i >= 0; i--) {
       pendingSpawns[i].timeRemaining -= dt;
       if (pendingSpawns[i].timeRemaining <= 0) {
@@ -513,7 +513,7 @@ export function stepGame(state: GameState, rawDt: number): SoundEvent[] {
     state.lives = 0;
     state.gameOver = true;
     state.soundEvents.push({ type: 'defeat' });
-    return state.soundEvents;
+    return state.soundEvents.splice(0);
   }
 
   // 4. Tower Cooldown & Firing
@@ -664,7 +664,7 @@ export function stepGame(state: GameState, rawDt: number): SoundEvent[] {
   }
 
   // 9. Wave Completion Check
-  if (state.inWave && pendingSpawns.length === 0 && state.enemies.length === 0) {
+  if (state.inWave && state.pendingSpawns.length === 0 && state.enemies.length === 0) {
     state.inWave = false;
     state.stats.wavesCleared += 1;
     state.score += state.wave * 100;
@@ -679,5 +679,5 @@ export function stepGame(state: GameState, rawDt: number): SoundEvent[] {
     }
   }
 
-  return state.soundEvents;
+  return state.soundEvents.splice(0);
 }

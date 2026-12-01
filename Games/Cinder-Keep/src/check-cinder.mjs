@@ -16,6 +16,7 @@ import {
 } from './game/constants.ts';
 import {
   createInitialState,
+  inspectPlacement,
   placeTower,
   sellTower,
   startNextWave,
@@ -37,6 +38,39 @@ import { resolveTorqueNetwork } from './game/torque.ts';
 import { getBiomeForWave, getWaveConfig, instantiateEnemy, isBossWave } from './game/waves.ts';
 import { runAutoCommander } from './game/autoCommander.ts';
 import { soundEngine } from './game/audio.ts';
+
+test('construction rejects occupied spaces and avoids stranding enemies already inside the keep', () => {
+  const state = createInitialState();
+  const enemy = instantiateEnemy('stranded', 'grunt', 1, 4, 4);
+  state.enemies.push(enemy);
+  state.occupancy[4][3] = true;
+  state.occupancy[3][4] = true;
+  state.occupancy[5][4] = true;
+  assert.equal(inspectPlacement(state, 'crossbow', 4, 4).kind, 'occupied');
+  assert.equal(inspectPlacement(state, 'crossbow', 5, 4).kind, 'sealed');
+  assert.equal(placeTower(state, 'crossbow', 5, 4), false);
+  assert.equal(state.occupancy[4][5], false);
+  assert.equal(placeTower(state, 'crossbow', 1, 1), true);
+});
+
+test('active, paused, and independent runs preserve their wave queues', () => {
+  const first = createInitialState();
+  const second = createInitialState();
+  first.isPaused = true;
+  runAutoCommander(first, 2);
+  startNextWave(first, true);
+  assert.equal(first.wave, 0);
+  assert.equal(first.towers.length, 0);
+  first.isPaused = false;
+  startNextWave(first, true);
+  startNextWave(first, true);
+  assert.equal(first.wave, 1);
+  stepGame(first, 0.1);
+  assert.equal(first.enemies.length, 1);
+  assert.equal(second.pendingSpawns.length, 0);
+  startNextWave(second);
+  assert.ok(second.pendingSpawns.length > first.pendingSpawns.length);
+});
 
 // 1. Non-sealing BFS Mazing & Pathfinding Tests
 test('BFS pathfinding finds shortest path from entrance to exit', () => {

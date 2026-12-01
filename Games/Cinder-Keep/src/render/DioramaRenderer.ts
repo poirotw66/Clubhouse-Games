@@ -7,7 +7,7 @@ import {
   GRID_W,
   INITIAL_ROCKS,
 } from '../game/constants.ts';
-import type { BiomeId, Cell, GameState } from '../game/types.ts';
+import type { BiomeId, Cell, FlowField, GameState, SoundEvent } from '../game/types.ts';
 import {
   createBeaconSpire,
   createEnemyMesh,
@@ -20,12 +20,14 @@ import {
   createTowerMesh,
 } from './meshFactory.ts';
 import { getParticleDotTexture, getScorchTexture, getStoneTexture } from './proceduralTextures.ts';
+import { BattlefieldScenery } from './battlefield.ts';
+import { BattlefieldTactics } from './battlefieldTactics.ts';
 import {
+  BloomBlurShader,
   BloomExtractShader,
   CompositeShader,
   DepthSSAOShader,
   RiverShader,
-  TiltShiftShader,
 } from './shaders.ts';
 
 export class DioramaRenderer {
@@ -37,13 +39,21 @@ export class DioramaRenderer {
   // Post-processing & SSAO
   private renderTargetScene: THREE.WebGLRenderTarget | null = null;
   private renderTargetBloom: THREE.WebGLRenderTarget | null = null;
+  private renderTargetBloomTemp: THREE.WebGLRenderTarget | null = null;
   private renderTargetSSAO: THREE.WebGLRenderTarget | null = null;
   private postScene: THREE.Scene;
   private postCamera: THREE.OrthographicCamera;
   private ssaoScene: THREE.Scene;
   private ssaoCamera: THREE.OrthographicCamera;
   private ssaoMesh: THREE.Mesh;
-  private tiltShiftMesh: THREE.Mesh;
+  private bloomScene = new THREE.Scene();
+  private bloomMaterial = new THREE.ShaderMaterial(BloomExtractShader);
+  private blurScene = new THREE.Scene();
+  private blurMaterial = new THREE.ShaderMaterial(BloomBlurShader);
+  private scenery = new BattlefieldScenery();
+  private tactics = new BattlefieldTactics();
+  private biome: BiomeId | null = null;
+  private elapsed = 0;
   private compositeMesh: THREE.Mesh;
   private usePostProcessing: boolean = true;
 
@@ -61,7 +71,17 @@ export class DioramaRenderer {
   private enemyGroup: THREE.Group;
   private projectileGroup: THREE.Group;
   private torqueGroup: THREE.Group;
-  private debrisGroup: THREE.Group;
+  private debris = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 384);
+  private readonly debrisPose = new THREE.Object3D();
+  private readonly debrisColor = new THREE.Color();
+  private readonly boltGeometry = new THREE.CylinderGeometry(0.022, 0.032, 0.51, 6);
+  private readonly boltMaterial = new THREE.MeshBasicMaterial({ color: 0xffd493 });
+  private readonly shellGeometry = new THREE.SphereGeometry(0.14, 8, 6);
+  private readonly shellMaterial = new THREE.MeshBasicMaterial({ color: 0xffa455 });
+  private readonly streakMaterial = new THREE.MeshBasicMaterial({ color: 0xaf503b, transparent: true, opacity: 0.33, depthWrite: false });
+  private readonly decalGeometry = new THREE.PlaneGeometry(1, 1);
+  private readonly projectileMeshes = new Map<string, THREE.Object3D>();
+  private readonly scorchMeshes = new Map<string, THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>();
   private scorchGroup: THREE.Group;
   private riverMesh: THREE.Mesh | null = null;
   private hoverMesh: THREE.Mesh;
@@ -79,22 +99,20 @@ export class DioramaRenderer {
   // Camera & Touch Controls
   private cameraTarget = new THREE.Vector3(GRID_W / 2 - 0.5, GRID_H / 2 - 0.5, 0);
   private cameraZoom = 1.0;
-  private isDragging = false;
-  private previousMousePosition = { x: 0, y: 0 };
-  private panOffset = new THREE.Vector3(0, 0, 0);
-
-  // Mobile gesture tracking
-  private initialPinchDist: number = 0;
-  private initialPinchZoom: number = 1.0;
-  private lastTapTime: number = 0;
+  private panOffset = new THREE.Vector3();
+  private readonly events = new AbortController();
+  private readonly pointers = new Map<number, { x: number; y: number }>();
+  private dragDistance = 0;
 
   private raycaster = new THREE.Raycaster();
   private mouse = new THREE.Vector2();
   private plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
 
-  private animFrameId: number | null = null;
-
-  constructor(container: HTMLElement) {
+  constructor(
+    container: HTMLElement,
+    pointerAction: (cell: Cell | null) => void,
+    hoverAction: (cell: Cell | null) => void,
+  ) {
     this.container = container;
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
@@ -110,7 +128,7 @@ export class DioramaRenderer {
     );
 
     // Isometric Orthographic Camera
-    const frustumSize = 16;
+    const frustumSize = this.fitHeight(aspect);
     this.camera = new THREE.OrthographicCamera(
       (-frustumSize * aspect) / 2,
       (frustumSize * aspect) / 2,
@@ -124,11 +142,12 @@ export class DioramaRenderer {
     this.updateCameraPosition();
 
     // 2. WebGL Renderer
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.domElement.style.touchAction = "none";
     this.container.appendChild(this.renderer.domElement);
 
     // 3. Post-Processing Setup with Depth SSAO & Composite
@@ -139,8 +158,8 @@ export class DioramaRenderer {
     this.ssaoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     const quadGeom = new THREE.PlaneGeometry(2, 2);
-    const tiltShiftMat = new THREE.ShaderMaterial(TiltShiftShader);
-    this.tiltShiftMesh = new THREE.Mesh(quadGeom, tiltShiftMat);
+    this.bloomScene.add(new THREE.Mesh(quadGeom, this.bloomMaterial));
+    this.blurScene.add(new THREE.Mesh(quadGeom, this.blurMaterial));
 
     const ssaoMat = new THREE.ShaderMaterial(DepthSSAOShader);
     this.ssaoMesh = new THREE.Mesh(quadGeom, ssaoMat);
@@ -153,10 +172,10 @@ export class DioramaRenderer {
     this.initRenderTargets(width, height);
 
     // 4. Lights
-    this.ambientLight = new THREE.AmbientLight(BIOME_CONFIGS.ashen_pass.ambientColor, 2.2);
+    this.ambientLight = new THREE.AmbientLight(BIOME_CONFIGS.ashen_pass.ambientColor, 1.45);
     this.scene.add(this.ambientLight);
 
-    this.dirLight = new THREE.DirectionalLight(BIOME_CONFIGS.ashen_pass.sunColor, 3.2);
+    this.dirLight = new THREE.DirectionalLight(BIOME_CONFIGS.ashen_pass.sunColor, 2.6);
     this.dirLight.position.set(-10, -12, 18);
     this.dirLight.castShadow = true;
     this.dirLight.shadow.mapSize.width = 2048;
@@ -169,6 +188,12 @@ export class DioramaRenderer {
     this.dirLight.shadow.camera.bottom = -10;
     this.dirLight.shadow.bias = -0.0005;
     this.scene.add(this.dirLight);
+    const rimLight = new THREE.DirectionalLight(0x7598e0, 1.25);
+    rimLight.position.set(18, 9, 3);
+    this.scene.add(rimLight);
+    const overhead = new THREE.HemisphereLight(0xb1c1e5, 0x6e3947, 0.9);
+    overhead.position.set(0, 0, 1);
+    this.scene.add(overhead);
 
     this.beaconLight = new THREE.PointLight(BIOME_CONFIGS.ashen_pass.beaconColor, 5.0, 14);
     this.beaconLight.position.set(EXIT.x, EXIT.y, 1.2);
@@ -185,25 +210,27 @@ export class DioramaRenderer {
     this.enemyGroup = new THREE.Group();
     this.projectileGroup = new THREE.Group();
     this.torqueGroup = new THREE.Group();
-    this.debrisGroup = new THREE.Group();
+    this.debris.count = 0;
+    this.debris.frustumCulled = false;
+    this.debris.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.scorchGroup = new THREE.Group();
 
-    this.scene.add(this.tileBaseGroup);
+    this.scene.add(this.scenery, this.tactics, this.tileBaseGroup);
     this.scene.add(this.towerGroup);
     this.scene.add(this.footmanGroup);
     this.scene.add(this.enemyGroup);
     this.scene.add(this.projectileGroup);
     this.scene.add(this.torqueGroup);
-    this.scene.add(this.debrisGroup);
+    this.scene.add(this.debris);
     this.scene.add(this.scorchGroup);
 
     // Hover Mesh for placement preview
-    const hoverGeom = new THREE.BoxGeometry(0.96, 0.96, 0.4);
+    const hoverGeom = new THREE.PlaneGeometry(0.9, 0.9);
     const hoverMat = new THREE.MeshBasicMaterial({
       color: 0x22c55e,
-      wireframe: true,
       transparent: true,
-      opacity: 0.8,
+      opacity: 0.34,
+      depthWrite: false,
     });
     this.hoverMesh = new THREE.Mesh(hoverGeom, hoverMat);
     this.hoverMesh.visible = false;
@@ -214,7 +241,7 @@ export class DioramaRenderer {
     this.initStaticStructures();
 
     // Edge procedural river ribbon
-    this.riverMesh = createRiverRibbonMesh(GRID_W, GRID_H);
+    this.riverMesh = createRiverRibbonMesh(GRID_W);
     this.scene.add(this.riverMesh);
 
     // 7. Weather Particle Field
@@ -247,15 +274,16 @@ export class DioramaRenderer {
     this.scene.add(this.weatherParticles);
 
     // 8. Event Listeners (Mouse, Wheel, Touch, Double-Click/Tap)
-    this.bindEvents();
+    this.bindEvents(pointerAction, hoverAction);
   }
 
   private initRenderTargets(width: number, height: number): void {
     if (this.renderTargetScene) this.renderTargetScene.dispose();
     if (this.renderTargetBloom) this.renderTargetBloom.dispose();
+    if (this.renderTargetBloomTemp) this.renderTargetBloomTemp.dispose();
     if (this.renderTargetSSAO) this.renderTargetSSAO.dispose();
 
-    const dpr = Math.min(window.devicePixelRatio, 2);
+    const dpr = Math.min(window.devicePixelRatio, 1.6) * 0.75;
     const fullW = Math.max(1, Math.floor(width * dpr));
     const fullH = Math.max(1, Math.floor(height * dpr));
 
@@ -270,24 +298,29 @@ export class DioramaRenderer {
     this.renderTargetScene.depthTexture.type = THREE.UnsignedShortType;
 
     // SSAO Occlusion Target
-    this.renderTargetSSAO = new THREE.WebGLRenderTarget(fullW / 2, fullH / 2, {
+    this.renderTargetSSAO = new THREE.WebGLRenderTarget(Math.max(1, fullW >> 1), Math.max(1, fullH >> 1), {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
     });
 
     // Bloom Target
-    this.renderTargetBloom = new THREE.WebGLRenderTarget(fullW / 2, fullH / 2, {
+    this.renderTargetBloom = new THREE.WebGLRenderTarget(Math.max(1, fullW >> 1), Math.max(1, fullH >> 1), {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
       type: THREE.HalfFloatType,
+      depthBuffer: false,
     });
+    this.renderTargetBloomTemp = this.renderTargetBloom.clone();
 
     DepthSSAOShader.uniforms.tDepth.value = this.renderTargetScene.depthTexture;
     DepthSSAOShader.uniforms.resolution.value.set(fullW, fullH);
 
+    this.bloomMaterial.uniforms.tDiffuse.value = this.renderTargetScene.texture;
     CompositeShader.uniforms.tScene.value = this.renderTargetScene.texture;
+    CompositeShader.uniforms.tDepth.value = this.renderTargetScene.depthTexture;
+    CompositeShader.uniforms.resolution.value.set(fullW, fullH);
     CompositeShader.uniforms.tBloom.value = this.renderTargetBloom.texture;
     CompositeShader.uniforms.tSSAO.value = this.renderTargetSSAO.texture;
   }
@@ -303,17 +336,6 @@ export class DioramaRenderer {
       }
     }
 
-    // Elevated Keep base platform
-    const keepBaseGeom = new THREE.BoxGeometry(GRID_W + 0.6, GRID_H + 0.6, 1.2);
-    const keepBaseMat = new THREE.MeshStandardMaterial({
-      color: 0x1f191a,
-      roughness: 0.95,
-      metalness: 0.1,
-    });
-    const keepBase = new THREE.Mesh(keepBaseGeom, keepBaseMat);
-    keepBase.position.set(GRID_W / 2 - 0.5, GRID_H / 2 - 0.5, -0.7);
-    keepBase.receiveShadow = true;
-    this.tileBaseGroup.add(keepBase);
   }
 
   private initStaticStructures(): void {
@@ -342,7 +364,9 @@ export class DioramaRenderer {
     // Isometric diagonal angle
     this.camera.position.set(target.x - 14, target.y - 18, 18);
     this.camera.lookAt(target);
+    this.camera.updateMatrixWorld();
     this.camera.updateProjectionMatrix();
+    CompositeShader.uniforms.focusDepth.value = (this.camera.position.distanceTo(target) - this.camera.near) / (this.camera.far - this.camera.near);
   }
 
   public resetCamera(): void {
@@ -352,165 +376,134 @@ export class DioramaRenderer {
     this.updateCameraPosition();
   }
 
-  private bindEvents(): void {
+  private fitHeight(aspect: number): number {
+    return Math.max(12.35, 16.1 / aspect);
+  }
+
+  public zoomBy(factor: number, clientX?: number, clientY?: number): void {
+    const before = clientX === undefined || clientY === undefined ? null : this.groundPoint(clientX, clientY);
+    this.cameraZoom = THREE.MathUtils.clamp(this.cameraZoom * factor, 0.72, 2.8);
+    this.camera.zoom = this.cameraZoom;
+    this.updateCameraPosition();
+    if (before && clientX !== undefined && clientY !== undefined) {
+      const after = this.groundPoint(clientX, clientY);
+      if (after) {
+        this.panOffset.add(before.sub(after));
+        this.clampPan();
+        this.updateCameraPosition();
+      }
+    }
+  }
+
+  public panBy(dx: number, dy: number): void {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const before = this.groundPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    const after = this.groundPoint(rect.left + rect.width / 2 + dx, rect.top + rect.height / 2 + dy);
+    if (!before || !after) return;
+    this.panOffset.add(before.sub(after));
+    this.clampPan();
+    this.updateCameraPosition();
+  }
+
+  private clampPan(): void {
+    this.panOffset.x = THREE.MathUtils.clamp(this.panOffset.x, -8, 8);
+    this.panOffset.y = THREE.MathUtils.clamp(this.panOffset.y, -7, 7);
+  }
+
+  private bindEvents(
+    pointerAction: (cell: Cell | null) => void,
+    hoverAction: (cell: Cell | null) => void,
+  ): void {
     const el = this.renderer.domElement;
-
-    // Mouse Drag Panning
-    el.addEventListener('mousedown', (e) => {
-      if (e.button === 0 || e.button === 1 || e.button === 2) {
-        this.isDragging = true;
-        this.previousMousePosition = { x: e.clientX, y: e.clientY };
+    const { signal } = this.events;
+    const move = (event: PointerEvent) => {
+      const previous = this.pointers.get(event.pointerId);
+      if (!previous) {
+        hoverAction(this.getCellUnderPointer(event.clientX, event.clientY));
+        return;
       }
-    });
-
-    window.addEventListener('mousemove', (e) => {
-      if (this.isDragging) {
-        const deltaX = e.clientX - this.previousMousePosition.x;
-        const deltaY = e.clientY - this.previousMousePosition.y;
-
-        const panFactor = 0.025 / this.camera.zoom;
-        this.panOffset.x -= deltaX * panFactor;
-        this.panOffset.y += deltaY * panFactor;
-
-        this.previousMousePosition = { x: e.clientX, y: e.clientY };
-        this.updateCameraPosition();
+      const current = { x: event.clientX, y: event.clientY };
+      const dx = current.x - previous.x;
+      const dy = current.y - previous.y;
+      this.dragDistance += Math.hypot(dx, dy);
+      this.pointers.set(event.pointerId, current);
+      const other = Array.from(this.pointers.entries()).find(([id]) => id !== event.pointerId)?.[1];
+      if (other) {
+        const before = Math.hypot(previous.x - other.x, previous.y - other.y);
+        const after = Math.hypot(current.x - other.x, current.y - other.y);
+        if (before > 10 && after > 10) {
+          this.zoomBy(after / before, (current.x + other.x) / 2, (current.y + other.y) / 2);
+          this.panBy(dx * 0.5, dy * 0.5);
+        }
+      } else if (this.dragDistance > 7) {
+        this.panBy(dx, dy);
       }
-    });
+      if (this.dragDistance > 7) hoverAction(null);
+    };
 
-    window.addEventListener('mouseup', () => {
-      this.isDragging = false;
-    });
-
-    // Double-Click Zoom on Terrain
-    el.addEventListener('dblclick', (e) => {
-      const cell = this.getCellUnderPointer(e.clientX, e.clientY);
-      if (cell) {
-        if (this.cameraZoom > 1.2) {
-          this.cameraZoom = 1.0;
-          this.panOffset.set(0, 0, 0);
-        } else {
-          this.cameraZoom = 1.65;
-          this.panOffset.set(cell.x - (GRID_W / 2 - 0.5), cell.y - (GRID_H / 2 - 0.5), 0);
-        }
-        this.camera.zoom = this.cameraZoom;
-        this.updateCameraPosition();
+    el.addEventListener('pointerdown', (event) => {
+      if (!this.pointers.size) this.dragDistance = 0;
+      this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (this.pointers.size > 1) this.dragDistance = 8;
+      el.setPointerCapture(event.pointerId);
+    }, { signal });
+    el.addEventListener('pointermove', move, { signal });
+    el.addEventListener('pointerup', (event) => {
+      if (this.pointers.size === 1 && this.dragDistance <= 7 && event.button === 0) {
+        pointerAction(this.getCellUnderPointer(event.clientX, event.clientY, true));
       }
-    });
-
-    // Mouse Wheel Zoom
-    el.addEventListener(
-      'wheel',
-      (e) => {
-        e.preventDefault();
-        const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
-        this.cameraZoom = THREE.MathUtils.clamp(this.cameraZoom * zoomFactor, 0.65, 2.4);
-        this.camera.zoom = this.cameraZoom;
-        this.camera.updateProjectionMatrix();
-      },
-      { passive: false },
-    );
-
-    // Touch & Mobile Pinch-to-Zoom + Double-Tap
-    el.addEventListener(
-      'touchstart',
-      (e) => {
-        if (e.touches.length === 1) {
-          const now = Date.now();
-          if (now - this.lastTapTime < 300) {
-            // Double-tap zoom toggle
-            const t = e.touches[0];
-            const cell = this.getCellUnderPointer(t.clientX, t.clientY);
-            if (cell) {
-              this.cameraZoom = this.cameraZoom > 1.2 ? 1.0 : 1.6;
-              if (this.cameraZoom === 1.0) {
-                this.panOffset.set(0, 0, 0);
-              } else {
-                this.panOffset.set(cell.x - (GRID_W / 2 - 0.5), cell.y - (GRID_H / 2 - 0.5), 0);
-              }
-              this.camera.zoom = this.cameraZoom;
-              this.updateCameraPosition();
-            }
-          }
-          this.lastTapTime = now;
-          this.previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-        } else if (e.touches.length === 2) {
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          this.initialPinchDist = Math.hypot(dx, dy);
-          this.initialPinchZoom = this.cameraZoom;
-        }
-      },
-      { passive: true },
-    );
-
-    el.addEventListener(
-      'touchmove',
-      (e) => {
-        if (e.touches.length === 1) {
-          const deltaX = e.touches[0].clientX - this.previousMousePosition.x;
-          const deltaY = e.touches[0].clientY - this.previousMousePosition.y;
-
-          const panFactor = 0.025 / this.camera.zoom;
-          this.panOffset.x -= deltaX * panFactor;
-          this.panOffset.y += deltaY * panFactor;
-
-          this.previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-          this.updateCameraPosition();
-        } else if (e.touches.length === 2 && this.initialPinchDist > 0) {
-          const dx = e.touches[0].clientX - e.touches[1].clientX;
-          const dy = e.touches[0].clientY - e.touches[1].clientY;
-          const currentDist = Math.hypot(dx, dy);
-          const ratio = currentDist / Math.max(10, this.initialPinchDist);
-
-          this.cameraZoom = THREE.MathUtils.clamp(this.initialPinchZoom * ratio, 0.65, 2.4);
-          this.camera.zoom = this.cameraZoom;
-          this.camera.updateProjectionMatrix();
-        }
-      },
-      { passive: true },
-    );
-
-    el.addEventListener('touchend', () => {
-      this.initialPinchDist = 0;
-    });
+      this.pointers.delete(event.pointerId);
+    }, { signal });
+    el.addEventListener('pointercancel', (event) => this.pointers.delete(event.pointerId), { signal });
+    el.addEventListener('pointerleave', () => hoverAction(null), { signal });
+    el.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
+    el.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      this.zoomBy(Math.exp(-THREE.MathUtils.clamp(event.deltaY, -120, 120) * 0.0025), event.clientX, event.clientY);
+      hoverAction(this.getCellUnderPointer(event.clientX, event.clientY));
+    }, { signal, passive: false });
+    el.addEventListener('dblclick', (event) => {
+      if (this.getCellUnderPointer(event.clientX, event.clientY)) return;
+      if (this.cameraZoom > 1.2) this.resetCamera();
+      else this.zoomBy(1.48, event.clientX, event.clientY);
+    }, { signal });
 
     window.addEventListener('resize', () => {
-      const w = this.container.clientWidth || window.innerWidth;
-      const h = this.container.clientHeight || window.innerHeight;
-      const aspect = w / h;
-      const frustumSize = 16;
-
-      this.camera.left = (-frustumSize * aspect) / 2;
-      this.camera.right = (frustumSize * aspect) / 2;
-      this.camera.top = frustumSize / 2;
-      this.camera.bottom = -frustumSize / 2;
+      const width = this.container.clientWidth || window.innerWidth;
+      const height = this.container.clientHeight || window.innerHeight;
+      const aspect = width / height;
+      const frustum = this.fitHeight(aspect);
+      this.camera.left = -frustum * aspect / 2;
+      this.camera.right = frustum * aspect / 2;
+      this.camera.top = frustum / 2;
+      this.camera.bottom = -frustum / 2;
       this.camera.updateProjectionMatrix();
+      this.renderer.setSize(width, height);
+      this.initRenderTargets(width, height);
+    }, { signal });
+  }
 
-      this.renderer.setSize(w, h);
-      this.initRenderTargets(w, h);
-    });
-
-    // Keyboard shortcut [F] to reset camera
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'f' || e.key === 'F') {
-        this.resetCamera();
-      }
-    });
+  private groundPoint(clientX: number, clientY: number): THREE.Vector3 | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(this.mouse, this.camera);
+    return this.raycaster.ray.intersectPlane(this.plane, new THREE.Vector3());
   }
 
   /**
    * Raycasts mouse coordinates to find grid cell on keep surface.
    */
-  public getCellUnderPointer(clientX: number, clientY: number): Cell | null {
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    this.mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    this.mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  private getCellUnderPointer(clientX: number, clientY: number, pickTower = false): Cell | null {
+    const target = this.groundPoint(clientX, clientY);
+    if (pickTower) {
+      const hit = this.raycaster.intersectObjects(this.towerGroup.children, true)[0];
+      for (let object: THREE.Object3D | null = hit?.object ?? null; object; object = object.parent) {
+        if (object.parent === this.towerGroup) return { x: Math.round(object.position.x), y: Math.round(object.position.y) };
+      }
+    }
 
-    this.raycaster.setFromCamera(this.mouse, this.camera);
-    const target = new THREE.Vector3();
-    const hit = this.raycaster.ray.intersectPlane(this.plane, target);
-
-    if (hit) {
+    if (target) {
       const gx = Math.round(target.x);
       const gy = Math.round(target.y);
       if (gx >= 0 && gx < GRID_W && gy >= 0 && gy < GRID_H) {
@@ -520,7 +513,16 @@ export class DioramaRenderer {
     return null;
   }
 
-  public setHoverCell(cell: Cell | null, isValid: boolean = true): void {
+  public setPlacement(cell: Cell | null, flow?: FlowField, range?: number, links: Cell[] = []): void {
+    this.tactics.setPlacement(cell, flow, range, links);
+    this.setHoverCell(cell, Boolean(flow));
+  }
+
+  public playEffects(events: SoundEvent[]): void {
+    this.tactics.playEffects(events);
+  }
+
+  private setHoverCell(cell: Cell | null, isValid = true): void {
     if (!cell) {
       this.hoverMesh.visible = false;
       return;
@@ -538,9 +540,20 @@ export class DioramaRenderer {
   public sync(state: GameState, dt: number): void {
     const biomeConfig = BIOME_CONFIGS[state.biome.id] ?? BIOME_CONFIGS.ashen_pass;
     const isFrost = state.biome.id === 'frostfall';
+    this.elapsed += state.isPaused ? 0 : dt;
+    this.scenery.animate(this.elapsed);
+    this.tactics.sync(state, this.camera.quaternion, state.isPaused ? 0 : dt);
+    this.scenery.position.z = state.biome.transitionPhase === 'crumble' ? -state.biome.transitionProgress * 1.7
+      : state.biome.transitionPhase === 'rise' ? -(1 - state.biome.transitionProgress) * 1.7 : 0;
+    const biomeChanged = this.biome !== state.biome.id;
+    if (biomeChanged) {
+      this.biome = state.biome.id;
+      this.scenery.setBiome(state.biome.id);
+      CompositeShader.uniforms.atmosphere.value.set(biomeConfig.fogColor).multiplyScalar(1.7);
+    }
 
     // 1. Biome Atmosphere & Lighting Sync
-    this.scene.background = new THREE.Color(biomeConfig.skyColor);
+    if (this.scene.background instanceof THREE.Color) this.scene.background.setHex(biomeConfig.skyColor).multiplyScalar(0.23);
     if (this.scene.fog instanceof THREE.Fog) {
       this.scene.fog.color = new THREE.Color(biomeConfig.fogColor);
       this.scene.fog.near = biomeConfig.fogNear;
@@ -548,7 +561,8 @@ export class DioramaRenderer {
     }
     this.ambientLight.color = new THREE.Color(biomeConfig.ambientColor);
     this.dirLight.color = new THREE.Color(biomeConfig.sunColor);
-    this.beaconLight.color = new THREE.Color(biomeConfig.beaconColor);
+    this.beaconLight.color.setHex(biomeConfig.beaconColor);
+    this.beaconLight.intensity = 9.0 + Math.sin(this.elapsed * 7) * 1.1 + Math.sin(this.elapsed * 11.9) * 0.8;
 
     // Weather particle color
     (this.weatherParticles.material as THREE.PointsMaterial).color = new THREE.Color(
@@ -566,7 +580,9 @@ export class DioramaRenderer {
         duskmesa: 4,
       };
       RiverShader.uniforms.biomeType.value = biomeIndices[state.biome.id] ?? 0;
-      RiverShader.uniforms.baseColor.value.set(biomeConfig.waterColor);
+      RiverShader.uniforms.baseColor.value.set(biomeConfig.waterColor).multiplyScalar(0.65);
+      RiverShader.uniforms.glowColor.value.set(biomeConfig.beaconColor).multiplyScalar(2.3);
+      this.riverMesh.position.z = -0.65 + this.scenery.position.z;
     }
 
     // 3. Animated Slab Transition (Crumble & Rise)
@@ -576,7 +592,12 @@ export class DioramaRenderer {
     for (let y = 0; y < GRID_H; y++) {
       for (let x = 0; x < GRID_W; x++) {
         const tile = this.tileMeshes[y][x];
-        const stagger = (x + y) * 0.04;
+        const stagger = (x + y) * 0.024;
+        if (biomeChanged && tile.material instanceof THREE.MeshStandardMaterial) {
+          const value = 0.81 + ((x * 17 + y * 31) % 19) / 65;
+          tile.material.map = getStoneTexture(isFrost);
+          tile.material.color.setHex(biomeConfig.slabTopColor).multiplyScalar(value);
+        }
 
         if (transitionPhase === 'crumble') {
           const p = Math.max(0, Math.min(1, (transitionProgress - stagger) * 2));
@@ -589,10 +610,6 @@ export class DioramaRenderer {
           tile.position.z = -2.5 * (1 - p);
           tile.position.x = x;
           tile.position.y = y;
-          (tile.material as THREE.MeshStandardMaterial).map = getStoneTexture(isFrost);
-          (tile.material as THREE.MeshStandardMaterial).color.setHex(
-            biomeConfig.slabTopColor,
-          );
         } else {
           tile.position.set(x, y, 0);
         }
@@ -663,16 +680,29 @@ export class DioramaRenderer {
       activeTowerIds.add(t.id);
       let mesh = this.towerMeshMap.get(t.id);
 
+      if (mesh && mesh.userData.level !== t.level) {
+        this.towerGroup.remove(mesh);
+        this.releaseMeshes(mesh);
+        mesh = undefined;
+      }
       if (!mesh) {
         mesh = createTowerMesh(t.type, t.level);
+        mesh.userData.level = t.level;
+        mesh.userData.age = 0;
         mesh.position.set(t.x, t.y, 0.18);
         this.towerGroup.add(mesh);
         this.towerMeshMap.set(t.id, mesh);
       }
 
+      mesh.userData.age += dt;
+      const reveal = Math.min(1, mesh.userData.age * 2.8);
+      mesh.scale.z = 0.18 + 0.82 * Math.sin(reveal * Math.PI * 0.5);
+      const phase = transitionPhase === 'idle' ? 0 : this.scenery.position.z;
+      mesh.position.z = 0.18 + phase;
       const head = mesh.getObjectByName('turretHead');
       if (head) {
-        head.rotation.z = t.rotation;
+        const turning = Math.atan2(Math.sin(t.rotation - head.rotation.z), Math.cos(t.rotation - head.rotation.z));
+        head.rotation.z += turning * Math.min(1, dt * 14);
       }
 
       // Tower specific animations
@@ -696,6 +726,7 @@ export class DioramaRenderer {
     for (const [id, mesh] of this.towerMeshMap.entries()) {
       if (!activeTowerIds.has(id)) {
         this.towerGroup.remove(mesh);
+        this.releaseMeshes(mesh);
         this.towerMeshMap.delete(id);
       }
     }
@@ -753,6 +784,7 @@ export class DioramaRenderer {
     for (const [id, mesh] of this.footmanMeshMap.entries()) {
       if (!activeFootmanIds.has(id)) {
         this.footmanGroup.remove(mesh);
+        this.releaseMeshes(mesh);
         this.footmanMeshMap.delete(id);
       }
     }
@@ -780,6 +812,7 @@ export class DioramaRenderer {
     for (const [id, mesh] of this.torqueLinkMap.entries()) {
       if (!activeLinkIds.has(id)) {
         this.torqueGroup.remove(mesh);
+        this.releaseMeshes(mesh);
         this.torqueLinkMap.delete(id);
       }
     }
@@ -796,7 +829,13 @@ export class DioramaRenderer {
         this.enemyMeshMap.set(enemy.id, mesh);
       }
 
-      mesh.position.set(enemy.x, enemy.y, enemy.z + 0.18);
+      const stride = enemy.progress * (enemy.isBoss ? 8 : 15);
+      const bob = enemy.isAir ? Math.sin(this.elapsed * 5 + enemy.x) * 0.085 : Math.abs(Math.sin(stride)) * 0.075;
+      mesh.position.set(enemy.x, enemy.y, enemy.z + 0.18 + bob);
+      mesh.rotation.x = Math.sin(stride) * 0.08;
+      for (const part of mesh.children) {
+        if (part.name.startsWith('stride')) part.rotation.y = Math.sin(stride + (part.name.endsWith('L') ? 0 : Math.PI)) * 0.48;
+      }
 
       // Facing orientation
       if (enemy.path && enemy.path[enemy.pathIndex]) {
@@ -825,107 +864,117 @@ export class DioramaRenderer {
     for (const [id, mesh] of this.enemyMeshMap.entries()) {
       if (!activeEnemyIds.has(id)) {
         this.enemyGroup.remove(mesh);
+        this.releaseMeshes(mesh);
         this.enemyMeshMap.delete(id);
       }
     }
 
-    // 10. Sync Projectiles (Bolts, Parabolic Mortar Shells, Chain Lightning)
-    while (this.projectileGroup.children.length > 0) {
-      this.projectileGroup.remove(this.projectileGroup.children[0]);
-    }
-
-    for (const p of state.projectiles) {
-      if (p.type === 'bolt') {
-        const geom = new THREE.CylinderGeometry(0.04, 0.04, 0.45);
-        const mat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-        const boltMesh = new THREE.Mesh(geom, mat);
-        boltMesh.position.set(p.currentX, p.currentY, p.currentZ);
-
-        const dx = p.targetX - p.sourceX;
-        const dy = p.targetY - p.sourceY;
-        boltMesh.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
-        this.projectileGroup.add(boltMesh);
-      } else if (p.type === 'mortar_shell') {
-        const geom = new THREE.SphereGeometry(0.18, 8, 8);
-        const mat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
-        const shellMesh = new THREE.Mesh(geom, mat);
-        shellMesh.position.set(p.currentX, p.currentY, p.currentZ);
-        this.projectileGroup.add(shellMesh);
-
-        const shadowGeom = new THREE.CircleGeometry(0.25 * (1 - p.currentZ / 4), 12);
-        const shadowMat = new THREE.MeshBasicMaterial({
-          color: 0x000000,
-          transparent: true,
-          opacity: 0.5,
-        });
-        const shadowMesh = new THREE.Mesh(shadowGeom, shadowMat);
-        shadowMesh.position.set(p.currentX, p.currentY, 0.2);
-        this.projectileGroup.add(shadowMesh);
-      } else if (p.type === 'chain_lightning' && p.branches) {
-        for (const branch of p.branches) {
-          const points = [];
-          const segs = 6;
-          for (let s = 0; s <= segs; s++) {
-            const frac = s / segs;
-            const px = branch.fromX + (branch.toX - branch.fromX) * frac;
-            const py = branch.fromY + (branch.toY - branch.fromY) * frac;
-            const pz = branch.fromZ + (branch.toZ - branch.fromZ) * frac;
-
-            const jitter = s > 0 && s < segs ? (Math.random() - 0.5) * 0.25 : 0;
-            points.push(new THREE.Vector3(px + jitter, py + jitter, pz + jitter));
-          }
-
-          const lineGeom = new THREE.BufferGeometry().setFromPoints(points);
-          const lineMat = new THREE.LineBasicMaterial({
-            color: 0x38bdf8,
-            linewidth: 2,
-          });
-          const line = new THREE.Line(lineGeom, lineMat);
-          this.projectileGroup.add(line);
-        }
-      }
-    }
-
-    // 11. Sync Multi-piece Flying Shatter Debris Bursts
-    while (this.debrisGroup.children.length > 0) {
-      this.debrisGroup.remove(this.debrisGroup.children[0]);
-    }
-
-    const cubeGeom = new THREE.BoxGeometry(1, 1, 1);
-    for (const d of state.shatterDebris) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: d.color,
-        transparent: true,
-        opacity: 1.0 - d.age / d.maxAge,
-      });
-      const debrisMesh = new THREE.Mesh(cubeGeom, mat);
-      debrisMesh.scale.set(d.size, d.size * 1.3, d.size * 0.7);
-      debrisMesh.position.set(d.x, d.y, d.z + 0.18);
-      debrisMesh.rotation.set(d.age * 6, d.age * 4, d.age * 5);
-      this.debrisGroup.add(debrisMesh);
-    }
-
-    // 12. Sync Scorch Decals
-    while (this.scorchGroup.children.length > 0) {
-      this.scorchGroup.remove(this.scorchGroup.children[0]);
-    }
-
-    for (const s of state.scorchDecals) {
-      const scorchGeom = new THREE.PlaneGeometry(s.size, s.size);
-      const scorchMat = new THREE.MeshBasicMaterial({
-        map: getScorchTexture(),
-        transparent: true,
-        opacity: (1.0 - s.age / s.maxAge) * 0.75,
-        depthWrite: false,
-      });
-      const scorchMesh = new THREE.Mesh(scorchGeom, scorchMat);
-      scorchMesh.position.set(s.x, s.y, 0.2);
-      this.scorchGroup.add(scorchMesh);
-    }
+    this.syncCombatEffects(state);
 
     // Fade dynamic flash light
     if (this.dynamicFlashLight.intensity > 0) {
       this.dynamicFlashLight.intensity = Math.max(0, this.dynamicFlashLight.intensity - dt * 15);
+    }
+  }
+
+  private syncCombatEffects(state: GameState): void {
+    const activeProjectiles = new Set<string>();
+    for (const projectile of state.projectiles) {
+      activeProjectiles.add(projectile.id);
+      let actor = this.projectileMeshes.get(projectile.id);
+      if (!actor) {
+        if (projectile.type === 'chain_lightning') {
+          actor = new THREE.Group();
+          const material = new THREE.LineBasicMaterial({ color: 0x9beaff, transparent: true,
+            blending: THREE.AdditiveBlending, depthWrite: false });
+          for (const branch of projectile.branches ?? []) {
+            const points = [];
+            for (let step = 0; step <= 8; step++) {
+              const t = step / 8;
+              const jitter = (Math.random() - 0.5) * 0.33 * Math.sin(t * Math.PI);
+              points.push(new THREE.Vector3(
+                THREE.MathUtils.lerp(branch.fromX, branch.toX, t) + jitter * 0.25,
+                THREE.MathUtils.lerp(branch.fromY, branch.toY, t) + jitter,
+                THREE.MathUtils.lerp(branch.fromZ, branch.toZ, t) + jitter * 1.6,
+              ));
+            }
+            actor.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), material));
+          }
+        } else if (projectile.type === 'mortar_shell') {
+          actor = new THREE.Mesh(this.shellGeometry, this.shellMaterial);
+          for (let step = 1; step <= 4; step++) {
+            const puff = new THREE.Mesh(this.shellGeometry, this.streakMaterial);
+            puff.scale.setScalar(0.85 - step * 0.14);
+            actor.add(puff);
+          }
+        } else {
+          actor = new THREE.Mesh(this.boltGeometry, this.boltMaterial);
+          actor.rotation.z = Math.atan2(projectile.targetY - projectile.sourceY, projectile.targetX - projectile.sourceX) - Math.PI / 2;
+        }
+        this.projectileGroup.add(actor);
+        this.projectileMeshes.set(projectile.id, actor);
+      }
+      if (projectile.type === 'chain_lightning') {
+        for (const segment of actor.children) {
+          if (segment instanceof THREE.Line && segment.material instanceof THREE.LineBasicMaterial) {
+            segment.material.opacity = Math.min(1, (projectile.lifetime ?? 0) * 12);
+          }
+        }
+      } else {
+        actor.position.set(projectile.currentX, projectile.currentY, projectile.currentZ);
+        if (projectile.type === 'mortar_shell') {
+          for (const [index, puff] of actor.children.entries()) {
+            const progress = Math.max(0, projectile.progress - 0.062 * (index + 1));
+            puff.position.set(
+              THREE.MathUtils.lerp(projectile.sourceX, projectile.targetX, progress) - projectile.currentX,
+              THREE.MathUtils.lerp(projectile.sourceY, projectile.targetY, progress) - projectile.currentY,
+              projectile.sourceZ + 4 * projectile.arcHeight * progress * (1 - progress) - projectile.currentZ,
+            );
+          }
+        }
+      }
+    }
+    for (const [id, actor] of this.projectileMeshes) {
+      if (activeProjectiles.has(id)) continue;
+      if (actor instanceof THREE.Group) this.releaseMeshes(actor, true);
+      this.projectileGroup.remove(actor);
+      this.projectileMeshes.delete(id);
+    }
+
+    this.debris.count = Math.min(384, state.shatterDebris.length);
+    for (let index = 0; index < this.debris.count; index++) {
+      const fragment = state.shatterDebris[state.shatterDebris.length - 1 - index];
+      const size = fragment.size * Math.sqrt(1 - fragment.age / fragment.maxAge);
+      this.debrisPose.scale.set(size, size * 1.3, size * 0.7);
+      this.debrisPose.position.set(fragment.x, fragment.y, fragment.z + 0.18);
+      this.debrisPose.rotation.set(fragment.age * 6, fragment.age * 4, fragment.age * 5);
+      this.debrisPose.updateMatrix();
+      this.debris.setMatrixAt(index, this.debrisPose.matrix);
+      this.debris.setColorAt(index, this.debrisColor.set(fragment.color));
+    }
+    this.debris.instanceMatrix.needsUpdate = true;
+    if (this.debris.instanceColor) this.debris.instanceColor.needsUpdate = true;
+
+    const activeDecals = new Set<string>();
+    for (const decal of state.scorchDecals) {
+      activeDecals.add(decal.id);
+      let mesh = this.scorchMeshes.get(decal.id);
+      if (!mesh) {
+        mesh = new THREE.Mesh(this.decalGeometry, new THREE.MeshBasicMaterial({
+          map: getScorchTexture(), transparent: true, depthWrite: false,
+        }));
+        mesh.scale.setScalar(decal.size);
+        mesh.position.set(decal.x, decal.y, 0.18);
+        this.scorchGroup.add(mesh);
+        this.scorchMeshes.set(decal.id, mesh);
+      }
+      mesh.material.opacity = (1 - decal.age / decal.maxAge) * 0.75;
+    }
+    for (const [id, mesh] of this.scorchMeshes) {
+      if (activeDecals.has(id)) continue;
+      mesh.material.dispose();
+      this.scorchGroup.remove(mesh);
+      this.scorchMeshes.delete(id);
     }
   }
 
@@ -937,7 +986,8 @@ export class DioramaRenderer {
       this.usePostProcessing &&
       this.renderTargetScene &&
       this.renderTargetSSAO &&
-      this.renderTargetBloom
+      this.renderTargetBloom &&
+      this.renderTargetBloomTemp
     ) {
       // Pass 1: Render full scene to offscreen target with depth buffer
       this.renderer.setRenderTarget(this.renderTargetScene);
@@ -949,7 +999,15 @@ export class DioramaRenderer {
 
       // Pass 3: Extract bloom highlights
       this.renderer.setRenderTarget(this.renderTargetBloom);
-      this.renderer.render(this.scene, this.camera);
+      this.renderer.render(this.bloomScene, this.postCamera);
+      this.blurMaterial.uniforms.tDiffuse.value = this.renderTargetBloom.texture;
+      this.blurMaterial.uniforms.stride.value.set(1 / this.renderTargetBloom.width, 0);
+      this.renderer.setRenderTarget(this.renderTargetBloomTemp);
+      this.renderer.render(this.blurScene, this.postCamera);
+      this.blurMaterial.uniforms.tDiffuse.value = this.renderTargetBloomTemp.texture;
+      this.blurMaterial.uniforms.stride.value.set(0, 1 / this.renderTargetBloom.height);
+      this.renderer.setRenderTarget(this.renderTargetBloom);
+      this.renderer.render(this.blurScene, this.postCamera);
 
       // Pass 4: Composite scene + SSAO + Bloom + Tone mapping to screen
       this.renderer.setRenderTarget(null);
@@ -961,13 +1019,40 @@ export class DioramaRenderer {
     }
   }
 
+  private releaseMeshes(root: THREE.Object3D, disposeGeometry = false): void {
+    root.traverse((object) => {
+      if (!(object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points)) return;
+      if (disposeGeometry) object.geometry.dispose();
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) material.dispose();
+    });
+  }
+
   public dispose(): void {
-    if (this.animFrameId !== null) {
-      cancelAnimationFrame(this.animFrameId);
+    this.events.abort();
+    this.scenery.dispose();
+    this.tactics.dispose();
+    this.scene.remove(this.scenery, this.tactics);
+    this.releaseMeshes(this.scene);
+    this.releaseMeshes(this.postScene, true);
+    this.releaseMeshes(this.ssaoScene);
+    this.releaseMeshes(this.bloomScene);
+    this.releaseMeshes(this.blurScene);
+    this.debris.geometry.dispose();
+    this.debris.dispose();
+    this.boltGeometry.dispose();
+    this.boltMaterial.dispose();
+    this.shellGeometry.dispose();
+    this.shellMaterial.dispose();
+    this.streakMaterial.dispose();
+    this.decalGeometry.dispose();
+    for (const projectile of this.projectileMeshes.values()) {
+      if (projectile instanceof THREE.Group) this.releaseMeshes(projectile, true);
     }
     if (this.renderTargetScene) this.renderTargetScene.dispose();
     if (this.renderTargetSSAO) this.renderTargetSSAO.dispose();
     if (this.renderTargetBloom) this.renderTargetBloom.dispose();
+    if (this.renderTargetBloomTemp) this.renderTargetBloomTemp.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement && this.renderer.domElement.parentNode) {
       this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);

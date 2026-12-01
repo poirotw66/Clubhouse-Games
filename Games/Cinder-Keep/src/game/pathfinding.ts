@@ -111,14 +111,17 @@ export function reconstructPath(
   entrance: Cell = PRIMARY_ENTRANCE,
   exit: Cell = EXIT,
 ): Cell[] | null {
-  const field = computeFlowField(occupancy, gridW, gridH, exit);
+  return reconstructFlowPath(computeFlowField(occupancy, gridW, gridH, exit), entrance, exit);
+}
+
+export function reconstructFlowPath(field: FlowField, entrance: Cell, exit: Cell = EXIT): Cell[] | null {
   if (distanceToExit(field, entrance.x, entrance.y) === Infinity) {
     return null;
   }
 
   const path: Cell[] = [{ x: entrance.x, y: entrance.y }];
   let cur = { x: entrance.x, y: entrance.y };
-  let guard = gridW * gridH + 10;
+  let guard = field.distance.length * field.distance[0].length;
 
   while (!(cur.x === exit.x && cur.y === exit.y) && guard-- > 0) {
     const dir = field.step[cur.y][cur.x];

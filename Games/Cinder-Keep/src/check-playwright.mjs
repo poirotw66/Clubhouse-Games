@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { OrthographicCamera, Vector3 } from 'three';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,7 +21,7 @@ const server = await createServer({
 
 await server.listen();
 const port = server.config.server.port || 5199;
-const baseUrl = `http://127.0.0.1:${port}/`;
+const baseUrl = `http://127.0.0.1:${port}/?mode=maze`;
 console.log(`Cinder-Keep server listening at ${baseUrl}`);
 
 let browser;
@@ -74,10 +75,13 @@ try {
   // Verify HUD elements
   await page.waitForSelector('text=灰燼山口', { timeout: 10000 });
   await page.waitForSelector('text=AI 巡航中', { timeout: 10000 });
+  await page.getByRole('link', { name: /烽火戰役/ }).click({ trial: true });
 
   // Wait 3.5 seconds to let AI autonomous commander cruise & maze
   console.log('3. Waiting for AI Auto-Commander cruise ticks...');
   await page.waitForTimeout(3500);
+  const bank = page.locator('.maze-bank b');
+  assert.ok(Number(await bank.innerText()) < 420, 'The autonomous commander must spend gold building defenses');
 
   // Assert strictly ZERO audio calls during AI demo mode
   const demoAudioCount = await page.evaluate(() => window.__audioCallCount);
@@ -99,52 +103,77 @@ try {
     `Encountered console errors during demo: ${consoleErrors.join(', ')}`,
   );
 
-  // ── (2) Seamless Player Takeover & Tower Placement ──────────────────────
+  // Start a fresh board so the autonomous demonstration cannot spend the upgrade budget.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await canvas.waitFor({ state: 'visible' });
+  await page.keyboard.press('KeyP');
+  await page.getByRole('status').filter({ hasText: '戰鬥暫停' }).waitFor();
   console.log('4. Testing manual player takeover via keyboard [C] & [1]...');
   await page.keyboard.press('KeyC');
-  await page.waitForTimeout(200);
-
-  // HUD should now say "玩家指揮中"
   await page.waitForSelector('text=玩家指揮中', { timeout: 5000 });
-  console.log('Successfully switched to player manual control!');
 
-  // Select Crossbow (key '1')
   await page.keyboard.press('Digit1');
-  await page.waitForTimeout(200);
-
-  // Click on keep grid to place tower
   const box = await canvas.boundingBox();
   assert.ok(box, 'Canvas bounding box must be available');
-  const clickX = box.x + box.width * 0.45;
-  const clickY = box.y + box.height * 0.45;
-
+  const aspect = box.width / box.height;
+  const frustum = Math.max(12.35, 16.1 / aspect);
+  const camera = new OrthographicCamera(-frustum * aspect / 2, frustum * aspect / 2, frustum / 2, -frustum / 2, 0.1, 150);
+  camera.up.set(0, 0, 1);
+  camera.position.set(5.5 - 14, 3.5 - 18, 18);
+  camera.lookAt(5.5, 3.5, 0);
+  camera.updateMatrixWorld();
+  const point = new Vector3(1, 1, 0).project(camera);
+  const clickX = box.x + (point.x + 1) * box.width / 2;
+  const clickY = box.y + (1 - point.y) * box.height / 2;
+  const goldBeforeBuild = Number(await bank.innerText());
+  await page.mouse.move(clickX, clickY);
+  await page.mouse.down();
+  await page.mouse.move(clickX + 32, clickY + 14, { steps: 5 });
+  await page.mouse.up();
+  assert.equal(Number(await bank.innerText()), goldBeforeBuild, 'Camera drag must not build a tower');
+  await page.keyboard.press('KeyF');
   await page.mouse.click(clickX, clickY);
-  await page.waitForTimeout(500);
+  await bank.filter({ hasText: new RegExp(`^${goldBeforeBuild - 100}$`) }).waitFor();
+  await page.mouse.click(clickX, clickY);
+  const inspector = page.getByLabel('塔樓資訊');
+  await inspector.getByText('1 階').waitFor();
+  await page.keyboard.press('KeyU');
+  await inspector.getByText('2 階').waitFor();
+  await bank.filter({ hasText: new RegExp(`^${goldBeforeBuild - 230}$`) }).waitFor();
+  await page.keyboard.press('KeyX');
+  await inspector.getByRole('button', { name: /確認拆解/ }).waitFor();
+  await page.keyboard.press('KeyX');
+  await inspector.waitFor({ state: 'hidden' });
+  await bank.filter({ hasText: new RegExp(`^${goldBeforeBuild - 69}$`) }).waitFor();
 
-  // Select Guard Post (key '4') and place
-  console.log('5. Testing Guard Post build via key [4]...');
+  console.log('5. Building a Guard Post and calling the next wave...');
   await page.keyboard.press('Digit4');
-  await page.waitForTimeout(200);
-  await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.55);
-  await page.waitForTimeout(500);
-
-  // Call wave with Space key
-  console.log('6. Calling wave via Space key...');
+  await page.mouse.click(clickX, clickY);
+  await bank.filter({ hasText: new RegExp(`^${goldBeforeBuild - 189}$`) }).waitFor();
+  await page.keyboard.press('KeyP');
   await page.keyboard.press('Space');
-  await page.waitForTimeout(2500);
+  await page.getByText('守城中', { exact: true }).waitFor();
+  await page.waitForFunction(() => window.__audioCallCount > 0);
 
   // In manual mode, combat sound should have been triggered
   const manualAudioCount = await page.evaluate(() => window.__audioCallCount);
   console.log(`Manual mode audio calls: ${manualAudioCount}`);
 
   // Test mobile viewport responsive layout
-  console.log('7. Testing mobile viewport 390x844...');
+  console.log('6. Testing mobile viewport 390x844...');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(600);
   assert.ok(await canvas.isVisible(), 'Canvas must remain visible on mobile viewport');
+  await page.getByRole('link', { name: /烽火戰役/ }).click({ trial: true });
+  const cards = page.locator('.maze-card');
+  assert.equal(await cards.count(), 4);
+  for (const card of await cards.all()) {
+    const bounds = await card.boundingBox();
+    assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390 && bounds.y + bounds.height <= 844);
+  }
 
   // Restore 1280x800 desktop viewport
-  console.log('8. Restoring 1280x800 desktop viewport for diorama capture...');
+  console.log('7. Restoring 1280x800 desktop viewport for diorama capture...');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.waitForTimeout(800);
 
