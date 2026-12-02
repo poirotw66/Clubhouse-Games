@@ -268,7 +268,7 @@
         {
           "name": "餘燼守城",
           "en": "Cinder Keep",
-          "desc": "五境烽火戰役與發條築迷宮雙模式。AI 先行守城，點選塔位即可接手。",
+          "desc": "五境 3D 微縮立體透視塔防，支援五境速切與繁體中文介面。AI 自動佈防守城，點選空塔位即可接手。",
           "players": "1 人",
           "specPath": "05-puzzle/cinder-keep.md",
           "gameFolder": "Cinder-Keep"

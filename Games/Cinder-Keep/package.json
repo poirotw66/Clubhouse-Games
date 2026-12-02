@@ -1,32 +1,15 @@
 {
   "name": "cinder-keep",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
+  "description": "餘燼守城 (Cinder Keep) — native modular 3D isometric tower defense built from MIT kevintngo/cinderwatch",
   "scripts": {
-    "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build",
-    "preview": "vite preview",
+    "dev": "node build.mjs",
+    "build": "node build.mjs",
     "clean": "rm -rf dist",
-    "lint": "tsc --noEmit",
-    "check": "node --experimental-strip-types src/check-cinder.mjs",
-    "check:browser": "npm run build && node src/check-campaign-browser.mjs && node src/check-playwright.mjs"
-  },
-  "dependencies": {
-    "@clubhouse/shared": "*",
-    "@tailwindcss/vite": "^4.1.14",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "three": "^0.172.0"
-  },
-  "devDependencies": {
-    "@types/node": "^22.14.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@types/three": "^0.172.0",
-    "@vitejs/plugin-react": "^5.0.4",
-    "tailwindcss": "^4.1.14",
-    "typescript": "~5.8.2",
-    "vite": "^6.2.0"
+    "lint": "node scripts/lint.mjs",
+    "check": "node scripts/check-cinder.mjs",
+    "check:browser": "npm run build && node scripts/check-browser.mjs"
   }
 }
