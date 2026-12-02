@@ -4,14 +4,18 @@
  *
  * Outputs GitHub Actions-style key=value lines (and a JSON summary) describing:
  *   full=true|false     — build/typecheck/check every game
- *   test_profile=...    — quick automatic checks or full manual validation
+ *   test_profile=...    — quick automatic checks or full manual/scheduled validation
  *   games=...           — space-separated game folder names (empty when full)
  *   astra=true|false    — whether any gpt6-astra demos are affected
  *   astra_games=[...]   — JSON array of affected Astra directory names
  *   reason=...          — why this scope was chosen
+ *   lint_matrix=...     — JSON shard matrix for lint jobs
+ *   check_matrix=...    — JSON include matrix for check jobs
+ *   test_matrix=...     — JSON shard matrix for Playwright jobs
+ *   test_shard_total=N  — total Playwright shard count matching test_matrix
  *
  * Full scope when:
- *   - event is not pull_request (push/main, workflow_dispatch)
+ *   - event is not pull_request (push/main, workflow_dispatch, schedule)
  *   - CI_FORCE_FULL=1
  *   - shared infra changes (shared/, tests/, scripts/, root config, workflow, data/, site shell)
  *
@@ -144,7 +148,8 @@ function writeOutput(scope) {
   // Coverage can include every game while validation remains a quick smoke run.
   const lintMatrix = matrixJson(scope.full ? [1, 2] : [1]);
   const checkMatrix = checkMatrixJson(scope, profile);
-  const testMatrix = matrixJson(scope.full && profile === 'full' ? [1, 2, 3, 4] : [1]);
+  const testShards = !scope.full ? [1] : profile === 'full' ? [1, 2, 3, 4] : [1, 2];
+  const testMatrix = matrixJson(testShards);
 
   const lines = [
     `full=${scope.full}`,
@@ -156,11 +161,21 @@ function writeOutput(scope) {
     `lint_matrix=${lintMatrix}`,
     `check_matrix=${checkMatrix}`,
     `test_matrix=${testMatrix}`,
+    `test_shard_total=${testShards.length}`,
   ];
   for (const line of lines) {
     console.log(line);
   }
-  console.log(`scope_json=${JSON.stringify({ ...scope, testProfile: profile, lintMatrix, checkMatrix, testMatrix })}`);
+  console.log(
+    `scope_json=${JSON.stringify({
+      ...scope,
+      testProfile: profile,
+      lintMatrix,
+      checkMatrix,
+      testMatrix,
+      testShardTotal: testShards.length,
+    })}`,
+  );
 
   const githubOutput = process.env.GITHUB_OUTPUT;
   if (githubOutput) {
