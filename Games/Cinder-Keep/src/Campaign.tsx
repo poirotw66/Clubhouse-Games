@@ -6,7 +6,7 @@ export default function Campaign() {
   return (
     <main className="campaign">
       <nav aria-label="戰場導覽">
-        <a href="../../" aria-label="返回遊戲總覽">‹ 總覽</a>
+        <a href="../../" aria-label="返回總覽">‹ 總覽</a>
         <h1>餘燼守城 <small>／ 烽火戰役</small></h1>
         <a href="?mode=maze" title="切換到發條築迷宮模式">築迷宮 ›</a>
       </nav>

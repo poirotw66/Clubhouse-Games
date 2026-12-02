@@ -61,7 +61,7 @@ try {
     await page.keyboard.press('c');
     assert.ok(await frame.evaluate(() => !__cw.UI.manual), 'AI has regained command');
     await page.keyboard.press('Escape');
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), '返回遊戲總覽');
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), '返回總覽');
     await page.getByRole('link', { name: '築迷宮' }).click();
     await page.locator('canvas').first().waitFor();
     await page.getByRole('link', { name: '烽火戰役' }).click();
