@@ -183,8 +183,13 @@ test('Unicode and newline filenames retain scope and cannot split GitHub output 
     };
     const selective = runScope();
     assert.equal(selective.full, false);
+    assert.equal(selective.testShardTotal, 1);
+    assert.deepEqual(JSON.parse(selective.testMatrix).shard, [1]);
     assert.deepEqual(selective.games, games);
     assert.deepEqual(selective.astraGames, ['archer', 'train']);
+    const selectiveLines = fs.readFileSync(outputFile, 'utf8').trimEnd().split('\n');
+    assert.equal(selectiveLines.length, 10);
+    assert.ok(selectiveLines.includes('test_shard_total=1'));
     const sharedFile = 'assets/\u5922\r\nsettings.json';
     write(sharedFile, '{}');
     git('add', '.');
@@ -192,11 +197,14 @@ test('Unicode and newline filenames retain scope and cannot split GitHub output 
     const full = runScope();
     assert.equal(full.full, true);
     assert.equal(full.reason, `shared:${sharedFile}`);
+    const expectedFullShards = full.testProfile === 'quick' ? 2 : 4;
+    assert.equal(full.testShardTotal, expectedFullShards);
     const output = fs.readFileSync(outputFile, 'utf8');
     assert.ok(!output.includes('\r'));
     const lines = output.trimEnd().split('\n');
-    assert.equal(lines.length, 9);
+    assert.equal(lines.length, 10);
     assert.ok(lines.every((line) => /^[a-z_]+=/.test(line)));
+    assert.ok(lines.includes(`test_shard_total=${expectedFullShards}`));
     assert.ok(lines.includes(`reason=shared:${sharedFile.replace(/[\r\n]/g, ' ')}`));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -211,21 +219,29 @@ test('validation profiles are explicit and force-full retains complete validatio
   assert.throws(() => resolveTestProfile('typo', false), /must be quick or full/);
 });
 
-test('quick main coverage uses one check and browser runner; manual full retains all shards', () => {
-  for (const profile of ['quick', 'full']) {
+test('quick main coverage uses two browser shards; manual and scheduled full retain all four', () => {
+  for (const { eventName, profile } of [
+    { eventName: 'push', profile: 'quick' },
+    { eventName: 'workflow_dispatch', profile: 'full' },
+    { eventName: 'schedule', profile: 'full' },
+  ]) {
     const env = {
-      ...process.env, GITHUB_EVENT_NAME: profile === 'quick' ? 'push' : 'workflow_dispatch',
+      ...process.env, GITHUB_EVENT_NAME: eventName,
       CLUBHOUSE_TEST_PROFILE: profile, CI_FORCE_FULL: '',
     };
     delete env.GITHUB_OUTPUT;
     const stdout = execFileSync(process.execPath, [
       fileURLToPath(new URL('./ci-changed-scope.mjs', import.meta.url)),
     ], { env, encoding: 'utf8' });
-    const result = JSON.parse(stdout.split('\n').find((line) => line.startsWith('scope_json=')).slice(11));
-    assert.equal(result.full, true);
-    assert.equal(result.testProfile, profile);
-    assert.equal(JSON.parse(result.lintMatrix).shard.length, 2);
-    assert.equal(JSON.parse(result.checkMatrix).include.length, profile === 'quick' ? 1 : 4);
-    assert.equal(JSON.parse(result.testMatrix).shard.length, profile === 'quick' ? 1 : 4);
+    const lines = stdout.trimEnd().split('\n');
+    const result = JSON.parse(lines.find((line) => line.startsWith('scope_json=')).slice(11));
+    const expectedTestShards = profile === 'quick' ? 2 : 4;
+    assert.equal(result.full, true, eventName);
+    assert.equal(result.testProfile, profile, eventName);
+    assert.equal(result.testShardTotal, expectedTestShards, eventName);
+    assert.ok(lines.includes(`test_shard_total=${expectedTestShards}`), eventName);
+    assert.equal(JSON.parse(result.lintMatrix).shard.length, 2, eventName);
+    assert.equal(JSON.parse(result.checkMatrix).include.length, profile === 'quick' ? 1 : 4, eventName);
+    assert.equal(JSON.parse(result.testMatrix).shard.length, expectedTestShards, eventName);
   }
 });

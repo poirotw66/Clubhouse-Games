@@ -5,6 +5,9 @@ on:
     branches: [main]
   # Any PR base (including stacked feature branches) so juice follow-ups get CI.
   pull_request:
+  schedule:
+    # Weekly full validation (Sundays 19:00 UTC / Mondays 03:00 Taipei; never deploys).
+    - cron: '0 19 * * 0'
   workflow_dispatch:
     inputs:
       validation_profile:
@@ -19,10 +22,10 @@ permissions:
 
 concurrency:
   group: site-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  CLUBHOUSE_TEST_PROFILE: ${{ github.event_name == 'workflow_dispatch' && (inputs.validation_profile || 'full') || 'quick' }}
+  CLUBHOUSE_TEST_PROFILE: ${{ github.event_name == 'workflow_dispatch' && (inputs.validation_profile || 'full') || (github.event_name == 'schedule' && 'full' || 'quick') }}
   # GitHub-hosted runners are 2-vCPU; scale out with matrix shards. BUILD_JOBS
   # can exceed vCPU count — Vite game builds are mostly independent processes.
   CHECK_JOBS: "2"
@@ -35,6 +38,7 @@ jobs:
   # ---------------------------------------------------------------------------
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       full: ${{ steps.scope.outputs.full }}
       test_profile: ${{ steps.scope.outputs.test_profile }}
@@ -45,14 +49,15 @@ jobs:
       lint_matrix: ${{ steps.scope.outputs.lint_matrix }}
       check_matrix: ${{ steps.scope.outputs.check_matrix }}
       test_matrix: ${{ steps.scope.outputs.test_matrix }}
+      test_shard_total: ${{ steps.scope.outputs.test_shard_total }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
 
@@ -76,6 +81,7 @@ jobs:
           LINT_MATRIX: ${{ steps.scope.outputs.lint_matrix }}
           CHECK_MATRIX: ${{ steps.scope.outputs.check_matrix }}
           TEST_MATRIX: ${{ steps.scope.outputs.test_matrix }}
+          TEST_SHARD_TOTAL: ${{ steps.scope.outputs.test_shard_total }}
         run: |
           echo "full=$SCOPE_FULL"
           echo "test_profile=$TEST_PROFILE"
@@ -85,6 +91,7 @@ jobs:
           echo "lint_matrix=$LINT_MATRIX"
           echo "check_matrix=$CHECK_MATRIX"
           echo "test_matrix=$TEST_MATRIX"
+          echo "test_shard_total=$TEST_SHARD_TOTAL"
 
   # ---------------------------------------------------------------------------
   # Typecheck (lint) — parallel across games; shard when running the full set.
@@ -92,15 +99,16 @@ jobs:
   lint:
     needs: changes
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.changes.outputs.lint_matrix) }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -132,16 +140,17 @@ jobs:
     env:
       CLUBHOUSE_TEST_PROFILE: ${{ needs.changes.outputs.test_profile }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     name: check (${{ matrix.id }})
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.changes.outputs.check_matrix) }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -195,45 +204,11 @@ jobs:
             echo "No games to check for this change."
           fi
 
-      - name: Run Astra Endless Train logic check
-        if: (matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick') && contains(fromJSON(needs.changes.outputs.astra_games), 'train')
-        run: npm run check:astra-train
-
-      - name: Run Astra Stillshot Archer logic check
-        if: (matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick') && contains(fromJSON(needs.changes.outputs.astra_games), 'archer')
-        run: npm run check:astra-archer
-
-      - name: Run Astra Borderland logic check
-        if: (matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick') && contains(fromJSON(needs.changes.outputs.astra_games), 'borderland')
-        run: npm run check:astra-borderland
-
-      - name: Run Astra Fill the Void logic check
-        if: (matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick') && contains(fromJSON(needs.changes.outputs.astra_games), '3d-fill-the-void')
-        run: npm run check:astra-fill-void
-
-      - name: Run Astra Windward (3D Sailing) logic check
-        if: (matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick') && contains(fromJSON(needs.changes.outputs.astra_games), '3d-sailing')
-        run: npm run check:astra-sailing
-
-      - name: Run Astra Rubik's Cube Academy logic check
-        if: (matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick') && contains(fromJSON(needs.changes.outputs.astra_games), 'webmcp-rubiks-cube')
-        run: npm run check:astra-rubiks
-
-      - name: Run Astra Escape Room logic check
-        if: (matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick') && contains(fromJSON(needs.changes.outputs.astra_games), 'webmcp-escape-room')
-        run: npm run check:astra-escape-room
-
-      - name: Run Astra Mini Tactical Dungeon logic check
-        if: (matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick') && contains(fromJSON(needs.changes.outputs.astra_games), 'webmcp-mini-tactical-dungeon')
-        run: npm run check:astra-tactical
-
-      - name: Run Astra WebMCP Mini Factory logic check
-        if: (matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick') && contains(fromJSON(needs.changes.outputs.astra_games), 'webmcp-mini-factory')
-        run: npm run check:astra-factory
-
-      - name: Run Astra Cinder Circuit (Loop Hero) logic check
-        if: (matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick') && contains(fromJSON(needs.changes.outputs.astra_games), 'loop-hero')
-        run: npm run check:astra-loop-hero
+      - name: Run Astra logic checks
+        if: matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick'
+        env:
+          CI_ASTRA_FILTER: ${{ needs.changes.outputs.astra_games }}
+        run: node scripts/run-astra-checks.mjs
 
   # ---------------------------------------------------------------------------
   # Build Pages once; upload artifact for Playwright (and Pages deploy on main).
@@ -241,12 +216,13 @@ jobs:
   build-pages:
     needs: changes
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -279,7 +255,7 @@ jobs:
         run: npm run check:no-cdn -- --pages
 
       - name: Upload dist for Playwright
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pages-dist
           path: dist
@@ -287,7 +263,7 @@ jobs:
 
       - name: Upload verified Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
@@ -299,15 +275,16 @@ jobs:
     env:
       CLUBHOUSE_TEST_PROFILE: ${{ needs.changes.outputs.test_profile }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.changes.outputs.test_matrix) }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -315,17 +292,27 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Resolve Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
       - name: Cache Playwright browsers
-        uses: actions/cache@v4
+        id: playwright-cache
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
-      - name: Install browser
+      - name: Install Playwright system dependencies (cache hit)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Install Playwright browser and dependencies (cache miss)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps --only-shell chromium
 
       - name: Download dist
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: pages-dist
           path: dist
@@ -337,7 +324,7 @@ jobs:
           SCOPE_FULL: ${{ needs.changes.outputs.full }}
           SCOPE_GAMES: ${{ needs.changes.outputs.games }}
           SHARD: ${{ matrix.shard }}
-          SHARD_TOTAL: ${{ needs.changes.outputs.full == 'true' && needs.changes.outputs.test_profile == 'full' && '4' || '1' }}
+          SHARD_TOTAL: ${{ needs.changes.outputs.test_shard_total }}
         run: |
           set -euo pipefail
           if [ "$SCOPE_FULL" = "true" ]; then
@@ -351,7 +338,7 @@ jobs:
 
       - name: Upload browser diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-results-shard-${{ matrix.shard }}
           path: test-results/
@@ -364,6 +351,7 @@ jobs:
     if: always()
     needs: [changes, lint, check, build-pages, test]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Aggregate CI results
         run: |
@@ -391,6 +379,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     needs: [build, build-pages]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write
@@ -400,4 +389,4 @@ jobs:
     steps:
       - name: Deploy verified artifact
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
