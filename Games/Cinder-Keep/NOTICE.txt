@@ -1,0 +1,12 @@
+This game (Cinder Keep / 餘燼守城) is built natively from the MIT-licensed
+modular source of Cinderwatch by Kevin Ngo:
+
+  Upstream repository: https://github.com/kevintngo/cinderwatch
+  Upstream commit SHA: 6640b81286df8b1fd2e5a745b48211c4a9323f83
+  License: MIT (see LICENSE)
+
+It also bundles Three.js r170 (vendor/three.module.min.js, inlined into
+dist/index.html at build time):
+
+  Library: three.js r170 (https://threejs.org/)
+  License: MIT (see vendor/LICENSE-three.txt / LICENSE-three.txt)

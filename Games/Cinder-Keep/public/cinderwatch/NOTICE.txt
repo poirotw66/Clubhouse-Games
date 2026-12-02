@@ -1,5 +1,0 @@
-This distribution includes Cinderwatch by Kevin Ngo, from
-https://github.com/kevintngo/cinderwatch/tree/6640b81286df8b1fd2e5a745b48211c4a9323f83 .
-The playable HTML is the upstream self-contained build, with a Traditional Chinese
-canvas HUD, loading messages and a keyboard exit to the surrounding navigation.
-See LICENSE for Cinderwatch and LICENSE-three.txt for its bundled Three.js.
