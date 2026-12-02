@@ -15,7 +15,7 @@ test.beforeEach(async ({ page, isMobile }) => {
   await page.goto('./Games/Big-Two/');
 });
 
-test('big-two: compare leads, then judge a fresh table from public clues @smoke @mobile-smoke', async ({ page, isMobile }) => {
+test('big-two: compare leads, then judge a fresh table from public clues', async ({ page, isMobile }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const start = page.getByRole('button', { name: '開始單局', exact: true });

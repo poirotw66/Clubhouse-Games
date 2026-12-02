@@ -100,6 +100,9 @@ for (const game of workspaceGames) {
       await expect(page.getByRole('button', { name: '開始航行' })).toBeVisible();
       await expect(page.getByRole('group', { name: '遊玩模式' })).toBeVisible();
     }
+    if (game.gameFolder === 'Koi-Koi') {
+      await page.getByRole('dialog').getByRole('button', { name: '開始對局' }).click();
+    }
     if (game.gameFolder === 'Toy-Boxing') {
       await page.getByRole('dialog').getByRole('button', { name: '知道了' }).click();
     }
