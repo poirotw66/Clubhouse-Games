@@ -1,33 +1,346 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<title>Cinderwatch</title>
-<meta name="description" content="Cinderwatch: a self-playing 3D isometric tower defense in a single HTML file.">
+<title>餘燼守城｜Clubhouse Games</title>
+<meta name="description" content="餘燼守城：五境 3D 微縮立體透視塔防，AI 自動佈防，點選空塔位即可接手。">
 <meta id="vp" name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#020308">
 <meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Cinderwatch">
+<meta name="apple-mobile-web-app-title" content="餘燼守城">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%23090b11'/%3E%3Cpath d='M7 2h2v2h1v2h1v2h1v3h-1v2H9v1H7v-1H5v-2H4V8h1V6h1V4h1z' fill='%23ff8a3c'/%3E%3Cpath d='M7 7h2v2h1v2H9v1H7v-1H6V9h1z' fill='%23ffe2a0'/%3E%3C/svg%3E">
 <style>
-html,body{position:fixed;left:0;top:0;right:0;bottom:0;margin:0;width:100%;height:100%;background:#020308;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+:root{
+  --ck-bg:rgba(12,13,20,.88);
+  --ck-bg-hover:rgba(26,29,42,.96);
+  --ck-border:#685a43;
+  --ck-border-hi:#e8b04a;
+  --ck-text:#f0ce91;
+  --ck-cream:#efe4cd;
+  --ck-dim:#a79e8a;
+  --ck-ember:#ff8a3c;
+  --ck-font:"PingFang TC","Microsoft JhengHei","Noto Sans TC","Heiti TC",system-ui,sans-serif;
+}
+html,body{position:fixed;left:0;top:0;right:0;bottom:0;margin:0;width:100%;height:100%;background:#020308;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;font-family:var(--ck-font)}
 body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 #hud{pointer-events:none}
-#load{position:fixed;left:0;top:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:#e8b04a;font:600 20px/1.5 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;pointer-events:none}
-#load small{color:#a79e8a;font-weight:400;font-size:13px;letter-spacing:.02em}
+#load{position:fixed;left:0;top:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:#e8b04a;font:600 22px/1.6 var(--ck-font);letter-spacing:.08em;pointer-events:none;z-index:5}
+#load small{color:#a79e8a;font-weight:400;font-size:14px;letter-spacing:.04em}
 #safe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+
+/* Shared Cinderwatch dark-gold pixel-bordered DOM controls */
+#hub-back,
+#ck-biome-btn,
+#ck-guide-btn{
+  box-sizing:border-box;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:44px;
+  padding:0 12px;
+  background:var(--ck-bg);
+  border:1px solid var(--ck-border);
+  box-shadow:inset 0 1px 0 rgba(240,206,145,.12),0 2px 10px rgba(0,0,0,.55);
+  color:var(--ck-text);
+  font:600 14px/1 var(--ck-font);
+  letter-spacing:.04em;
+  text-decoration:none;
+  cursor:pointer;
+  border-radius:2px;
+  touch-action:manipulation;
+  transition:border-color .14s ease,background-color .14s ease,color .14s ease;
+}
+#hub-back:hover,
+#ck-biome-btn:hover,
+#ck-guide-btn:hover,
+#ck-biome-btn[aria-expanded="true"]{
+  border-color:var(--ck-border-hi);
+  background:var(--ck-bg-hover);
+  color:#ffe2a0;
+}
+#hub-back:focus-visible,
+#ck-biome-btn:focus-visible,
+#ck-guide-btn:focus-visible,
+.ck-biome-item:focus-visible,
+#ck-modal-close:focus-visible{
+  outline:2px solid var(--ck-border-hi);
+  outline-offset:2px;
+}
+
+#hub-back{
+  position:fixed;
+  left:calc(10px + env(safe-area-inset-left,0px));
+  top:calc(10px + env(safe-area-inset-top,0px));
+  z-index:20;
+  white-space:nowrap;
+}
+.ck-back-chevron{font-size:18px;line-height:1;margin-top:-1px}
+
+#ck-controls{
+  position:fixed;
+  left:50%;
+  bottom:calc(10px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);
+  z-index:20;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+#ck-biome-wrap{position:relative}
+#ck-biome-btn{min-height:36px;padding:0 12px;white-space:nowrap}
+#ck-guide-btn{min-height:36px;width:36px;padding:0;font-size:15px}
+.ck-dot{
+  width:8px;
+  height:8px;
+  border-radius:1px;
+  background:#ff8a3c;
+  box-shadow:0 0 6px currentColor;
+  flex-shrink:0;
+}
+.ck-caret{font-size:11px;color:var(--ck-dim)}
+
+.ck-popover{
+  position:absolute;
+  left:50%;
+  bottom:calc(100% + 8px);
+  transform:translateX(-50%);
+  min-width:228px;
+  padding:6px;
+  background:rgba(10,12,19,.96);
+  border:1px solid var(--ck-border-hi);
+  box-shadow:0 10px 30px rgba(0,0,0,.78);
+  border-radius:2px;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.ck-popover[hidden]{display:none}
+.ck-biome-item{
+  box-sizing:border-box;
+  width:100%;
+  min-height:40px;
+  padding:6px 10px;
+  background:transparent;
+  border:1px solid transparent;
+  border-radius:2px;
+  color:var(--ck-cream);
+  font:500 13px/1.3 var(--ck-font);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  text-align:left;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+.ck-biome-item:hover{background:rgba(232,176,74,.12);border-color:rgba(232,176,74,.38)}
+.ck-biome-item[aria-selected="true"]{background:rgba(232,176,74,.18);border-color:var(--ck-border-hi);color:#ffe2a0}
+.ck-biome-item-main{display:flex;align-items:center;gap:8px;font-weight:600}
+.ck-biome-item-boss{font-size:11px;color:var(--ck-dim);white-space:nowrap}
+
+/* Guide & Lore Modal */
+#ck-modal-backdrop{
+  position:fixed;
+  inset:0;
+  z-index:40;
+  background:rgba(2,3,8,.76);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:16px;
+  touch-action:auto;
+}
+#ck-modal-backdrop[hidden]{display:none}
+#ck-modal{
+  box-sizing:border-box;
+  width:min(560px,100%);
+  max-height:min(82vh,680px);
+  display:flex;
+  flex-direction:column;
+  background:#0c0d14;
+  border:1px solid var(--ck-border-hi);
+  box-shadow:inset 0 1px 0 rgba(240,206,145,.16),0 18px 48px rgba(0,0,0,.85);
+  border-radius:2px;
+  color:var(--ck-cream);
+  user-select:text;
+  -webkit-user-select:text;
+  touch-action:pan-y;
+}
+#ck-modal-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px 16px;
+  border-bottom:1px solid rgba(104,90,67,.6);
+  background:rgba(22,24,35,.9);
+}
+#ck-modal-title{margin:0;color:#ffe2a0;font:700 17px/1.3 var(--ck-font);letter-spacing:.05em}
+#ck-modal-close{
+  min-width:40px;
+  min-height:40px;
+  background:rgba(12,13,20,.9);
+  border:1px solid var(--ck-border);
+  border-radius:2px;
+  color:var(--ck-text);
+  font:600 18px/1 var(--ck-font);
+  cursor:pointer;
+  touch-action:manipulation;
+}
+#ck-modal-close:hover{border-color:var(--ck-border-hi);color:#ffe2a0}
+#ck-modal-body{
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+  padding:14px 16px 18px;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  font-size:13px;
+  line-height:1.65;
+}
+.ck-sec h3{
+  margin:0 0 6px;
+  color:#e8b04a;
+  font:700 14px/1.3 var(--ck-font);
+  letter-spacing:.04em;
+  border-left:3px solid #e8b04a;
+  padding-left:8px;
+}
+.ck-sec p{margin:0 0 6px;color:var(--ck-cream)}
+.ck-sec ul{margin:0;padding-left:18px;color:var(--ck-cream)}
+.ck-sec li{margin-bottom:4px}
+.ck-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ck-card{
+  background:rgba(20,22,33,.88);
+  border:1px solid rgba(104,90,67,.55);
+  border-radius:2px;
+  padding:8px 10px;
+}
+.ck-card strong{display:block;color:#ffe2a0;font-size:13px;margin-bottom:2px}
+.ck-card span{color:var(--ck-dim);font-size:12px}
+.ck-biome-list{display:flex;flex-direction:column;gap:5px}
+.ck-biome-row{
+  display:flex;
+  justify-content:space-between;
+  gap:8px;
+  padding:5px 8px;
+  background:rgba(20,22,33,.72);
+  border:1px solid rgba(104,90,67,.4);
+  border-radius:2px;
+  font-size:12px;
+}
+.ck-biome-row strong{color:#f0ce91;white-space:nowrap}
+.ck-biome-row span{color:var(--ck-dim);text-align:right}
+.ck-note{font-size:12px;color:var(--ck-dim);margin-top:4px}
+
+@media (max-width:640px){
+  #hub-back{
+    left:calc(8px + env(safe-area-inset-left,0px));
+    top:calc(8px + env(safe-area-inset-top,0px));
+    padding:0 10px;
+    font-size:13px;
+  }
+  #ck-controls{
+    bottom:calc(62px + env(safe-area-inset-bottom,0px));
+    gap:6px;
+  }
+  #ck-biome-btn{min-height:44px;padding:0 10px;font-size:13px}
+  #ck-guide-btn{min-height:44px;width:44px;font-size:16px}
+  .ck-grid{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <canvas id="hud"></canvas>
 <div id="safe"></div>
-<div id="load">Cinderwatch<br><small>Lighting the beacon</small></div>
+<a id="hub-back" href="../../" aria-label="返回總覽" data-ck-ui="1"><span class="ck-back-chevron" aria-hidden="true">‹</span><span>總覽</span></a>
+<div id="ck-controls" data-ck-ui="1">
+  <div id="ck-biome-wrap">
+    <button id="ck-biome-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="ck-biome-menu" aria-label="切換五境地貌">
+      <span class="ck-dot" id="ck-biome-dot" aria-hidden="true"></span>
+      <span id="ck-biome-label">灰燼山口</span>
+      <span class="ck-caret" aria-hidden="true">▾</span>
+    </button>
+    <div id="ck-biome-menu" class="ck-popover" role="listbox" aria-label="選擇戰場地貌" hidden>
+      <button class="ck-biome-item" type="button" role="option" data-biome="ashen" aria-selected="true">
+        <span class="ck-biome-item-main"><span class="ck-dot" style="background:#ff8a3c;color:#ff8a3c"></span>灰燼山口</span>
+        <span class="ck-biome-item-boss">骸骨巨人／食人魔</span>
+      </button>
+      <button class="ck-biome-item" type="button" role="option" data-biome="frost" aria-selected="false">
+        <span class="ck-biome-item-main"><span class="ck-dot" style="background:#8fc7ff;color:#8fc7ff"></span>霜降河谷</span>
+        <span class="ck-biome-item-boss">霜巨人</span>
+      </button>
+      <button class="ck-biome-item" type="button" role="option" data-biome="fen" aria-selected="false">
+        <span class="ck-biome-item-main"><span class="ck-dot" style="background:#70ffa0;color:#70ffa0"></span>微光泥沼</span>
+        <span class="ck-biome-item-boss">蛛后</span>
+      </button>
+      <button class="ck-biome-item" type="button" role="option" data-biome="ember" aria-selected="false">
+        <span class="ck-biome-item-main"><span class="ck-dot" style="background:#ff5a2a;color:#ff5a2a"></span>熔火裂谷</span>
+        <span class="ck-biome-item-boss">熔岩巨像</span>
+      </button>
+      <button class="ck-biome-item" type="button" role="option" data-biome="dunes" aria-selected="false">
+        <span class="ck-biome-item-main"><span class="ck-dot" style="background:#e8b04a;color:#e8b04a"></span>暮色台地</span>
+        <span class="ck-biome-item-boss">埋骨之王</span>
+      </button>
+    </div>
+  </div>
+  <button id="ck-guide-btn" type="button" aria-label="說明與典故" title="說明與典故">?</button>
+</div>
+
+<div id="ck-modal-backdrop" data-ck-ui="1" hidden>
+  <div id="ck-modal" role="dialog" aria-modal="true" aria-labelledby="ck-modal-title">
+    <div id="ck-modal-head">
+      <h2 id="ck-modal-title">餘燼守城 · 玩法與典故</h2>
+      <button id="ck-modal-close" type="button" aria-label="關閉說明">✕</button>
+    </div>
+    <div id="ck-modal-body">
+      <section class="ck-sec">
+        <h3>操作指南</h3>
+        <ul>
+          <li>開局由 AI 指揮官自動守城；隨時點選空塔位建造防禦塔即可接手指揮，或點擊右上角指揮牌（快捷鍵 <strong>C</strong>）交回 AI。</li>
+          <li>點擊空塔位可選建四種防禦塔（快捷鍵 <strong>1–4</strong>），點擊已建砲塔可升級（<strong>U</strong>）或出售（<strong>X</strong>）。</li>
+          <li>拖曳畫面或按 <strong>WASD／方向鍵</strong> 平移視角，滾輪／雙指或 <strong>+／-</strong> 縮放，<strong>F／0</strong> 重設跟隨鏡頭。</li>
+          <li><strong>Space</strong> 提前迎戰賺取額外金幣，<strong>Tab</strong> 切換 1×／2×／3× 倍速，<strong>P</strong> 暫停，<strong>M</strong> 靜音，<strong>Esc</strong> 關閉視窗。</li>
+        </ul>
+      </section>
+      <section class="ck-sec">
+        <h3>四大防禦塔</h3>
+        <div class="ck-grid">
+          <div class="ck-card"><strong>火箭哨塔（70 金）</strong><span>高射速燃燒箭，可對空截擊蝙蝠、鬼火與石像鬼。</span></div>
+          <div class="ck-card"><strong>迫擊砲塔（120 金）</strong><span>高弧度重砲範圍濺射，僅對地，專剋成群敵軍與重甲。</span></div>
+          <div class="ck-card"><strong>風暴尖塔（110 金）</strong><span>連鎖閃電彈跳並附帶緩速，可對空並壓制突進單位。</span></div>
+          <div class="ck-card"><strong>衛兵營（80 金）</strong><span>派遣步兵駐守道路近戰阻截，拖住地面強敵。</span></div>
+        </div>
+      </section>
+      <section class="ck-sec">
+        <h3>五境地貌與守關首領</h3>
+        <div class="ck-biome-list">
+          <div class="ck-biome-row"><strong>灰燼山口</strong><span>骸骨巨人／食人魔 · 斷崖古道與烽火初燃</span></div>
+          <div class="ck-biome-row"><strong>霜降河谷</strong><span>霜巨人 · 震地重踏凍結周遭防禦塔</span></div>
+          <div class="ck-biome-row"><strong>微光泥沼</strong><span>蛛后 · 行軍途中持續孵化洞穴蜘蛛</span></div>
+          <div class="ck-biome-row"><strong>熔火裂谷</strong><span>熔岩巨像 · 抗箭重甲，瀕死加速突進</span></div>
+          <div class="ck-biome-row"><strong>暮色台地</strong><span>埋骨之王 · 召喚木乃伊並湧出聖甲蟲</span></div>
+        </div>
+        <p class="ck-note">每擊敗第五波守關首領後，浮島將自動崩解並重組為下一境；亦可使用下方地貌選單即時切換五境。</p>
+      </section>
+      <section class="ck-sec">
+        <h3>源流與典故</h3>
+        <p>自十八世紀立體透視模型（Diorama）問世以來，將宏大戰役濃縮於方寸桌面的微縮沙盤始終牽動著軍事模型與桌遊工藝的靈魂。《餘燼守城》將懸浮斷崖、瀑布、鵝卵石古道、暖光火盆與移軸景深凝縮成一座持續運轉的活沙盤——即使靜靜觀戰，烽火與防線亦在眼前生生不息。</p>
+        <p class="ck-note">本作基於 Kevin Ngo 以 MIT 授權釋出之原版《Cinderwatch》模組原始碼原生建置，搭配繁體中文介面、五境速切與說明典故檢視。</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="load">餘燼守城<br><small>點燃烽火中…</small></div>
 <script>/*__THREE__*/</script>
 <script>/*__GAME__*/</script>
 </body>

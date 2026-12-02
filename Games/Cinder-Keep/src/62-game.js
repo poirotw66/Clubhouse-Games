@@ -184,6 +184,41 @@ function activateBoard(B, lit) {
   LT.beaconPos = b; LT.beaconOn = lit ? 1 : 0; LT.beaconLevel = 1; LT.envSrc = B.env.slice(0, LT.env.length); LT.envK = lit ? 1 : 0; setBiomeLook(B, lit);
   FX.groundAt = B.heightAt;
   G.padCov = null;
+  if (UI && UI.syncBiome) UI.syncBiome();
+}
+function switchBiome(target) {
+  const idx = typeof target === 'number'
+    ? ((target % BIOMES.length) + BIOMES.length) % BIOMES.length
+    : BIOMES.findIndex(b => b.key === target || b.name === target || (b.enName && b.enName.toLowerCase() === String(target).toLowerCase()));
+  if (idx < 0) return false;
+  UI.closeMenu();
+  for (const m of G.mons) if (!m.dead) removeMonster(m);
+  for (const f of G.men) { f.dead = f.gone = true; f.alive = false; if (f.flame) removeFlame(f.flame); }
+  G.mons.length = 0; G.men.length = 0; G.arrows.length = 0; G.shells.length = 0; G.stuck.length = 0; G.hbars.length = 0; G.queue.length = 0;
+  for (const t of G.towers) {
+    t.em.alive = false; LT.emitters[t.idx] = null; removeFlame(t.flame); removeFlame(t.flame2); t.flame = t.flame2 = null; t.archers.length = 0; t.alive = false; t.state = 'gone'; t.clearModel(false);
+  }
+  G.towers.length = 0;
+  for (let i = 0; i < LT.emitters.length; i++) LT.emitters[i] = null;
+  if (G.B) {
+    for (const f of G.B.flames) removeFlame(f);
+    G.B.flames.length = 0;
+    clearDebris();
+    disposeBoard(G.B);
+  }
+  clearFX();
+  UI.coins.length = 0; UI.tip = null; UI.tips.length = 0;
+  camReset();
+  G.level = 0; G.advance = false; G.paused = false;
+  BIOME.start = idx - G.boardIndex;
+  const B = G.B = buildBoard(G.boardSeed++, G.boardIndex++);
+  R.scene.add(B.group);
+  activateBoard(B, true);
+  setBoardCasting(B, false);
+  beginBattle(true);
+  UI.banner(B.bio.name, 2.8, false);
+  sfx('uiClick', CAM.x, CAM.z, .7);
+  return true;
 }
 function beginBattle(first) {
   const B = G.B;
