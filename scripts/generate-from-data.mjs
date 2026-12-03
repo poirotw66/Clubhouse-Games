@@ -277,6 +277,7 @@ indexContent = replaceBetween(indexContent, '    <!-- GENERATED_ASTRA_ZONE -->',
 // Keep the no-JS stat counts truthful even before menu.js runs.
 indexContent = indexContent
   .replace(/(id="game-count-stat"[^>]*>)[^<]*/, `$1${totalGames}`)
+  .replace(/(id="flagship-total-stat"[^>]*>)[^<]*/, `$1${totalGames}`)
   .replace(/(id="category-count-stat"[^>]*>)[^<]*/, `$1${categories.length}`);
 fs.writeFileSync(INDEX_PATH, indexContent);
 console.log('Updated index.html');

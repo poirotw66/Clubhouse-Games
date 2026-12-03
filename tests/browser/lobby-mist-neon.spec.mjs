@@ -248,3 +248,40 @@ test('lobby caches FX settings and refreshes after same-page, cross-page and mot
   await expect(html).toHaveAttribute('data-juice-fx', 'full');
   await expect(canvas).toBeVisible();
 });
+
+test('flagship showcase renders three curated previews with valid local art and direct play links', async ({ page }) => {
+  await page.goto('./');
+  const showcase = page.locator('#flagship-showcase');
+  await expect(showcase).toBeVisible();
+  await expect(showcase.getByRole('heading', { level: 2, name: '鎮館推薦' })).toBeVisible();
+
+  const expected = [
+    { folder: 'Cinder-Keep', title: '燼火要塞', href: './Games/Cinder-Keep/', img: /assets\/flagship\/cinder-keep\.(webp|jpg)$/ },
+    { folder: 'Clip-Clop', title: '達達馬蹄', href: './Games/Clip-Clop/', img: /assets\/flagship\/clip-clop\.(webp|jpg)$/ },
+    { folder: 'Wall-Flip', title: '牆上翻滾', href: './Games/Wall-Flip/', img: /assets\/flagship\/wall-flip\.(webp|jpg)$/ },
+  ];
+
+  await expect(showcase.locator('.flagship-card')).toHaveCount(expected.length);
+  for (const item of expected) {
+    const card = showcase.locator(`.flagship-card[data-flagship="${item.folder}"]`);
+    await expect(card).toBeVisible();
+    await expect(card.locator('.flagship-name')).toHaveText(item.title);
+    const playLink = card.locator('a.flagship-play');
+    await expect(playLink).toHaveAttribute('href', item.href);
+    const img = card.locator('.flagship-media img');
+    await expect.poll(() => img.evaluate((el) => el.complete && el.naturalWidth > 0)).toBe(true);
+    expect(await img.evaluate((el) => el.currentSrc)).toMatch(item.img);
+  }
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+
+  await page.route('**/Games/Cinder-Keep/', (route) =>
+    route.fulfill({ body: '<title>Cinder Keep</title>', contentType: 'text/html' }),
+  );
+  await showcase.locator('.flagship-card[data-flagship="Cinder-Keep"] a.flagship-play').click();
+  await expect(page).toHaveURL(/\/Games\/Cinder-Keep\/$/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('clubhouse:recent-games'))[0])).toEqual({
+    name: '燼火要塞',
+    href: 'Games/Cinder-Keep/',
+  });
+});
