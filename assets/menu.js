@@ -4,6 +4,7 @@
   const searchClear = document.getElementById('search-clear');
   const searchStatus = document.getElementById('search-status');
   const gameCountStat = document.getElementById('game-count-stat');
+  const flagshipTotalStat = document.getElementById('flagship-total-stat');
   const categoryCountStat = document.getElementById('category-count-stat');
   const emptyTotal = document.getElementById('empty-total');
   const categoryNav = document.getElementById('category-nav');
@@ -28,6 +29,7 @@
   let currentCategory = 'all';
 
   if (gameCountStat) gameCountStat.textContent = String(tiles.length);
+  if (flagshipTotalStat) flagshipTotalStat.textContent = String(tiles.length);
   if (categoryCountStat) categoryCountStat.textContent = String(groups.length);
   if (emptyTotal) emptyTotal.textContent = String(tiles.length);
 
@@ -709,18 +711,24 @@
     recentSection.hidden = entries.length === 0;
   }
 
+  function normalizeGameHref(href) {
+    return typeof href === 'string' ? href.replace(/^\.\//, '') : '';
+  }
+
   function rememberGame(name, href) {
-    if (!name || !isGameHref(href)) return;
-    const entries = readRecent().filter((entry) => entry.href !== href);
-    entries.unshift({ name, href });
+    const normalized = normalizeGameHref(href);
+    if (!name || !isGameHref(normalized)) return;
+    const entries = readRecent().filter((entry) => entry.href !== normalized);
+    entries.unshift({ name, href: normalized });
     writeRecent(entries.slice(0, RECENT_LIMIT));
   }
 
   document.addEventListener('click', (event) => {
-    const play = event.target.closest('a.tile-play');
+    const play = event.target.closest('a.tile-play, a.flagship-play, a#spotlight-play-link');
     if (!play) return;
     const tile = play.closest('.game-tile');
-    rememberGame(tile?.dataset.name || play.dataset.game, play.getAttribute('href'));
+    const name = tile?.dataset.name || play.dataset.game || spotlightTitle?.textContent?.trim();
+    rememberGame(name, play.getAttribute('href'));
   });
 
   recentClear?.addEventListener('click', () => {

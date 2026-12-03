@@ -59,7 +59,7 @@
   </header>
 
   <main id="main-content" class="page">
-    <!-- Hero — loud neon poster stage (taste: loud-flat-poster + brand FX) -->
+    <!-- Hero — compact mist-neon masthead framing the flagship showcase above the fold -->
     <section class="hero hero-stage" data-hero-stage>
       <div class="hero-props" aria-hidden="true">
         <span class="hero-prop hero-prop--card" data-float="0.06">
@@ -76,24 +76,45 @@
         </span>
       </div>
       <div class="hero-poster">
-        <div class="hero-spotlight" id="hero-spotlight" aria-label="旗艦焦點遊戲展示">
+        <div class="hero-copy">
+          <h1 class="hero-title neon-tube" data-text="Clubhouse Games">
+            <span class="neon-tube__glow" aria-hidden="true">Clubhouse Games</span>
+            <span class="neon-tube__text">Clubhouse Games</span>
+            <span class="neon-tube__scan" aria-hidden="true"></span>
+          </h1>
+          <p class="hero-sub font-tc">
+            夜間霓廊開箱即玩：49 款無縫暢遊，全新升級旗艦 3D 場景、雙翼電競座艙與全鍵盤矩陣。
+          </p>
+          <div class="hero-actions">
+            <button type="button" id="hero-lucky-btn" class="hero-btn-lucky font-tc focus-ring" aria-keyshortcuts="R">
+              <span class="btn-dice-icon" aria-hidden="true">🎲</span>
+              <span data-lucky-label>好手氣開局</span>
+              <span class="btn-hotkey-chip" aria-hidden="true">R</span>
+            </button>
+            <a href="#game-search" class="hero-cta font-tc focus-ring">探索全部遊戲</a>
+          </div>
+        </div>
+
+        <div class="hero-spotlight" id="hero-spotlight" aria-label="雙翼座艙焦點展示">
           <div class="spotlight-deck">
-            <div class="spotlight-card is-active" id="spotlight-active-card">
+            <div class="spotlight-card spotlight-card--compact is-active" id="spotlight-active-card">
               <div class="spotlight-media">
                 <picture class="block h-full">
-                  <source id="spotlight-img-webp" type="image/webp" srcset="assets/covers/optimized/Blackjack-main-320.webp 320w, assets/covers/optimized/Blackjack-main-640.webp 640w" sizes="(min-width: 768px) 380px, 90vw" />
+                  <source id="spotlight-img-webp" type="image/webp" srcset="assets/covers/optimized/Blackjack-main-320.webp 320w, assets/covers/optimized/Blackjack-main-640.webp 640w" sizes="(min-width: 768px) 180px, 38vw" />
                   <img id="spotlight-img" src="assets/covers/optimized/Blackjack-main-640.jpg" alt="二十一點 Blackjack VIP" width="640" height="480" decoding="async" />
                 </picture>
                 <div class="spotlight-overlay" aria-hidden="true"></div>
-                <div class="spotlight-badge font-tc">
-                  <span class="badge-pulse" aria-hidden="true"></span>
-                  <span id="spotlight-badge-text">🔥 旗艦焦點 · 雙翼座艙</span>
-                </div>
               </div>
               <div class="spotlight-body">
                 <div class="spotlight-meta">
-                  <h2 class="spotlight-title font-heading" id="spotlight-title">二十一點 VIP</h2>
-                  <p class="spotlight-subtitle" id="spotlight-sub">Blackjack Pro Cockpit</p>
+                  <div class="spotlight-badge font-tc">
+                    <span class="badge-pulse" aria-hidden="true"></span>
+                    <span id="spotlight-badge-text">🔥 旗艦焦點 · 雙翼座艙</span>
+                  </div>
+                  <div class="spotlight-title-row">
+                    <h2 class="spotlight-title font-heading" id="spotlight-title">二十一點 VIP</h2>
+                    <p class="spotlight-subtitle" id="spotlight-sub">Blackjack Pro Cockpit</p>
+                  </div>
                   <p class="spotlight-desc font-tc" id="spotlight-desc">高額賭桌戰情室：即時牌靴真數與莊家爆牌率雷達，支援全鍵盤快捷發牌。</p>
                   <div class="spotlight-tags font-tc" id="spotlight-tags">
                     <span class="spotlight-tag">⚡ 算牌雷達</span>
@@ -120,31 +141,129 @@
             </div>
           </div>
         </div>
-        <div class="hero-copy">
-          <h1 class="hero-title neon-tube" data-text="Clubhouse Games">
-            <span class="neon-tube__glow" aria-hidden="true">Clubhouse Games</span>
-            <span class="neon-tube__text">Clubhouse Games</span>
-            <span class="neon-tube__scan" aria-hidden="true"></span>
-          </h1>
-          <p class="hero-sub font-tc">
-            夜間霓廊開箱即玩：49 款無縫暢遊，全面升級雙翼電競座艙、即時戰況雷達與全鍵盤矩陣。
-          </p>
-          <div class="hero-actions">
-            <button type="button" id="hero-lucky-btn" class="hero-btn-lucky font-tc focus-ring" aria-keyshortcuts="R">
-              <span class="btn-dice-icon" aria-hidden="true">🎲</span>
-              <span data-lucky-label>好手氣開局</span>
-              <span class="btn-hotkey-chip" aria-hidden="true">R</span>
-            </button>
-            <a href="#game-search" class="hero-cta font-tc focus-ring">探索全部遊戲</a>
+      </div>
+    </section>
+
+    <!-- Flagship Showcase: premier above-the-fold curation for the 3 upgraded flagships -->
+    <section class="flagship-showcase" id="flagship-showcase" aria-labelledby="flagship-heading">
+      <header class="flagship-header">
+        <div class="flagship-heading-group">
+          <div class="flagship-eyebrow-row">
+            <span class="flagship-eyebrow">
+              <span class="flagship-eyebrow-dot" aria-hidden="true"></span>
+              <span>FLAGSHIP CURATION</span>
+              <span class="flagship-eyebrow-sep" aria-hidden="true">·</span>
+              <span class="font-tc">全新旗艦升級</span>
+            </span>
+          </div>
+          <div class="flagship-title-line">
+            <h2 id="flagship-heading" class="flagship-title font-tc">鎮館推薦</h2>
+            <p class="flagship-lead font-tc">三款精雕 3D 與雙引擎代表作，實機畫面所見即所得，點開即玩。</p>
           </div>
         </div>
+        <a href="#game-search" class="flagship-more font-tc focus-ring">
+          <span>全部 <span id="flagship-total-stat">49</span> 款館藏</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" /></svg>
+        </a>
+      </header>
+
+      <div class="flagship-grid" role="list">
+        <article class="flagship-card" data-flagship="Cinder-Keep" role="listitem" style="--flagship-accent: #f59e0b; --flagship-glow: rgba(245, 158, 11, 0.34)">
+          <div class="flagship-media">
+            <picture class="block h-full">
+              <source type="image/webp" srcset="assets/flagship/cinder-keep.webp" />
+              <img src="assets/flagship/cinder-keep.jpg" alt="燼火要塞 Cinder-Keep 實機 3D 微縮塔防畫面" width="960" height="540" decoding="async" fetchpriority="high" />
+            </picture>
+            <span class="flagship-index" aria-hidden="true">NO. 01</span>
+          </div>
+          <div class="flagship-body">
+            <div class="flagship-titles">
+              <h3 class="flagship-name font-tc">燼火要塞</h3>
+              <p class="flagship-en">Cinder-Keep</p>
+            </div>
+            <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
+              <span class="flagship-tag flagship-tag--tier">鎮館旗艦</span>
+              <span class="flagship-tag">3D 微縮塔防</span>
+              <span class="flagship-tag">五大地貌場景</span>
+            </div>
+            <p class="flagship-pitch font-tc">灰燼斷崖與烽火微縮山城，AI 自動佈防、點選空塔位即刻接手守城。</p>
+            <div class="flagship-foot">
+              <a href="./Games/Cinder-Keep/" class="flagship-play font-tc focus-ring" data-game="燼火要塞">
+                <span>立即開玩</span>
+                <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
+                <span class="sr-only">：燼火要塞</span>
+              </a>
+              <a href="05-puzzle/cinder-keep.md" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：燼火要塞</span></a>
+            </div>
+          </div>
+        </article>
+
+        <article class="flagship-card" data-flagship="Clip-Clop" role="listitem" style="--flagship-accent: #34d399; --flagship-glow: rgba(52, 211, 153, 0.34)">
+          <div class="flagship-media">
+            <picture class="block h-full">
+              <source type="image/webp" srcset="assets/flagship/clip-clop.webp" />
+              <img src="assets/flagship/clip-clop.jpg" alt="達達馬蹄 Clip-Clop 實機 3D 田園障礙賽馬畫面" width="960" height="540" decoding="async" fetchpriority="high" />
+            </picture>
+            <span class="flagship-index" aria-hidden="true">NO. 02</span>
+          </div>
+          <div class="flagship-body">
+            <div class="flagship-titles">
+              <h3 class="flagship-name font-tc">達達馬蹄</h3>
+              <p class="flagship-en">Clip-Clop</p>
+            </div>
+            <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
+              <span class="flagship-tag flagship-tag--tier">鎮館旗艦</span>
+              <span class="flagship-tag">3D 田園障礙賽馬</span>
+              <span class="flagship-tag">雙蹄實體律動</span>
+            </div>
+            <p class="flagship-pitch font-tc">陽光德比看台與草地跨欄衝刺，四鍵分控馬蹄節奏、雙人同機對決。</p>
+            <div class="flagship-foot">
+              <a href="./Games/Clip-Clop/" class="flagship-play font-tc focus-ring" data-game="達達馬蹄">
+                <span>立即開玩</span>
+                <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
+                <span class="sr-only">：達達馬蹄</span>
+              </a>
+              <a href="04-sports-arcade/clip-clop.md" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：達達馬蹄</span></a>
+            </div>
+          </div>
+        </article>
+
+        <article class="flagship-card" data-flagship="Wall-Flip" role="listitem" style="--flagship-accent: #38bdf8; --flagship-glow: rgba(56, 189, 248, 0.36)">
+          <div class="flagship-media">
+            <picture class="block h-full">
+              <source type="image/webp" srcset="assets/flagship/wall-flip.webp" />
+              <img src="assets/flagship/wall-flip.jpg" alt="牆上翻滾 Wall-Flip 實機 3D 霓虹夜賽畫面" width="960" height="540" decoding="async" fetchpriority="high" />
+            </picture>
+            <span class="flagship-index" aria-hidden="true">NO. 03</span>
+          </div>
+          <div class="flagship-body">
+            <div class="flagship-titles">
+              <h3 class="flagship-name font-tc">牆上翻滾</h3>
+              <p class="flagship-en">Wall-Flip</p>
+            </div>
+            <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
+              <span class="flagship-tag flagship-tag--tier">鎮館旗艦</span>
+              <span class="flagship-tag">HDR 霓虹夜賽</span>
+              <span class="flagship-tag">2D / 3D 雙引擎</span>
+            </div>
+            <p class="flagship-pitch font-tc">全速衝上 165° 反翹霓虹弧牆，磁力吸附騰空翻滾、雙引擎即時切換。</p>
+            <div class="flagship-foot">
+              <a href="./Games/Wall-Flip/" class="flagship-play font-tc focus-ring" data-game="牆上翻滾">
+                <span>立即開玩</span>
+                <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
+                <span class="sr-only">：牆上翻滾</span>
+              </a>
+              <a href="04-sports-arcade/wall-flip.md" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：牆上翻滾</span></a>
+            </div>
+          </div>
+        </article>
       </div>
     </section>
 
     <div class="lobby-marquee" aria-hidden="true">
       <div class="lobby-marquee__track">
-        <span class="lobby-marquee__chunk">Clubhouse Games · 開箱即玩 · 紙牌 · 棋盤 · 運動 · 益智 · 迷你 · Astra</span>
-        <span class="lobby-marquee__chunk">Clubhouse Games · 開箱即玩 · 紙牌 · 棋盤 · 運動 · 益智 · 迷你 · Astra</span>
+        <span class="lobby-marquee__chunk">Clubhouse Games · 鎮館推薦 · 燼火要塞 · 達達馬蹄 · 牆上翻滾 · 紙牌 · 棋盤 · 運動 · 益智 · Astra</span>
+        <span class="lobby-marquee__chunk">Clubhouse Games · 鎮館推薦 · 燼火要塞 · 達達馬蹄 · 牆上翻滾 · 紙牌 · 棋盤 · 運動 · 益智 · Astra</span>
       </div>
     </div>
 
