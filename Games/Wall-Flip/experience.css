@@ -1,59 +1,376 @@
-/* Keep the stunt visible. Detailed instruments are an explicit player choice. */
-:root{--wf-cyan:#58def2;--wf-pink:#ef4c98;--wf-surface:#0d1425;}
+/* Sleek cyber-noir glass cockpit chrome. Zero-overlap responsive HUD for 2D & 3D. */
+:root{
+  --wf-cyan:#58def2;
+  --wf-pink:#ef4c98;
+  --wf-surface:#0d1425;
+  --wf-glass:rgba(8,12,22,0.76);
+  --wf-nav-w:248px;
+}
+
 #camSelector,#stuntCockpit{display:none!important;}
 body[data-telemetry=open] #stuntCockpit:not([hidden]){display:flex!important;}
 body[data-telemetry=open][data-screen=play] #camSelector{display:flex!important;}
 #credit,#speedWarp,#hint,#retryBtn{display:none!important;}
 #ufoBtn,#apibtn,.hudtop>.hgroup:nth-child(2),.hudtop #best{display:none;}
-body[data-telemetry=open] #ufoBtn,body[data-telemetry=open] #apibtn{display:inline-block;}
-.hudtop{height:68px;min-height:68px;margin:0;padding:0 340px 0 124px;gap:28px;background:#10222ceb;border-bottom:1px solid #3b565f88;}
-.hudtop .hgroup{gap:25px;}.hudtop .panel{gap:8px;}.hudtop label{font:500 9px 'IBM Plex Mono',monospace;color:#8daeba;}.hudtop b{font:500 20px 'IBM Plex Mono',monospace;color:#e3f1ed;white-space:nowrap;}.hudtop #airText{font-size:14px;}.hudtop .hcol{margin:0;display:flex;align-items:center;gap:10px;}.hudtop .hrow{position:fixed;right:116px;top:14px;display:flex;align-items:center;gap:5px;}
-.hudtop .hrow button,.wf-2d-tools button{pointer-events:auto;min-height:32px;padding:0 9px;border:1px solid #405965;border-radius:7px;background:#172c37;color:#bed2da;font:500 11px 'IBM Plex Sans','PingFang TC',sans-serif;cursor:pointer;}.hudtop .hrow button[aria-pressed=true]{border-color:#58def2;color:#58def2;}
-.wf-2d-tools{position:fixed;z-index:27;top:7px;right:114px;}
-.wf-flight-coach{top:84px;left:22px;transform:none;width:320px;padding:12px 14px;background:#0d1425e8;border:1px solid #526e7588;border-radius:11px;box-shadow:0 7px 25px #07182330;}
-.wf-flight-coach header{font-size:9px;letter-spacing:.06em;color:#91a9c8;}.wf-flight-coach header button{min-height:24px;min-width:26px;background:transparent;border:1px solid #58717b;font-size:14px;}
-.wf-flight-coach.compact{width:320px;min-width:0;}.wf-flight-coach.compact .wf-flight-body{display:block;}.wf-flight-coach.compact .wf-flight-target,.wf-flight-coach.compact .wf-flight-target-detail,.wf-flight-coach.compact .wf-flight-checkpoints,.wf-flight-coach.compact .wf-club-live,.wf-flight-coach.compact .wf-vehicle-live,.wf-flight-coach.compact [data-flight-caveat]{display:none!important;}
-.wf-flight-coach .wf-flight-instruction{margin-top:9px;border-left:0;padding:0;}.wf-flight-instruction strong{font-size:14px;letter-spacing:.01em;color:#e0f4ff;}.wf-flight-instruction p{font-size:12px;line-height:1.6;color:#b5ccd6;margin:5px 0 8px;}.wf-flight-coach kbd{font-size:10px;background:#2b474a;color:#8ae5f3;}.wf-flight-metrics{gap:4px;}.wf-flight-metrics span{font-size:8px;padding:4px;}
-.wf-flight-review{border-color:#52747a;background:#0d1425f5;border-radius:13px;}.wf-flight-review>strong{font-size:16px;color:#e3f1ed;}.wf-flight-review>p{line-height:1.7;font-size:12px;}.wf-flight-review>[data-coach-retry]{background:#58def2;border-color:#a2f3ff;color:#081622;border-radius:8px;font-size:14px;min-height:46px;}.wf-flight-review>.wf-upload-score{min-height:32px;margin-top:9px;background:transparent;color:#b8d2dc;border:1px solid #48626e;font-size:11px;}.wf-upload-score[hidden]{display:none!important;}
-#resultWrap{background:#0a1821a6;}#result{background:#132630;border:1px solid #41616b;box-shadow:0 18px 60px #05172066;}#resTitle{font-size:24px;letter-spacing:-.02em;}#resRank{font-size:12px;color:#a5d8c6;}#resTotal{font-size:32px;color:#e1eee7;}#resTotal b{font-weight:600;}#resRows dt{font-size:12px;}#resRows dd{font-size:14px;}#resBtns{justify-content:flex-start;}
-#pad{position:fixed;left:0;right:0;bottom:0;z-index:15;display:none;gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#0d202acc);}
-#pad.show{display:flex;}#pad[hidden]{display:none!important;}
-#pad button{flex:1;pointer-events:auto;touch-action:none;user-select:none;min-height:54px;border:1px solid #597984;border-radius:10px;background:#121e35eb;color:#c6dbef;font:500 13px 'IBM Plex Sans','PingFang TC',sans-serif;}#pad button[data-act=drive]{background:#58def2;border-color:#a2f3ff;color:#081622;}#pad button[data-act=brake]{background:#342035;border-color:#d75392;color:#f1b5d4;}#pad button small{font-size:9px;color:#a6bdc7;}#pad button[data-act=drive] small{color:#335b49;}#pad button.on{transform:translateY(2px);background:#a5dfc6;color:#081622;}
-#viewSwitch{top:10px;right:12px;}.wf-view-switch{box-shadow:none;}.wf-cam-selector{top:72px!important;z-index:28;}
-@media(max-width:760px){.hudtop{margin-top:44px;height:54px;min-height:54px;padding:0 14px;justify-content:space-between;gap:8px;}.hudtop .hgroup{gap:16px;}.hudtop label{font-size:8px;}.hudtop b{font-size:17px;}.hudtop #airText{font-size:12px;}.hudtop #airmeter{width:48px;}.hudtop .hrow{top:7px;right:112px;}.hudtop #langbtn,.hudtop #camBtn,.hudtop #qualityBtn{display:none;}.hudtop .hrow button{font-size:10px;min-height:29px;padding:0 7px;}.wf-flight-coach,.wf-flight-coach.compact{left:12px;top:112px;width:min(300px,calc(100vw - 24px));padding:9px 12px;}.wf-flight-instruction strong{font-size:12px;}.wf-flight-instruction p{font-size:11px;}.wf-flight-coach.compact.airborne .wf-flight-metrics{display:none;}.wf-flight-review{max-height:calc(100dvh - 90px);}#pad{gap:5px;padding:8px 9px calc(12px + env(safe-area-inset-bottom));}#pad button{font-size:11px;min-height:52px;}.wf-2d-tools{top:7px;right:112px;}.wf-2d-tools button{font-size:10px;min-height:29px;}#viewSwitch{top:5px;}.wf-view-switch button{min-width:34px;}}
-@media(max-height:580px) and (min-width:761px){.wf-flight-coach,.wf-flight-coach.compact{top:76px;width:280px;}.wf-flight-instruction p{font-size:11px;}.wf-flight-coach.compact .wf-flight-metrics{display:none;}}
-@media(prefers-reduced-motion:reduce){#pad button,.wf-flight-review button{transition:none;}}
-@media(max-width:760px){body[data-screen=result] .hudtop #langbtn{display:inline-block;}}
+body[data-telemetry=open] #ufoBtn,body[data-telemetry=open] #apibtn{display:inline-flex;}
 
-/* Night district: restrained instrument surfaces, cyan guidance and pink warning lights. */
-.wf-launch-console{background:linear-gradient(145deg,#12192cf5,#0b1020f5);border-color:#33435e;border-top:2px solid var(--wf-cyan);border-radius:4px;box-shadow:0 20px 70px #03061399,inset 0 1px #8fecff22;}
+/* Unified top-left navigation bar (never overlaps telemetry). */
+nav.back-to-menu-nav{
+  position:fixed!important;
+  top:0!important;
+  left:0!important;
+  z-index:32!important;
+  height:56px!important;
+  padding:0 12px!important;
+  display:flex!important;
+  align-items:center!important;
+  gap:8px!important;
+  pointer-events:auto;
+}
+nav.back-to-menu-nav a,#backlink{
+  position:static!important;
+  display:inline-flex!important;
+  align-items:center;
+  height:32px!important;
+  padding:0 10px;
+  border:1px solid rgba(88,222,242,0.24);
+  border-radius:4px;
+  background:rgba(10,16,30,0.78);
+  color:#d0e6f2!important;
+  text-decoration:none;
+  font:500 12px/1 'IBM Plex Sans','PingFang TC',sans-serif!important;
+  white-space:nowrap;
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  transition:border-color .16s ease,color .16s ease,background .16s ease;
+}
+nav.back-to-menu-nav a:hover,#backlink:hover{
+  border-color:var(--wf-cyan);
+  color:#ffffff!important;
+  background:rgba(16,30,52,0.9);
+}
+#btnToTitle3d,#btnToTitle,.wf-nav-btn{
+  height:32px;
+  padding:0 10px!important;
+  border:1px solid rgba(88,222,242,0.28)!important;
+  border-radius:4px!important;
+  background:rgba(12,20,36,0.82)!important;
+  color:#dcf5ff!important;
+  font:500 12px/1 'IBM Plex Sans','PingFang TC',sans-serif!important;
+  white-space:nowrap;
+  align-items:center;
+  cursor:pointer;
+}
+#btnLore2d{
+  height:32px!important;
+  min-height:32px!important;
+  padding:0 10px!important;
+  border:1px solid rgba(239,76,152,0.44)!important;
+  border-radius:4px!important;
+  background:rgba(34,14,32,0.82)!important;
+  color:#fda4af!important;
+  font:600 12px/1 'IBM Plex Sans','PingFang TC',sans-serif!important;
+  white-space:nowrap;
+  align-items:center;
+  cursor:pointer;
+}
+
+/* Unified cyber-glass top telemetry bar (3D). */
+.hudtop{
+  position:fixed;
+  top:0;
+  left:0;
+  right:0;
+  z-index:30;
+  height:56px;
+  min-height:56px;
+  margin:0;
+  padding:0 106px 0 var(--wf-nav-w,248px);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  background:linear-gradient(180deg,rgba(8,12,22,0.84),rgba(8,12,22,0.68));
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid rgba(88,222,242,0.26);
+  box-shadow:0 8px 26px rgba(2,6,18,0.46);
+}
+.hudtop .hgroup{
+  display:flex;
+  align-items:center;
+  gap:18px;
+  flex:0 1 auto;
+  min-width:0;
+}
+.hudtop .panel{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  white-space:nowrap;
+}
+.hudtop label{
+  font:600 9.5px/1 'IBM Plex Mono',monospace;
+  letter-spacing:.06em;
+  color:#8ab6c9;
+  white-space:nowrap;
+}
+.hudtop b{
+  font:500 18px/1 'IBM Plex Mono',monospace;
+  color:#e8f6ff;
+  white-space:nowrap;
+}
+.hudtop #speed{font-size:20px;color:#ffffff;}
+.hudtop #airText{font-size:14px;min-width:24px;}
+.hudtop #airmeter{
+  width:64px;
+  height:5px;
+  border-radius:999px;
+  background:rgba(138,182,201,0.22);
+}
+.hudtop #airmeter i{
+  background:linear-gradient(90deg,#38d9f5,#6ff0d0);
+  box-shadow:0 0 8px rgba(88,222,242,0.55);
+}
+.hudtop #airmeter.low i{background:#ff4b72;box-shadow:0 0 8px rgba(255,75,114,0.65);}
+.hudtop .hcol{
+  margin:0;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:12px;
+  flex:1 1 auto;
+  min-width:0;
+}
+.hudtop .hrow{
+  position:static;
+  display:flex;
+  align-items:center;
+  gap:5px;
+  margin-left:auto;
+  flex:0 0 auto;
+}
+.hudtop .hrow button,.wf-2d-tools button{
+  pointer-events:auto;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  height:32px;
+  min-height:32px;
+  padding:0 9px;
+  border:1px solid rgba(88,222,242,0.24);
+  border-radius:4px;
+  background:rgba(14,24,42,0.82);
+  color:#c8e0ec;
+  font:500 11px/1 'IBM Plex Sans','PingFang TC',sans-serif;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:border-color .15s ease,color .15s ease,background .15s ease;
+}
+.hudtop .hrow button:hover,.wf-2d-tools button:hover{
+  border-color:var(--wf-cyan);
+  color:#ffffff;
+}
+.hudtop .hrow button[aria-pressed=true],.wf-2d-tools button[aria-pressed=true]{
+  border-color:var(--wf-cyan);
+  color:var(--wf-cyan);
+  background:rgba(20,46,68,0.88);
+  box-shadow:0 0 12px rgba(88,222,242,0.22);
+}
+#loreBtn3d{
+  border-color:rgba(239,76,152,0.4)!important;
+  color:#fda4af!important;
+  background:rgba(36,14,32,0.78)!important;
+}
+.wf-2d-tools{
+  position:fixed;
+  z-index:32;
+  top:12px;
+  right:108px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+
+/* Flight coach card: crisp, compact, clear of topbar & action corridor. */
+.wf-flight-coach{
+  top:68px;
+  left:16px;
+  transform:none;
+  width:304px;
+  padding:10px 13px;
+  background:rgba(10,16,30,0.82);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(88,222,242,0.25);
+  border-left:2px solid var(--wf-cyan);
+  border-radius:4px;
+  box-shadow:0 10px 28px rgba(4,8,20,0.48);
+}
+.wf-flight-coach header{font-size:9px;letter-spacing:.08em;color:#8cc6de;}
+.wf-flight-coach header button{min-height:24px;min-width:26px;background:rgba(16,30,48,0.65);border:1px solid rgba(88,222,242,0.3);font-size:14px;}
+.wf-flight-coach.compact{width:304px;min-width:0;}
+.wf-flight-coach.compact .wf-flight-body{display:block;}
+.wf-flight-coach.compact .wf-flight-target,.wf-flight-coach.compact .wf-flight-target-detail,.wf-flight-coach.compact .wf-flight-checkpoints,.wf-flight-coach.compact .wf-club-live,.wf-flight-coach.compact .wf-vehicle-live,.wf-flight-coach.compact [data-flight-caveat]{display:none!important;}
+.wf-flight-coach .wf-flight-instruction{margin-top:7px;border-left:0;padding:0;}
+.wf-flight-instruction strong{font-size:13.5px;letter-spacing:.01em;color:#e6f7ff;}
+.wf-flight-instruction p{font-size:11.5px;line-height:1.55;color:#b8d2df;margin:4px 0 6px;}
+.wf-flight-coach kbd{font-size:10px;background:#173145;color:#9debf8;}
+.wf-flight-metrics{gap:4px;}
+.wf-flight-metrics span{font-size:8.5px;padding:4px;}
+
+.wf-flight-review{
+  border-color:#455576;
+  border-top:2px solid var(--wf-cyan);
+  background:rgba(11,18,34,0.94);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border-radius:4px;
+}
+.wf-flight-review>strong{font-size:16px;color:#e3f1ed;}
+.wf-flight-review>p{line-height:1.65;font-size:12px;}
+.wf-flight-review>[data-coach-retry]{background:#58def2;border-color:#a2f3ff;color:#081622;border-radius:4px;font-size:14px;min-height:46px;}
+.wf-flight-review>.wf-upload-score{min-height:32px;margin-top:9px;background:transparent;color:#b8d2dc;border:1px solid #48626e;font-size:11px;}
+.wf-upload-score[hidden]{display:none!important;}
+
+#resultWrap{background:rgba(6,12,24,0.68);}
+#result{background:var(--wf-surface);border:1px solid #3f506c;border-radius:5px;box-shadow:0 18px 60px rgba(3,8,20,0.62);}
+#resTitle{font-size:24px;letter-spacing:-.02em;}
+#resRank{font-size:12px;color:#a5d8c6;}
+#resTotal{font-size:32px;color:#e1eee7;}
+#resTotal b{font-weight:600;}
+#resRows dt{font-size:12px;}
+#resRows dd{font-size:14px;}
+#resBtns{justify-content:flex-start;}
+
+#pad{position:fixed;left:0;right:0;bottom:0;z-index:15;display:none;gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(8,12,24,0.88));}
+#pad.show{display:flex;}
+#pad[hidden]{display:none!important;}
+#pad button{flex:1;pointer-events:auto;touch-action:none;user-select:none;min-height:54px;border:1px solid #3a4b67;border-radius:4px;background:rgba(14,24,44,0.92);color:#c6dbef;font:500 13px 'IBM Plex Sans','PingFang TC',sans-serif;}
+#pad button[data-act=drive]{background:var(--wf-cyan);border-color:#9aeeff;color:#081622;}
+#pad button[data-act=brake]{background:#302038;border-color:#b54a85;color:#f1b5d4;}
+#pad button small{font-size:9px;color:#a6bdc7;}
+#pad button[data-act=drive] small{color:#154252;}
+#pad button.on{transform:translateY(2px);background:#a5dfc6;color:#081622;}
+
+#viewSwitch{top:10px;right:12px;height:36px;}
+#viewSwitch.wf-view-switch{border-radius:4px;background:rgba(10,16,30,0.85);border:1px solid rgba(88,222,242,0.28);box-shadow:none;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+#viewSwitch button{border-radius:3px;}
+#viewSwitch button[aria-pressed=true]{background:var(--wf-cyan);box-shadow:0 0 14px rgba(88,222,242,0.34);color:#081622;}
+.wf-cam-selector{top:64px!important;right:12px!important;z-index:28;}
+
+/* Medium desktop breakpoint (<= 1180px): keep topbar airy with zero collisions. */
+@media(max-width:1180px){
+  .hudtop{gap:10px;}
+  .hudtop .hgroup{gap:12px;}
+  .hudtop #loreBtn3d{display:none;}
+  .hudtop .hrow button{padding:0 7px;font-size:10.5px;}
+}
+@media(max-width:960px){
+  .hudtop #camBtn,.hudtop #qualityBtn{display:none;}
+  .hudtop #airmeter{width:50px;}
+  .hudtop #speed{font-size:17px;}
+}
+
+/* Mobile & narrow viewport (<= 760px, including 720px and 390x844). */
+@media(max-width:760px){
+  body[data-screen=play]::before,body[data-screen=result]::before{
+    content:'';
+    position:fixed;
+    top:0;
+    left:0;
+    right:0;
+    height:44px;
+    z-index:29;
+    background:rgba(8,12,22,0.88);
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    border-bottom:1px solid rgba(88,222,242,0.16);
+    pointer-events:none;
+  }
+  nav.back-to-menu-nav{
+    height:44px!important;
+    padding:0 8px!important;
+    gap:6px!important;
+  }
+  nav.back-to-menu-nav a,#backlink,#btnToTitle3d,#btnToTitle{
+    height:28px!important;
+    padding:0 8px!important;
+    font-size:11px!important;
+  }
+  #btnLore2d{display:none!important;}
+  #viewSwitch{top:5px;right:8px;height:34px;}
+  .wf-view-switch button{min-width:34px;height:28px;padding:0 9px;font-size:12px;}
+  .wf-2d-tools{top:7px;right:94px;}
+  .wf-2d-tools button{height:28px;min-height:28px;padding:0 8px;font-size:10.5px;}
+
+  .hudtop{
+    top:44px;
+    margin-top:0;
+    height:50px;
+    min-height:50px;
+    padding:0 10px;
+    justify-content:space-between;
+    gap:6px;
+  }
+  .hudtop .hgroup{gap:10px;flex:0 0 auto;}
+  .hudtop .panel{flex-direction:column;align-items:flex-start;gap:2px;}
+  .hudtop label{font-size:8px;}
+  .hudtop b{font-size:14px;}
+  .hudtop #speed{font-size:15px;}
+  .hudtop #airText{font-size:11.5px;min-width:0;}
+  .hudtop #airmeter{width:44px;height:4px;}
+  .hudtop .hcol{gap:8px;justify-content:flex-end;}
+  .hudtop #langbtn,.hudtop #camBtn,.hudtop #qualityBtn,.hudtop #loreBtn3d{display:none;}
+  body[data-screen=result] .hudtop #langbtn{display:inline-flex;}
+  .hudtop .hrow{gap:4px;}
+  .hudtop .hrow button{height:28px;min-height:28px;font-size:10px;padding:0 7px;}
+
+  .wf-flight-coach,.wf-flight-coach.compact{
+    left:10px;
+    top:102px;
+    width:min(300px,calc(100vw - 20px));
+    padding:8px 11px;
+  }
+  .wf-flight-instruction strong{font-size:12px;}
+  .wf-flight-instruction p{font-size:11px;}
+  .wf-flight-coach.compact.airborne .wf-flight-metrics{display:none;}
+  .wf-flight-review{max-height:calc(100dvh - 96px);}
+  .wf-cam-selector{top:98px!important;right:8px!important;}
+  #stuntCockpit{top:102px!important;}
+
+  #pad{gap:5px;padding:8px 9px calc(12px + env(safe-area-inset-bottom));}
+  #pad button{font-size:11px;min-height:52px;}
+  .wf-launch-console{border-radius:4px;}
+  .wf-launch-intro{max-width:245px;}
+  .wf-launch-caption{border-top:0;}
+}
+
+@media(max-height:580px) and (min-width:761px){
+  .wf-flight-coach,.wf-flight-coach.compact{top:64px;width:276px;}
+  .wf-flight-instruction p{font-size:11px;}
+  .wf-flight-coach.compact .wf-flight-metrics{display:none;}
+}
+@media(prefers-reduced-motion:reduce){
+  #pad button,.wf-flight-review button,nav.back-to-menu-nav a,#backlink{transition:none;}
+}
+
+/* Night district console & club surfaces. */
+.wf-launch-console{background:linear-gradient(145deg,rgba(14,22,40,0.92),rgba(9,14,28,0.94));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:#33435e;border-top:2px solid var(--wf-cyan);border-radius:4px;box-shadow:0 20px 70px rgba(3,6,19,0.65),inset 0 1px rgba(143,236,255,0.16);}
 .wf-launch-eyebrow{color:var(--wf-cyan);letter-spacing:.16em;}
-.wf-launch h1{text-shadow:2px 0 #ef4c9833,-1px 0 #58def233;}
-.wf-launch-caption{border-color:#58def24a;}
+.wf-launch h1{text-shadow:2px 0 rgba(239,76,152,0.28),-1px 0 rgba(88,222,242,0.28);}
+.wf-launch-caption{border-color:rgba(88,222,242,0.3);}
 .wf-launch-caption>span{color:var(--wf-cyan);}
-.wf-launch-caption strong:before{content:'';display:inline-block;width:6px;height:6px;margin:0 9px 1px 0;background:var(--wf-pink);box-shadow:0 0 12px #ef4c9877;}
+.wf-launch-caption strong:before{content:'';display:inline-block;width:6px;height:6px;margin:0 9px 1px 0;background:var(--wf-pink);box-shadow:0 0 12px rgba(239,76,152,0.65);}
 .wf-launch-primary{background:var(--wf-surface);border-color:#35405a;}
-.wf-launch-action button{border-radius:3px!important;box-shadow:0 3px #236b8c,0 0 23px #58def21c!important;letter-spacing:.04em;}
-.wf-launch-action button:hover{background:#9aeeff!important;box-shadow:0 3px #236b8c,0 0 28px #58def238!important;}
+.wf-launch-action button{border-radius:3px!important;box-shadow:0 3px #236b8c,0 0 24px rgba(88,222,242,0.2)!important;letter-spacing:.04em;}
+.wf-launch-action button:hover{background:#9aeeff!important;box-shadow:0 3px #236b8c,0 0 30px rgba(88,222,242,0.36)!important;}
 .wf-launch .wf-mode-card,.wf-garage,.wf-garage-grid button,.wf-flight-coach,.wf-flight-review{border-radius:4px;}
 .wf-garage{background:#0a1120;border-color:#33405b;}
-.wf-garage-grid button{background:#111c30;}.wf-garage-grid button[aria-pressed=true]{border-color:var(--wf-cyan);box-shadow:inset 2px 0 var(--wf-cyan);}
+.wf-garage-grid button{background:#111c30;}
+.wf-garage-grid button[aria-pressed=true]{border-color:var(--wf-cyan);box-shadow:inset 2px 0 var(--wf-cyan);}
 .wf-contracts button{background:#101a2b;border-color:#344057;border-radius:4px;}
 .wf-contracts button[aria-pressed=true],.wf-flight-review .wf-contracts button[aria-pressed=true]{background:#162b40;border-color:var(--wf-cyan);}
 .wf-contract-mark{color:var(--wf-cyan);}
 .wf-paints button{border-radius:3px;}
-.hudtop{background:#090f20ed;border-color:#58def22b;}
-.hudtop .hrow button,.wf-2d-tools button{background:#111c30;border-radius:3px;border-color:#33435e;}
-.wf-flight-coach{background:#0b1224e8;border-color:#34405b;border-left:2px solid var(--wf-cyan);}
-.wf-flight-coach kbd{background:#173145;color:#9debf8;}
-.wf-flight-review{background:#0d1425f7;border-color:#455576;border-top:2px solid var(--wf-cyan);}
-#pad{background:linear-gradient(transparent,#090f20dd);}
-#pad button{border-radius:4px;border-color:#3a4b67;background:#101d34eb;}
-#pad button[data-act=drive]{background:var(--wf-cyan);color:#081622;border-color:#9aeeff;}
-#pad button[data-act=brake]{background:#302038;border-color:#b54a85;}
-#viewSwitch.wf-view-switch{border-radius:4px;background:#0d1425;border-color:#34435e;}
-#viewSwitch button{border-radius:3px;}
-#viewSwitch button[aria-pressed=true]{background:var(--wf-cyan);box-shadow:0 0 14px #58def228;color:#081622;}
-#result{background:var(--wf-surface);border-color:#3f506c;border-radius:5px;}
-#stuntBanner{border-color:var(--wf-cyan);background:#0b1528e8;box-shadow:0 0 18px #58def22e;border-radius:4px;}
-@media(max-width:760px){.wf-launch-console{border-radius:4px;}.wf-launch-intro{max-width:245px;}.wf-launch-caption{border-top:0;}}
+#stuntBanner{border-color:var(--wf-cyan);background:rgba(11,21,40,0.92);box-shadow:0 0 18px rgba(88,222,242,0.24);border-radius:4px;}
