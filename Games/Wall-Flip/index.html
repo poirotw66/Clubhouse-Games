@@ -129,10 +129,10 @@
 </head>
 <body data-view-mode="2d">
 <canvas id="c"></canvas>
-<nav class="back-to-menu-nav" aria-label="導航選單" style="position:fixed;top:0;left:16px;z-index:30;height:48px;display:flex;align-items:center;gap:12px;">
-  <button type="button" id="btnToTitle" style="display:none;background:rgba(21,23,26,0.85);border:1px solid #444;border-radius:999px;padding:4px 12px;color:#eaf6ff;font:500 13px 'IBM Plex Sans','PingFang TC',sans-serif;cursor:pointer;">⌂ 回到主選單</button>
-  <button type="button" id="btnLore2d" style="display:none;min-height:44px;align-items:center;background:rgba(21,23,26,0.88);border:1px solid rgba(244,63,94,0.48);border-radius:999px;padding:6px 14px;color:#fda4af;font:600 13px 'IBM Plex Sans','PingFang TC',sans-serif;cursor:pointer;touch-action:manipulation;" aria-haspopup="dialog" aria-label="文化源流與玩法圖鑑">📜 圖鑑</button>
-  <a href="../../" style="display:flex;align-items:center;color:#b4b4b4;text-decoration:none;font:500 14px 'IBM Plex Sans','PingFang TC',sans-serif;">← 返回總覽</a>
+<nav class="back-to-menu-nav" aria-label="導航選單">
+  <button type="button" id="btnToTitle" class="wf-nav-btn" style="display:none;">⌂ 回到主選單</button>
+  <button type="button" id="btnLore2d" style="display:none;touch-action:manipulation;" aria-haspopup="dialog" aria-label="文化源流與玩法圖鑑">📜 圖鑑</button>
+  <a href="../../" id="backlink">← 返回總覽</a>
 </nav>
 <div id="viewSwitch" class="wf-view-switch" data-testid="view-mode-switch" role="group" aria-label="顯示模式">
   <button type="button" data-view="2d" data-testid="view-mode-2d" aria-pressed="true">2D</button>
@@ -1302,6 +1302,7 @@ function reset(ready) {
   inputLog.length = 0; inputLogFrames = 0; inputLogLast = -1;  // fresh input log per run
   apiPanel.classList.remove('on'); namePanel.classList.remove('on');
   stats.win = false; stats.reason = '';
+  tailTrail2d.length = 0;
   cam.snap = false;
   if (!ready) flightCoach.begin(!botOn);
   state = ready ? ST.READY : ST.RUN;
@@ -1883,24 +1884,27 @@ const ASSETS = {
 ASSETS.badge.src = 'assets/stunt-badge.webp';
 ASSETS.badge.onerror = () => { if (ASSETS.badge.src.endsWith('.webp')) ASSETS.badge.src = 'assets/stunt-badge.png'; };
 
-function drawSky() {
+const tailTrail2d = [];
+
+function drawSky(t) {
   screenTransform();
-  window.WallFlipCity.draw2d(ctx,W(),H(),cam.x,cam.y);
+  window.WallFlipCity.draw2d(ctx, W(), H(), cam.x, cam.y, t);
 }
 function drawScenery() {
   worldTransform();
   const vl=cam.x-W()/cam.scale,vr=cam.x+W()/cam.scale;
-  ctx.fillStyle='#0c1220';ctx.fillRect(vl,-60,vr-vl,60);
-  ctx.fillStyle='#131d2e';ctx.fillRect(vl,-2.2,vr-vl,2.2);
+  ctx.fillStyle='#090f1d';ctx.fillRect(vl,-60,vr-vl,60);
+  ctx.fillStyle='#10192b';ctx.fillRect(vl,-2.4,vr-vl,2.4);
   for(let x=Math.floor(vl/18)*18;x<vr;x+=18) {
-    ctx.fillStyle='#28d4ef';ctx.globalAlpha=.12;ctx.fillRect(x,-1,4,.4);
-    ctx.fillStyle='#ee368c';ctx.fillRect(x+7,-1.6,2,.3);ctx.globalAlpha=1;
+    ctx.fillStyle='#2de0f7';ctx.globalAlpha=.18;ctx.fillRect(x,-1.05,4.4,.38);
+    ctx.fillStyle='#f23d95';ctx.globalAlpha=.16;ctx.fillRect(x+7,-1.65,2.6,.32);
+    ctx.globalAlpha=1;
   }
 }
 function drawRoad(t) {
   worldTransform();
   // scaffolding: one lattice tower behind the wall, braced to the curl
-  ctx.strokeStyle = '#3d4450'; ctx.lineWidth = 0.14; ctx.lineCap = 'round';
+  ctx.strokeStyle = '#33465c'; ctx.lineWidth = 0.14; ctx.lineCap = 'round';
   const g = courseGeo;                                    // tower anchors rebuilt per course
   ctx.beginPath();
   ctx.moveTo(g.x1, 0); ctx.lineTo(g.x1, g.topY);          // legs
@@ -1915,12 +1919,12 @@ function drawRoad(t) {
   ctx.stroke();
   // boundary posts along the runway and approach road (far side)
   for (let x = -680; x < -2; x += 8) {
-    ctx.fillStyle = '#ff2a3c'; ctx.fillRect(x, 0.62, 0.22, 0.6);
-    ctx.fillStyle = '#e9f0ff'; ctx.fillRect(x + 2, 0.62, 0.22, 0.6);
+    ctx.fillStyle = '#f23e91'; ctx.fillRect(x, 0.62, 0.22, 0.6);
+    ctx.fillStyle = '#38e2fa'; ctx.fillRect(x + 2, 0.62, 0.22, 0.6);
   }
   // distance milestone markers along the extended landing runway
   ctx.save();
-  ctx.fillStyle = '#38bdf8';
+  ctx.fillStyle = '#4beeff';
   ctx.font = 'bold 0.45px monospace';
   ctx.textAlign = 'center';
   for (let d = 50; d <= 650; d += 50) {
@@ -1929,7 +1933,7 @@ function drawRoad(t) {
     ctx.fillText(`${d}m`, mx, 1.4);
   }
   ctx.restore();
-  // road ribbon: roadTop is the ride surface; roadBot is the asphalt's lower edge
+  // road ribbon: dark rain-slicked cyber asphalt with glowing neon edge aura
   const poly = pts => {
     ctx.beginPath();
     for (let i = 0; i < pts.length; i++) {
@@ -1937,29 +1941,64 @@ function drawRoad(t) {
       i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]);
     }
   };
-  const line = (pts, w, col, dash) => {
+  const line = (pts, w, col, dash, glow = 0) => {
+    ctx.save();
     poly(pts);
     ctx.setLineDash(dash || []);
+    if (glow > 0) { ctx.shadowColor = col; ctx.shadowBlur = glow; }
     ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.restore();
   };
   poly(roadTop);
   for (let i = roadBot.length - 1; i >= 0; i--) ctx.lineTo(roadBot[i][0], roadBot[i][1]);
   ctx.closePath();
-  ctx.fillStyle = '#8d8b88'; ctx.fill();          // asphalt body
-  line(roadBot, 0.1, '#e9f0ff');                  // bottom edge, white
-  line(roadTop, 0.14, '#ff2a3c');                 // red lip line on the ride surface
-  line(roadDash, 0.08, '#d2d0cb', [1.4, 1.8]);    // faint center dash
-  line(roadHazIn, 0.1, '#ff2a3c', [1.6, 1.6]);    // hazard dashes, approach
-  line(roadHazOut, 0.1, '#ff2a3c', [1.6, 1.6]);
+  ctx.fillStyle = '#1b2436'; ctx.fill();                       // dark wet cyber asphalt
+  line(roadBot, 0.12, '#24ddf2', null, 8);                     // glowing cyan outer spine
+  line(roadTop, 0.16, '#f23e91', null, 10);                    // glowing magenta ride lip
+  line(roadDash, 0.08, 'rgba(130, 200, 224, 0.55)', [1.4, 1.8]);
+  line(roadHazIn, 0.1, '#58def2', [1.6, 1.6]);
+  line(roadHazOut, 0.1, '#ef4c98', [1.6, 1.6]);
+
+  // Animated illuminated climb chevrons along the curved ramp surface
+  ctx.save();
+  const chevCount = 12;
+  for (let i = 0; i < chevCount; i++) {
+    const frac = i / (chevCount - 1);
+    const u = 2.0 + frac * Math.max(2, T_LEN - 3.5);
+    const p = trackAt(u);
+    const wave = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 4.5 - frac * 8.5));
+    ctx.save();
+    ctx.translate(p.x - sin(p.th) * 0.28, p.y + cos(p.th) * 0.28);
+    ctx.rotate(p.th);
+    ctx.strokeStyle = frac > 0.65 ? `rgba(242, 62, 145, ${wave})` : `rgba(56, 232, 255, ${wave})`;
+    ctx.lineWidth = 0.12;
+    ctx.beginPath();
+    ctx.moveTo(-0.35, -0.18);
+    ctx.lineTo(0.22, 0);
+    ctx.lineTo(-0.35, 0.18);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+
   // start marker
-  ctx.fillStyle = '#e8edf4'; ctx.fillRect(-RUNUP - 0.15, 0, 0.3, 0.7);
-  // course-end checker on the lip
+  ctx.fillStyle = '#6ff0d0'; ctx.fillRect(-RUNUP - 0.15, 0, 0.3, 0.75);
+  // glowing cyan -> magenta detachment crest beacon on the launch lip
+  const lip = trackAt(T_LEN);
+  ctx.save();
+  ctx.translate(lip.x, lip.y);
+  ctx.rotate(lip.th);
+  const pulse = 0.7 + 0.3 * Math.sin(t * 6);
+  ctx.fillStyle = `rgba(255, 66, 152, ${0.35 * pulse})`;
+  ctx.beginPath(); ctx.arc(0, 0, 1.45, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#ff4da6'; ctx.lineWidth = 0.15;
+  ctx.beginPath(); ctx.moveTo(0, -0.5); ctx.lineTo(0, 1.3); ctx.stroke();
+  ctx.restore();
   for (let i = 0; i < 5; i++) {
     const u = T_LEN - i * 0.5;
     const p = trackAt(u);
-    ctx.fillStyle = i % 2 ? '#e8edf4' : '#11151c';
-    ctx.fillRect(p.x - 0.25, p.y - 0.25, 0.5, 0.5);
+    ctx.fillStyle = i % 2 ? '#6ff0d0' : '#0f1626';
+    ctx.fillRect(p.x - 0.22, p.y - 0.22, 0.44, 0.44);
   }
 }
 function drawTargetPad(t) {
@@ -2053,20 +2092,65 @@ function drawParts() {
     }
   }
 }
+function drawTailTrail2d(t) {
+  const spd = car.mode === 'road' ? Math.abs(car.v) : Math.hypot(car.vx, car.vy);
+  const ang = car.mode === 'road' ? car.th : car.phi;
+  if (state === ST.RUN && car.mode !== 'crash' && (car.mode === 'air' || spd > 3.5)) {
+    const tx = car.x - cos(ang) * 1.92 - sin(ang) * 0.08;
+    const ty = car.y - sin(ang) * 1.92 + cos(ang) * 0.08;
+    const lastPt = tailTrail2d[0];
+    if (!lastPt || Math.hypot(tx - lastPt.x, ty - lastPt.y) > 0.22) {
+      tailTrail2d.unshift({ x: tx, y: ty, t, air: car.mode === 'air' });
+      if (tailTrail2d.length > 56) tailTrail2d.length = 56;
+    }
+  }
+  while (tailTrail2d.length && t - tailTrail2d[tailTrail2d.length - 1].t > 1.1) tailTrail2d.pop();
+  if (tailTrail2d.length < 2) return;
+  worldTransform();
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < tailTrail2d.length - 1; i++) {
+    const a = tailTrail2d[i];
+    const b = tailTrail2d[i + 1];
+    const f = (1 - i / tailTrail2d.length) * clamp(1 - (t - a.t) / 1.1, 0, 1);
+    if (f <= 0.02) continue;
+    ctx.strokeStyle = a.air ? `rgba(255, 62, 158, ${0.78 * f})` : `rgba(255, 48, 136, ${0.52 * f})`;
+    ctx.lineWidth = (a.air ? 0.34 : 0.22) * f;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    if (a.air) {
+      ctx.strokeStyle = `rgba(255, 210, 240, ${0.65 * f})`;
+      ctx.lineWidth = 0.1 * f;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 function drawCar(t) {
   worldTransform();
-  // suction glow under the wheels
+  // suction glow + crackling magnetic sparks under the wheels
   if (car.suck && car.mode === 'road') {
-    ctx.strokeStyle = `rgba(111,240,208,${0.45 + 0.35 * Math.sin(t * 30)})`;
+    ctx.strokeStyle = `rgba(88,222,242,${0.55 + 0.35 * Math.sin(t * 30)})`;
     ctx.lineWidth = 0.1;
     const c = cos(car.th), s = sin(car.th);
     for (const wx of [-CAR.WHEEL_X, CAR.WHEEL_X]) {
       const px = car.x + c * wx, py = car.y + s * wx - CAR.H * 0.55;
-      ctx.beginPath(); ctx.arc(px, py - 0.2, 0.55, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px, py - 0.2, 0.58, 0, TAU); ctx.stroke();
       if (car.u > 0) {
-        ctx.strokeStyle = '#6ff0d0'; ctx.lineWidth = 0.04;
-        const sparkAng = t * 45 + wx;
-        ctx.beginPath(); ctx.moveTo(px, py - 0.2); ctx.lineTo(px + cos(sparkAng) * 0.35, py - 0.2 + sin(sparkAng) * 0.35); ctx.stroke();
+        ctx.strokeStyle = '#9ef7ff'; ctx.lineWidth = 0.055;
+        for (let k = 0; k < 2; k++) {
+          const sparkAng = t * 52 + wx * 3 + k * 2.1;
+          ctx.beginPath();
+          ctx.moveTo(px, py - 0.2);
+          ctx.lineTo(px + cos(sparkAng) * 0.55, py - 0.2 + sin(sparkAng) * 0.55);
+          ctx.stroke();
+        }
       }
     }
   }
@@ -2082,22 +2166,43 @@ function drawCar(t) {
   const hw = CAR.LEN / 2, wr = CAR.WHEEL_R;
   const axle = -(CAR.H - wr); // wheel axle y in the body-center frame
 
-  // jet flames (local down = -y)
-  function flame(fx, fy, len, wid) {
+  // Volumetric cyber-noir headlight beam slicing into the night rain
+  if (car.mode !== 'crash') {
+    const beamGrad = ctx.createLinearGradient(hw, 0, hw + 8.5, 0);
+    beamGrad.addColorStop(0, 'rgba(130, 245, 255, 0.24)');
+    beamGrad.addColorStop(0.5, 'rgba(88, 222, 242, 0.08)');
+    beamGrad.addColorStop(1, 'rgba(88, 222, 242, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(hw - 0.1, 0.15);
+    ctx.lineTo(hw + 8.5, 1.45);
+    ctx.lineTo(hw + 8.5, -1.0);
+    ctx.lineTo(hw - 0.1, -0.15);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // volumetric plasma jet flames (local down = -y)
+  function flame(fx, fy, len, wid, dual) {
     const g = ctx.createLinearGradient(fx, fy, fx, fy - len);
-    g.addColorStop(0, 'rgba(255,240,180,.95)'); g.addColorStop(0.4, 'rgba(255,150,60,.8)'); g.addColorStop(1, 'rgba(255,80,40,0)');
+    g.addColorStop(0, 'rgba(235,255,255,.98)');
+    g.addColorStop(0.35, dual ? 'rgba(255,95,190,.85)' : 'rgba(65,232,255,.88)');
+    g.addColorStop(1, 'rgba(30,90,220,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(fx - wid, fy);
-    ctx.quadraticCurveTo(fx, fy - len * 1.5, fx + wid, fy);
+    ctx.quadraticCurveTo(fx, fy - len * 1.55, fx + wid, fy);
     ctx.closePath(); ctx.fill();
   }
   const jetsOn = car.air > 0 && (car.mode === 'air' || car.mode === 'road');
   const jetLeft=LANDING_ASSIST?car.left:inp.left||inp.brake;
   const jetRight=LANDING_ASSIST?car.right:inp.right||inp.brake;
-  if (jetsOn && jetLeft && !jetRight) flame(-hw + 0.3, axle + 0.1, 1.6 + 0.3 * Math.sin(t * 40), 0.3);
-  if (jetsOn && jetRight && !jetLeft) flame(hw - 0.3, axle + 0.1, 1.6 + 0.3 * Math.sin(t * 40 + 2), 0.3);
-  if (jetsOn && jetLeft && jetRight) { flame(-0.8, axle - 0.05, 2 + 0.4 * Math.sin(t * 42), 0.34); flame(0.8, axle - 0.05, 2 + 0.4 * Math.sin(t * 42 + 1), 0.34); }
+  if (jetsOn && jetLeft && !jetRight) flame(-hw + 0.3, axle + 0.1, 1.7 + 0.35 * Math.sin(t * 40), 0.32, false);
+  if (jetsOn && jetRight && !jetLeft) flame(hw - 0.3, axle + 0.1, 1.7 + 0.35 * Math.sin(t * 40 + 2), 0.32, false);
+  if (jetsOn && jetLeft && jetRight) {
+    flame(-0.8, axle - 0.05, 2.25 + 0.45 * Math.sin(t * 42), 0.36, true);
+    flame(0.8, axle - 0.05, 2.25 + 0.45 * Math.sin(t * 42 + 1), 0.36, true);
+  }
 
   window.WallFlipGarage.draw2d(ctx, garage.active, window.WallFlipGarage.paintColor(garage.active,clubPaint));
   for(const wx of (garage.active.id==='mars'?[-CAR.WHEEL_X,0,CAR.WHEEL_X]:[-CAR.WHEEL_X,CAR.WHEEL_X]))window.WallFlipGarage.drawWheel2d(ctx,wx,axle,wr,car.od||0,garage.active.finish.wheel);
@@ -2167,14 +2272,25 @@ function wrapText(text, maxW) {
   if (line) lines.push(line);
   return lines.slice(0, 3);
 }
+const navBar2d = document.querySelector('nav.back-to-menu-nav');
+const viewSwitch2d = document.getElementById('viewSwitch');
 function drawHUD() {
   screenTransform();
-  const narrow = W() < 760;
-  if(narrow) ctx.translate(0,42);
-  ctx.fillStyle = UI.chrome;
-  ctx.fillRect(0, 0, W(), 48);
-  ctx.fillStyle = UI.line;
-  ctx.fillRect(0, 47, W(), 1);
+  const vw = W();
+  const narrow = vw < 760;
+  const barH = narrow ? 50 : 56;
+  const topY = narrow ? 44 : 0;
+  if (narrow) ctx.translate(0, topY);
+
+  // Unified translucent cyber-glass HUD strip.
+  const barGrad = ctx.createLinearGradient(0, 0, 0, barH);
+  barGrad.addColorStop(0, 'rgba(8, 12, 22, 0.86)');
+  barGrad.addColorStop(1, 'rgba(8, 12, 22, 0.70)');
+  ctx.fillStyle = barGrad;
+  ctx.fillRect(0, 0, vw, barH);
+  ctx.fillStyle = 'rgba(88, 222, 242, 0.28)';
+  ctx.fillRect(0, barH - 1, vw, 1);
+
   ctx.textBaseline = 'alphabetic';
   const airMode = car.mode === 'air';
   const spd = car.mode === 'road' ? Math.abs(car.v) : Math.hypot(car.vx, car.vy);
@@ -2188,57 +2304,91 @@ function drawHUD() {
   }
   if (!narrow && document.body.dataset.telemetry === 'open' && state !== ST.READY) cols.push([t('best'), String(best)]);
   cols.push([t('hudRolls'), rolls]);
-  const colW = narrow ? 88 : 112;
-  const viewGutter = 88;
-  const clusterX = narrow ? W()-92 : W() - 20 - viewGutter - cols.length * colW;
+
+  // Measure actual DOM controls so canvas telemetry NEVER overlaps nav, 儀表, or 2D/3D switch.
+  const navRect = navBar2d ? navBar2d.getBoundingClientRect() : null;
+  const toolsRect = toolsBar && !toolsBar.hidden ? toolsBar.getBoundingClientRect() : null;
+  const switchRect = viewSwitch2d ? viewSwitch2d.getBoundingClientRect() : null;
+  const leftClear = narrow ? 14 : Math.max(140, Math.ceil((navRect ? navRect.right : 120) + 20));
+  const rightDomLeft = narrow
+    ? vw - 14
+    : Math.min(
+        toolsRect && toolsRect.width > 0 ? toolsRect.left : vw - 110,
+        switchRect && switchRect.width > 0 ? switchRect.left : vw - 110,
+      ) - 20;
+  const colW = narrow ? 78 : Math.min(112, Math.max(82, Math.floor((rightDomLeft - leftClear - 280) / Math.max(1, cols.length))));
+  const clusterRight = rightDomLeft;
+  const clusterX = clusterRight - cols.length * colW;
+
   const labelAt = (text, x, align) => {
-    ctx.font = `600 12px ${SANS}`;
-    ctx.fillStyle = UI.muted;
+    ctx.font = `600 ${narrow ? 9.5 : 10.5}px ${MONO}`;
+    ctx.fillStyle = '#8ab6c9';
     ctx.textAlign = align;
-    ctx.fillText(text, x, 16);
+    ctx.fillText(text, x, narrow ? 17 : 20);
   };
   const figureAt = (text, x, align, col) => {
-    ctx.font = `400 18px ${MONO}`;
-    ctx.fillStyle = col || UI.text;
+    ctx.font = `500 ${narrow ? 16 : 19}px ${MONO}`;
+    ctx.fillStyle = col || '#e8f6ff';
     ctx.textAlign = align;
-    ctx.fillText(text, x, 38);
+    ctx.fillText(text, x, narrow ? 39 : 43);
   };
-  const airX = narrow ? 16 : 118;
+
+  const airX = leftClear;
+  const meterW = narrow ? 48 : 68;
   labelAt(t('hudAir'), airX, 'left');
-  ctx.fillStyle = 'rgba(255,255,255,.14)';
-  ctx.fillRect(airX, 28, 72, 4);
+  ctx.fillStyle = 'rgba(138,182,201,.22)';
+  ctx.fillRect(airX, narrow ? 31 : 33, meterW, 4);
   const af = car.air / AIR_MAX;
-  ctx.fillStyle = af < 0.25 ? UI.danger : UI.accent;
-  ctx.fillRect(airX, 28, 72 * af, 4);
-  figureAt(fmt(car.air), airX + 80, 'left', af < 0.25 ? UI.danger : UI.text);
-  const speedX = airX + (narrow ? 116 : 156);
+  ctx.fillStyle = af < 0.25 ? '#ff4b72' : '#58def2';
+  ctx.fillRect(airX, narrow ? 31 : 33, meterW * af, 4);
+  figureAt(fmt(car.air), airX + meterW + 8, 'left', af < 0.25 ? '#ff4b72' : '#e8f6ff');
+
+  const speedX = airX + meterW + (narrow ? 62 : 76);
   const speedText = fmt(spd * 3.6) + ' km/h';
   labelAt(t('hudSpeed'), speedX, 'left');
-  ctx.font = `400 24px ${MONO}`;
-  ctx.fillStyle = UI.text;
+  ctx.font = `500 ${narrow ? 18 : 22}px ${MONO}`;
+  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'left';
-  ctx.fillText(speedText, speedX, 40);
+  ctx.fillText(speedText, speedX, narrow ? 40 : 44);
+  const speedW = ctx.measureText(speedText).width;
   if (airMode) {
     const vs = car.vy * 3.6;
     const arrow = vs > 3.6 ? '▲' : vs < -3.6 ? '▼' : '–';
     const cue = arrow + fmt(Math.abs(vs));
-    ctx.font = `400 24px ${MONO}`;
-    const sw = ctx.measureText(speedText).width;
     ctx.font = `400 13px ${MONO}`;
     const cueW = ctx.measureText(cue).width;
-    if (speedX + sw + 8 + cueW < clusterX - 12) {
+    if (speedX + speedW + 8 + cueW < clusterX - 12) {
       ctx.fillStyle = vs < -18 ? UI.warn : UI.muted;
       ctx.textAlign = 'left';
-      ctx.fillText(cue, speedX + sw + 8, 37);
+      ctx.fillText(cue, speedX + speedW + 8, narrow ? 38 : 42);
     }
   }
+
   let x = clusterX;
-  for (const [lab, val] of cols) {
-    labelAt(lab, x + colW - 4, 'right');
-    figureAt(val, x + colW - 4, 'right');
+  let rollsBox = null;
+  for (let ci = 0; ci < cols.length; ci++) {
+    const [lab, val] = cols[ci];
+    const rightX = x + colW - 4;
+    labelAt(lab, rightX, 'right');
+    figureAt(val, rightX, 'right');
+    if (ci === cols.length - 1) {
+      ctx.font = `600 ${narrow ? 9.5 : 10.5}px ${MONO}`;
+      const lw = ctx.measureText(lab).width;
+      rollsBox = { left: rightX - Math.max(lw, 42), right: rightX, top: topY + 6, bottom: topY + barH - 6 };
+    }
     x += colW;
   }
-  if(narrow) ctx.translate(0,-42);
+
+  window.__wf2dHudBoxes = {
+    air: { left: airX, right: airX + meterW + 46, top: topY + 6, bottom: topY + barH - 6 },
+    speed: { left: speedX, right: speedX + speedW, top: topY + 6, bottom: topY + barH - 6 },
+    rolls: rollsBox,
+    nav: navRect ? { left: navRect.left, right: navRect.right, top: navRect.top, bottom: navRect.bottom } : null,
+    tools: toolsRect ? { left: toolsRect.left, right: toolsRect.right, top: toolsRect.top, bottom: toolsRect.bottom } : null,
+    viewSwitch: switchRect ? { left: switchRect.left, right: switchRect.right, top: switchRect.top, bottom: switchRect.bottom } : null,
+  };
+
+  if (narrow) ctx.translate(0, -topY);
   ctx.textAlign = 'center';
   let my = H() * 0.18;
   for (const msg of msgs) {
@@ -2705,8 +2855,10 @@ function render(t) {
     if(button.firstElementChild.textContent!==text)button.firstElementChild.textContent=text;
     button.classList.toggle('on',!!inp[button.dataset.act]);
   }
+  document.body.dataset.screen = state === ST.RUN ? 'play' : state === ST.RESULT ? 'result' : 'start';
+  toolsBar.hidden = state === ST.READY;
   telemetryButton.textContent=lang==='en'?'Instruments':'儀表';
-  drawSky();
+  drawSky(t);
   const ox = cam.x, oy = cam.y;
   if (shakeT > 0) { cam.x += shakeA * shakeT * Math.sin(t * 63); cam.y += shakeA * shakeT * Math.sin(t * 71); }
   drawScenery();
@@ -2730,6 +2882,7 @@ function render(t) {
     }
     ctx.stroke();
   }
+  drawTailTrail2d(t);
   drawParts();
   drawCar(t);
   cam.x = ox; cam.y = oy;
