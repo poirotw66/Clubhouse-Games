@@ -174,14 +174,14 @@ export function buildSculptedHorse(root, tiltGroup, opts = {}) {
     const padSideMat = new THREE.MeshStandardMaterial({ map: padTex, roughness: 0.86 });
     const padTrimMat = M(silkAccent, 0.85);
 
-    // Draped saddle cloth curved over back
-    const padTop = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.06, 0.46), padTrimMat);
-    padTop.position.set(-0.04, 0.355, 0);
+    // Draped saddle cloth placed cleanly aft so the racing number sits behind the stirrup & boot
+    const padTop = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.06, 0.46), padTrimMat);
+    padTop.position.set(-0.11, 0.355, 0);
     tiltGroup.add(padTop);
 
     for (const side of [-1, 1]) {
-      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.30, 0.035), padSideMat);
-      flap.position.set(-0.04, 0.21, side * 0.285);
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.30, 0.035), padSideMat);
+      flap.position.set(-0.12, 0.21, side * 0.285);
       flap.rotation.x = side * -0.18;
       tiltGroup.add(flap);
     }
@@ -210,15 +210,15 @@ export function buildSculptedHorse(root, tiltGroup, opts = {}) {
     girth.position.set(0.21, 0.02, 0);
     tiltGroup.add(girth);
 
-    // Forward-seat racing stirrup straps + brass stirrup irons (clear of saddle cloth number)
+    // Forward-seat racing stirrup straps + brass stirrup irons placed forward by the girth
     for (const side of [-1, 1]) {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.28, 0.014), darkLeatherMat);
-      strap.position.set(0.11, 0.22, side * 0.312);
-      strap.rotation.z = 0.14;
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.25, 0.014), darkLeatherMat);
+      strap.position.set(0.16, 0.24, side * 0.312);
+      strap.rotation.z = 0.08;
       tiltGroup.add(strap);
 
-      const iron = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.009, 6, 12), brassMat);
-      iron.position.set(0.09, 0.07, side * 0.318);
+      const iron = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.009, 6, 12), brassMat);
+      iron.position.set(0.15, 0.11, side * 0.318);
       tiltGroup.add(iron);
     }
   }
@@ -475,18 +475,18 @@ export function buildSculptedHorse(root, tiltGroup, opts = {}) {
 
     for (const side of [-1, 1]) {
       const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.17, 4, 8), breechesMat);
-      thigh.position.set(0.09, -0.07, side * 0.19);
-      thigh.rotation.z = 0.78;
-      thigh.rotation.x = side * 0.24;
+      thigh.position.set(0.13, -0.06, side * 0.195);
+      thigh.rotation.z = 0.96;
+      thigh.rotation.x = side * 0.22;
       jockeyRoot.add(thigh);
 
-      const boot = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.19, 4, 8), bootMat);
-      boot.position.set(0.06, -0.24, side * 0.27);
-      boot.rotation.z = -0.35;
+      const boot = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.18, 4, 8), bootMat);
+      boot.position.set(0.18, -0.21, side * 0.275);
+      boot.rotation.z = -0.22;
       jockeyRoot.add(boot);
 
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.042, 0.052), bootMat);
-      foot.position.set(0.07, -0.35, side * 0.285);
+      foot.position.set(0.19, -0.31, side * 0.295);
       jockeyRoot.add(foot);
     }
 
