@@ -1,58 +1,61 @@
+/* Cohesive Pastoral Racing-Club Stride Coach & Fall Review */
 #strideCoach, #fallReview {
   position: absolute;
   left: 50%;
-  bottom: 144px;
+  bottom: 82px;
   transform: translateX(-50%);
-  padding: 12px 16px;
-  background: #fff7e8;
-  border: 1px solid #d8c9aa;
-  border-radius: 17px;
-  box-shadow: 0 12px 26px #192b2366;
-  color: #243d2e;
+  padding: 8px 14px;
+  background: rgba(250, 243, 229, 0.90);
+  border: 1.5px solid rgba(27, 67, 50, 0.34);
+  border-radius: 15px;
+  box-shadow: 0 8px 22px rgba(18, 36, 26, 0.18);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #1b4332;
   z-index: 9;
 }
 
-#strideCoach { width: min(430px, calc(100% - 24px)); }
+#strideCoach { width: min(390px, calc(100% - 24px)); }
 .coach-heading, .coach-beat-row, #coachUnguided {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
 }
-.coach-heading { color: #405745; font-size: 12px; font-weight: 900; }
-.coach-beat-row, #coachUnguided { min-height: 33px; }
+.coach-heading { color: #476351; font-size: 11px; font-weight: 900; }
+.coach-beat-row, #coachUnguided { min-height: 24px; }
 #coachStreak, #coachUnguidedScore {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-#coachUnguided { color: #244c3d; font-size: 14px; font-weight: 900; }
+#coachUnguided { color: #1b4332; font-size: 13px; font-weight: 900; }
 #coachUnguidedScore {
-  padding: 3px 9px;
+  padding: 2px 8px;
   border-radius: 8px;
-  background: #e7eddb;
+  background: rgba(27, 67, 50, 0.12);
 }
-#strideCoach[data-unguided="true"] #coachUnguidedScore { background: #285c44; color: #fff7e8; }
-#coachCue { font-size: 15px; font-weight: 900; line-height: 1.4; color: #244c3d; }
-.coach-hold { height: 4px; overflow: hidden; background: #e3dfc9; border-radius: 999px; }
-#coachHoldFill { display: block; width: 0; height: 100%; background: #668b57; transition: width .06s linear; }
-#strideCoach[data-tone="ready"] #coachCue, #strideCoach[data-tone="warn"] #coachCue { color: #87421f; }
-#strideCoach[data-tone="ready"] #coachHoldFill { background: #b75d2e; }
-#coachPractice { border-top: 1px solid #ded5bd; margin-top: 8px; padding-top: 7px; }
+#strideCoach[data-unguided="true"] #coachUnguidedScore { background: #1b4332; color: #faf3e5; }
+#coachCue { font-size: 13.5px; font-weight: 900; line-height: 1.3; color: #1b4332; }
+.coach-hold { height: 4px; overflow: hidden; background: rgba(27, 67, 50, 0.14); border-radius: 999px; margin-top: 3px; }
+#coachHoldFill { display: block; width: 0; height: 100%; background: #2d6a4f; transition: width .06s linear; }
+#strideCoach[data-tone="ready"] #coachCue, #strideCoach[data-tone="warn"] #coachCue { color: #c85a2b; }
+#strideCoach[data-tone="ready"] #coachHoldFill { background: #c85a2b; }
+#coachPractice { border-top: 1px solid rgba(27, 67, 50, 0.16); margin-top: 6px; padding-top: 6px; }
 .coach-drill-heading, .coach-drill-row { display: flex; justify-content: space-between; gap: 8px; }
-.coach-drill-heading { align-items: center; font-size: 11px; font-weight: 700; color: #596653; }
+.coach-drill-heading { align-items: center; font-size: 10.5px; font-weight: 700; color: #546958; }
 .coach-drill-dots { display: flex; gap: 4px; }
-.coach-drill-dots span { width: 18px; height: 4px; border-radius: 3px; background: #d7dac1; }
-.coach-drill-dots .done { background: #58824c; }
-.coach-drill-row { margin-top: 4px; font-size: 12px; line-height: 1.4; font-weight: 800; }
-#coachDrillValue { font-variant-numeric: tabular-nums; color: #87421f; white-space: nowrap; }
+.coach-drill-dots span { width: 16px; height: 4px; border-radius: 3px; background: rgba(27, 67, 50, 0.18); }
+.coach-drill-dots .done { background: #2d6a4f; }
+.coach-drill-row { margin-top: 3px; font-size: 11.5px; line-height: 1.35; font-weight: 800; }
+#coachDrillValue { font-variant-numeric: tabular-nums; color: #c85a2b; white-space: nowrap; }
 
 .guide-toggle, .paddock-practice, #coachRaceBtn, .fall-review-actions button {
   font: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
-  min-height: 44px;
+  min-height: 32px;
   cursor: pointer;
   pointer-events: auto;
   touch-action: manipulation;
@@ -61,44 +64,46 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
   padding: 0 9px;
-  border: 1px solid #c6cbb7;
-  border-radius: 9px;
-  background: #fffbf0;
-  color: #304b38;
+  border: 1px solid rgba(27, 67, 50, 0.28);
+  border-radius: 999px;
+  background: #fffcf4;
+  color: #1b4332;
   white-space: nowrap;
 }
 .guide-toggle::after {
   content: "";
-  width: 24px;
-  height: 14px;
+  width: 22px;
+  height: 13px;
   border-radius: 999px;
-  background: radial-gradient(circle at 7px center, white 4px, transparent 4.5px) #73786b;
+  background: radial-gradient(circle at 6px center, white 3.8px, transparent 4.3px) #858d82;
 }
 .guide-toggle[aria-pressed="true"]::after {
-  background: radial-gradient(circle at 17px center, white 4px, transparent 4.5px) #356146;
+  background: radial-gradient(circle at 16px center, white 3.8px, transparent 4.3px) #1b4332;
 }
-#runGuideToggle { margin: -3px -5px 0 0; }
+#runGuideToggle { min-height: 26px; font-size: 10.5px; padding: 0 7px; }
 #coachRaceBtn, .fall-review-actions button {
-  border: 1px solid #2b5240;
-  border-radius: 9px;
+  border: 1.5px solid #153527;
+  border-radius: 10px;
   padding: 6px 10px;
-  color: #fff9e9;
-  background: #244c3d;
+  color: #faf3e5;
+  background: #1b4332;
+  min-height: 40px;
 }
-#coachRaceBtn { display: block; width: 100%; margin-top: 8px; }
+#coachRaceBtn { display: block; width: 100%; margin-top: 7px; }
 .guide-toggle:focus-visible, .paddock-practice:focus-visible, #coachRaceBtn:focus-visible,
 .fall-review-actions button:focus-visible, .fall-review-scroll:focus-visible, #keysBar button:focus-visible {
-  outline: 3px solid #bc652f;
+  outline: 3px solid #e8b948;
   outline-offset: 2px;
 }
 
 #fallReview {
   display: flex;
   flex-direction: column;
-  width: min(560px, calc(100% - 24px));
-  max-height: calc(100% - 254px);
+  width: min(520px, calc(100% - 24px));
+  max-height: calc(100% - 220px);
+  padding: 12px 16px;
   z-index: 11;
   pointer-events: auto;
 }
@@ -109,16 +114,16 @@
   gap: 6px 12px;
   flex-wrap: wrap;
 }
-#fallReviewTitle { font-size: 23px; line-height: 1.15; }
-#fallReviewClock { color: #695748; font-size: 11px; font-weight: 700; }
-#fallDiagnosis { font-size: 13px; font-weight: 800; margin: 5px 0 8px; }
+#fallReviewTitle { font-size: 21px; line-height: 1.15; color: #1b4332; }
+#fallReviewClock { color: #6c5c4b; font-size: 11px; font-weight: 700; }
+#fallDiagnosis { font-size: 13px; font-weight: 800; margin: 4px 0 7px; color: #2f2217; }
 .fall-review-scroll {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid #e1d7be;
-  border-radius: 9px;
-  background: #fffcf3;
+  border: 1px solid rgba(27, 67, 50, 0.22);
+  border-radius: 10px;
+  background: #fffcf4;
 }
 .fall-review-table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; font-size: 12px; }
 .fall-review-table th, .fall-review-table td {
@@ -127,89 +132,47 @@
   overflow-wrap: anywhere;
   line-height: 1.35;
 }
-.fall-review-table th:first-child { width: 76px; color: #465845; }
+.fall-review-table th:first-child { width: 72px; color: #1b4332; }
 .fall-review-table thead th {
   position: sticky;
   top: 0;
-  background: #e8ebdb;
-  border-bottom: 1px solid #ddd8c1;
+  background: #e9efe5;
+  border-bottom: 1px solid rgba(27, 67, 50, 0.2);
   z-index: 1;
 }
-.fall-review-table tbody tr + tr { border-top: 1px solid #e1d7be; }
-.fall-review-table :is(th,td) + :is(th,td) { border-left: 1px solid #e1d7be; }
+.fall-review-table tbody tr + tr { border-top: 1px solid rgba(27, 67, 50, 0.16); }
+.fall-review-table :is(th,td) + :is(th,td) { border-left: 1px solid rgba(27, 67, 50, 0.16); }
 .fall-review-table ul { display: grid; gap: 3px; list-style: none; }
 .fall-review-table li { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 5px; }
-.review-timestamp { color: #675d4b; font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.review-timestamp { color: #6c5c4b; font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fall-review-table thead .review-timestamp { margin-left: 5px; }
 .review-hooves { display: inline-flex; align-items: center; gap: 5px; }
 .hoof-diagram { display: inline-grid; grid-template-columns: repeat(2, 5px); gap: 2px; }
-.hoof-diagram i { width: 5px; height: 5px; border: 1px solid #82856d; border-radius: 45% 45% 35% 35%; }
-.hoof-diagram .contact { background: #2a5e47; border-color: #2a5e47; }
-.review-outcome { margin-top: 4px; font-weight: 800; color: #7f391e; }
-[data-outcome="alternate"] .review-outcome, [data-outcome="first"] .review-outcome { color: #23583c; }
-.fall-review-actions { display: flex; gap: 8px; margin-top: 9px; }
+.hoof-diagram i { width: 5px; height: 5px; border: 1px solid #7d8a7b; border-radius: 45% 45% 35% 35%; }
+.hoof-diagram .contact { background: #1b4332; border-color: #1b4332; }
+.review-outcome { margin-top: 4px; font-weight: 800; color: #9e3f19; }
+[data-outcome="alternate"] .review-outcome, [data-outcome="first"] .review-outcome { color: #1b4332; }
+.fall-review-actions { display: flex; gap: 8px; margin-top: 8px; }
 .fall-review-actions button { flex: 1 1 0; }
-.fall-review-actions #retryFromStart { background: #a14925; border-color: #a14925; }
-#fallPrompt[aria-disabled="true"] { color: #fff9e9; background: #586b5d; border-color: #586b5d; }
+.fall-review-actions #retryFromStart { background: #c85a2b; border-color: #9e3f19; }
+#fallPrompt[aria-disabled="true"] { color: #faf3e5; background: #5c7062; border-color: #5c7062; }
 
-/* Keep the four pads grouped by their real diagonals and preserve room for the track. */
-#keysBar { gap: 8px; width: min(520px, calc(100% - 24px)); }
-#keysBar .key {
-  flex: 1 1 0;
-  min-width: 0;
-  border: 1px solid #fff4dabc;
-  border-radius: 12px;
-  box-shadow: 0 4px 0 #273a2aaa;
-  font-family: inherit;
-}
-#keysBar .key.down { transform: translateY(3px); box-shadow: 0 1px 0 #273a2aaa; filter: brightness(.78); }
-#keysBar .key.pair-suggest { animation: none; box-shadow: 0 0 0 2px #ffd397, 0 4px 0 #273a2aaa; }
-#keysBar .pair-badge { top: 4px; right: 5px; padding: 1px 4px; font-size: 9px; box-shadow: none; border: 0; background: #1f3028; }
 .back-to-menu-nav .back-to-menu { position: static; }
 #ui[data-beat-cues="false"] :is(.rhythm-sec, .tips-sec) { display: none; }
 
 @media (max-width: 860px) {
-  #strideCoach, #fallReview { bottom: 140px; }
-  #hud { top: 59px; width: min(calc(100% - 20px), 500px); gap: 4px; }
-  #hud .pill { min-width: 0; padding: 3px 7px; border-width: 1px; gap: 4px; border-radius: 8px; box-shadow: 0 2px 0 #4a2f1840; }
-  #hud .pill span { font-size: 9px; letter-spacing: 0; }
-  #hud .pill b { font-size: 14px; white-space: nowrap; }
-  #speedPill .gait-badge, .mobile-cockpit-bar .mob-item:first-child { display: none; }
-  .mobile-cockpit-bar { top: 122px; width: max-content; }
-  #balanceMeter { top: 159px; }
-  #tipWarn { top: 191px; }
-  #corner { gap: 5px; }
-  #corner .chip { width: 40px; height: 40px; }
-  #btnToTitle { min-height: 34px; }
-  #fallReview { max-height: calc(100% - 288px); }
+  #strideCoach, #fallReview { bottom: 118px; padding: 7px 11px; }
+  #fallReview { max-height: calc(100% - 246px); }
 }
 
 @media (max-width: 560px) {
-  #strideCoach, #fallReview { bottom: 122px; padding: 9px 11px; width: calc(100% - 24px); }
-  #coachCue, #coachUnguided { font-size: 13px; }
-  #coachTitle, #coachStreak, #coachUnguidedScore { font-size: 11px; }
-  #strideCoach #coachPractice { margin-top: 6px; padding-top: 5px; }
-  #keysBar { bottom: 13px; }
-  #keysBar .key { padding: 3px 4px; }
-  #keysBar .key small { font-size: 10px; }
-  #keysBar .pair-badge { top: 3px; right: 4px; }
-  .mobile-action-dock { width: max-content; bottom: 72px; }
-  .mobile-action-dock :is(.action-pill, .trim-pill) { flex-shrink: 0; min-height: 44px; }
-  .mobile-action-dock .action-pill { font-size: 12px; padding-inline: 9px; white-space: nowrap; }
-  .mobile-action-dock .trim-pill { width: 44px; }
-  .mobile-action-dock .pill-icon { margin-right: 2px; }
-  #toast { top: 191px; }
+  #strideCoach, #fallReview { bottom: 116px; width: calc(100% - 20px); }
+  #coachCue, #coachUnguided { font-size: 12.5px; }
+  #coachTitle, #coachStreak, #coachUnguidedScore { font-size: 10.5px; }
   .fall-review-table { font-size: 11px; }
-  .fall-review-table th:first-child { width: 61px; }
+  .fall-review-table th:first-child { width: 58px; }
   .fall-review-table th, .fall-review-table td { padding: 5px; }
-  #fallReviewTitle { font-size: 20px; }
-  .fall-review-actions { margin-top: 7px; }
-  #fallReview { max-height: calc(100% - 285px); }
-}
-
-@media (max-height: 560px) and (min-width: 561px) {
-  #strideCoach, #fallReview { bottom: 140px; }
-  #fallReview { max-height: calc(100% - 214px); }
+  #fallReviewTitle { font-size: 18px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

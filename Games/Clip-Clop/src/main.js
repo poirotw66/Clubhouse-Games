@@ -21,6 +21,9 @@ import { HOOF_KEYS, hoofMask, StrideCoach, mountStrideCoach, mountFallReview } f
 import { CFG, LEG_CFG, MOD, dailyInfo, todayStr, makeLegStates, makeHorseState, simHorse, PHYSICS_TIERS, setPhysicsTier } from './physics.js';
 import { SteeplechaseManager } from './steeplechase.js';
 import { CockpitManager } from './cockpit.js';
+import { SunlitPostFx } from './postfx.js';
+import { createDerbyWorld } from './world-art.js';
+import { buildSculptedHorse } from './horse-art.js';
 import { openOriginLoreModal } from '@clubhouse/shared/originLoreDom';
 import { CLIP_CLOP_LORE } from '@clubhouse/shared/lore/vanillaDom';
 
@@ -219,6 +222,7 @@ const I18N = {
     vol_comfort:'🔉 音量：50%（舒適推薦）',
     vol_soft:'🔈 音量：25%（輕柔）',
     vol_mute:'🔇 已靜音（Mute）',
+    telemetry_toggle:'遙測',
   },
   en: {
     coach_title:"HOOFBEAT COACH",
@@ -399,6 +403,7 @@ const I18N = {
     vol_comfort:'🔉 Volume: 50% (Comfort)',
     vol_soft:'🔈 Volume: 25% (Soft)',
     vol_mute:'🔇 Muted',
+    telemetry_toggle:'Stats',
   },
 };
 let lang = localStorage.getItem('cc_lang') || 'zh';
@@ -428,6 +433,12 @@ function applyI18n(){
 const $ = id => document.getElementById(id);
 const hudEl=$('hud'), hudTime=$('hudTime'), hudDist=$('hudDist'), hudFalls=$('hudFalls'),
       hudSpeed=$('hudSpeed'), gaitBadge=$('gaitBadge'),
+      raceProgressEl=$('raceProgress'), progFillEl=$('progFill'), progPlayerEl=$('progPlayer'),
+      progRivalEl=$('progRival'), progGhostEl=$('progGhost'),
+      progHurdleEls=[$('progH1'), $('progH2'), $('progH3')],
+      controlDock=$('controlDock'), actAeroBtn=$('actAero'), actAeroFill=$('actAeroFill'),
+      actJumpBtn=$('actJump'), actResetBtn=$('actReset'), actResetLabel=$('actResetLabel'),
+      actTrimLBtn=$('actTrimL'), actTrimRBtn=$('actTrimR'),
       balanceMeter=$('balanceMeter'), gyroBubble=$('gyroBubble'),
       cadenceBanner=$('cadenceBanner'), cadenceText=$('cadenceText'), cadenceCombo=$('cadenceCombo'),
       keyQ=$('key-KeyQ'), keyW=$('key-KeyW'), keyO=$('key-KeyO'), keyP=$('key-KeyP'),
@@ -584,7 +595,7 @@ class Sfx {
     }catch(_){}
   }
 
-  // Organic coconut / wood-block acoustic horse hoof Foley
+  // Layered multi-band hoof-on-dirt Foley (earth thump + wood cavity + loam crunch)
   clop(leg = 0, p = 1){
     if(!this.ok()) return;
     try{
@@ -601,14 +612,26 @@ class Sfx {
 
       const dest = this.masterGain || c.destination;
 
-      // Front legs (0, 1): crisp hollow snap; Hind legs (2, 3): deeper body resonance
-      const isHind = (safeLeg === 2 || safeLeg === 3);
-      const baseFreq = isHind ? (235 + Math.random() * 25) : (310 + Math.random() * 30);
-      const dropFreq = isHind ? 125 : 165;
-      const dur = isHind ? 0.065 : 0.052;
-      const vol = (isHind ? 0.088 : 0.082) * power * clashMul;
+      // Hind legs (0, 1): deeper soil thump; Front legs (2, 3): crisper hollow snap
+      const isHind = (safeLeg === 0 || safeLeg === 1);
+      const baseFreq = isHind ? (225 + Math.random() * 24) : (305 + Math.random() * 28);
+      const dropFreq = isHind ? 115 : 158;
+      const dur = isHind ? 0.068 : 0.054;
+      const vol = (isHind ? 0.092 : 0.084) * power * clashMul;
 
-      // Resonant acoustic cavity
+      // Band 1: Low earthen impact thump (110-150Hz sub-body)
+      const subOsc = c.createOscillator();
+      const subGain = c.createGain();
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(isHind ? 128 : 148, now);
+      subOsc.frequency.exponentialRampToValueAtTime(52, now + 0.058);
+      subGain.gain.setValueAtTime(0.065 * power * clashMul, now);
+      subGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.062);
+      subOsc.connect(subGain).connect(dest);
+      subOsc.start(now);
+      subOsc.stop(now + 0.07);
+
+      // Band 2: Resonant acoustic hoof cavity
       const osc = c.createOscillator();
       const oscGain = c.createGain();
       const filter = c.createBiquadFilter();
@@ -619,7 +642,7 @@ class Sfx {
 
       filter.type = 'bandpass';
       filter.frequency.setValueAtTime(baseFreq * 1.35, now);
-      filter.Q.value = 2.6;
+      filter.Q.value = 2.5;
 
       oscGain.gain.setValueAtTime(vol, now);
       oscGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
@@ -628,23 +651,23 @@ class Sfx {
       osc.start(now);
       osc.stop(now + dur + 0.015);
 
-      // Warm turf / grass friction (low-frequency pink noise, non-piercing)
+      // Band 3: Sandy loam grit & turf crunch burst
       if(this.noiseBuf){
         const src = c.createBufferSource();
         src.buffer = this.noiseBuf;
         const nFilter = c.createBiquadFilter();
         nFilter.type = 'bandpass';
-        nFilter.frequency.setValueAtTime(isHind ? 580 : 720, now);
-        nFilter.Q.value = 1.1;
+        nFilter.frequency.setValueAtTime(isHind ? 640 : 960, now);
+        nFilter.Q.value = 1.25;
 
         const nGain = c.createGain();
-        const nVol = 0.022 * power * clashMul;
+        const nVol = 0.028 * power * clashMul;
         nGain.gain.setValueAtTime(nVol, now);
-        nGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.038);
+        nGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.044);
 
         src.connect(nFilter).connect(nGain).connect(dest);
         src.start(now);
-        src.stop(now + 0.045);
+        src.stop(now + 0.052);
       }
     }catch(_){}
   }
@@ -764,9 +787,51 @@ class Sfx {
     this.tone('sawtooth', 120, 90, 0.45, 0.12);
   }
 
+  // Celebratory finish brass fanfare chord (warm filtered horn ensemble)
   fanfare(){
     if(!this.ok()) return;
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone('triangle', f, f, 0.22, 0.14, i * 0.12));
+    try{
+      const c = this.ctx, now = c.currentTime;
+      const dest = this.masterGain || c.destination;
+      // Arpeggiated trumpet call into warm resolved C-major brass chord
+      const call = [
+        { f: 523.25, t: 0.00, d: 0.16, v: 0.085 },
+        { f: 659.25, t: 0.11, d: 0.16, v: 0.09 },
+        { f: 783.99, t: 0.22, d: 0.18, v: 0.095 },
+      ];
+      const chord = [261.63, 392.00, 523.25, 659.25, 1046.5];
+      for(const n of call){
+        const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(n.f, now + n.t);
+        f.type = 'lowpass';
+        f.frequency.setValueAtTime(1400, now + n.t);
+        f.frequency.exponentialRampToValueAtTime(2400, now + n.t + 0.05);
+        g.gain.setValueAtTime(0.001, now + n.t);
+        g.gain.linearRampToValueAtTime(n.v, now + n.t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+        o.connect(f).connect(g).connect(dest);
+        o.start(now + n.t);
+        o.stop(now + n.t + n.d + 0.03);
+      }
+      const ct = now + 0.34;
+      for(const freq of chord){
+        const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+        o.type = freq < 500 ? 'sawtooth' : 'triangle';
+        o.frequency.setValueAtTime(freq, ct);
+        f.type = 'lowpass';
+        f.frequency.setValueAtTime(1100, ct);
+        f.frequency.exponentialRampToValueAtTime(2200, ct + 0.18);
+        f.frequency.exponentialRampToValueAtTime(950, ct + 0.95);
+        g.gain.setValueAtTime(0.001, ct);
+        g.gain.linearRampToValueAtTime(0.052, ct + 0.06);
+        g.gain.setValueAtTime(0.048, ct + 0.55);
+        g.gain.exponentialRampToValueAtTime(0.0008, ct + 1.05);
+        o.connect(f).connect(g).connect(dest);
+        o.start(ct);
+        o.stop(ct + 1.1);
+      }
+    }catch(_){}
   }
 
   // Soft musical celeste chime only on milestone gait promotions
@@ -806,7 +871,8 @@ class Sfx {
     if(!this.ok()) return;
     this.jumpWhoosh();
     [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
-      this.tone('triangle', f, f * 1.02, 0.14, 0.11, i * 0.05);
+      this.tone('triangle', f, f * 1.015, 0.19, 0.095, i * 0.045);
+      if(i === 2 || i === 4) this.tone('sine', f * 0.5, f * 0.5, 0.24, 0.055, i * 0.045);
     });
     setTimeout(() => this.snort(0.65), 180);
   }
@@ -862,38 +928,69 @@ class Sfx {
   whinny(){ this.neigh(520, 300, 1.1, 0.22, 10); } // victory whinny
   sadNeigh(){ this.neigh(430, 190, 0.8, 0.16, 6); } // fall complaint
 
+  // Ambient meadow breeze + distant racecourse crowd murmur (swells during final 15m)
   crowdStart(){
     if(!this.ok() || this.crowd || !this.noiseBuf) return;
-    const c = this.ctx;
-    const dest = this.masterGain || c.destination;
-    const src = c.createBufferSource();
-    src.buffer = this.noiseBuf;
-    src.loop = true;
-    const lp = c.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 550;
-    const bp = c.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 420;
-    bp.Q.value = 0.7;
-    const g = c.createGain();
-    g.gain.value = 0;
-    src.connect(bp).connect(lp).connect(g).connect(dest);
-    src.start();
-    this.crowd = { src, g, bp, lp };
+    try{
+      const c = this.ctx;
+      const dest = this.masterGain || c.destination;
+
+      // Layer 1: Soft ambient meadow breeze with slow LFO sway
+      const breezeSrc = c.createBufferSource();
+      breezeSrc.buffer = this.noiseBuf;
+      breezeSrc.loop = true;
+      const breezeBp = c.createBiquadFilter();
+      breezeBp.type = 'bandpass';
+      breezeBp.frequency.value = 340;
+      breezeBp.Q.value = 1.4;
+      const breezeLfo = c.createOscillator();
+      breezeLfo.frequency.value = 0.22;
+      const breezeLfoGain = c.createGain();
+      breezeLfoGain.gain.value = 110;
+      breezeLfo.connect(breezeLfoGain).connect(breezeBp.frequency);
+      const breezeGain = c.createGain();
+      breezeGain.gain.setValueAtTime(0.001, c.currentTime);
+      breezeGain.gain.linearRampToValueAtTime(0.022, c.currentTime + 0.9);
+      breezeSrc.connect(breezeBp).connect(breezeGain).connect(dest);
+      breezeSrc.start();
+      breezeLfo.start();
+
+      // Layer 2: Distant racecourse crowd murmur
+      const src = c.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 620;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 460;
+      bp.Q.value = 0.65;
+      const g = c.createGain();
+      g.gain.value = 0.012;
+      src.connect(bp).connect(lp).connect(g).connect(dest);
+      src.start();
+      this.crowd = { src, g, bp, lp, breezeSrc, breezeLfo, breezeGain };
+    }catch(_){}
   }
 
-  crowdSet(v){
-    if(!this.crowd) return;
-    this.crowd.g.gain.setTargetAtTime(v * 0.35, this.ctx.currentTime, 0.4);
+  crowdSet(sprintFrac){
+    if(!this.crowd || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const v = Math.max(0, Math.min(1, sprintFrac));
+    // Gentle distant murmur rises smoothly into a roaring grandstand crescendo over final 15m
+    this.crowd.g.gain.setTargetAtTime(0.012 + v * 0.11, t, 0.35);
+    this.crowd.bp.frequency.setTargetAtTime(460 + v * 340, t, 0.35);
+    this.crowd.lp.frequency.setTargetAtTime(620 + v * 580, t, 0.35);
   }
 
   crowdBurst(){
-    if(!this.crowd) return;
+    if(!this.crowd || !this.ctx) return;
     const t = this.ctx.currentTime;
-    this.crowd.bp.frequency.setTargetAtTime(750, t, 0.1);
+    this.crowd.bp.frequency.setTargetAtTime(880, t, 0.08);
+    this.crowd.lp.frequency.setTargetAtTime(1450, t, 0.08);
     this.crowd.g.gain.cancelScheduledValues(t);
-    this.crowd.g.gain.setTargetAtTime(0.18, t, 0.05);
+    this.crowd.g.gain.setTargetAtTime(0.20, t, 0.05);
   }
 
   crowdStop(){
@@ -901,8 +998,14 @@ class Sfx {
     const cr = this.crowd;
     this.crowd = null;
     try{
-      cr.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.3);
-      setTimeout(() => { try{ cr.src.stop(); }catch(e){} }, 1500);
+      const t = this.ctx ? this.ctx.currentTime : 0;
+      cr.g.gain.setTargetAtTime(0, t, 0.28);
+      if(cr.breezeGain) cr.breezeGain.gain.setTargetAtTime(0, t, 0.28);
+      setTimeout(() => {
+        try{ cr.src.stop(); }catch(e){}
+        try{ cr.breezeSrc && cr.breezeSrc.stop(); }catch(e){}
+        try{ cr.breezeLfo && cr.breezeLfo.stop(); }catch(e){}
+      }, 1200);
     }catch(e){}
   }
 }
@@ -924,262 +1027,23 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd8f5);
 scene.fog = new THREE.Fog(0xbfe4f7, 30, 95);
 
-const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 220);
-camera.position.set(-4.6,2.1,4.2);
+const camera = new THREE.PerspectiveCamera(52, innerWidth/innerHeight, 0.1, 260);
+camera.position.set(13.8, 2.15, 8.4);
+camera.lookAt(12.0, -0.35, -0.8);
 
-const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x7a9b58, 1.15);
+const hemi = new THREE.HemisphereLight(0xd6eeff, 0x6f8c4f, 1.18);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff1d6, 3.0);
+const sun = new THREE.DirectionalLight(0xfff0d0, 3.1);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-9; sun.shadow.camera.right=9;
-sun.shadow.camera.top=9;  sun.shadow.camera.bottom=-9;
-sun.shadow.camera.near=1; sun.shadow.camera.far=45;
+sun.shadow.camera.left=-12; sun.shadow.camera.right=12;
+sun.shadow.camera.top=11;  sun.shadow.camera.bottom=-11;
+sun.shadow.camera.near=1; sun.shadow.camera.far=55;
 sun.shadow.normalBias=0.03;
 scene.add(sun); scene.add(sun.target);
 
-function buildWorld(){
-  // grass
-  const texLoader = new THREE.TextureLoader();
-  let turfTex = null;
-  let dirtTex = null;
-  try {
-    turfTex = texLoader.load('./textures/turf.jpg');
-    turfTex.wrapS = THREE.RepeatWrapping;
-    turfTex.wrapT = THREE.RepeatWrapping;
-    turfTex.repeat.set(50, 40);
-    turfTex.colorSpace = THREE.SRGBColorSpace;
-    dirtTex = texLoader.load('./textures/dirt.jpg');
-    dirtTex.wrapS = THREE.RepeatWrapping;
-    dirtTex.wrapT = THREE.RepeatWrapping;
-    dirtTex.repeat.set(16, 1);
-    dirtTex.colorSpace = THREE.SRGBColorSpace;
-  } catch (e) {
-    /* Fallback to solid colors */
-  }
-
-  const groundMat = new THREE.MeshStandardMaterial({
-    color: 0x7cab58,
-    map: turfTex,
-    roughness: 0.95,
-  });
-  groundMatRef = groundMat;
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(500,400),
-    groundMat);
-  ground.rotation.x = -Math.PI/2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  // dirt track
-  const trackMat = new THREE.MeshStandardMaterial({
-    color: 0xc09a6a,
-    map: dirtTex,
-    roughness: 0.95,
-  });
-  trackMatRef=trackMat;
-  const track = new THREE.Mesh(
-    new THREE.BoxGeometry(96,0.06,4.6),
-    trackMat);
-  track.position.set(25,0.03,0);
-  track.receiveShadow = true;
-  scene.add(track);
-
-  // start strip
-  const start = new THREE.Mesh(new THREE.BoxGeometry(0.14,0.02,4.4),
-    new THREE.MeshStandardMaterial({color:0xf2ead8}));
-  start.position.set(0,0.065,0); scene.add(start);
-
-  // sky backdrop
-  try {
-    const skyTex = texLoader.load('./textures/sky.jpg');
-    skyTex.colorSpace = THREE.SRGBColorSpace;
-    const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, depthWrite: false });
-    const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(400, 160), skyMat);
-    skyMesh.position.set(25, 60, -90);
-    scene.add(skyMesh);
-  } catch (e) {
-    /* Fallback if texture fails */
-  }
-
-  // fences both sides (instanced posts)
-  const fenceMat = new THREE.MeshStandardMaterial({color:0xf2ead8, roughness:.9});
-  {
-    const posts=[];
-    for(const zs of [-2.75,2.75])for(let x=-12;x<=62;x+=4)posts.push([x,0.42,zs]);
-    const postGeo=new THREE.CylinderGeometry(0.05,0.05,0.85,8);
-    const postIM=new THREE.InstancedMesh(postGeo,fenceMat,posts.length);
-    const dummy=new THREE.Object3D();
-    posts.forEach((p,i)=>{dummy.position.set(p[0],p[1],p[2]);dummy.updateMatrix();postIM.setMatrixAt(i,dummy.matrix);});
-    postIM.castShadow=true;
-    scene.add(postIM);
-    for(const zs of [-2.75,2.75])for(const h of [0.33,0.62]){
-      const r = new THREE.Mesh(new THREE.BoxGeometry(74,0.07,0.06), fenceMat);
-      r.position.set(25,h,zs); scene.add(r);
-    }
-  }
-
-  // distance boards every 10 m
-  function boardTexture(txt){
-    const cv=document.createElement('canvas'); cv.width=128; cv.height=80;
-    const g=cv.getContext('2d');
-    g.fillStyle='#fff6e8'; g.fillRect(0,0,128,80);
-    g.strokeStyle='#4a2f18'; g.lineWidth=8; g.strokeRect(4,4,120,72);
-    g.fillStyle='#4a2f18'; g.font='800 34px "Baloo 2", sans-serif';
-    g.textAlign='center'; g.textBaseline='middle'; g.fillText(txt,64,42);
-    const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return t;
-  }
-  for(let d=10; d<=50; d+=10){
-    const post=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.1,8),fenceMat);
-    post.position.set(d,0.55,-3.3); scene.add(post);
-    const b=new THREE.Mesh(new THREE.BoxGeometry(0.74,0.46,0.05),
-      new THREE.MeshStandardMaterial({map:boardTexture(d+' m')}));
-    b.position.set(d,1.25,-3.3); b.rotation.y=-0.7; b.castShadow=true; scene.add(b);
-  }
-
-  // finish gate
-  function checkerTexture(w,h,s){
-    const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
-    const g=cv.getContext('2d');
-    for(let y=0;y<h;y+=s)for(let x=0;x<w;x+=s){
-      g.fillStyle=((x+y)/s)%2?'#222':'#f5f0e6'; g.fillRect(x,y,s,s);
-    }
-    const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return t;
-  }
-  for(const zs of [-2.9,2.9]){
-    const p=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,2.9,10),fenceMat);
-    p.position.set(50,1.45,zs); p.castShadow=true; scene.add(p);
-  }
-  const banner=new THREE.Mesh(new THREE.PlaneGeometry(5.8,1.0),
-    new THREE.MeshStandardMaterial({map:checkerTexture(512,96,24), side:THREE.DoubleSide}));
-  banner.position.set(50,2.55,0); banner.rotation.y=-Math.PI/2+0.2; scene.add(banner);
-  const stripTex=checkerTexture(64,512,32);
-  stripTex.wrapS=stripTex.wrapT=THREE.RepeatWrapping; stripTex.repeat.set(1,7);
-  const strip=new THREE.Mesh(new THREE.PlaneGeometry(0.9,4.5),
-    new THREE.MeshStandardMaterial({map:stripTex}));
-  strip.rotation.x=-Math.PI/2; strip.position.set(50,0.062,0); scene.add(strip);
-
-  // trees / bushes / grass patches — instanced for low draw-call cost
-  const trunkMat=new THREE.MeshStandardMaterial({color:0x7d5a3a,roughness:1});
-  const leafA=new THREE.MeshStandardMaterial({color:0x3f7d3c,roughness:1});
-  const leafB=new THREE.MeshStandardMaterial({color:0x55934b,roughness:1});
-  {
-    const dummy=new THREE.Object3D();
-    const trunks=[],cones=[],balls=[],bushes=[],patches=[];
-    for(let i=0;i<30;i++){
-      const x=-14+Math.random()*80;
-      // Trees on the camera side (+z) stay beyond the furthest chase-cam distance
-      // (15 m) so they can never block the view of the track; the far side keeps
-      // its close greenery since it only ever shows as background.
-      const side=Math.random()<0.5?-1:1;
-      const z=side<0 ? -(4.8+Math.random()*28) : (16.5+Math.random()*16);
-      const s=0.8+Math.random()*0.6;
-      trunks.push({x,y:0.6*s,z,s});
-      if(Math.random()<0.5)cones.push({x,y:2.2*s,z,s});
-      else balls.push({x,y:1.75*s,z,s,sy:1.15});
-    }
-    for(let i=0;i<10;i++){
-      bushes.push({x:-8+Math.random()*66,y:0.22,z:(3.5+Math.random()*0.9)*(Math.random()<0.5?-1:1),s:0.3+Math.random()*0.2,sy:0.8});
-    }
-    for(let i=0;i<24;i++){
-      patches.push({x:-15+Math.random()*85,y:0.012+i*0.0002,z:(Math.random()*30+4)*(Math.random()<0.5?-1:1),s:0.8+Math.random()*1.6});
-    }
-    const inst=(geo,mat,list)=>{
-      if(!list.length)return;
-      const im=new THREE.InstancedMesh(geo,mat,list.length);
-      list.forEach((t,i)=>{
-        dummy.position.set(t.x,t.y,t.z);
-        dummy.scale.set(t.s,t.sy!==undefined?t.sy:t.s,t.s);
-        dummy.rotation.set(0,0,0);
-        dummy.updateMatrix();
-        im.setMatrixAt(i,dummy.matrix);
-      });
-      im.castShadow=true;
-      im.instanceMatrix.needsUpdate=true;
-      scene.add(im);
-    };
-    inst(new THREE.CylinderGeometry(0.12,0.16,1.2,7),trunkMat,trunks);
-    inst(new THREE.ConeGeometry(0.95,2.3,8),leafA,cones);
-    inst(new THREE.SphereGeometry(0.95,10,8),leafB,balls);
-    inst(new THREE.SphereGeometry(1,8,6),leafB,bushes);
-    const patchIM=new THREE.InstancedMesh(
-      new THREE.CircleGeometry(1,10),
-      new THREE.MeshBasicMaterial({color:0x6f9e4f,transparent:true,opacity:0.45,depthWrite:false}),
-      patches.length);
-    patches.forEach((t,i)=>{
-      dummy.position.set(t.x,t.y,t.z);
-      dummy.scale.set(t.s,t.s,1);
-      dummy.rotation.set(-Math.PI/2,0,0);
-      dummy.updateMatrix();
-      patchIM.setMatrixAt(i,dummy.matrix);
-    });
-    patchIM.instanceMatrix.needsUpdate=true;
-    patchIM.renderOrder=1;
-    scene.add(patchIM);
-  }
-}
-const clouds=[];
-function buildClouds(){
-  const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
-  for(let i=0;i<7;i++){
-    const g=new THREE.Group();
-    for(let j=0;j<3;j++){
-      const s=new THREE.Mesh(new THREE.SphereGeometry(1.1+Math.random()*0.7,10,8),m);
-      s.position.set(j*1.4-1.4+Math.random(), Math.random()*0.4, Math.random()*0.8);
-      s.scale.y=0.55; g.add(s);
-    }
-    g.position.set(-10+Math.random()*85, 11+Math.random()*6, -30+Math.random()*60);
-    scene.add(g); clouds.push(g);
-  }
-}
-
-/* ================================================================
-   Festive track pennants & distant hills
-================================================================ */
-function buildPennants(){
-  const colors = [0xe66900, 0x2e91ff, 0x00b04d, 0xe356a2, 0xf5a524, 0xffffff];
-  const flagMat = new THREE.MeshBasicMaterial({side: THREE.DoubleSide});
-  const dummy = new THREE.Object3D();
-  const flags = [];
-  for(const zs of [-2.75, 2.75]){
-    for(let x = -10; x <= 58; x += 1.33){
-      const c = colors[Math.floor(Math.abs(x * 3 + zs) % colors.length)];
-      flags.push({x, y: 0.60, z: zs, color: c});
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  const verts = new Float32Array([
-    -0.18, 0, 0,
-     0.18, 0, 0,
-     0, -0.24, 0
-  ]);
-  geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-  
-  const im = new THREE.InstancedMesh(geo, flagMat, flags.length);
-  flags.forEach((f, i) => {
-    dummy.position.set(f.x, f.y, f.z);
-    dummy.updateMatrix();
-    im.setMatrixAt(i, dummy.matrix);
-    im.setColorAt(i, new THREE.Color(f.color));
-  });
-  im.instanceMatrix.needsUpdate = true;
-  if(im.instanceColor) im.instanceColor.needsUpdate = true;
-  scene.add(im);
-}
-
-function buildHills(){
-  const hillMat = new THREE.MeshStandardMaterial({color: 0x689b48, roughness: 1});
-  const hillGroup = new THREE.Group();
-  for(let i = 0; i < 9; i++){
-    const r = 24 + Math.random() * 18;
-    const h = 5 + Math.random() * 4;
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(r, h, 14), hillMat);
-    hill.position.set(-20 + i * 16, h * 0.45 - 2, -45 + (i % 2) * 8);
-    hill.scale.set(1.4, 0.5, 0.8);
-    hillGroup.add(hill);
-  }
-  scene.add(hillGroup);
-}
+const world = createDerbyWorld(scene, sun, hemi);
+const postfx = new SunlitPostFx(renderer);
 
 /* ================================================================
    Speed lines & dynamic wind streaks
@@ -1196,7 +1060,7 @@ function buildSpeedLines(){
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
-  const count = 40;
+  const count = 32;
   for(let i = 0; i < count; i++){
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(6);
@@ -1207,9 +1071,9 @@ function buildSpeedLines(){
     speedLines.push({
       line,
       relX: Math.random() * 16 - 4,
-      relY: 0.2 + Math.random() * 2.8,
-      relZ: (Math.random() - 0.5) * 5.2,
-      len: 1.4 + Math.random() * 2.0,
+      relY: 0.35 + Math.random() * 2.5,
+      relZ: (Math.random() - 0.5) * 5.0,
+      len: 1.4 + Math.random() * 1.9,
       spd: 14 + Math.random() * 14,
     });
   }
@@ -1218,9 +1082,9 @@ function buildSpeedLines(){
 
 function updateSpeedLines(dt){
   if(!speedLinesGroup) return;
-  const active = G.state === 'run' && !G.fallPose && G.vx > 1.1;
-  const speedRatio = THREE.MathUtils.clamp((G.vx - 1.1) / 1.6, 0, 1);
-  const targetOpacity = active ? 0.25 + speedRatio * 0.55 : 0;
+  const active = G.state === 'run' && !G.fallPose && G.vx > 1.35;
+  const speedRatio = THREE.MathUtils.clamp((G.vx - 1.35) / 1.5, 0, 1);
+  const targetOpacity = active ? 0.18 + speedRatio * 0.42 : 0;
   const isFever = G.vx >= 2.4;
 
   for(const sl of speedLines){
@@ -1231,15 +1095,15 @@ function updateSpeedLines(dt){
     sl.line.visible = true;
     sl.line.material.opacity += (targetOpacity - sl.line.material.opacity) * Math.min(1, 8 * dt);
     if(isFever || (typeof cockpit !== 'undefined' && cockpit && cockpit.aeroActive)){
-      sl.line.material.color.setHex((typeof cockpit !== 'undefined' && cockpit && cockpit.aeroActive) ? 0x06b6d4 : (Math.random() < 0.5 ? 0xffea44 : 0x66e0ff));
+      sl.line.material.color.setHex((typeof cockpit !== 'undefined' && cockpit && cockpit.aeroActive) ? 0x67d8d0 : 0xffdf7a);
     } else {
-      sl.line.material.color.setHex(0xffffff);
+      sl.line.material.color.setHex(0xfaf3e5);
     }
     sl.relX -= sl.spd * dt * Math.max(1, G.vx * 0.8);
     if(sl.relX < -5.5){
       sl.relX = 12 + Math.random() * 6;
-      sl.relY = 0.2 + Math.random() * 2.8;
-      sl.relZ = (Math.random() - 0.5) * 5.2;
+      sl.relY = 0.35 + Math.random() * 2.5;
+      sl.relZ = (Math.random() - 0.5) * 5.0;
     }
     const arr = sl.line.geometry.attributes.position.array;
     const x0 = G.x + sl.relX;
@@ -1251,7 +1115,7 @@ function updateSpeedLines(dt){
 }
 
 /* ================================================================
-   Horse
+   Sculpted Horses & Jockey Riders (Player, Ghost, AI Rival)
 ================================================================ */
 const horseRoot = new THREE.Group();
 const tilt = new THREE.Group();
@@ -1259,254 +1123,29 @@ tilt.position.y = CFG.bodyY;
 horseRoot.add(tilt);
 scene.add(horseRoot);
 
-const legs = [];   // {cfg, th, da, lift, on, load, footX}
+const legs = [];   // {cfg, hip, knee, band, th, da, lift, on, load, footX}
 let neckRef=null, headRef=null;
-const tailSegs=[]; // segmented tail, reacts to speed like the original
-
-// Builds a complete horse. opts.ghost renders a translucent shadow-free copy
-// (best-run replay); opts.coat picks the body color (AI horses are chestnut).
-function buildHorseMesh(root, tiltG, opts){
-  const ghost=!!(opts&&opts.ghost);
-  const coat=(opts&&opts.coat)||0xdedad0;
-  const legCoat=new THREE.Color(coat).multiplyScalar(0.92);
-  const M=(color,rough)=>ghost
-    ? new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0.28,roughness:.8,depthWrite:false})
-    : new THREE.MeshStandardMaterial({color,roughness:rough});
-  const bodyMat  = M(coat,.85);
-  const legMat   = M(legCoat.getHex(),.85);
-  const darkMat  = M(0x9b958a,.9);
-  const muzzleMat= M(0xe9e4da,.9);
-  const eyeMat   = ghost?bodyMat:M(0x1d1410,.4);
-  const saddleMat= ghost?bodyMat:M(0x8c3b2e,.7);
-  const blanketMat=ghost?bodyMat:M(0xf2e2c4,.9);
-  const out={legs:[],tailSegs:[]};
-
-  const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.36,0.85,6,14),bodyMat);
-  body.rotation.z=Math.PI/2; tiltG.add(body);
-  const chest=new THREE.Mesh(new THREE.SphereGeometry(0.34,14,12),bodyMat);
-  chest.position.set(0.42,0.02,0); tiltG.add(chest);
-  const rump=new THREE.Mesh(new THREE.SphereGeometry(0.33,14,12),bodyMat);
-  rump.position.set(-0.42,0.03,0); tiltG.add(rump);
-
-  // saddle + blanket + girth (skip on the ghost to keep it readable)
-  if(!ghost){
-    const blanket=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.05,0.5),blanketMat);
-    blanket.position.set(-0.02,0.35,0); tiltG.add(blanket);
-    const saddle=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.1,0.3),saddleMat);
-    saddle.position.set(-0.02,0.4,0); tiltG.add(saddle);
-    const girth=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.72,0.05),darkMat);
-    girth.position.set(-0.05,0,0); tiltG.add(girth);
-  }
-
-  // neck + head
-  const neck=new THREE.Group(); neck.position.set(0.52,0.22,0);
-  neck.rotation.z=-0.72; tiltG.add(neck);
-  out.neck=neck;
-  const neckM=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.58,0.22),bodyMat);
-  neckM.position.y=0.26; neck.add(neckM);
-  for(let i=0;i<3;i++){ // segmented mane
-    const mane=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.24,0.26-0.04*i),darkMat);
-    mane.position.set(-0.15,0.13+i*0.17,0); neck.add(mane);
-  }
-
-  const head=new THREE.Group(); head.position.set(0,0.58,0);
-  head.rotation.z=0.85; neck.add(head);
-  out.head=head;
-  const skull=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.24,0.2),bodyMat);
-  skull.position.set(0.05,0.02,0); head.add(skull);
-  const muzzle=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.17,0.16),muzzleMat);
-  muzzle.position.set(0.26,-0.02,0); head.add(muzzle);
-  if(!ghost){
-    for(const zs of [-0.045,0.045]){ // nostrils
-      const n=new THREE.Mesh(new THREE.SphereGeometry(0.018,6,5),eyeMat);
-      n.position.set(0.365,-0.02,zs); head.add(n);
-    }
-  }
-  for(const zs of [-0.07,0.07]){
-    const ear=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.16,6),bodyMat);
-    ear.position.set(-0.05,0.19,zs); ear.rotation.x=zs>0?-0.25:0.25;
-    head.add(ear);
-  }
-  for(const zs of [-0.105,0.105]){
-    const eye=new THREE.Mesh(new THREE.SphereGeometry(0.035,8,6),eyeMat);
-    eye.position.set(0.13,0.05,zs); head.add(eye);
-  }
-
-  // segmented tail: each joint reacts to speed / vertical motion
-  let parent=tiltG, py=0.28, px=-0.7;
-  for(let i=0;i<4;i++){
-    const seg=new THREE.Group();
-    seg.position.set(i===0?px:0, i===0?py:-0.16, 0);
-    if(i===0)seg.rotation.z=-0.5;
-    parent.add(seg);
-    const len=i===3?0.2:0.16;
-    const m=new THREE.Mesh(new THREE.CylinderGeometry(0.02+i*0.006,i===3?0.02:0.065+i*0.004,len,8),darkMat);
-    m.position.y=-len/2; seg.add(m);
-    out.tailSegs.push(seg);
-    parent=seg;
-  }
-
-  // legs with colored bands; front legs are shorter with lower hips, like the original
-  for(const c of LEG_CFG){
-    const hip=new THREE.Group();
-    hip.position.set(c.x, c.y, c.z);
-    tiltG.add(hip);
-    const upLen=c.len*0.51, loLen=c.len*0.49;
-    const upper=new THREE.Mesh(new THREE.CylinderGeometry(0.095,0.085,upLen,10),legMat);
-    upper.position.y=-upLen/2; hip.add(upper);
-    const knee=new THREE.Group(); knee.position.y=-upLen; hip.add(knee);
-    const lower=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.06,loLen,10),legMat);
-    lower.position.y=-loLen/2; knee.add(lower);
-    const band=new THREE.Mesh(new THREE.CylinderGeometry(0.105,0.105,0.13,12),
-      ghost?bodyMat:new THREE.MeshStandardMaterial({color:c.color,roughness:.5}));
-    band.position.y=-loLen*0.48; knee.add(band);
-    const hoof=new THREE.Mesh(new THREE.CylinderGeometry(0.085,0.09,0.11,10),darkMat);
-    hoof.position.y=-loLen*0.97; knee.add(hoof);
-
-    out.legs.push({cfg:c, hip, knee, band, th:0, da:0, lift:0, on:true, load:0.25, footX:c.x});
-  }
-
-  if(!ghost)root.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
-  return out;
-}
+const tailSegs=[];
 
 let horseParts=null;
 function buildHorse(){
-  horseParts=buildHorseMesh(horseRoot,tilt,{coat:0xdedad0});
+  horseParts=buildSculptedHorse(horseRoot,tilt,{
+    coat:0xf4eee2,
+    mane:0x4b3526,
+    silkPrimary:'#c85a2b',
+    silkSecondary:'#faf3e5',
+    silkAccent:'#1b4332',
+    number:'01',
+  });
   for(const l of horseParts.legs)legs.push(l);
   neckRef=horseParts.neck; headRef=horseParts.head;
   for(const s of horseParts.tailSegs)tailSegs.push(s);
 }
 
-/* ================================================================
-   Dust puffs
-================================================================ */
-const dustPool=[];
-function buildDust(){
-  const cv=document.createElement('canvas'); cv.width=64; cv.height=64;
-  const g=cv.getContext('2d');
-  const gr=g.createRadialGradient(32,32,4,32,32,30);
-  gr.addColorStop(0,'rgba(150,115,75,0.65)');
-  gr.addColorStop(1,'rgba(150,115,75,0)');
-  g.fillStyle=gr; g.fillRect(0,0,64,64);
-  const tex=new THREE.CanvasTexture(cv);
-  for(let i=0;i<16;i++){
-    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
-    s.visible=false; scene.add(s);
-    dustPool.push({s, age:0, life:0});
-  }
-}
-function dustAt(x,z,n=1,spark=false){
-  for(let i=0;i<n;i++){
-    const d=dustPool.find(d=>!d.s.visible); if(!d)return;
-    d.s.visible=true; d.age=0; d.life=0.4+Math.random()*0.15;
-    d.spark=spark;
-    d.s.position.set(x+(Math.random()-0.5)*0.3, 0.08, z+(Math.random()-0.5)*0.3);
-    d.s.material.color.setHex(spark?0xffe066:0xffffff);
-  }
-}
-function updateDust(dt){
-  for(const d of dustPool){
-    if(!d.s.visible)continue;
-    d.age+=dt;
-    if(d.age>=d.life){ d.s.visible=false; d.s.material.color.setHex(0xffffff); continue; }
-    const k=d.age/d.life, sc=(d.spark?0.35:0.28)+k*(d.spark?1.35:1.15);
-    d.s.scale.set(sc,sc,1);
-    d.s.material.opacity=(d.spark?0.85:0.55)*(1-k);
-    d.s.position.y=0.08+k*0.35;
-  }
-}
-
-/* ================================================================
-   Hoof prints (ground decals, recycled pool)
-================================================================ */
-const printPool=[];
-function buildHoofprints(){
-  const geo=new THREE.CircleGeometry(0.055,8);
-  const mat=new THREE.MeshBasicMaterial({color:0x8a6a48,transparent:true,opacity:0.4,depthWrite:false});
-  for(let i=0;i<90;i++){
-    const m=new THREE.Mesh(geo,mat.clone());
-    m.rotation.x=-Math.PI/2;
-    m.scale.set(1,1.5,1);
-    m.visible=false; m.renderOrder=1;
-    scene.add(m);
-    printPool.push(m);
-  }
-}
-let printIdx=0;
-function printAt(x,z){
-  const m=printPool[printIdx++%printPool.length];
-  m.visible=true;
-  m.material.opacity=0.4;
-  m.position.set(x,0.006+(printIdx%7)*0.0004,z);
-  m.rotation.z=Math.random()*Math.PI;
-}
-
-/* ================================================================
-   Finish confetti
-================================================================ */
-const confetti=[];
-function buildConfetti(){
-  const colors=[0xe66900,0x00b04d,0xe356a2,0x2e91ff,0xf5d90a,0xffffff];
-  const geo=new THREE.PlaneGeometry(0.08,0.13);
-  for(let i=0;i<70;i++){
-    const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({
-      color:colors[i%colors.length],side:THREE.DoubleSide,transparent:true}));
-    m.visible=false; scene.add(m);
-    confetti.push({m,vx:0,vy:0,vz:0,spin:0,age:0,life:0});
-  }
-}
-function burstConfetti(x,z){
-  let n=0;
-  for(const c of confetti){
-    if(c.m.visible)continue;
-    if(++n>60)break;
-    c.m.visible=true; c.age=0; c.life=2.2+Math.random()*1.2;
-    c.m.position.set(x+(Math.random()-0.5)*2.5, 2.6+Math.random()*1.6, z+(Math.random()-0.5)*2.5);
-    c.vx=(Math.random()-0.5)*1.6; c.vy=1+Math.random()*2.4; c.vz=(Math.random()-0.5)*1.6;
-    c.spin=3+Math.random()*7;
-    c.m.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
-  }
-}
-function updateConfetti(dt){
-  for(const c of confetti){
-    if(!c.m.visible)continue;
-    c.age+=dt;
-    if(c.age>=c.life){c.m.visible=false;continue;}
-    c.vy-=2.6*dt; c.vy=Math.max(c.vy,-1.2);   // flutter down
-    c.m.position.x+=c.vx*dt; c.m.position.y+=c.vy*dt; c.m.position.z+=c.vz*dt;
-    c.m.rotation.x+=c.spin*dt; c.m.rotation.z+=c.spin*0.6*dt;
-    c.m.material.opacity=Math.min(1,(c.life-c.age)/0.6);
-  }
-}
-
-/* ================================================================
-   Crowd at the finish line
-================================================================ */
-const crowd=[];
-function buildCrowd(){
-  const shirt=[0xe66900,0x00b04d,0xe356a2,0x2e91ff,0xf2c94c,0x9b51e0];
-  for(let i=0;i<12;i++){
-    const g=new THREE.Group();
-    const side=i<6?-1:1;
-    g.position.set(48.2+Math.random()*3.6, 0, side*(3.3+Math.random()*1.1));
-    const body=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.5,0.16),
-      new THREE.MeshStandardMaterial({color:shirt[i%shirt.length],roughness:.9}));
-    body.position.y=0.25; body.castShadow=true; g.add(body);
-    const head=new THREE.Mesh(new THREE.SphereGeometry(0.1,8,6),
-      new THREE.MeshStandardMaterial({color:0xe8c39e,roughness:.9}));
-    head.position.y=0.62; g.add(head);
-    g.rotation.y=-side*0.9+Math.random()*0.3;
-    scene.add(g);
-    crowd.push({g,phase:Math.random()*6});
-  }
-}
-function updateCrowd(dt,near){
-  for(const c of crowd){
-    const amp=near?0.09:0.02, spd=near?9:2;
-    c.g.position.y=Math.abs(Math.sin(animT*spd+c.phase))*amp;
-  }
-}
+// World-art particle & decal adapters
+function dustAt(x,z,n=1,spark=false){ world.burstTurf(x,z,n,spark); }
+function printAt(x,z){ world.addHoofprint(x,z); }
+function burstConfetti(x,z){ world.triggerFinishTape(x,z); }
 
 /* ================================================================
    Ghost horse (best-run replay)
@@ -1519,12 +1158,11 @@ ghostRoot.visible=false;
 scene.add(ghostRoot);
 let ghostParts=null;
 function buildGhost(){
-  ghostParts=buildHorseMesh(ghostRoot,ghostTilt,{ghost:true});
+  ghostParts=buildSculptedHorse(ghostRoot,ghostTilt,{ghost:true});
 }
 
 // True hoof sync: knee bend is solved so the leg's visual reach matches the
-// physics reach exactly — lifted hooves really leave the ground. The knee folds
-// backward (away from the swing direction), like a real horse.
+// physics reach exactly — lifted hooves really leave the ground.
 function applyLegVisual(leg,th,lift){
   const c=leg.cfg;
   leg.hip.rotation.z=th;
@@ -1533,6 +1171,83 @@ function applyLegVisual(leg,th,lift){
   const cosK=THREE.MathUtils.clamp((reach-upper*Math.cos(th))/lower,0,1);
   const lowerAng=-Math.sign(th||1)*Math.acos(cosK);
   leg.knee.rotation.z=lowerAng-th;
+}
+
+/* ================================================================
+   Live Title-Screen Attract Demo Horse (real physics galloping
+   down the sunlit Derby diorama behind the translucent landing card)
+================================================================ */
+const DEMO = {
+  S: makeHorseState(),
+  L: makeLegStates(),
+  acc: 0,
+  simAcc: 0,
+  phase: 0,
+  t: 0,
+  inp: [0, 0, 0, 0, 0],
+  jumpCooldown: 0,
+};
+function resetDemoHorse(startX = 11.5){
+  DEMO.S = makeHorseState();
+  DEMO.L = makeLegStates();
+  DEMO.S.x = startX;
+  DEMO.S.vx = 1.8;
+  DEMO.acc = 0;
+  DEMO.simAcc = 0;
+  DEMO.phase = 0;
+  DEMO.t = 0;
+  DEMO.inp = [0, 0, 0, 0, 0];
+  DEMO.jumpCooldown = 0;
+}
+resetDemoHorse(11.5);
+
+function tickDemoHorse(dt){
+  DEMO.jumpCooldown = Math.max(0, DEMO.jumpCooldown - dt);
+  // Crisp diagonal gallop cadence
+  DEMO.acc += dt;
+  while(DEMO.acc >= 1 / 60){
+    DEMO.acc -= 1 / 60;
+    DEMO.t--;
+    if(DEMO.t <= 0){
+      DEMO.phase = (DEMO.phase + 1) % 4;
+      const holding = DEMO.phase === 0 || DEMO.phase === 2;
+      DEMO.t = holding ? 6 : 2;
+      DEMO.inp = [0, 0, 0, 0, 0];
+      if(holding){
+        if(DEMO.phase === 0){ DEMO.inp[2] = 1; DEMO.inp[1] = 1; }
+        else { DEMO.inp[3] = 1; DEMO.inp[0] = 1; }
+      }
+    }
+  }
+  // Gracefully clear hurdles during the attract gallop
+  if(DEMO.jumpCooldown <= 0 && !DEMO.S.fallPose){
+    const app = steeplechase.getApproachInfo(DEMO.S.x);
+    if(app && app.active && app.dist >= 1.4 && app.dist <= 2.4 && DEMO.S.y < 1.32){
+      DEMO.S.vy += 2.8;
+      DEMO.jumpCooldown = 1.4;
+      world.burstTurf(DEMO.S.x, 0, 2, true);
+    }
+  }
+  // Temporarily ensure arcade stability for the attract demo without altering player tier
+  const prevBal2 = CFG.BAL2;
+  CFG.BAL2 = 30;
+  DEMO.simAcc += dt;
+  let guard = 0;
+  while(DEMO.simAcc >= CFG.STEP && guard++ < 28){
+    DEMO.simAcc -= CFG.STEP;
+    const ev = simHorse(DEMO.S, DEMO.L, DEMO.inp, CFG.STEP);
+    for(const e of ev){
+      if(e.type === 'step'){
+        world.burstTurf(e.footX, e.z, 1, false);
+        world.addHoofprint(e.footX, e.z);
+      }
+    }
+  }
+  CFG.BAL2 = prevBal2;
+  // Seamlessly loop across the prime grandstand showcase straightaway
+  if(DEMO.S.x > 46.5 || DEMO.S.fallPose){
+    resetDemoHorse(9.0);
+  }
 }
 
 /* ================================================================
@@ -1554,7 +1269,14 @@ aiRoot.visible=false;
 scene.add(aiRoot);
 let aiParts=null;
 function buildAIHorse(){
-  aiParts=buildHorseMesh(aiRoot,aiTilt,{coat:0xb3855f});
+  aiParts=buildSculptedHorse(aiRoot,aiTilt,{
+    coat:0xb47447,
+    mane:0x2b1910,
+    silkPrimary:'#1b4332',
+    silkSecondary:'#e8b948',
+    silkAccent:'#faf3e5',
+    number:'02',
+  });
 }
 const AI_NOINPUT=[0,0,0,0,0];
 const AI={S:null,L:null,level:null,acc:0,phase:0,t:0,cycle:0,inp:AI_NOINPUT,finishTime:null,getupAt:0};
@@ -1696,6 +1418,8 @@ function applyPerfLevel(lvl){
   }else{
     sun.castShadow=false;
   }
+  postfx.setQuality(lvl);
+  postfx.resize(innerWidth, innerHeight, renderer.getPixelRatio());
 }
 function perfTick(dt){
   PERF.frames++; PERF.secs+=dt;
@@ -1980,9 +1704,11 @@ function triggerHurdleJump(){
   if(G.y < 1.35){
     G.vy += 2.85;
     const res = steeplechase.triggerJump(G);
+    world.burstTurf(G.x, 0, res.grade === 'perfect' ? 4 : 2, res.grade === 'perfect');
     if(res.grade === 'perfect'){
       G.vx += res.boost || 0.9;
       sfx.jumpPerfect();
+      world.boostExcitement(0.95);
       camShake = 0.42;
       buzz([70, 40, 100]);
       cockpit.restoreStamina(15);
@@ -1991,6 +1717,7 @@ function triggerHurdleJump(){
     }else if(res.grade === 'great'){
       G.vx += res.boost || 0.45;
       sfx.jumpWhoosh();
+      world.boostExcitement(0.6);
       camShake = 0.24;
       buzz(45);
       cockpit.restoreStamina(8);
@@ -2002,7 +1729,7 @@ function triggerHurdleJump(){
   }
 }
 let animT=0, camShake=0;
-const lookCur=new THREE.Vector3(2,1.4,0);
+const lookCur=new THREE.Vector3(12.0,-0.35,-0.8);
 const camS={dist:8,x:0};   // chase-camera state (zoom + look-ahead)
 
 function resetLegsNeutral(){
@@ -2054,7 +1781,11 @@ function startRun(practice,daily){
   resultScreen.classList.add('hidden');
   boardScreen.classList.add('hidden');
   hudEl.classList.remove('hidden');
+  if(raceProgressEl) raceProgressEl.classList.remove('hidden');
+  if(controlDock) controlDock.classList.remove('hidden');
   keysBar.classList.remove('hidden');
+  world.resetStartGate(true);
+  world.resetFinishTape();
   steeplechase.reset();
   cockpit.reset();
   cockpit.show();
@@ -2099,7 +1830,12 @@ function toTitle(){
   resetLegsNeutral();
   applyI18n();   // resets duel-specific button labels
   hudEl.classList.add('hidden');
+  if(raceProgressEl) raceProgressEl.classList.add('hidden');
+  if(controlDock) controlDock.classList.add('hidden');
   keysBar.classList.add('hidden');
+  world.resetStartGate(false);
+  world.resetFinishTape();
+  resetDemoHorse(11.5);
   drawFallReview(null, G);
   syncGuideControls();
   goBanner.classList.add('hidden');
@@ -2295,6 +2031,8 @@ function showResult(){
   if(stats.dist>=500)unlock('marathon');
 
   hudEl.classList.add('hidden');
+  if(raceProgressEl) raceProgressEl.classList.add('hidden');
+  if(controlDock) controlDock.classList.add('hidden');
   keysBar.classList.add('hidden');
   cockpit.hide();
   drawFallReview(null, G);
@@ -2635,7 +2373,68 @@ function setupMobileCockpitTouch(){
     btnTrimR.addEventListener('pointerleave', onTrimREnd);
     btnTrimR.addEventListener('contextmenu', e => e.preventDefault());
   }
+}
 
+function setupDockActions(){
+  if(actAeroBtn){
+    const startAero = e => {
+      e.preventDefault();
+      sfx.ensure();
+      if(!cockpit.aeroActive && G.state === 'run') sfx.snort(0.45);
+      cockpit.aeroActive = true;
+      setHeld('ShiftLeft', true);
+    };
+    const endAero = () => {
+      cockpit.aeroActive = false;
+      setHeld('ShiftLeft', false);
+    };
+    actAeroBtn.addEventListener('pointerdown', startAero);
+    actAeroBtn.addEventListener('pointerup', endAero);
+    actAeroBtn.addEventListener('pointercancel', endAero);
+    actAeroBtn.addEventListener('pointerleave', endAero);
+    actAeroBtn.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  if(actJumpBtn){
+    actJumpBtn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      sfx.ensure();
+      if(G.state === 'fallen' || G.fallPose) tryGetUp();
+      else triggerHurdleJump();
+    });
+    actJumpBtn.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  if(actResetBtn){
+    actResetBtn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      sfx.ensure();
+      setHeld('KeyR', true);
+      if(G.fallPose || G.state === 'fallen') tryGetUp();
+      else if(G.state === 'run') startRun(G.practice, G.daily);
+    });
+    const endR = () => setHeld('KeyR', false);
+    actResetBtn.addEventListener('pointerup', endR);
+    actResetBtn.addEventListener('pointercancel', endR);
+    actResetBtn.addEventListener('pointerleave', endR);
+    actResetBtn.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  if(actTrimLBtn){
+    const onL = e => { e.preventDefault(); sfx.ensure(); cockpit.trimRoll = -1; };
+    const offL = () => { cockpit.trimRoll = 0; };
+    actTrimLBtn.addEventListener('pointerdown', onL);
+    actTrimLBtn.addEventListener('pointerup', offL);
+    actTrimLBtn.addEventListener('pointercancel', offL);
+    actTrimLBtn.addEventListener('pointerleave', offL);
+    actTrimLBtn.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  if(actTrimRBtn){
+    const onR = e => { e.preventDefault(); sfx.ensure(); cockpit.trimRoll = 1; };
+    const offR = () => { cockpit.trimRoll = 0; };
+    actTrimRBtn.addEventListener('pointerdown', onR);
+    actTrimRBtn.addEventListener('pointerup', offR);
+    actTrimRBtn.addEventListener('pointercancel', offR);
+    actTrimRBtn.addEventListener('pointerleave', offR);
+    actTrimRBtn.addEventListener('contextmenu', e => e.preventDefault());
+  }
 }
 
 startBtn.addEventListener('click',()=>{startBtn.blur();startRun(false);});
@@ -2819,7 +2618,7 @@ async function makeShareCard(){
   const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
   const c=cv.getContext('2d');
   // background: the live scene, cover-cropped
-  renderer.render(scene,camera);
+  postfx.render(scene,camera,{dt:0,speedFocus:0,aeroSheen:0});
   const src=renderer.domElement;
   const sc=Math.max(W/src.width,H/src.height);
   c.drawImage(src,(W-src.width*sc)/2,(H-src.height*sc)/2,src.width*sc,src.height*sc);
@@ -2964,208 +2763,198 @@ applyI18n();
 /* ================================================================
    Visual sync & camera
 ================================================================ */
-/* ---- weather variants (visual only): day / dusk / rain ---- */
-const WEATHER={
-  day: {sky:0x9fd8f5,fog:0xbfe4f7,sun:0xfff1d6,sunI:3.0,hemiSky:0xcfe8ff,hemiGnd:0x7a9b58,ground:0x7cab58,track:0xc09a6a,rain:false},
-  dusk:{sky:0xf2a06a,fog:0xe8b48a,sun:0xff9d5c,sunI:2.4,hemiSky:0xffd0a0,hemiGnd:0x6f6a4a,ground:0x6f9450,track:0xb0865c,rain:false},
-  rain:{sky:0x87999e,fog:0x9aacb0,sun:0xcfd8e0,sunI:1.2,hemiSky:0xaebfc6,hemiGnd:0x5a7050,ground:0x5f8149,track:0x997a58,rain:true},
-};
-let groundMatRef=null, trackMatRef=null, rainLines=null;
-const rainDrops=[];
-function buildRain(){
-  const N=220, pos=new Float32Array(N*6);
-  for(let i=0;i<N;i++){
-    const x=Math.random()*30-15, y=Math.random()*12, z=Math.random()*16-8;
-    rainDrops.push({x,y,z});
-    pos.set([x,y,z,x,y-0.4,z],i*6);
-  }
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  rainLines=new THREE.LineSegments(geo,
-    new THREE.LineBasicMaterial({color:0xaec4d4,transparent:true,opacity:0.45}));
-  rainLines.visible=false;
-  rainLines.frustumCulled=false;
-  scene.add(rainLines);
-}
 function applyWeather(w){
-  const pa=WEATHER[w]||WEATHER.day;
-  if(scene.background && typeof scene.background.setHex === 'function'){
-    scene.background.setHex(pa.sky);
-  }
-  scene.fog.color.setHex(pa.fog);
-  sun.color.setHex(pa.sun); sun.intensity=pa.sunI;
-  hemi.color.setHex(pa.hemiSky); hemi.groundColor.setHex(pa.hemiGnd);
-  if(groundMatRef)groundMatRef.color.setHex(pa.ground);
-  if(trackMatRef)trackMatRef.color.setHex(pa.track);
-  if(rainLines)rainLines.visible=!!pa.rain;
+  world.applyWeather(w);
+  postfx.setWeather(w);
 }
-function updateRain(dt){
-  if(!rainLines||!rainLines.visible)return;
-  const cx=G.x;
-  const pos=rainLines.geometry.attributes.position.array;
-  for(let i=0;i<rainDrops.length;i++){
-    const d=rainDrops[i];
-    d.y-=11*dt; d.x-=2.5*dt;
-    if(d.y<0){d.y=11+Math.random();d.x=cx-15+Math.random()*30;d.z=Math.random()*16-8;}
-    if(d.x<cx-16)d.x+=30;
-    pos[i*6]=d.x;pos[i*6+1]=d.y;pos[i*6+2]=d.z;
-    pos[i*6+3]=d.x-0.08;pos[i*6+4]=d.y-0.42;pos[i*6+5]=d.z;
-  }
-  rainLines.geometry.attributes.position.needsUpdate=true;
-}
+
+let activeGhostX = null;
 
 function syncVisuals(dt){
-  const celebrate=G.state==='done'&&!G.dnf&&!G.replay;
+  const celebrate = G.state === 'done' && !G.dnf && !G.replay;
+  const isTitleDemo = G.state === 'title';
 
-  // finish replay: the player's horse is posed from the recorded stream
-  let repF=null;
-  if(G.replay&&G.replay.active){
-    const frames=G.replay.frames;
-    repF=frames[Math.min(frames.length-1,Math.floor(G.replay.t*30))];
+  // Finish replay: the player's horse is posed from the recorded stream
+  let repF = null;
+  if(G.replay && G.replay.active){
+    const frames = G.replay.frames;
+    repF = frames[Math.min(frames.length - 1, Math.floor(G.replay.t * 30))];
   }
 
-  // body pose: live sim state, or the tumble pose while fallen
-  const p=repF?null:G.fallPose;
-  let by=G.y, bro=G.roll, byaw=G.yaw||0, bp=G.pitch, bz=G.z||0;
-  if(repF){
-    by=repF[1]; bro=repF[2]; bp=repF[3]; byaw=repF[4]; bz=repF[5];
-    horseRoot.position.set(repF[0],by-CFG.bodyY,bz);
-  }else if(p&&p.rise>0){
-    const s=p.rise*p.rise*(3-2*p.rise), f=p.from, L=(a,b)=>a+(b-a)*s;
-    by=L(f.y,CFG.bodyY); bro=L(f.roll,0); byaw=L(f.yaw,0); bp=L(f.pitch,0); bz=L(f.z,0);
-    horseRoot.position.set(G.x,by-CFG.bodyY,bz);
-  }else if(p){
-    by=p.y; bro=p.roll; byaw=p.yaw; bp=p.pitch; bz=p.z;
-    horseRoot.position.set(G.x,by-CFG.bodyY,bz);
-  }else{
-    horseRoot.position.set(G.x,by-CFG.bodyY,bz);
-  }
-  tilt.rotation.set(bro,byaw,bp);
-  if(celebrate)horseRoot.position.y+=Math.abs(Math.sin(animT*7))*0.12;
+  // Hero horse pose: live attract demo on title, replay stream, fall tumble, or active sim
+  let focusX = G.x;
+  let heroSpeed = G.vx;
+  let heroVy = G.vy;
+  let heroFallen = !!G.fallPose;
 
-  // legs: true IK sync (visual reach == physics reach); pressed keys light the band
-  for(let i=0;i<4;i++){
-    const leg=legs[i];
-    const src=repF?{th:repF[6+i],lift:repF[10+i]}:(p?p.legs[i]:leg);
-    applyLegVisual(leg,src.th,src.lift);
-    const pressed=!!held[leg.cfg.key]&&G.state!=='done';
-    leg.band.material.emissive.setHex(pressed?leg.cfg.color:0x000000);
-    leg.band.material.emissiveIntensity=pressed?0.55:0;
-  }
-
-  // AI opponent horse (far lane), same pose rules
-  if(aiRoot.visible&&AI.S&&aiParts){
-    const ap=AI.S.fallPose;
-    let aby=AI.S.y, abro=AI.S.roll, abyaw=AI.S.yaw, abp=AI.S.pitch, abz=AI.S.z;
-    if(ap&&ap.rise>0){
-      const s=ap.rise*ap.rise*(3-2*ap.rise), f=ap.from, L=(a,b)=>a+(b-a)*s;
-      aby=L(f.y,CFG.bodyY); abro=L(f.roll,0); abyaw=L(f.yaw,0); abp=L(f.pitch,0); abz=L(f.z,0);
-    }else if(ap){
-      aby=ap.y; abro=ap.roll; abyaw=ap.yaw; abp=ap.pitch; abz=ap.z;
+  if(isTitleDemo){
+    const ds = DEMO.S;
+    focusX = ds.x;
+    heroSpeed = ds.vx;
+    heroVy = ds.vy;
+    heroFallen = !!ds.fallPose;
+    horseRoot.position.set(ds.x, ds.y - CFG.bodyY, ds.z || 0);
+    tilt.rotation.set(ds.roll, ds.yaw || 0, ds.pitch);
+    for(let i = 0; i < 4; i++){
+      const dl = DEMO.L[i];
+      applyLegVisual(legs[i], dl.th, dl.lift);
+      legs[i].band.material.emissive.setHex(0x000000);
+      legs[i].band.material.emissiveIntensity = 0;
     }
-    aiRoot.position.set(AI.S.x,aby-CFG.bodyY,abz+AI_LANES[AI.level]);
-    aiTilt.rotation.set(abro,abyaw,abp);
-    for(let i=0;i<4;i++){
-      const src=ap?ap.legs[i]:AI.L[i];
-      applyLegVisual(aiParts.legs[i],src.th,src.lift);
+  } else {
+    const p = repF ? null : G.fallPose;
+    let by = G.y, bro = G.roll, byaw = G.yaw || 0, bp = G.pitch, bz = G.z || 0;
+    if(repF){
+      by = repF[1]; bro = repF[2]; bp = repF[3]; byaw = repF[4]; bz = repF[5];
+      focusX = repF[0];
+      horseRoot.position.set(repF[0], by - CFG.bodyY, bz);
+    } else if(p && p.rise > 0){
+      const s = p.rise * p.rise * (3 - 2 * p.rise), f = p.from, L = (a, b) => a + (b - a) * s;
+      by = L(f.y, CFG.bodyY); bro = L(f.roll, 0); byaw = L(f.yaw, 0); bp = L(f.pitch, 0); bz = L(f.z, 0);
+      horseRoot.position.set(G.x, by - CFG.bodyY, bz);
+    } else if(p){
+      by = p.y; bro = p.roll; byaw = p.yaw; bp = p.pitch; bz = p.z;
+      horseRoot.position.set(G.x, by - CFG.bodyY, bz);
+    } else {
+      horseRoot.position.set(G.x, by - CFG.bodyY, bz);
+    }
+    tilt.rotation.set(bro, byaw, bp);
+    if(celebrate) horseRoot.position.y += Math.abs(Math.sin(animT * 7)) * 0.12;
+
+    for(let i = 0; i < 4; i++){
+      const leg = legs[i];
+      const src = repF ? { th: repF[6 + i], lift: repF[10 + i] } : (p ? p.legs[i] : leg);
+      applyLegVisual(leg, src.th, src.lift);
+      const pressed = !!held[leg.cfg.key] && G.state !== 'done';
+      leg.band.material.emissive.setHex(pressed ? leg.cfg.color : 0x000000);
+      leg.band.material.emissiveIntensity = pressed ? 0.55 : 0;
     }
   }
 
-  // neck bob
-  const speedT=THREE.MathUtils.clamp(G.vx*0.12,0,0.4);
-  if(neckRef)neckRef.rotation.z=-0.72+Math.sin(animT*1.7)*0.04-speedT;
+  // Sculpted jockey posture, flowing mane & twitching ears
+  if(horseParts && horseParts.animate){
+    horseParts.animate(dt, {
+      time: animT,
+      speed: heroSpeed,
+      vy: heroVy,
+      aero: !isTitleDemo && !!cockpit.aeroActive,
+      celebrating: celebrate,
+      fallen: heroFallen,
+    });
+  }
 
-  // segmented tail reacts to speed and vertical motion, like the original
+  // AI opponent horse (far lane), same pose & rider rules
+  if(aiRoot.visible && AI.S && aiParts){
+    const ap = AI.S.fallPose;
+    let aby = AI.S.y, abro = AI.S.roll, abyaw = AI.S.yaw, abp = AI.S.pitch, abz = AI.S.z;
+    if(ap && ap.rise > 0){
+      const s = ap.rise * ap.rise * (3 - 2 * ap.rise), f = ap.from, L = (a, b) => a + (b - a) * s;
+      aby = L(f.y, CFG.bodyY); abro = L(f.roll, 0); abyaw = L(f.yaw, 0); abp = L(f.pitch, 0); abz = L(f.z, 0);
+    } else if(ap){
+      aby = ap.y; abro = ap.roll; abyaw = ap.yaw; abp = ap.pitch; abz = ap.z;
+    }
+    aiRoot.position.set(AI.S.x, aby - CFG.bodyY, abz + AI_LANES[AI.level]);
+    aiTilt.rotation.set(abro, abyaw, abp);
+    for(let i = 0; i < 4; i++){
+      const src = ap ? ap.legs[i] : AI.L[i];
+      applyLegVisual(aiParts.legs[i], src.th, src.lift);
+    }
+    if(aiParts.animate){
+      aiParts.animate(dt, {
+        time: animT + 1.1,
+        speed: AI.S.vx,
+        vy: AI.S.vy,
+        aero: false,
+        celebrating: AI.finishTime != null,
+        fallen: !!ap,
+      });
+    }
+  }
+
+  // Neck bob
+  const speedT = THREE.MathUtils.clamp(heroSpeed * 0.12, 0, 0.4);
+  if(neckRef) neckRef.rotation.z = -0.68 + Math.sin(animT * (2.2 + heroSpeed * 1.1)) * 0.045 - speedT;
+
+  // Segmented tail reacts to speed and vertical motion
   {
-    const lift=-THREE.MathUtils.clamp(G.vx/5,0,1)*0.5;
-    const sway=Math.sin(animT*(2.2+G.vx*1.2));
-    for(let i=0;i<tailSegs.length;i++){
-      const rest=i===0?-0.5:0;
-      const amp=(i/tailSegs.length)*0.35+0.05;
-      tailSegs[i].rotation.x=sway*amp*(1+G.vx*0.3)+G.vy*-0.06*(i+1)*0.25;
-      tailSegs[i].rotation.z=rest+lift*(0.4+i*0.2);
+    const lift = -THREE.MathUtils.clamp(heroSpeed / 5, 0, 1) * 0.5;
+    const sway = Math.sin(animT * (2.4 + heroSpeed * 1.25));
+    for(let i = 0; i < tailSegs.length; i++){
+      const rest = i === 0 ? -0.52 : 0;
+      const amp = (i / tailSegs.length) * 0.35 + 0.05;
+      tailSegs[i].rotation.x = sway * amp * (1 + heroSpeed * 0.3) + heroVy * -0.06 * (i + 1) * 0.25;
+      tailSegs[i].rotation.z = rest + lift * (0.4 + i * 0.2);
     }
   }
 
-  // ghost: replay the best run's recorded pose stream (hidden while an AI races)
-  const gOn=G.ghostOn&&!AI.level&&G.ghostData&&G.state!=='title'&&ghostParts;
-  ghostRoot.visible=!!gOn;
+  // Ghost replay (hidden while an AI races)
+  const gOn = G.ghostOn && !AI.level && G.ghostData && G.state !== 'title' && ghostParts;
+  ghostRoot.visible = !!gOn;
+  activeGhostX = null;
   if(gOn){
-    const frames=G.ghostData.pose;
-    const fi=Math.min(frames.length-1,Math.floor(G.elapsed*30));
-    const f=frames[fi];
+    const frames = G.ghostData.pose;
+    const fi = Math.min(frames.length - 1, Math.floor(G.elapsed * 30));
+    const f = frames[fi];
     if(f){
-      ghostRoot.position.set(f[0],f[1]-CFG.bodyY,f[5]);
-      ghostTilt.rotation.set(f[2],f[4],f[3]);
-      for(let i=0;i<4;i++)applyLegVisual(ghostParts.legs[i],f[6+i],f[10+i]);
+      activeGhostX = f[0];
+      ghostRoot.position.set(f[0], f[1] - CFG.bodyY, f[5]);
+      ghostTilt.rotation.set(f[2], f[4], f[3]);
+      for(let i = 0; i < 4; i++) applyLegVisual(ghostParts.legs[i], f[6 + i], f[10 + i]);
     }
   }
 
-  updateConfetti(dt);
-  updateCrowd(dt, G.state!=='title'&&CFG.finishX-G.x<6&&G.x>40);
+  // World diorama animation (sky, sun follow, starting gate, finish tape, crowd, pennants, rain, particles)
+  world.update(dt, { time: animT, focusX });
   updateSpeedLines(dt);
 
-  const targetFov = 55 + THREE.MathUtils.clamp(((G.state==='run'&&!G.fallPose?G.vx:0) - 1.0) * 4.5, 0, 9);
+  const targetFov = isTitleDemo
+    ? 50
+    : 53 + THREE.MathUtils.clamp(((G.state === 'run' && !G.fallPose ? G.vx : 0) - 1.0) * 4.2, 0, 8.5);
   camera.fov += (targetFov - camera.fov) * Math.min(1, 4 * dt);
   camera.updateProjectionMatrix();
 
-  // chase camera: distance auto-fits the horse to the screen and leads ahead by
-  // speed, with a low 3/4 offset — the original game's framing
-  const hFov=2*Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect);
-  const fitW=camera.aspect<0.8?1.9:2.3;
-  const dT=THREE.MathUtils.clamp(fitW/Math.tan(hFov/2),7.5,14);
-  camS.dist+=(dT-camS.dist)*(1-Math.exp(-6*dt));
+  const hFov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+  const fitW = camera.aspect < 0.8 ? 1.85 : 2.25;
+  const dT = THREE.MathUtils.clamp(fitW / Math.tan(hFov / 2), 7.2, 13.5);
+  camS.dist += (dT - camS.dist) * (1 - Math.exp(-6 * dt));
 
-  // Responsive lead tracking: camera stays smoothly locked to horse position
-  const targetLead = G.x + 0.35 + Math.min(1.2, Math.max(0, G.vx * 0.16));
-  camS.x+=(targetLead-camS.x)*(1-Math.exp(-9*dt));
+  const targetLead = focusX + 0.5 + Math.min(1.4, Math.max(0, heroSpeed * 0.18));
+  camS.x += (targetLead - camS.x) * (1 - Math.exp(-9 * dt));
 
-  let px,py,pz,lx,ly,lz;
-  if(G.state==='run'&&G.countdown>0){
-    // opening shot: orbit the horse once, then settle into the chase cam
-    const t=1-G.countdown/3.0;
-    const e=t*t*(3-2*t);
-    const a=(1-e)*2.4;
-    px=G.x+Math.sin(a)*5.5; py=1.1+1.4*e; pz=Math.cos(a)*5.5;
-    lx=G.x; ly=1.15; lz=0;
-  }else if(G.replay&&G.replay.active&&repF){
-    // finish replay: low side dolly tracking the recorded horse
-    px=repF[0]-2.4; py=1.15; pz=6.6;
-    lx=repF[0]+0.9; ly=1.0; lz=0;
-  }else if(G.state==='title'){
-    const a=Math.sin(animT*0.12)*0.4;
-    px=G.x-4.6+Math.sin(a)*1.5; py=2.6; pz=8-Math.cos(a)*1.2;
-    lx=G.x+3.2; ly=1.3; lz=0;
-  }else if(celebrate){
-    const a=animT*0.3;
-    px=G.x+Math.sin(a)*6.5; py=2.4; pz=Math.cos(a)*6.5;
-    lx=G.x; ly=1.25; lz=0;
-  }else{
-    // Balanced chase framing: horse stays centered between cockpit wings
-    px=camS.x+camS.dist*0.14; py=1.7+camS.dist*0.08; pz=camS.dist;
-    lx=camS.x; ly=0.95; lz=0;
+  let px, py, pz, lx, ly, lz;
+  if(G.state === 'run' && G.countdown > 0){
+    const t = 1 - G.countdown / 3.0;
+    const e = t * t * (3 - 2 * t);
+    const a = (1 - e) * 2.4;
+    px = G.x + Math.sin(a) * 5.6; py = 1.2 + 1.3 * e; pz = Math.cos(a) * 5.6;
+    lx = G.x + 0.5; ly = 1.15; lz = 0;
+  } else if(G.replay && G.replay.active && repF){
+    px = repF[0] - 2.4; py = 1.18; pz = 6.5;
+    lx = repF[0] + 0.9; ly = 1.05; lz = 0;
+  } else if(isTitleDemo){
+    // Scenic sunlit 3/4 panorama: aim slightly low so the galloping horse, jockey,
+    // white rails & terracotta-striped grandstands ride right across the open upper vista!
+    const drift = Math.sin(animT * 0.22) * 0.9;
+    px = focusX + 2.2 + drift; py = 2.15; pz = 8.4;
+    lx = focusX + 0.5; ly = -0.35; lz = -0.8;
+  } else if(celebrate){
+    const a = animT * 0.3;
+    px = G.x + Math.sin(a) * 6.5; py = 2.4; pz = Math.cos(a) * 6.5;
+    lx = G.x; ly = 1.25; lz = 0;
+  } else {
+    // Open scenic chase framing: horse framed cleanly with grandstands & hills in background
+    px = camS.x + camS.dist * 0.12; py = 1.65 + camS.dist * 0.095; pz = camS.dist;
+    lx = camS.x + 0.2; ly = 1.12; lz = -0.35;
   }
-  if(camShake>0){
-    camShake=Math.max(0,camShake-dt*1.4);
-    px+=(Math.random()-0.5)*camShake*0.5;
-    py+=(Math.random()-0.5)*camShake*0.5;
+  if(camShake > 0){
+    camShake = Math.max(0, camShake - dt * 1.4);
+    px += (Math.random() - 0.5) * camShake * 0.45;
+    py += (Math.random() - 0.5) * camShake * 0.45;
   }
-  const kl=1-Math.exp(-9*dt);
-  camera.position.lerp(new THREE.Vector3(px,py,pz),kl);
-  lookCur.lerp(new THREE.Vector3(lx,ly,lz),kl);
+  const kl = 1 - Math.exp(-9 * dt);
+  camera.position.lerp(new THREE.Vector3(px, py, pz), kl);
+  lookCur.lerp(new THREE.Vector3(lx, ly, lz), kl);
   camera.lookAt(lookCur);
-
-  // sun follows the horse so shadows stay crisp
-  sun.position.set(G.x+3,8,6);
-  sun.target.position.set(G.x,0,0);
-  sun.target.updateMatrixWorld();
-
-  for(const c of clouds){
-    c.position.x+=dt*0.3;
-    if(c.position.x>85)c.position.x=-15;
-  }
-  updateRain(dt);
-  updateDust(dt);
 }
 
 /* ================================================================
@@ -3175,10 +2964,10 @@ function updateHud(){
   drawStrideCoach(strideCoach, G, held);
   drawFallReview(strideCoach.fallReview, G);
   syncGuideControls();
-  hudTime.textContent=G.elapsed.toFixed(1);
-  hudDist.textContent=Math.max(0,CFG.finishX-G.x).toFixed(1)+' m';
-  hudFalls.textContent=G.falls;
-  hudEl.classList.toggle('warn',!G.practice&&G.timeLeft<10&&G.state!=='title');
+  hudTime.textContent = G.elapsed.toFixed(1);
+  hudDist.textContent = Math.max(0, CFG.finishX - G.x).toFixed(1) + ' m';
+  hudFalls.textContent = G.falls;
+  hudEl.classList.toggle('warn', !G.practice && G.timeLeft < 10 && G.state !== 'title');
 
   // Speedometer in km/h (1 m/s = 3.6 km/h)
   const speedKmh = Math.max(0, (G.fallPose ? 0 : G.vx) * 3.6);
@@ -3202,14 +2991,66 @@ function updateHud(){
     }
   }
 
-  // Artificial horizon / balance gyro
+  // Sleek 50m Race Progress Strip
+  if(raceProgressEl && G.state !== 'title'){
+    const pPct = THREE.MathUtils.clamp((G.x / CFG.finishX) * 100, 0, 100);
+    if(progFillEl) progFillEl.style.width = `${pPct.toFixed(1)}%`;
+    if(progPlayerEl) progPlayerEl.style.left = `${pPct.toFixed(1)}%`;
+
+    if(progRivalEl){
+      const showAi = !!(AI.level && AI.S);
+      progRivalEl.classList.toggle('hidden', !showAi);
+      if(showAi){
+        const rPct = THREE.MathUtils.clamp((AI.S.x / CFG.finishX) * 100, 0, 100);
+        progRivalEl.style.left = `${rPct.toFixed(1)}%`;
+      }
+    }
+    if(progGhostEl){
+      const showG = activeGhostX != null && !AI.level;
+      progGhostEl.classList.toggle('hidden', !showG);
+      if(showG){
+        const gPct = THREE.MathUtils.clamp((activeGhostX / CFG.finishX) * 100, 0, 100);
+        progGhostEl.style.left = `${gPct.toFixed(1)}%`;
+      }
+    }
+    if(steeplechase && steeplechase.hurdles){
+      for(let i = 0; i < progHurdleEls.length; i++){
+        const el = progHurdleEls[i];
+        const h = steeplechase.hurdles[i];
+        if(!el || !h) continue;
+        el.classList.toggle('cleared', !!h.cleared);
+        el.classList.toggle('hit', !!h.hit);
+      }
+    }
+  }
+
+  // Unified Bottom Dock Action States (Aero stamina, Hurdle jump window, Pulsing Fall Get-Up)
+  if(actAeroBtn){
+    actAeroBtn.classList.toggle('is-active', !!cockpit.aeroActive);
+    if(actAeroFill) actAeroFill.style.width = `${Math.round(cockpit.stamina)}%`;
+  }
+  if(actJumpBtn && steeplechase){
+    const app = steeplechase.getApproachInfo(G.x);
+    const readyJump = G.state === 'run' && !G.fallPose && G.countdown <= 0 && !!(app && (app.inPerfectZone || app.inGreatZone));
+    actJumpBtn.classList.toggle('is-ready', readyJump);
+  }
+  if(actResetBtn){
+    const isFallen = !!(G.fallPose || G.state === 'fallen');
+    actResetBtn.classList.toggle('fall-alert', isFallen);
+    if(actResetLabel){
+      const lbl = tr(isFallen ? 'mob_btn_getup' : 'mob_btn_reset');
+      if(actResetLabel.textContent !== lbl) actResetLabel.textContent = lbl;
+    }
+  }
+
+  // Balance meter (only shown cleanly when running)
   if(balanceMeter && gyroBubble){
     const inGame = G.state === 'run' && G.countdown <= 0 && !G.fallPose;
     balanceMeter.classList.toggle('hidden', !inGame);
     if(inGame){
       const rollFrac = THREE.MathUtils.clamp(G.roll / 0.6, -1, 1);
       const pitchFrac = THREE.MathUtils.clamp(G.pitch / 0.62, -1, 1);
-      gyroBubble.style.transform = `translateX(${rollFrac * 38}px) translateY(${pitchFrac * 4}px)`;
+      gyroBubble.style.transform = `translateX(${rollFrac * 32}px) translateY(${pitchFrac * 3}px)`;
 
       const absRoll = Math.abs(G.roll);
       const absPitch = Math.abs(G.pitch);
@@ -3224,12 +3065,12 @@ function updateHud(){
 
   updateKeySuggestions();
 
-  const aiOn=!!AI.level&&G.state!=='title';
-  aiPill.classList.toggle('hidden',!aiOn);
-  if(aiOn&&AI.S){
-    hudAi.textContent=AI.finishTime!=null
-      ? AI.finishTime.toFixed(1)+'s ✓'
-      : Math.max(0,CFG.finishX-AI.S.x).toFixed(1)+' m';
+  const aiOn = !!AI.level && G.state !== 'title';
+  aiPill.classList.toggle('hidden', !aiOn);
+  if(aiOn && AI.S){
+    hudAi.textContent = AI.finishTime != null
+      ? AI.finishTime.toFixed(1) + 's ✓'
+      : Math.max(0, CFG.finishX - AI.S.x).toFixed(1) + ' m';
   }
 }
 
@@ -3242,181 +3083,185 @@ function updateKeySuggestions() {
   keyO.classList.toggle('pair-suggest', show && !targetA);
 }
 
-const clock=new THREE.Clock();
-function tick(dt,noRender){
-  animT+=dt;
-  G.frame=(G.frame||0)+1;
+const clock = new THREE.Clock();
+function tick(dt, noRender){
+  animT += dt;
+  G.frame = (G.frame || 0) + 1;
 
-  if(G.state==='run'&&G.countdown>0){
-    // 3-2-1 countdown: physics and clock are frozen, like the original
-    G.countdown-=dt;
-    const n=Math.max(0,Math.ceil(G.countdown));
-    if(n>0&&n!==G.lastCount){
-      G.lastCount=n;
-      countNumEl.textContent=String(n);
+  if(G.state === 'title'){
+    tickDemoHorse(dt);
+  } else if(G.state === 'run' && G.countdown > 0){
+    // 3-2-1 countdown: physics and clock are frozen
+    G.countdown -= dt;
+    const n = Math.max(0, Math.ceil(G.countdown));
+    if(n > 0 && n !== G.lastCount){
+      G.lastCount = n;
+      countNumEl.textContent = String(n);
       sfx.beep();
     }
-    if(G.countdown<=0){
+    if(G.countdown <= 0){
+      world.openStartGate();
       strideCoach.beginRecovery(G.elapsed, hoofMask(held));
       countNumEl.classList.add('hidden');
       dailyBannerEl.classList.add('hidden');
       goBanner.classList.remove('hidden');
-      goBanner.style.animation='none'; void goBanner.offsetWidth; goBanner.style.animation='';
+      goBanner.style.animation = 'none'; void goBanner.offsetWidth; goBanner.style.animation = '';
       sfx.go();
       sfx.crowdStart();
       buzz(40);
     }
-  }else{
-    // fixed-step simulation at 240 Hz, like the original
-    if((G.state==='run'||G.state==='fallen')&&G.countdown<=0&&AI.level)aiDrive(dt);
-    G.simAcc=(G.simAcc||0)+dt;
-    let guard=0;
-    while(G.simAcc>=CFG.STEP&&guard++<40){
-      G.simAcc-=CFG.STEP;
-      if(G.state==='run'||G.state==='fallen'){
-        G.elapsed+=CFG.STEP;
+  } else {
+    // Fixed-step simulation at 240 Hz
+    if((G.state === 'run' || G.state === 'fallen') && G.countdown <= 0 && AI.level) aiDrive(dt);
+    G.simAcc = (G.simAcc || 0) + dt;
+    let guard = 0;
+    while(G.simAcc >= CFG.STEP && guard++ < 40){
+      G.simAcc -= CFG.STEP;
+      if(G.state === 'run' || G.state === 'fallen'){
+        G.elapsed += CFG.STEP;
         if(!G.practice){
-          G.timeLeft-=CFG.STEP;
-          const sec=Math.ceil(G.timeLeft);
-          if(sec!==G.lastBeepSec&&sec<=5&&sec>0){G.lastBeepSec=sec;sfx.beep();}
-          if(G.timeLeft<=0){G.timeLeft=0;timeUp();}
+          G.timeLeft -= CFG.STEP;
+          const sec = Math.ceil(G.timeLeft);
+          if(sec !== G.lastBeepSec && sec <= 5 && sec > 0){ G.lastBeepSec = sec; sfx.beep(); }
+          if(G.timeLeft <= 0){ G.timeLeft = 0; timeUp(); }
         }
-        simStep(CFG.STEP);       // routes to the tumble sim automatically once fallen
+        simStep(CFG.STEP);
         aiTick(CFG.STEP);
-      }else break;
+      } else break;
     }
-    if(G.state==='done')updateDone(dt);
+    if(G.state === 'done') updateDone(dt);
 
-    // ghost recorder: sample the pose stream at 30 Hz
-    if((G.state==='run'||G.state==='fallen')&&G.countdown<=0){
-      G.recAcc+=dt;
-      while(G.recAcc>=1/30){
-        G.recAcc-=1/30;
-        const fp=G.fallPose;
-        const frame=[
-          G.x, fp?fp.y:G.y, fp?fp.roll:G.roll, fp?fp.pitch:G.pitch,
-          fp?fp.yaw:G.yaw, fp?fp.z:G.z,
+    // Ghost recorder: sample the pose stream at 30 Hz
+    if((G.state === 'run' || G.state === 'fallen') && G.countdown <= 0){
+      G.recAcc += dt;
+      while(G.recAcc >= 1 / 30){
+        G.recAcc -= 1 / 30;
+        const fp = G.fallPose;
+        const frame = [
+          G.x, fp ? fp.y : G.y, fp ? fp.roll : G.roll, fp ? fp.pitch : G.pitch,
+          fp ? fp.yaw : G.yaw, fp ? fp.z : G.z,
         ];
-        for(let i=0;i<4;i++){const L=fp?fp.legs[i]:legs[i];frame.push(L.th,L.lift);}
-        G.rec.push(frame.map(v=>Math.round(v*1000)/1000));
+        for(let i = 0; i < 4; i++){ const L = fp ? fp.legs[i] : legs[i]; frame.push(L.th, L.lift); }
+        G.rec.push(frame.map(v => Math.round(v * 1000) / 1000));
       }
     }
-    // tip warning, like the original
-    const warnOn=G.state==='run'&&G.countdown<=0&&(Math.abs(G.roll)>0.32||Math.abs(G.pitch)>0.4);
-    tipWarnEl.classList.toggle('hidden',!warnOn);
-    if(!G.practice&&G.state==='run'&&G.topSpeed>=2.5)unlock('sprint');
-    sfx.crowdSet(THREE.MathUtils.clamp((G.x-38)/12,0,1)*0.22);
+    const warnOn = G.state === 'run' && G.countdown <= 0 && (Math.abs(G.roll) > 0.32 || Math.abs(G.pitch) > 0.4);
+    tipWarnEl.classList.toggle('hidden', !warnOn);
+    if(!G.practice && G.state === 'run' && G.topSpeed >= 2.5) unlock('sprint');
+    // Crowd murmur swells smoothly over the final 15m sprint (35m -> 50m)
+    sfx.crowdSet(THREE.MathUtils.clamp((G.x - 35) / 15, 0, 1));
   }
   updateHud();
   steeplechase.update(dt);
-  if(G.state==='run'||G.state==='fallen'){
+  if(G.state === 'run' || G.state === 'fallen'){
     cockpit.update({
       game: G,
       dt,
       heldKeys: held,
       steeplechase,
       aiState: AI,
-      ghostState: G.ghostData ? { x: G.x } : null,
-      weatherMod: MOD
+      ghostState: activeGhostX != null ? { x: activeGhostX } : null,
+      weatherMod: MOD,
     });
   }
   perfTick(dt);
   syncVisuals(dt);
-  if(!noRender)renderer.render(scene,camera);
+  if(!noRender){
+    const speedKmh = (G.state === 'run' && !G.fallPose) ? Math.max(0, G.vx * 3.6) : 0;
+    const speedFocus = THREE.MathUtils.clamp((speedKmh - 5.5) / 5.0, 0, 1);
+    const aeroSheen = (G.state === 'run' && !G.fallPose && cockpit.aeroActive) ? 1.0 : 0.0;
+    postfx.render(scene, camera, { dt, speedFocus, aeroSheen, focusY: 0.48 });
+  }
 }
 function loop(){
   requestAnimationFrame(loop);
-  if(window.__manual)return;   // test harness drives ticks itself
-  tick(Math.min(clock.getDelta(),0.05));
+  if(window.__manual) return;
+  tick(Math.min(clock.getDelta(), 0.05));
 }
 
-addEventListener('resize',()=>{
-  camera.aspect=innerWidth/innerHeight;
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);
+  renderer.setSize(innerWidth, innerHeight);
+  postfx.resize(innerWidth, innerHeight, renderer.getPixelRatio());
 });
 
 /* ================================================================
    Boot
 ================================================================ */
-buildWorld();
-buildHills();
-buildPennants();
 buildSpeedLines();
-buildClouds();
 buildHorse();
 buildGhost();
 buildAIHorse();
-buildDust();
-buildHoofprints();
-buildConfetti();
-buildCrowd();
-buildRain();
 applyWeather('day');
 steeplechase.init(scene);
 cockpit.mount(document.getElementById('ui'));
 setupMobileCockpitTouch();
+setupDockActions();
 perfInit();
 {
-  const rv=store.get('cc_rival',null);
-  G.ghostData=rv?{t:rv.t/10,pose:rv.pose}:store.get('cc_ghost',null);
+  const rv = store.get('cc_rival', null);
+  G.ghostData = rv ? { t: rv.t / 10, pose: rv.pose } : store.get('cc_ghost', null);
 }
-if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
-  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
-window.__ready=true;
-window.__game=G;       // debug/testing hook
-window.__legs=legs;
-window.__CFG=CFG;
-window.__AI=AI;
-window.__DUEL=DUEL;
-window.__TOUR=TOUR;
-window.__applyWeather=applyWeather;
-window.__tryGetUp=tryGetUp;
-window.__cockpit=cockpit;
-window.__tick=tick;    // manual frame pump for automated tests (rAF may be throttled in embedded browsers)
-window.__errs=[];
+window.__ready = true;
+window.__game = G;       // debug/testing hook
+window.__legs = legs;
+window.__CFG = CFG;
+window.__AI = AI;
+window.__DUEL = DUEL;
+window.__TOUR = TOUR;
+window.__applyWeather = applyWeather;
+window.__tryGetUp = tryGetUp;
+window.__cockpit = cockpit;
+window.__postfx = postfx;
+window.__world = world;
+window.__tick = tick;    // manual frame pump for automated tests
+window.__errs = [];
 /** Playwright / harness: open the result card with a finish that can upload. */
-window.__openResultForUpload=async function(opts){
-  const o=opts||{};
-  const finishTime=o.finishTime!=null?o.finishTime:28.5;
-  const falls=o.falls!=null?o.falls:0;
-  const daily=!!o.daily;
-  G.rec=[];
-  const n=150;
-  for(let i=0;i<n;i++){
-    const x=Math.min(CFG.finishX,(i/(n-1))*CFG.finishX);
-    G.rec.push([x,CFG.bodyY,0,0,0,0,0,0,0,0,0,0,0,0]);
+window.__openResultForUpload = async function(opts){
+  const o = opts || {};
+  const finishTime = o.finishTime != null ? o.finishTime : 28.5;
+  const falls = o.falls != null ? o.falls : 0;
+  const daily = !!o.daily;
+  G.rec = [];
+  const n = 150;
+  for(let i = 0; i < n; i++){
+    const x = Math.min(CFG.finishX, (i / (n - 1)) * CFG.finishX);
+    G.rec.push([x, CFG.bodyY, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   }
-  G.state='done';
-  G.dnf=false;
-  G.practice=false;
-  G.daily=daily;
-  G.dailyData=daily?dailyInfo():null;
-  G.finishTime=finishTime;
-  G.falls=falls;
-  G.steps=o.steps!=null?o.steps:120;
-  G.topSpeed=o.topSpeed!=null?o.topSpeed:2.2;
-  G.x=CFG.finishX;
-  G.resultShown=true;
-  G.doneT=2;
-  G.replay=null;
-  AI.level=null;
-  DUEL.on=false;
-  TOUR.on=false;
+  G.state = 'done';
+  G.dnf = false;
+  G.practice = false;
+  G.daily = daily;
+  G.dailyData = daily ? dailyInfo() : null;
+  G.finishTime = finishTime;
+  G.falls = falls;
+  G.steps = o.steps != null ? o.steps : 120;
+  G.topSpeed = o.topSpeed != null ? o.topSpeed : 2.2;
+  G.x = CFG.finishX;
+  G.resultShown = true;
+  G.doneT = 2;
+  G.replay = null;
+  AI.level = null;
+  DUEL.on = false;
+  TOUR.on = false;
   titleScreen.classList.add('hidden');
   hudEl.classList.add('hidden');
+  if(raceProgressEl) raceProgressEl.classList.add('hidden');
+  if(controlDock) controlDock.classList.add('hidden');
   keysBar.classList.add('hidden');
   showResult();
-  // Wait until battle code is ready (or give up after a short poll).
-  const deadline=Date.now()+3000;
-  while(Date.now()<deadline){
-    if((codeInput.value||'').startsWith('CC'))return codeInput.value;
-    await new Promise(r=>setTimeout(r,20));
+  const deadline = Date.now() + 3000;
+  while(Date.now() < deadline){
+    if((codeInput.value || '').startsWith('CC')) return codeInput.value;
+    await new Promise(r => setTimeout(r, 20));
   }
   throw new Error('battle code not ready');
 };
-addEventListener('error',e=>window.__errs.push(e.message+' @'+(e.filename||'')+':'+e.lineno));
-addEventListener('unhandledrejection',e=>window.__errs.push('rejection: '+e.reason));
+addEventListener('error', e => window.__errs.push(e.message + ' @' + (e.filename || '') + ':' + e.lineno));
+addEventListener('unhandledrejection', e => window.__errs.push('rejection: ' + e.reason));
 loadingEl.remove();
 loop();

@@ -23,69 +23,86 @@ export class SteeplechaseManager {
   }
 
   createHurdles() {
-    const postMat = new THREE.MeshStandardMaterial({ color: 0xf5eedb, roughness: 0.6 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.3 });
-    const brushMat = new THREE.MeshStandardMaterial({ color: 0x1f4724, roughness: 0.95 });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xfaf3e5, roughness: 0.65 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.72 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd2a442, metalness: 0.75, roughness: 0.3 });
+    const brushMat = new THREE.MeshStandardMaterial({ color: 0x2d6435, roughness: 0.92 });
+    const brushTopMat = new THREE.MeshStandardMaterial({ color: 0x458042, roughness: 0.9 });
 
-    // Alternating red/white striped bar texture
+    // Alternating crimson/cream striped bar texture
     const barTex = this.createStripedTexture(256, 32);
-    const barMat = new THREE.MeshStandardMaterial({ map: barTex, roughness: 0.7 });
+    const barMat = new THREE.MeshStandardMaterial({ map: barTex, roughness: 0.65 });
 
     this.hurdles = this.hurdlePositions.map((x, idx) => {
       const group = new THREE.Group();
       group.position.set(x, 0, 0);
 
-      // Two side posts at z = -2.0 and +2.0
-      const postGeo = new THREE.CylinderGeometry(0.06, 0.07, 0.95, 10);
-      const capGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.08, 10);
+      // Two side wings at z = -2.08 and +2.08 with heritage green collar & brass finial
+      const postGeo = new THREE.CylinderGeometry(0.065, 0.078, 1.05, 10);
+      const collarGeo = new THREE.CylinderGeometry(0.082, 0.082, 0.14, 10);
+      const capGeo = new THREE.SphereGeometry(0.088, 10, 8);
 
-      [-2.0, 2.0].forEach(z => {
+      [-2.08, 2.08].forEach(z => {
         const post = new THREE.Mesh(postGeo, postMat);
-        post.position.set(0, 0.475, z);
+        post.position.set(0, 0.525, z);
         post.castShadow = true;
         group.add(post);
 
+        const collar = new THREE.Mesh(collarGeo, trimMat);
+        collar.position.set(0, 0.86, z);
+        group.add(collar);
+
         const cap = new THREE.Mesh(capGeo, goldMat);
-        cap.position.set(0, 0.97, z);
+        cap.position.set(0, 1.08, z);
         group.add(cap);
       });
 
-      // Green brush hedge at the base
+      // Layered sculpted Derby brush hedge at the base
       const brush = new THREE.Mesh(
-        new THREE.BoxGeometry(0.38, 0.24, 4.0),
+        new THREE.BoxGeometry(0.42, 0.26, 4.05),
         brushMat
       );
-      brush.position.set(0, 0.12, 0);
+      brush.position.set(0, 0.13, 0);
       brush.castShadow = true;
+      brush.receiveShadow = true;
       group.add(brush);
+
+      // Soft shrub crown tufts along the hedge
+      for (let b = -1.6; b <= 1.61; b += 0.64) {
+        const tuft = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), brushTopMat);
+        tuft.position.set(0, 0.25, b);
+        tuft.scale.set(1.1, 0.72, 1.55);
+        tuft.castShadow = true;
+        group.add(tuft);
+      }
 
       // Top knockable crossbar pivot group
       const barPivot = new THREE.Group();
       barPivot.position.set(0, this.hurdleHeight, 0);
 
       const crossbar = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, 0.14, 4.04),
+        new THREE.BoxGeometry(0.12, 0.15, 4.12),
         barMat
       );
       crossbar.castShadow = true;
       barPivot.add(crossbar);
 
-      // Small center brass plaque
+      // Center brass medallion
       const plaque = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.1, 0.4),
+        new THREE.BoxGeometry(0.14, 0.12, 0.44),
         goldMat
       );
       barPivot.add(plaque);
 
       group.add(barPivot);
 
-      // Pennant flags atop the posts (Red on right, white on left)
-      const flagLeft = this.createFlagMesh(0xf0ece1);
-      flagLeft.position.set(0, 0.95, -2.0);
+      // Pennant flags atop the posts (Cream on left, terracotta on right)
+      const flagLeft = this.createFlagMesh(0xfaf3e5);
+      flagLeft.position.set(0, 1.0, -2.08);
       group.add(flagLeft);
 
-      const flagRight = this.createFlagMesh(0xc92a2a);
-      flagRight.position.set(0, 0.95, 2.0);
+      const flagRight = this.createFlagMesh(0xc85a2b);
+      flagRight.position.set(0, 1.0, 2.08);
       group.add(flagRight);
 
       this.scene.add(group);
@@ -110,13 +127,13 @@ export class SteeplechaseManager {
     const ctx = cv.getContext('2d');
     const seg = 16;
     for (let x = 0; x < w; x += seg) {
-      ctx.fillStyle = (Math.floor(x / seg) % 2 === 0) ? '#d92b2b' : '#f5f0e6';
+      ctx.fillStyle = (Math.floor(x / seg) % 2 === 0) ? '#c83e2b' : '#faf3e5';
       ctx.fillRect(x, 0, seg, h);
     }
-    // Border lines
-    ctx.fillStyle = '#4a2f18';
-    ctx.fillRect(0, 0, w, 2);
-    ctx.fillRect(0, h - 2, w, 2);
+    // Heritage green border trim
+    ctx.fillStyle = '#1b4332';
+    ctx.fillRect(0, 0, w, 3);
+    ctx.fillRect(0, h - 3, w, 3);
 
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
