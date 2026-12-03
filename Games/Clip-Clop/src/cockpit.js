@@ -13,6 +13,8 @@ export class CockpitManager {
     this.aeroActive = false;
     this.trimRoll = 0;
     this.mobileOpen = false;
+    this.drawerOpen = false;
+    this.isActive = false;
 
     // DOM references
     this.uiRoot = null;
@@ -117,11 +119,11 @@ export class CockpitManager {
         </div>
 
         <!-- Champion Steed Avatar Badge -->
-        <div class="steed-badge" style="display:flex;align-items:center;gap:10px;padding:8px;background:rgba(212,175,55,0.12);border:1.5px solid #d4af37;border-radius:12px;">
-          <img src="./portraits/thunder.jpg" alt="疾風" style="width:42px;height:42px;border-radius:8px;border:1.5px solid #d4af37;object-fit:cover;" />
+        <div class="steed-badge" style="display:flex;align-items:center;gap:10px;padding:8px;background:rgba(27,67,50,0.06);border:1.5px solid #c99a3b;border-radius:12px;">
+          <img src="./portraits/thunder.jpg" alt="疾風" style="width:40px;height:40px;border-radius:8px;border:1.5px solid #c99a3b;object-fit:cover;" />
           <div style="text-align:left;">
-            <div style="font-size:12px;font-weight:900;color:#fce79f;">王牌戰駒「疾風」</div>
-            <div style="font-size:10px;color:rgba(255,246,232,0.75);">純血錦標賽認證 · 步態校準</div>
+            <div style="font-size:12px;font-weight:900;color:#1b4332;">王牌戰駒「疾風」</div>
+            <div style="font-size:10px;color:#5c4b37;">純血錦標賽認證 · 步態校準</div>
           </div>
         </div>
 
@@ -431,23 +433,40 @@ export class CockpitManager {
 
   bindEvents() {
     const toggleBtn = document.getElementById('mobCockpitToggle');
+    const drawerToggleBtn = document.getElementById('telemetryBtn');
     const closeLeft = document.getElementById('cockpitCloseLeft');
     const closeRight = document.getElementById('cockpitCloseRight');
 
-    const setMobileOpen = (open) => {
+    const setDrawerOpen = (open) => {
+      this.drawerOpen = open;
       this.mobileOpen = open;
-      if (this.leftWing) this.leftWing.classList.toggle('mobile-open', open);
+      if (this.leftWing) {
+        this.leftWing.classList.toggle('hidden', !open);
+        this.leftWing.classList.toggle('drawer-open', open);
+        this.leftWing.classList.toggle('mobile-open', open);
+      }
       if (toggleBtn) toggleBtn.classList.toggle('active', open);
+      if (drawerToggleBtn) {
+        drawerToggleBtn.classList.toggle('active', open);
+        drawerToggleBtn.setAttribute('aria-expanded', String(open));
+      }
       if (this.elBackdrop) this.elBackdrop.classList.toggle('hidden', !open);
     };
+    this.setDrawerOpen = setDrawerOpen;
 
     if (toggleBtn) {
-      toggleBtn.addEventListener('click', () => setMobileOpen(!this.mobileOpen));
+      toggleBtn.addEventListener('click', () => setDrawerOpen(!this.drawerOpen));
     }
-    if (closeLeft) closeLeft.addEventListener('click', () => setMobileOpen(false));
-    if (closeRight) closeRight.addEventListener('click', () => setMobileOpen(false));
+    if (drawerToggleBtn) {
+      drawerToggleBtn.addEventListener('click', () => {
+        drawerToggleBtn.blur();
+        setDrawerOpen(!this.drawerOpen);
+      });
+    }
+    if (closeLeft) closeLeft.addEventListener('click', () => setDrawerOpen(false));
+    if (closeRight) closeRight.addEventListener('click', () => setDrawerOpen(false));
     if (this.elBackdrop) {
-      this.elBackdrop.addEventListener('click', () => setMobileOpen(false));
+      this.elBackdrop.addEventListener('click', () => setDrawerOpen(false));
     }
 
     // Matrix keys interactive touch/pointer support
@@ -478,22 +497,24 @@ export class CockpitManager {
   }
 
   show() {
-    if (this.leftWing) this.leftWing.classList.remove('hidden');
-    if (this.rightWing) this.rightWing.classList.remove('hidden');
-    if (this.keyboardMatrix) this.keyboardMatrix.classList.remove('hidden');
-    if (this.mobileBar) this.mobileBar.classList.remove('hidden');
-    if (this.mobileDock) this.mobileDock.classList.remove('hidden');
+    this.isActive = true;
+    const drawerToggleBtn = document.getElementById('telemetryBtn');
+    if (drawerToggleBtn) drawerToggleBtn.classList.remove('hidden');
+    // Keep sidebars collapsed by default so 92%+ of the 3D derby world stays unobstructed.
+    if (this.setDrawerOpen) this.setDrawerOpen(false);
   }
 
   hide() {
+    this.isActive = false;
     this.mobileOpen = false;
+    this.drawerOpen = false;
     if (this.leftWing) {
       this.leftWing.classList.add('hidden');
-      this.leftWing.classList.remove('mobile-open');
+      this.leftWing.classList.remove('mobile-open', 'drawer-open');
     }
     if (this.rightWing) {
       this.rightWing.classList.add('hidden');
-      this.rightWing.classList.remove('mobile-open');
+      this.rightWing.classList.remove('mobile-open', 'drawer-open');
     }
     if (this.keyboardMatrix) this.keyboardMatrix.classList.add('hidden');
     if (this.mobileBar) this.mobileBar.classList.add('hidden');
@@ -501,6 +522,12 @@ export class CockpitManager {
     if (this.elBackdrop) this.elBackdrop.classList.add('hidden');
     const toggleBtn = document.getElementById('mobCockpitToggle');
     if (toggleBtn) toggleBtn.classList.remove('active');
+    const drawerToggleBtn = document.getElementById('telemetryBtn');
+    if (drawerToggleBtn) {
+      drawerToggleBtn.classList.add('hidden');
+      drawerToggleBtn.classList.remove('active');
+      drawerToggleBtn.setAttribute('aria-expanded', 'false');
+    }
   }
 
   reset() {
@@ -757,7 +784,7 @@ export class CockpitManager {
           this.elRhythmMarker.className = 'rhythm-cursor';
           if (this.elRhythmLabel) {
             this.elRhythmLabel.textContent = label;
-            this.elRhythmLabel.style.color = '#fff6e8';
+            this.elRhythmLabel.style.color = '#3a2617';
           }
           this._lastRhythmGrade = 'approach';
           this._lastRhythmDistLabel = label;
@@ -779,7 +806,7 @@ export class CockpitManager {
       const text = isPairA ? this.tr('rhythm_pair_a') : this.tr('rhythm_pair_b');
       if (this.elRhythmLabel && this._lastRhythmLabelText !== text) {
         this.elRhythmLabel.textContent = text;
-        this.elRhythmLabel.style.color = '#fff6e8';
+        this.elRhythmLabel.style.color = '#3a2617';
         this._lastRhythmLabelText = text;
       }
     }
@@ -893,7 +920,7 @@ export class CockpitManager {
     if (this.elWindText) {
       const drag = weatherMod.drag || 1.0;
       let text = this.tr('wind_breeze');
-      let color = '#fff6e8';
+      let color = '#1b4332';
       if (drag < 0.9) {
         text = this.tr('wind_tailwind', { val: Math.round((1 - drag) * 100) });
         color = '#10b981';
