@@ -1,5 +1,6 @@
-import { TETROMINO_COLOR, tetrominoBlockUrl, getTrimmedShape } from '../utils/tetrisLogic';
+import { getTrimmedShape } from '../utils/tetrisLogic';
 import type { TetrominoType } from '../utils/tetrisLogic';
+import { resinBlockStyle } from './pieceStyles';
 
 interface PieceIconProps {
   type: TetrominoType;
@@ -8,17 +9,12 @@ interface PieceIconProps {
 }
 
 /**
- * A tetromino drawn as its actual shape. Used by both Hold and Next so the two
- * previews stay identical — Hold used to show the bare letter instead.
+ * Tactile sculpted resin tetromino icon used by Hold and Next trays.
+ * Matches the playfield block shading so previews read identically to live pieces.
  */
 export function PieceIcon({ type, cell = 12 }: PieceIconProps) {
   const shape = getTrimmedShape(type);
-  const color = TETROMINO_COLOR[type];
-  const tile = {
-    backgroundImage: `url(${tetrominoBlockUrl(type)})`,
-    backgroundSize: 'cover',
-    backgroundPosition: 'center',
-  };
+  const blockStyle = resinBlockStyle(type);
 
   return (
     <div
@@ -31,8 +27,12 @@ export function PieceIcon({ type, cell = 12 }: PieceIconProps) {
         row.map((filled, c) => (
           <div
             key={`${r}-${c}`}
-            className={`rounded-[2px] ${filled ? color : 'bg-transparent'}`}
-            style={filled ? { width: cell, height: cell, ...tile } : { width: cell, height: cell }}
+            className={filled ? 'tetris-resin-cell' : 'bg-transparent'}
+            style={
+              filled
+                ? { width: cell, height: cell, ...blockStyle }
+                : { width: cell, height: cell }
+            }
           />
         )),
       )}

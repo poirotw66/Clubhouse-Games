@@ -8,12 +8,11 @@ import { ResultOverlay } from '@clubhouse/shared/ResultOverlay';
 import { ScoreFlash } from '@clubhouse/shared/ScoreFlash';
 import { playImpact, playLose, playMove, playWin } from '@clubhouse/shared/synthAudio';
 import { TouchButton, touchControlsWrapClass } from '@clubhouse/shared/TouchButton';
-import { RefreshCw, Pause, Play, CircleHelp, X } from 'lucide-react';
+import { RefreshCw, Pause, Play, CircleHelp, X, BarChart3, ChevronDown, BookOpen } from 'lucide-react';
 import { BoardWell } from './components/BoardWell';
-import { CockpitLeftWing } from './components/CockpitLeftWing';
-import { CockpitRightWing } from './components/CockpitRightWing';
-import { EsportsKeyboardHud } from './components/EsportsKeyboardHud';
-import { TacticalTicker } from './components/TacticalTicker';
+import { LeftPedestal, MobileSummaryStrip, RightPedestal } from './components/CabinetPedestals';
+import { TabletopDrawer, type DrawerTab } from './components/TabletopDrawer';
+import { TabletopMenu } from './components/TabletopMenu';
 import {
   isFanfareClear,
   isRapidRetryKey,
@@ -102,9 +101,6 @@ import {
   type VersusMeta,
 } from './utils/versusMeta';
 
-const MODE_ORDER: Mode[] = ['marathon', 'sprint', 'ultra', 'versus'];
-const DAILY_ORDER: Mode[] = ['dailySprint', 'dailyUltra'];
-const PRACTICE_ORDER: Mode[] = ['cheese', 'tspin'];
 const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
 
 const GRAVITY_LEVEL_INTERVAL = 800;
@@ -260,6 +256,9 @@ export default function App() {
   const [versusStats, setVersusStats] = useState(readVersusStats);
   const [versusWinner, setVersusWinner] = useState<'player' | 'cpu' | null>(null);
   const [coachOpen, setCoachOpen] = useState(() => !readCoachDismissed());
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>('stats');
+  const [dropFlashKey, setDropFlashKey] = useState(0);
   const [showLore, setShowLore] = useState(false);
   const [flash, setFlash] = useState<{
     text: string;
@@ -739,6 +738,7 @@ export default function App() {
     playImpact(0.45);
     haptic('impact');
     shake(boardRef.current, 1.25);
+    setDropFlashKey((k) => k + 1);
     setPlayer((prev) => {
       if (!prev.active || prev.gameOver || prev.paused || prev.clearing) return prev;
       if (isVersus && versusWinner) return prev;
@@ -1290,7 +1290,7 @@ export default function App() {
                 ? '按住左右／軟降可連續移動；下方有旋轉與暫存'
                 : '使用方向鍵與空白鍵操作；C 暫存';
 
-  const wellWidth = isVersus ? (narrow ? 148 : 240) : narrow ? 280 : 320;
+  const wellWidth = isVersus ? (narrow ? 148 : 228) : narrow ? 204 : 284;
   const nextPreviewCount = isVersus || narrow ? 3 : 5;
 
   const playerTelemetry = computeStackTelemetry(player.board);
@@ -1395,180 +1395,57 @@ export default function App() {
     held.current.down = false;
   };
 
+  const openDrawer = (tab: DrawerTab) => {
+    setDrawerTab(tab);
+    setDrawerOpen(true);
+  };
+
+  const touchKeyClass =
+    'rounded-xl border border-[#cbb99b] bg-[#faf6ee] active:bg-[#e8dcc7] text-[#2b221a] font-bold text-sm px-3.5 shadow-[0_2px_0_#c6b292] inline-flex items-center justify-center';
+  const touchAccentClass =
+    'rounded-xl border border-[#c7a257] bg-[#4a3121] active:bg-[#352116] text-[#faf6ee] font-bold text-sm px-4 shadow-[0_2px_0_#2b1a10] inline-flex items-center justify-center';
+
   if (screen === 'menu') {
     return (
-      <div
-        className="min-h-screen text-slate-50 flex flex-col items-center p-4 min-w-0 bg-cover bg-center"
-        style={{
-          backgroundColor: '#020617',
-          backgroundImage: [
-            'linear-gradient(rgba(2,6,23,0.85), rgba(2,6,23,0.95))',
-            `url(${import.meta.env.BASE_URL}menu-bg.jpg)`,
-          ].join(', '),
-        }}
-      >
-        <BackToMenu />
-        <div className="w-full max-w-4xl flex flex-col items-center my-auto py-8">
-          <div className="text-center mb-8">
-            <h1 className="text-4xl sm:text-5xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400 mb-2">
-              俄羅斯方塊
-            </h1>
-            <p className="text-slate-400 text-sm sm:text-base font-medium">
-              經典競技落下型方塊 · 多元對戰模式與技巧特訓
-            </p>
-            <div className="mt-3 flex justify-center">
-              <button
-                type="button"
-                onClick={() => setShowLore(true)}
-                className="min-h-[44px] px-4 py-2 rounded-xl border border-indigo-400/50 bg-indigo-950/60 hover:bg-indigo-900/70 text-indigo-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors touch-manipulation shadow-md"
-                aria-label="由來與決策心法"
-              >
-                <span>📜</span>
-                <span>由來與決策心法</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="w-full mb-6">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 px-1">
-              標準模式
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-              {MODE_ORDER.map((id) => {
-                const info = MODES[id];
-                const isSelected = mode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setMode(id);
-                      startRun(id, difficulty);
-                      setScreen('play');
-                    }}
-                    className={`flex flex-col text-left p-4 rounded-xl border transition-all ${
-                      isSelected
-                        ? 'bg-sky-950/70 border-sky-400 ring-2 ring-sky-400/40 shadow-[0_0_15px_rgba(56,189,248,0.3)]'
-                        : 'bg-slate-900/80 border-slate-700/80 hover:bg-slate-800/80 hover:border-slate-600'
-                    }`}
-                  >
-                    <span className="text-base font-bold text-slate-100 mb-1">{info.label}</span>
-                    <span className="text-xs text-slate-400 line-clamp-2">{info.blurb}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="w-full mb-6">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-3 px-1">
-              每日挑戰
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {DAILY_ORDER.map((id) => {
-                const info = MODES[id];
-                const isSelected = mode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setMode(id);
-                      startRun(id, difficulty);
-                      setScreen('play');
-                    }}
-                    className={`flex flex-col text-left p-4 rounded-xl border transition-all ${
-                      isSelected
-                        ? 'bg-emerald-950/70 border-emerald-400 ring-2 ring-emerald-400/40 shadow-[0_0_15px_rgba(16,185,129,0.3)]'
-                        : 'bg-slate-900/80 border-slate-700/80 hover:bg-slate-800/80 hover:border-slate-600'
-                    }`}
-                  >
-                    <span className="text-base font-bold text-emerald-200 mb-1">{info.label}</span>
-                    <span className="text-xs text-slate-400">{info.blurb}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="w-full mb-8">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-purple-400 mb-3 px-1">
-              技巧特訓
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {PRACTICE_ORDER.map((id) => {
-                const info = MODES[id];
-                const isSelected = mode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setMode(id);
-                      startRun(id, difficulty);
-                      setScreen('play');
-                    }}
-                    className={`flex flex-col text-left p-4 rounded-xl border transition-all ${
-                      isSelected
-                        ? 'bg-purple-950/70 border-purple-400 ring-2 ring-purple-400/40 shadow-[0_0_15px_rgba(168,85,247,0.3)]'
-                        : 'bg-slate-900/80 border-slate-700/80 hover:bg-slate-800/80 hover:border-slate-600'
-                    }`}
-                  >
-                    <span className="text-base font-bold text-purple-200 mb-1">{info.label}</span>
-                    <span className="text-xs text-slate-400">{info.blurb}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <div className="flex items-center gap-2 bg-slate-900/80 border border-slate-700 px-3 py-1.5 rounded-full text-xs text-slate-300">
-              <span>難度設定：</span>
-              {(['easy', 'normal', 'hard'] as Difficulty[]).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setDifficulty(d)}
-                  className={`px-2.5 py-1 rounded-full font-semibold transition-colors ${
-                    difficulty === d ? 'bg-sky-500 text-white' : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {d === 'easy' ? '簡單' : d === 'normal' ? '普通' : '困難'}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                startRun(mode, difficulty);
-                setScreen('play');
-              }}
-              className="px-8 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-base shadow-[0_0_20px_rgba(14,165,233,0.4)] transition-all hover:scale-105 active:scale-95"
-            >
-              進入遊戲（{MODES[mode].label}）
-            </button>
-          </div>
-        </div>
+      <>
+        <TabletopMenu
+          mode={mode}
+          difficulty={difficulty}
+          onSelectDifficulty={setDifficulty}
+          onLaunchMode={(nextMode) => {
+            setMode(nextMode);
+            startRun(nextMode, difficulty);
+            setScreen('play');
+          }}
+          onOpenLore={() => setShowLore(true)}
+        />
         {showLore && (
           <OriginLoreModal dossier={TETRIS_LORE} onClose={() => setShowLore(false)} />
         )}
-      </div>
+      </>
     );
   }
 
+  const timeDisplay = formatTime(
+    MODES[mode].timeLimitMs !== null
+      ? MODES[mode].timeLimitMs! - player.elapsedMs
+      : player.elapsedMs,
+  );
+  const remainingLines =
+    MODES[mode].lineGoal !== null
+      ? Math.max(0, MODES[mode].lineGoal! - player.lines)
+      : undefined;
+
+  const isPlayerGoldenClear = Boolean(
+    player.clearing &&
+      (isFanfareClear(player.pendingBreakdown) || player.clearing.length === 4),
+  );
+  const isCpuGoldenClear = Boolean(
+    cpu.clearing && (isFanfareClear(cpu.pendingBreakdown) || cpu.clearing.length === 4),
+  );
+
   return (
-    <div
-      className="min-h-screen text-slate-50 flex flex-col items-center p-4 min-w-0 bg-cover bg-center"
-      style={{
-        backgroundColor: '#020617',
-        backgroundImage: [
-          'linear-gradient(rgba(2,6,23,0.78), rgba(2,6,23,0.9))',
-          `url(${import.meta.env.BASE_URL}menu-bg.jpg)`,
-        ].join(', '),
-      }}
-    >
+    <div className="tetris-studio min-h-screen flex flex-col items-center px-3 sm:px-6 pt-3 pb-4 min-w-0">
       <BackToMenu
         onBackToTitle={() => {
           setPlayer((p) => ({ ...p, paused: true }));
@@ -1576,255 +1453,202 @@ export default function App() {
         }}
         titleLabel="回到主選單"
       />
-      <header className="w-full max-w-6xl flex flex-col gap-2 mb-4">
-        <div className="flex flex-wrap justify-between items-center gap-2">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-xl font-bold tracking-tight">俄羅斯方塊</h1>
-            <div className="flex flex-wrap gap-1" role="group" aria-label="遊戲模式">
-              {MODE_ORDER.map((id) => {
-                const selected = mode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => startRun(id, difficulty)}
-                    aria-pressed={selected}
-                    title={MODES[id].blurb}
-                    className={`text-xs min-h-[44px] px-3 py-2 rounded-full border transition-colors touch-manipulation ${
-                      selected
-                        ? 'bg-sky-500/20 text-sky-100 border-sky-400'
-                        : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
-                    }`}
-                  >
-                    {MODES[id].label}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex flex-wrap gap-1" role="group" aria-label="每日挑戰">
-              {DAILY_ORDER.map((id) => {
-                const selected = mode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => startRun(id, difficulty)}
-                    aria-pressed={selected}
-                    title={MODES[id].blurb}
-                    className={`text-xs min-h-[44px] px-3 py-2 rounded-full border transition-colors touch-manipulation ${
-                      selected
-                        ? 'bg-emerald-500/20 text-emerald-100 border-emerald-400'
-                        : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
-                    }`}
-                  >
-                    {MODES[id].label}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex flex-wrap gap-1" role="group" aria-label="精通訓練">
-              {PRACTICE_ORDER.map((id) => {
-                const selected = mode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => startRun(id, difficulty)}
-                    aria-pressed={selected}
-                    title={MODES[id].blurb}
-                    className={`text-xs min-h-[44px] px-3 py-2 rounded-full border transition-colors touch-manipulation ${
-                      selected
-                        ? 'bg-violet-500/20 text-violet-100 border-violet-400'
-                        : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
-                    }`}
-                  >
-                    {MODES[id].label}
-                  </button>
-                );
-              })}
-            </div>
-            {isVersus && (
-              <>
-                <div className="flex flex-wrap gap-1" role="group" aria-label="CPU 難度">
-                  {DIFFICULTY_ORDER.map((id) => {
-                    const selected = difficulty === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => startRun('versus', id)}
-                        aria-pressed={selected}
-                        className={`text-xs min-h-[44px] px-3 py-2 rounded-full border transition-colors touch-manipulation ${
-                          selected
-                            ? 'bg-amber-500/20 text-amber-100 border-amber-400'
-                            : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
-                        }`}
-                      >
-                        {DIFFICULTY_PRESETS[id].label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setBo3(!versusMeta.bo3)}
-                  aria-pressed={versusMeta.bo3}
-                  className={`text-xs min-h-[44px] px-3 py-2 rounded-full border transition-colors touch-manipulation ${
-                    versusMeta.bo3
-                      ? 'bg-rose-500/20 text-rose-100 border-rose-400'
-                      : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
-                  }`}
-                >
-                  BO3
-                </button>
-                <div className="flex flex-wrap gap-1" role="group" aria-label="CPU 打法">
-                  {CPU_STYLE_ORDER.map((id) => {
-                    const unlocked = isStyleUnlocked(id, versusStats.wins);
-                    const selected = versusMeta.style === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        disabled={!unlocked}
-                        onClick={() => {
-                          setCpuStyle(id);
-                          startRun('versus', difficulty);
-                        }}
-                        aria-pressed={selected}
-                        title={
-                          unlocked
-                            ? CPU_STYLES[id].blurb
-                            : `勝場 ${CPU_STYLES[id].unlockWins} 解鎖`
-                        }
-                        className={`text-xs min-h-[44px] px-3 py-2 rounded-full border transition-colors touch-manipulation ${
-                          !unlocked
-                            ? 'bg-slate-950 text-slate-600 border-slate-800 cursor-not-allowed'
-                            : selected
-                              ? 'bg-amber-500/20 text-amber-100 border-amber-400'
-                              : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
-                        }`}
-                      >
-                        {unlocked ? CPU_STYLES[id].label : `${CPU_STYLES[id].label}（鎖）`}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-            {mode === 'tspin' && (
-              <div className="flex flex-wrap gap-1" role="group" aria-label="T-Spin 題目">
-                {TSPIN_PUZZLES.map((puzzle, index) => {
-                  const selected = puzzleIndex === index;
-                  const bestStars = practiceMeta.tspinStars[puzzle.id] ?? 0;
-                  return (
-                    <button
-                      key={puzzle.id}
-                      type="button"
-                      onClick={() => startRun('tspin', difficulty, { puzzleIndex: index })}
-                      aria-pressed={selected}
-                      title={puzzle.blurb}
-                      className={`text-xs min-h-[44px] px-3 py-2 rounded-full border transition-colors touch-manipulation ${
-                        selected
-                          ? 'bg-violet-500/20 text-violet-100 border-violet-400'
-                          : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
-                      }`}
-                    >
-                      {puzzle.name}
-                      {bestStars > 0 ? ` ${starsLabel(bestStars)}` : ''}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+
+      {/* Quiet Single-Row Tabletop Studio Bar */}
+      <header className="w-full max-w-[1220px] md:pl-[252px] flex flex-col gap-2 mb-2 sm:mb-3">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <h1 className="text-sm sm:text-lg font-bold tracking-tight text-[#2b221a] whitespace-nowrap">
+              俄羅斯方塊
+            </h1>
+            <button
+              type="button"
+              onClick={() => openDrawer('modes')}
+              className="min-h-[36px] sm:min-h-[38px] px-2.5 sm:px-3 py-1 rounded-full border border-[#c7a257]/60 bg-[#f7f2e8] hover:bg-[#efe6d6] text-[#4a3121] text-[11px] sm:text-xs font-semibold inline-flex items-center gap-0.5 sm:gap-1 transition-colors touch-manipulation cursor-pointer shadow-xs whitespace-nowrap"
+              aria-label={`切換模式（目前：${MODES[mode].label}）`}
+              title={MODES[mode].blurb}
+            >
+              <span>{MODES[mode].label}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-[#8c6626]" />
+            </button>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+
+          <div className="flex items-center gap-1 sm:gap-1.5 text-xs shrink-0">
+            <button
+              type="button"
+              onClick={() => openDrawer('stats')}
+              aria-expanded={drawerOpen}
+              aria-label="牌局統計"
+              className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-xl bg-[#f7f2e8] hover:bg-[#ece2d0] border border-[#cfc0a8] text-[#3a2b1e] font-semibold touch-manipulation cursor-pointer"
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-[#8c6626]" />
+              <span className="hidden sm:inline">牌局統計</span>
+            </button>
+            <button
+              type="button"
+              onClick={coachOpen ? dismissCoach : openCoach}
+              aria-pressed={coachOpen}
+              aria-label="技巧"
+              className={`inline-flex items-center gap-1 min-h-[38px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-xl border font-semibold touch-manipulation cursor-pointer transition-colors ${
+                coachOpen
+                  ? 'bg-[#4a3121] text-[#faf6ee] border-[#c7a257]'
+                  : 'bg-[#f7f2e8] hover:bg-[#ece2d0] border-[#cfc0a8] text-[#3a2b1e]'
+              }`}
+            >
+              <CircleHelp className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">技巧</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleTogglePause}
+              aria-label={player.paused ? '繼續遊戲' : '暫停遊戲'}
+              className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-xl bg-[#f7f2e8] hover:bg-[#ece2d0] border border-[#cfc0a8] text-[#3a2b1e] font-semibold touch-manipulation cursor-pointer"
+            >
+              {player.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{player.paused ? '繼續' : '暫停'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleRestart}
+              aria-label="重新開始"
+              className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-xl bg-[#f7f2e8] hover:bg-[#ece2d0] border border-[#cfc0a8] text-[#3a2b1e] font-semibold touch-manipulation cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">重新開始</span>
+            </button>
             <button
               type="button"
               onClick={() => {
                 setPlayer((p) => (p.paused ? p : { ...p, paused: true }));
                 setShowLore(true);
               }}
-              className="inline-flex items-center gap-1 min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-indigo-950/70 hover:bg-indigo-900/80 border border-indigo-400/50 text-indigo-200 font-semibold touch-manipulation"
+              className="hidden sm:inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-xl bg-[#efe7d8] hover:bg-[#e5d8c2] border border-[#c7a257]/55 text-[#4a3121] font-semibold touch-manipulation cursor-pointer"
               aria-label="由來與決策心法"
               title="由來與決策心法"
             >
-              <span>📜</span>
-              <span>由來與心法</span>
-            </button>
-            <button
-              type="button"
-              onClick={coachOpen ? dismissCoach : openCoach}
-              aria-pressed={coachOpen}
-              className="inline-flex items-center gap-1 min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 touch-manipulation"
-            >
-              <CircleHelp className="w-4 h-4" />
-              <span>技巧</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleTogglePause}
-              className="inline-flex items-center gap-1 min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 touch-manipulation"
-            >
-              {player.paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-              <span>{player.paused ? '繼續' : '暫停'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleRestart}
-              className="inline-flex items-center gap-1 min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 touch-manipulation"
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span>重新開始</span>
+              <BookOpen className="w-3.5 h-3.5 text-[#8c6626]" />
+              <span>由來</span>
             </button>
           </div>
         </div>
-        {coachOpen && (
-          <div
-            className="rounded-xl border border-sky-700/50 bg-slate-950/90 p-3 text-xs sm:text-sm text-slate-200 leading-relaxed relative"
-            role="region"
-            aria-label="技巧說明"
-          >
+
+        {/* Contextual sub-bar shown only for T-Spin drills or Versus config */}
+        {mode === 'tspin' && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="T-Spin 題目">
+            {TSPIN_PUZZLES.map((puzzle, index) => {
+              const selected = puzzleIndex === index;
+              const bestStars = practiceMeta.tspinStars[puzzle.id] ?? 0;
+              return (
+                <button
+                  key={puzzle.id}
+                  type="button"
+                  onClick={() => startRun('tspin', difficulty, { puzzleIndex: index })}
+                  aria-pressed={selected}
+                  title={puzzle.blurb}
+                  className={`text-[11px] min-h-[34px] px-2.5 py-1 rounded-full border transition-colors touch-manipulation cursor-pointer ${
+                    selected
+                      ? 'bg-[#684370] text-[#faf6ee] border-[#c492cc] font-semibold'
+                      : 'bg-[#f7f2e8] text-[#4a3121] border-[#d6c8b2] hover:bg-[#efe6d6]'
+                  }`}
+                >
+                  {puzzle.name}
+                  {bestStars > 0 ? ` ${starsLabel(bestStars)}` : ''}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {isVersus && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap gap-1" role="group" aria-label="CPU 難度">
+              {DIFFICULTY_ORDER.map((id) => {
+                const selected = difficulty === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => startRun('versus', id)}
+                    aria-pressed={selected}
+                    className={`text-[11px] min-h-[34px] px-2.5 py-1 rounded-full border transition-colors touch-manipulation cursor-pointer ${
+                      selected
+                        ? 'bg-[#4a3121] text-[#faf6ee] border-[#c7a257] font-semibold'
+                        : 'bg-[#f7f2e8] text-[#4a3121] border-[#d6c8b2] hover:bg-[#efe6d6]'
+                    }`}
+                  >
+                    {DIFFICULTY_PRESETS[id].label}
+                  </button>
+                );
+              })}
+            </div>
             <button
               type="button"
-              onClick={dismissCoach}
-              className="absolute top-2 right-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-100 touch-manipulation"
-              aria-label="關閉技巧說明"
+              onClick={() => setBo3(!versusMeta.bo3)}
+              aria-pressed={versusMeta.bo3}
+              className={`text-[11px] min-h-[34px] px-2.5 py-1 rounded-full border transition-colors touch-manipulation cursor-pointer ${
+                versusMeta.bo3
+                  ? 'bg-[#a93c31] text-[#faf6ee] border-[#e28177] font-semibold'
+                  : 'bg-[#f7f2e8] text-[#4a3121] border-[#d6c8b2]'
+              }`}
             >
-              <X className="w-4 h-4" />
+              BO3
             </button>
-            <p className="font-semibold text-sky-200 mb-1 pr-10">得分與對戰怎麼來的</p>
-            <ul className="space-y-1 list-disc pl-4 text-slate-300">
-              <li>
-                <span className="text-slate-100">T-Spin</span>
-                ：用 T 塊原地旋轉卡進空隙（最後一步必須是旋轉）。畫面會跳出
-                T-SPIN／T-SPIN DOUBLE，分數與垃圾行都比普通消行高。
-              </li>
-              <li>
-                <span className="text-slate-100">Combo</span>
-                ：連續每手都消至少 1 行；數字越高加分與垃圾越多。
-              </li>
-              <li>
-                <span className="text-slate-100">Back-to-Back（B2B）</span>
-                ：連續做出 Tetris 或 T-Spin（中間不要夾普通 Single／Double／Triple）。側欄出現
-                B2B READY 時下一發困難消行會加成。
-              </li>
-              <li>
-                消行時的 callout 會附上 <span className="text-slate-100">+分數</span>
-                ；對戰中垃圾先進入「垃圾佇列」，下一個方塊生成時再推進場地（一次最多{' '}
-                {PLAYER_GARBAGE_DROP_CAP} 行）。
-              </li>
-            </ul>
-            <div className="mt-3">
-              <JuiceSettingsPanel />
+            <div className="flex flex-wrap gap-1" role="group" aria-label="CPU 打法">
+              {CPU_STYLE_ORDER.map((id) => {
+                const unlocked = isStyleUnlocked(id, versusStats.wins);
+                const selected = versusMeta.style === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    disabled={!unlocked}
+                    onClick={() => {
+                      setCpuStyle(id);
+                      startRun('versus', difficulty);
+                    }}
+                    aria-pressed={selected}
+                    title={
+                      unlocked
+                        ? CPU_STYLES[id].blurb
+                        : `勝場 ${CPU_STYLES[id].unlockWins} 解鎖`
+                    }
+                    className={`text-[11px] min-h-[34px] px-2.5 py-1 rounded-full border transition-colors touch-manipulation ${
+                      !unlocked
+                        ? 'bg-[#eae3d6] text-[#9e9081] border-[#dfd4c2] cursor-not-allowed'
+                        : selected
+                          ? 'bg-[#4a3121] text-[#faf6ee] border-[#c7a257] font-semibold cursor-pointer'
+                          : 'bg-[#f7f2e8] text-[#4a3121] border-[#d6c8b2] hover:bg-[#efe6d6] cursor-pointer'
+                    }`}
+                  >
+                    {unlocked ? CPU_STYLES[id].label : `${CPU_STYLES[id].label}（鎖）`}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
       </header>
 
-      <div className="w-full max-w-7xl flex flex-col lg:flex-row items-center lg:items-start justify-center gap-4">
-        {/* 左翼戰術遙測座艙 */}
-        <CockpitLeftWing
-          statusText={statusText}
+      {/* Centerpiece Tabletop Cabinet Composition */}
+      <div className="w-full max-w-5xl flex flex-col md:flex-row items-center md:items-start justify-center gap-2.5 md:gap-5 my-auto">
+        {/* Compact Mobile Hold / Score / Next Tray */}
+        <MobileSummaryStrip
+          hold={player.hold}
+          holdEnabled={player.holdEnabled}
+          canHold={player.canHold}
+          score={player.score}
+          level={player.level}
+          lines={player.lines}
+          queue={player.queue}
+          combo={player.combo}
+          backToBackReady={player.backToBackReady}
+          remainingLines={remainingLines}
+          timeDisplay={!isVersus && MODES[mode].timeLimitMs !== null ? timeDisplay : undefined}
+        />
+
+        {/* Desktop Left Pedestal (Hold + Score/Level/Lines) */}
+        <LeftPedestal
+          modeLabel={MODES[mode].label}
           score={player.score}
           lines={player.lines}
           level={player.level}
@@ -1834,17 +1658,9 @@ export default function App() {
           canHold={player.canHold}
           holdEnabled={player.holdEnabled}
           isVersus={isVersus}
-          timeDisplay={formatTime(
-            MODES[mode].timeLimitMs !== null
-              ? MODES[mode].timeLimitMs! - player.elapsedMs
-              : player.elapsedMs,
-          )}
+          timeDisplay={timeDisplay}
           timeLabel={MODES[mode].timeLimitMs !== null ? '剩餘時間' : '用時'}
-          remainingLines={
-            MODES[mode].lineGoal !== null
-              ? Math.max(0, MODES[mode].lineGoal! - player.lines)
-              : undefined
-          }
+          remainingLines={remainingLines}
           isDaily={isDaily}
           dailyBar={dailyBar}
           dailyStreak={dailyStreak}
@@ -1874,172 +1690,259 @@ export default function App() {
           versusStats={isVersus ? versusStats : undefined}
           versusMeta={isVersus ? versusMeta : undefined}
           incomingGarbage={player.incomingGarbage}
-          telemetry={playerTelemetry}
-          bagStatus={playerBagStatus}
-          className={narrow ? 'w-full order-2' : 'w-full lg:w-64 shrink-0 order-2 lg:order-1'}
+          className="hidden md:flex w-[196px] shrink-0"
         />
 
-        {/* 中央戰鬥主場 */}
-        <main
-          className={`flex-1 flex flex-col items-center gap-3 w-full max-w-2xl ${
-            narrow ? 'order-1' : 'order-1 lg:order-2'
-          }`}
-        >
-          {/* 行動端頂部戰術速報條 */}
-          <TacticalTicker
-            telemetry={playerTelemetry}
-            combatStats={playerCombat}
-            bagStatus={playerBagStatus}
-            backToBackReady={player.backToBackReady}
-            combo={player.combo}
-          />
-
+        {/* Center Recessed Walnut Puzzle Well */}
+        <main className="flex flex-col items-center">
           <div
-            className={`flex flex-wrap justify-center gap-2 sm:gap-4 relative w-full ${
-              isVersus && narrow ? 'flex-nowrap' : ''
+            className={`flex justify-center gap-2.5 sm:gap-4 relative ${
+              isVersus && narrow ? 'flex-nowrap' : 'flex-wrap'
             }`}
           >
-            {(() => {
-              const isPlayerGoldenClear = Boolean(
-                player.clearing &&
-                (isFanfareClear(player.pendingBreakdown) || player.clearing.length === 4)
-              );
-              const isCpuGoldenClear = Boolean(
-                cpu.clearing &&
-                (isFanfareClear(cpu.pendingBreakdown) || cpu.clearing.length === 4)
-              );
-              return (
-                <>
-                  <div
-                    ref={boardRef}
-                    data-tetris-board="1"
-                    className={`relative inline-block rounded-xl bg-slate-900/80 p-2 border transition-all duration-200 shadow-lg backdrop-blur-sm ${
-                      isPlayerGoldenClear
-                        ? 'border-amber-400/90 shadow-[0_0_30px_rgba(251,191,36,0.55)]'
-                        : 'border-slate-800'
-                    }`}
+            <div
+              ref={boardRef}
+              data-tetris-board="1"
+              className={`tetris-cabinet-frame relative inline-block rounded-2xl p-2 sm:p-3 transition-shadow duration-200 ${
+                isPlayerGoldenClear
+                  ? 'ring-2 ring-[#dfc181] shadow-[0_0_28px_rgba(212,160,44,0.45)]'
+                  : ''
+              }`}
+            >
+              <div className="flex items-center justify-between px-1 mb-1.5 text-[11px] text-[#e6d5bc]">
+                <span className="font-semibold tracking-wide truncate max-w-[210px]">
+                  {isVersus
+                    ? '玩家陣地'
+                    : player.paused
+                      ? '暫停中'
+                      : mode === 'tspin'
+                        ? activePuzzle.name
+                        : mode === 'cheese'
+                          ? `挖掉 ${CHEESE_DEFAULT.lineGoal} 行垃圾`
+                          : isDaily
+                            ? `每日挑戰 · 連勝 ${dailyStreak} 天`
+                            : '典藏盤面'}
+                </span>
+                {player.incomingGarbage > 0 ? (
+                  <span className="text-[#f7c5be] bg-[#a93c31]/55 px-1.5 py-0.5 rounded text-[10px] font-mono">
+                    ↓ 垃圾 {player.incomingGarbage}
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-mono text-[#c7a257]/90 tracking-widest">
+                    10×20
+                  </span>
+                )}
+              </div>
+
+              {flash && (
+                <ScoreFlash
+                  text={flash.text}
+                  tone={flash.tone}
+                  flashKey={flash.key}
+                  onDone={() => setFlash(null)}
+                />
+              )}
+
+              <div className="tetris-brass-inlay rounded-[9px] p-[2px]">
+                <BoardWell
+                  board={player.board}
+                  active={player.active}
+                  clearing={player.clearing}
+                  widthPx={wellWidth}
+                  dangerZone={playerTelemetry.dangerZone}
+                  showDangerLine={true}
+                  isGoldenClear={isPlayerGoldenClear}
+                  dropFlashKey={dropFlashKey}
+                  targetGhost={mode === 'tspin' ? activePuzzle.targetGhost : null}
+                />
+              </div>
+
+              {player.paused && !gameOver && (
+                <div className="absolute inset-0 rounded-2xl bg-[#1a1410]/65 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 z-20">
+                  <span className="text-base font-bold tracking-widest text-[#faf6ee]">
+                    {statusText}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleTogglePause}
+                    className="min-h-[42px] px-5 py-2 rounded-xl bg-[#faf6ee] text-[#3d271a] border border-[#c7a257] text-xs font-bold shadow cursor-pointer"
                   >
-                    <div className="text-center text-xs text-slate-300 mb-1 font-semibold flex items-center justify-center gap-2">
-                      <span>玩家陣地</span>
-                      {player.incomingGarbage > 0 && (
-                        <span className="text-rose-300 bg-rose-500/10 px-1.5 py-0.5 rounded border border-rose-500/30 text-[10px]">
-                          ↓ 垃圾 {player.incomingGarbage}
-                        </span>
-                      )}
-                    </div>
-                    {flash && (
-                      <ScoreFlash
-                        text={flash.text}
-                        tone={flash.tone}
-                        flashKey={flash.key}
-                        onDone={() => setFlash(null)}
-                      />
-                    )}
-                    <BoardWell
-                      board={player.board}
-                      active={player.active}
-                      clearing={player.clearing}
-                      widthPx={wellWidth}
-                      dangerZone={playerTelemetry.dangerZone}
-                      showDangerLine={true}
-                      isGoldenClear={isPlayerGoldenClear}
-                      targetGhost={mode === 'tspin' ? activePuzzle.targetGhost : null}
-                    />
-                  </div>
+                    繼續遊玩
+                  </button>
+                </div>
+              )}
+            </div>
 
-                  {isVersus && (
-                    <div
-                      className={`relative inline-block rounded-xl bg-slate-900/80 p-2 border transition-all duration-200 shadow-lg backdrop-blur-sm ${
-                        isCpuGoldenClear
-                          ? 'border-amber-400/90 shadow-[0_0_30px_rgba(251,191,36,0.55)]'
-                          : 'border-slate-800'
-                      }`}
-                    >
-                      <div className="text-center text-xs text-slate-300 mb-1 font-semibold flex items-center justify-center gap-2">
-                        <span>CPU · {preset.label}</span>
-                        {cpu.incomingGarbage > 0 && (
-                          <span className="text-rose-300 bg-rose-500/10 px-1.5 py-0.5 rounded border border-rose-500/30 text-[10px]">
-                            ↓ 垃圾 {cpu.incomingGarbage}
-                          </span>
-                        )}
-                      </div>
-                      {cpuFlash && (
-                        <ScoreFlash
-                          text={cpuFlash.text}
-                          tone={cpuFlash.tone}
-                          flashKey={cpuFlash.key}
-                          onDone={() => setCpuFlash(null)}
-                        />
-                      )}
-                      <BoardWell
-                        board={cpu.board}
-                        active={cpu.active}
-                        clearing={cpu.clearing}
-                        widthPx={wellWidth}
-                        showGhost={false}
-                        dangerZone={cpuTelemetry.dangerZone}
-                        showDangerLine={true}
-                        isGoldenClear={isCpuGoldenClear}
-                      />
-                      <div className="mt-2 text-center text-[10px] text-slate-500 font-mono">
-                        {cpu.lines} 行
-                        {cpu.incomingGarbage > 0 ? ` · 佇列 ${cpu.incomingGarbage}` : ''}
-                      </div>
-                    </div>
+            {isVersus && (
+              <div
+                className={`tetris-cabinet-frame relative inline-block rounded-2xl p-2 sm:p-3 transition-shadow duration-200 ${
+                  isCpuGoldenClear
+                    ? 'ring-2 ring-[#dfc181] shadow-[0_0_28px_rgba(212,160,44,0.45)]'
+                    : ''
+                }`}
+              >
+                <div className="flex items-center justify-between px-1 mb-1.5 text-[11px] text-[#e6d5bc]">
+                  <span className="font-semibold">CPU · {preset.label}</span>
+                  {cpu.incomingGarbage > 0 ? (
+                    <span className="text-[#f7c5be] bg-[#a93c31]/55 px-1.5 py-0.5 rounded text-[10px] font-mono">
+                      ↓ 垃圾 {cpu.incomingGarbage}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-mono text-[#c7a257]/90">
+                      {cpu.lines} 行
+                    </span>
                   )}
-                </>
-              );
-            })()}
-          </div>
+                </div>
 
-          {/* 電競級鍵盤操作指南 HUD (桌面端即時高亮反饋) */}
-          <EsportsKeyboardHud pressedKeys={pressedKeys} />
+                {cpuFlash && (
+                  <ScoreFlash
+                    text={cpuFlash.text}
+                    tone={cpuFlash.tone}
+                    flashKey={cpuFlash.key}
+                    onDone={() => setCpuFlash(null)}
+                  />
+                )}
+
+                <div className="tetris-brass-inlay rounded-[9px] p-[2px]">
+                  <BoardWell
+                    board={cpu.board}
+                    active={cpu.active}
+                    clearing={cpu.clearing}
+                    widthPx={wellWidth}
+                    showGhost={false}
+                    dangerZone={cpuTelemetry.dangerZone}
+                    showDangerLine={true}
+                    isGoldenClear={isCpuGoldenClear}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
         </main>
 
-        {/* 右翼戰鬥狂熱與大師錦囊座艙 */}
-        <CockpitRightWing
+        {/* Desktop Right Pedestal (Next Queue + Subtle Key Legend + Drawer Entry) */}
+        <RightPedestal
           queue={player.queue}
           previewCount={nextPreviewCount}
-          combatStats={playerCombat}
-          className={narrow ? 'w-full order-3' : 'w-full lg:w-64 shrink-0 order-3'}
+          onOpenDrawer={() => openDrawer('stats')}
+          drawerOpen={drawerOpen}
+          className="hidden md:flex w-[196px] shrink-0"
         />
       </div>
 
-      {/* Spacer so fixed mobile controls do not cover the wells. */}
-      <div className="md:hidden h-36 shrink-0" aria-hidden />
+      {/* Compact Collapsible Coach Note + Juice Settings (below board, never pushes board off-screen) */}
+      {coachOpen && (
+        <section
+          className="w-full max-w-[740px] mt-3 tetris-pedestal rounded-2xl px-4 py-2.5 text-xs text-[#3a2b1e] relative"
+          role="region"
+          aria-label="技巧說明"
+        >
+          <button
+            type="button"
+            onClick={dismissCoach}
+            className="absolute top-1.5 right-1.5 min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-[#7a6958] hover:text-[#2b221a] hover:bg-[#e8decb] touch-manipulation cursor-pointer"
+            aria-label="關閉技巧說明"
+          >
+            <X className="w-4 h-4" />
+          </button>
+
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pr-9">
+            <div className="space-y-0.5 leading-snug text-[11px] sm:text-xs text-[#5b4b3c]">
+              <p className="font-bold text-[#2b221a]">計分與對戰要訣</p>
+              <p>
+                <strong className="text-[#3a2b1e]">T-Spin</strong>：最後一步旋轉卡入空隙；
+                <strong className="text-[#3a2b1e]">Combo</strong> 連續消行與{' '}
+                <strong className="text-[#3a2b1e]">B2B</strong> 連續難度消行可倍增加分與抵消垃圾（單次上限{' '}
+                {PLAYER_GARBAGE_DROP_CAP} 行）。
+              </p>
+            </div>
+            <div className="shrink-0">
+              <JuiceSettingsPanel compact hideLegend />
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Spacer so fixed mobile touch controls never cover the well or coach note */}
+      <div className="md:hidden h-[118px] shrink-0" aria-hidden />
       <div
-        className={`${touchControlsWrapClass} fixed bottom-0 left-0 right-0 z-30 md:static md:bg-transparent bg-slate-950/95 backdrop-blur-sm py-3 border-t border-slate-800 md:border-0`}
+        className={`${touchControlsWrapClass} !mt-0 fixed bottom-0 left-0 right-0 z-30 bg-[#f2ebde]/95 backdrop-blur-md px-3 pt-2 pb-2.5 border-t border-[#cbb99b] shadow-[0_-8px_22px_rgba(45,28,15,0.12)] !max-w-none`}
       >
-        <div className="flex gap-2 w-full justify-center">
+        <div className="flex gap-2 w-full max-w-sm justify-center">
           <TouchButton
             label="←"
             ariaLabel="向左"
             onPress={pressLeft}
             onRelease={releaseLeft}
+            className={`${touchKeyClass} flex-1`}
           />
           <TouchButton
             label="↓"
             ariaLabel="軟降"
             onPress={pressSoft}
             onRelease={releaseSoft}
+            className={`${touchKeyClass} flex-1`}
           />
           <TouchButton
             label="→"
             ariaLabel="向右"
             onPress={pressRight}
             onRelease={releaseRight}
+            className={`${touchKeyClass} flex-1`}
           />
         </div>
-        <div className="flex gap-2 w-full justify-center flex-wrap">
-          <TouchButton label="左轉" ariaLabel="逆時針旋轉" onClick={() => applyRotate(-1)} />
-          <TouchButton label="右轉" ariaLabel="順時針旋轉" onClick={() => applyRotate(1)} />
-          <TouchButton label="落下" ariaLabel="瞬間落下" onClick={hardDrop} accent />
-          <TouchButton label="暫存" ariaLabel="暫存方塊" onClick={holdPiece} />
+        <div className="flex gap-2 w-full max-w-sm justify-center">
+          <TouchButton
+            label="左轉"
+            ariaLabel="逆時針旋轉"
+            onClick={() => applyRotate(-1)}
+            className={`${touchKeyClass} flex-1`}
+          />
+          <TouchButton
+            label="右轉"
+            ariaLabel="順時針旋轉"
+            onClick={() => applyRotate(1)}
+            className={`${touchKeyClass} flex-1`}
+          />
+          <TouchButton
+            label="落下"
+            ariaLabel="瞬間落下"
+            onClick={hardDrop}
+            accent
+            className={`${touchAccentClass} flex-1`}
+          />
+          <TouchButton
+            label="暫存"
+            ariaLabel="暫存方塊"
+            onClick={holdPiece}
+            className={`${touchKeyClass} flex-1`}
+          />
         </div>
-        <p className="md:hidden text-[11px] text-slate-500 mt-2 text-center px-2">
-          按住 ← → ↓ 可連續移動；左轉／右轉對應 Z／X
-        </p>
       </div>
+
+      {/* Optional Slide-Over Drawer (Closed by Default) */}
+      <TabletopDrawer
+        key={drawerTab}
+        open={drawerOpen}
+        initialTab={drawerTab}
+        onClose={() => setDrawerOpen(false)}
+        mode={mode}
+        difficulty={difficulty}
+        versusWins={versusStats.wins}
+        versusBo3={versusMeta.bo3}
+        versusStyle={versusMeta.style}
+        puzzleIndex={puzzleIndex}
+        tspinStarsMap={practiceMeta.tspinStars}
+        telemetry={playerTelemetry}
+        bagStatus={playerBagStatus}
+        combatStats={playerCombat}
+        pressedKeys={pressedKeys}
+        onSelectMode={(nextMode, nextDiff, opts) =>
+          startRun(nextMode, nextDiff ?? difficulty, opts)
+        }
+        onSetBo3={setBo3}
+        onSetCpuStyle={setCpuStyle}
+      />
 
       {gameOver && (
         <ResultOverlay
