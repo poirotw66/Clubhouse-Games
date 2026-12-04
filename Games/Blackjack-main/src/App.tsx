@@ -45,7 +45,7 @@ import {
   type BlackjackSettings,
   type HandOutcome,
 } from './utils/storage';
-import { TABLES, getTable, isTableUnlocked, unlockedTables, type TableTier } from './utils/tables';
+import { getTable, isTableUnlocked, unlockedTables, type TableTier } from './utils/tables';
 import { recommendAction, STRATEGY_LABELS } from './utils/basicStrategy';
 import {
   evaluateDecision,
@@ -104,31 +104,16 @@ import {
   perfectPairsPayout,
 } from './utils/sideBet';
 import { Card } from './components/Card';
-import { ShoeMeter } from './components/ShoeMeter';
+import { FeltChipStack } from './components/ClayChip';
+import { TableTopBar } from './components/TableTopBar';
+import { TableActionDock } from './components/TableActionDock';
 import { RulesPanel } from './components/RulesPanel';
 import { ModesPanel } from './components/ModesPanel';
-import {
-  ShoeCountRadarWing,
-  TacticalOddsWing,
-  MobileTelemetryCapsule,
-} from './components/TelemetryCockpit';
+import { TableDataDrawer } from './components/TableDataDrawer';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { useKeyboardControls } from './hooks/useKeyboardControls';
 import { getStreakPrestige } from './utils/telemetry';
 import { motion, AnimatePresence, useReducedMotion, MotionConfig } from 'motion/react';
-import {
-  Coins,
-  RotateCcw,
-  Play,
-  Undo2,
-  Lightbulb,
-  Settings2,
-  BarChart3,
-  Trophy,
-  Keyboard,
-  Flame,
-  BookOpen,
-} from 'lucide-react';
 
 type TableMode = 'career' | 'daily' | 'tournament';
 
@@ -196,7 +181,7 @@ export default function App() {
   const [showStats, setShowStats] = useState(false);
   const [showModes, setShowModes] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [handVerdicts, setHandVerdicts] = useState<DecisionVerdict[]>([]);
   const [runningHiLo, setRunningHiLo] = useState(0);
   const [dealKey, setDealKey] = useState(0);
@@ -353,21 +338,19 @@ export default function App() {
   const triggerChipFountain = useCallback(() => {
     const el = feltRef.current;
     const chipColors = [
-      '#fbbf24',
-      '#f59e0b',
-      '#d97706',
-      '#ef4444',
-      '#10b981',
-      '#3b82f6',
-      '#f8fafc',
-      '#1e293b',
+      '#e4c680',
+      '#c8a45c',
+      '#faf6ee',
+      '#9b2c2c',
+      '#1c5e41',
+      '#234263',
     ];
-    particles('confetti', { el, colors: chipColors, count: 48, strength: 1.5 });
+    particles('confetti', { el, colors: chipColors, count: 44, strength: 1.4 });
     setTimeout(() => {
-      particles('burst', { el, colors: chipColors, count: 36, strength: 1.3 });
+      particles('burst', { el, colors: chipColors, count: 32, strength: 1.25 });
     }, 75);
     setTimeout(() => {
-      particles('sparkle', { el, colors: chipColors, count: 28, strength: 1.2 });
+      particles('sparkle', { el, colors: chipColors, count: 24, strength: 1.15 });
     }, 150);
   }, []);
 
@@ -657,7 +640,10 @@ export default function App() {
       const kind = classifyPerfectPair(initialPlayerCards);
       const payout = perfectPairsPayout(ppStake, kind);
       if (payout > 0) setBalanceTracked(prev => prev + payout);
-      sideMsg = `邊注：${perfectPairsLabel(kind)}${payout > 0 ? ` +$${payout - ppStake}` : ''}`;
+      sideMsg =
+        kind === 'none'
+          ? '對子邊注未中'
+          : `對子邊注：${perfectPairsLabel(kind)} +$${payout - ppStake}`;
     }
 
     const isPlayerBJ = isBlackjack(initialPlayerCards);
@@ -1355,7 +1341,6 @@ export default function App() {
 
   const insuranceCost = playerHands[0] ? Math.floor(playerHands[0].bet / 2) : 0;
   const feedbackSummary = summarizeHandFeedback(handVerdicts);
-  const decksLeftApprox = cardsRemaining(shoe) / 52;
   const tc = trueCount(runningHiLo, cardsRemaining(shoe));
   const strategyRate =
     stats.strategyTotal > 0
@@ -1424,286 +1409,190 @@ export default function App() {
     hasOpenModal: showRules || showLore || showStats || showModes || showShortcuts || !!sessionResult,
   });
 
+  const feltRuleStamp =
+    rules.dealerRule === 'H17' ? '莊家軟 17 要牌' : '莊家軟 17 停牌';
+
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
-    <div
-      ref={feltRef}
-      data-bj-felt="1"
-      className="min-h-screen h-screen max-h-screen flex flex-col items-center justify-between p-2 sm:p-3 md:p-4 font-sans text-white overflow-hidden relative bg-cover bg-center"
-      style={{
-        backgroundColor: '#064e3b',
-        backgroundImage: [
-          'linear-gradient(rgba(6,78,59,0.55), rgba(2,44,34,0.72))',
-          `url(${import.meta.env.BASE_URL}felt.jpg)`,
-        ].join(', '),
-      }}
-    >
-      <BackToMenu onBackToTitle={() => setShowModes(true)} titleLabel="遊戲選單" />
-      {/* Dealer Hole Card Suspense Beat Vignette Focus */}
       <div
-        className={`pointer-events-none absolute inset-0 z-30 transition-all duration-200 ease-out ${
-          holeCardSuspense ? 'opacity-100' : 'opacity-0'
-        }`}
-        style={{
-          background:
-            'radial-gradient(circle at 50% 28%, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.6) 55%, rgba(0, 0, 0, 0.9) 100%)',
-          boxShadow: holeCardSuspense ? 'inset 0 0 140px rgba(0, 0, 0, 0.9)' : 'none',
-        }}
-        aria-hidden="true"
-      />
+        ref={feltRef}
+        data-bj-felt="1"
+        className="h-dvh min-h-screen max-h-screen w-full bj-walnut-frame p-1.5 sm:p-2.5 md:p-3.5 text-[#faf6ee] overflow-hidden relative flex flex-col"
+      >
+        <BackToMenu onBackToTitle={() => setShowModes(true)} titleLabel="遊戲選單" />
 
-      {/* Felt Haptic Celebratory Pulse Ring */}
-      <div
-        className={`pointer-events-none absolute inset-0 z-20 transition-all duration-300 ease-out ${
-          feltPulse
-            ? 'opacity-100 ring-8 ring-amber-400/60 shadow-[inset_0_0_80px_rgba(251,191,36,0.45)]'
-            : 'opacity-0'
-        }`}
-        aria-hidden="true"
-      />
-
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-emerald-800/50 blur-3xl"></div>
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-emerald-950/50 blur-3xl"></div>
-      </div>
-
-      {/* Header */}
-      <div className="w-full max-w-xl flex flex-col gap-1.5 z-10 shrink-0">
-        <div className="flex justify-between items-center bg-black/40 p-2 sm:p-3 rounded-xl backdrop-blur-md border border-white/10 shadow-lg">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="p-1.5 bg-emerald-500/20 rounded-lg border border-emerald-500/30 shrink-0">
-              <Coins className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[10px] sm:text-xs text-white/50 uppercase tracking-wider font-bold">
-                餘額 · {table.name}
-              </div>
-              <div className="text-base sm:text-lg font-bold text-emerald-400 truncate">${balance}</div>
-            </div>
-          </div>
-          <div className="text-center px-1">
-            <div className="flex items-center justify-center gap-1.5">
-              <h1 className="text-sm sm:text-base font-black tracking-widest text-white/90">二十一點</h1>
-              {stats.streak >= 2 && (
-                <div
-                  className="flex items-center gap-0.5 bg-amber-500/20 border border-amber-400/40 text-amber-300 px-1.5 py-0.5 rounded-full text-[9px] font-black animate-pulse"
-                  title={`${stats.streak} 連勝 · ${streakPrestige.title}`}
-                >
-                  <Flame className="w-3 h-3 text-amber-400" />
-                  <span>{stats.streak}連勝</span>
-                </div>
-              )}
-            </div>
-            <div className="text-[9px] sm:text-[10px] text-white/45 tracking-wider">
-              {tableMode === 'career'
-                ? `${rules.dealerRule} · ${rules.deckCount}副 · BJ ${blackjackPayoutLabel(rules.bjPayout)}`
-                : modeProgressLabel}
-            </div>
-          </div>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setShowShortcuts(true)}
-              className="min-h-[44px] min-w-[44px] px-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 touch-manipulation flex flex-col items-center justify-center gap-0.5"
-              title="實體鍵盤戰術熱鍵 [K]"
-              aria-label="快速鍵"
-            >
-              <Keyboard className="w-4 h-4 text-amber-300" />
-              <span className="text-[8px] font-bold tracking-wider">熱鍵 [K]</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleUndo}
-              disabled={!canUndoBet}
-              className="min-h-[44px] min-w-[44px] px-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 disabled:opacity-40 touch-manipulation flex flex-col items-center justify-center gap-0.5"
-              title="復原下注（僅下注階段）[Z]"
-              aria-label="復原下注"
-            >
-              <Undo2 className="w-4 h-4" />
-              <span className="text-[8px] font-bold tracking-wider">復原 [Z]</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleHint}
-              disabled={!canHint}
-              className="min-h-[44px] min-w-[44px] px-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 disabled:opacity-40 touch-manipulation flex flex-col items-center justify-center gap-0.5"
-              title="基本策略提示 [T]"
-              aria-label="提示"
-            >
-              <Lightbulb className={`w-4 h-4 ${hintLabel ? 'text-amber-300' : ''}`} />
-              <span className="text-[8px] font-bold tracking-wider">提示 [T]</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowModes(true)}
-              className="min-h-[44px] min-w-[44px] px-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 touch-manipulation flex flex-col items-center justify-center gap-0.5"
-              title="模式（每日／錫標賽）"
-              aria-label="模式"
-            >
-              <Trophy className="w-4 h-4 text-amber-300" />
-              <span className="text-[8px] font-bold tracking-wider">模式</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowStats(true)}
-              className="min-h-[44px] min-w-[44px] px-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 touch-manipulation flex flex-col items-center justify-center gap-0.5"
-              title="戰績"
-              aria-label="戰績"
-            >
-              <BarChart3 className="w-4 h-4" />
-              <span className="text-[8px] font-bold tracking-wider">戰績</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowLore(true)}
-              className="min-h-[44px] min-w-[44px] px-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 touch-manipulation flex flex-col items-center justify-center gap-0.5"
-              title="文化由來與決策圖鑑"
-              aria-label="由來與圖鑑"
-            >
-              <BookOpen className="w-4 h-4 text-emerald-300" />
-              <span className="text-[8px] font-bold tracking-wider">圖鑑</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowRules(true)}
-              className="min-h-[44px] min-w-[44px] px-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 touch-manipulation flex flex-col items-center justify-center gap-0.5"
-              title="規則"
-              aria-label="規則"
-            >
-              <Settings2 className="w-4 h-4" />
-              <span className="text-[8px] font-bold tracking-wider">規則</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 px-1">
-          <ShoeMeter shoe={shoe} />
-          <div className="text-right text-[10px] text-white/50 font-bold space-y-0.5">
-            <div>
-              下注 <span className="text-amber-400">${currentBet}</span>
-              {sideBetsAllowed && sideBet > 0 && (
-                <span className="text-sky-300"> · 邊注 ${sideBet}</span>
-              )}
-              <span className="text-white/35"> · 下限 ${table.minBet}</span>
-            </div>
-            {settings.mode === 'counting' && settings.showCount && tableMode === 'career' && (
-              <div className="text-sky-300/90">
-                RC {runningHiLo >= 0 ? `+${runningHiLo}` : runningHiLo} · TC{' '}
-                {tc >= 0 ? `+${tc}` : tc} · ~{decksLeftApprox.toFixed(1)}副
-              </div>
-            )}
-            {settings.mode === 'counting' && !settings.showCount && tableMode === 'career' && (
-              <div className="text-sky-300/70">算牌練習（計數已隱藏）</div>
-            )}
-          </div>
-        </div>
-
-        {tableMode === 'tournament' && tinStandings.length > 0 && (
-          <div className="flex gap-1.5 overflow-x-auto px-0.5 pb-0.5" aria-label="錫標賽排名">
-            {tinStandings.map(row => (
-              <div
-                key={row.id}
-                className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold ${
-                  row.isPlayer
-                    ? 'border-amber-400/50 bg-amber-500/15 text-amber-100'
-                    : 'border-white/10 bg-black/30 text-white/70'
-                }`}
-              >
-                #{row.rank} {row.name} ${row.balance}
-                {row.eliminated ? ' · 淘汰' : ''}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Battle Station VIP Cockpit & Table */}
-      <div className="flex-1 w-full max-w-7xl flex items-center justify-center gap-3 xl:gap-5 min-h-0 relative z-10 overflow-hidden">
-        {/* Left Wing (Shoe & Count Radar) */}
-        <ShoeCountRadarWing
-          shoe={shoe}
-          runningHiLo={runningHiLo}
-          trueCountVal={tc}
-          showCountSetting={settings.mode === 'counting' && settings.showCount}
-        />
-
-        {/* Center Column: Mobile Capsule + Table + Controls */}
-        <div className="w-full max-w-xl h-full flex flex-col items-center justify-between gap-1.5 min-h-0">
-          <MobileTelemetryCapsule
-            shoe={shoe}
-            dealerCards={dealerCards}
-            playerHands={playerHands}
-            activeHandIndex={activeHandIndex}
-            gameState={gameState}
-            showCountSetting={settings.mode === 'counting' && settings.showCount}
-            trueCountVal={tc}
-            mobileDrawerOpen={mobileDrawerOpen}
-            canDouble={canDoubleActive()}
-            canSplit={canSplitActive()}
-            canSurrender={canSurrenderNow()}
-            onToggleMobileDrawer={() => setMobileDrawerOpen(prev => !prev)}
-            onOpenShortcuts={() => setShowShortcuts(true)}
+        {/* Inner Brass-Trimmed Emerald Baize Tabletop */}
+        <div className="flex-1 min-h-0 w-full rounded-[16px] sm:rounded-[22px] bj-felt-well relative overflow-hidden flex flex-col items-center justify-between px-2.5 py-2 sm:px-5 sm:py-3.5 md:px-6 md:py-4">
+          {/* Dealer Hole Card Suspense Vignette */}
+          <div
+            className={`pointer-events-none absolute inset-0 z-30 transition-all duration-200 ease-out ${
+              holeCardSuspense ? 'opacity-100' : 'opacity-0'
+            }`}
+            style={{
+              background:
+                'radial-gradient(circle at 50% 28%, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.56) 58%, rgba(0, 0, 0, 0.86) 100%)',
+            }}
+            aria-hidden="true"
           />
 
-          {/* Table */}
-          <div className="flex-1 min-h-0 w-full flex flex-col items-center justify-center gap-2 sm:gap-3 py-1 relative z-10 overflow-hidden">
-            <div className="flex flex-col items-center gap-1 shrink-0 min-h-0">
-              <div className="flex items-center gap-1.5 bg-black/40 backdrop-blur-md pl-1 pr-2.5 py-0.5 rounded-full border border-amber-400/30 shadow-md">
-                <img
-                  src={`${import.meta.env.BASE_URL}avatars/dealer-pro.jpg`}
-                  alt=""
-                  className="w-5 h-5 rounded-full object-cover border border-amber-400/50 shrink-0"
-                  draggable={false}
-                />
-                <span className="text-amber-200/90 uppercase tracking-widest text-xs font-bold">
+          {/* Celebratory Brass Rim Pulse */}
+          <div
+            className={`pointer-events-none absolute inset-0 z-20 rounded-[16px] sm:rounded-[22px] transition-all duration-300 ease-out ${
+              feltPulse
+                ? 'opacity-100 ring-4 ring-[#e4c680]/70 shadow-[inset_0_0_80px_rgba(228,198,128,0.3)]'
+                : 'opacity-0'
+            }`}
+            aria-hidden="true"
+          />
+
+          {/* Restrained Warm Top Bar */}
+          <TableTopBar
+            table={table}
+            balance={balance}
+            currentBet={currentBet}
+            sideBet={sideBet}
+            sideBetsAllowed={sideBetsAllowed}
+            rules={rules}
+            tableMode={tableMode}
+            modeProgressLabel={modeProgressLabel}
+            streak={stats.streak}
+            streakTitle={streakPrestige.title}
+            tinStandings={tinStandings}
+            drawerOpen={drawerOpen}
+            onOpenModes={() => setShowModes(true)}
+            onOpenRules={() => setShowRules(true)}
+            onToggleDrawer={() => setDrawerOpen(prev => !prev)}
+          />
+
+          {/* Serene Expansive Baize Felt Playfield */}
+          <main className="flex-1 min-h-0 w-full max-w-4xl flex flex-col items-center justify-between py-1.5 sm:py-3 relative z-10">
+            {/* Dealer Zone */}
+            <div className="flex flex-col items-center gap-1.5 sm:gap-2 shrink-0">
+              <div className="inline-flex items-center gap-2 bg-[#23150d]/85 px-3 py-1 rounded-full border border-[#c8a45c]/35 shadow-md">
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-3.5 h-3.5 text-[#e4c680] shrink-0"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M12 2.4C8.4 6.8 3.8 10.2 3.8 14c0 2.5 1.9 4.3 4.3 4.3 1.4 0 2.6-.6 3.3-1.6-.2 1.8-.9 3.3-2.3 4.4h5.8c-1.4-1.1-2.1-2.6-2.3-4.4.7 1 1.9 1.6 3.3 1.6 2.4 0 4.3-1.8 4.3-4.3 0-3.8-4.6-7.2-8.2-11.6z" />
+                </svg>
+                <span className="text-[#f3dfb4] tracking-[0.16em] text-xs font-bold">
                   莊家 · 艾蓮娜
                 </span>
               </div>
-              <div className="flex -space-x-4 sm:-space-x-5 md:-space-x-6">
-                <AnimatePresence>
-                  {dealerCards.map((card, i) => (
-                    <motion.div
-                      key={`${dealKey}-d-${i}-${card.rank}-${card.suit}`}
-                      initial={{ opacity: 0, y: -48, x: 40, rotate: 12, scale: 0.85 }}
-                      animate={{
-                        opacity: 1,
-                        y: 0,
-                        x: 0,
-                        rotate: 0,
-                        scale: card.isHidden && holeCardSuspense ? 1.08 : 1,
-                      }}
-                      transition={{ type: 'spring', stiffness: 320, damping: 22, delay: i * 0.12 }}
-                      className={
-                        card.isHidden && holeCardSuspense
-                          ? 'relative z-20 transition-all duration-200 ring-4 ring-amber-400/90 rounded-lg shadow-[0_0_25px_rgba(251,191,36,0.85)]'
-                          : ''
-                      }
-                    >
-                      <Card card={card} />
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              </div>
+
+              {dealerCards.length > 0 ? (
+                <div
+                  className={`flex ${
+                    dealerCards.length <= 3
+                      ? 'gap-2 sm:gap-2.5'
+                      : '-space-x-4 sm:-space-x-5 md:-space-x-6'
+                  }`}
+                >
+                  <AnimatePresence>
+                    {dealerCards.map((card, i) => (
+                      <motion.div
+                        key={`${dealKey}-d-${i}-${card.rank}-${card.suit}`}
+                        initial={{ opacity: 0, y: -44, x: 36, rotate: 9, scale: 0.88 }}
+                        animate={{
+                          opacity: 1,
+                          y: 0,
+                          x: 0,
+                          rotate: 0,
+                          scale: card.isHidden && holeCardSuspense ? 1.07 : 1,
+                        }}
+                        transition={{ type: 'spring', stiffness: 310, damping: 24, delay: i * 0.11 }}
+                        className={
+                          card.isHidden && holeCardSuspense
+                            ? 'relative z-20 ring-2 ring-[#e4c680] rounded-xl shadow-[0_0_24px_rgba(228,198,128,0.55)]'
+                            : ''
+                        }
+                      >
+                        <Card card={card} />
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                </div>
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="mt-0.5 w-[4.2rem] h-[4.2rem] sm:w-[5rem] sm:h-[5.6rem] md:h-[6.4rem] rounded-xl border border-dashed border-[#c8a45c]/25 bg-[#0a291f]/30 flex items-center justify-center"
+                >
+                  <span className="text-[10px] tracking-[0.2em] text-[#c8a45c]/45 font-bold">
+                    莊家位
+                  </span>
+                </div>
+              )}
+
               {gameState !== 'betting' && dealerCards.length > 0 && !dealerCards[1]?.isHidden && (
                 <motion.div
-                  initial={{ opacity: 0, scale: 0.8 }}
+                  initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="bg-black/60 px-2.5 py-1 rounded-full text-xs font-bold border border-white/10"
+                  className="bg-[#23150d]/92 px-3 py-0.5 rounded-full text-xs font-bold text-[#faf6ee] border border-[#c8a45c]/40 shadow tabular-nums"
                 >
                   {formatHandTotal(dealerCards)}
                 </motion.div>
               )}
             </div>
 
-            <div className="min-h-8 sm:min-h-10 flex flex-col items-center justify-center shrink-0 px-2">
+            {/* Center Open Felt Band: Brass-Printed Table Legend + Editorial Status Banner */}
+            <div className="flex-1 min-h-[2.75rem] w-full relative flex flex-col items-center justify-center px-3">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 760 120"
+                preserveAspectRatio="xMidYMid meet"
+                className="pointer-events-none absolute inset-0 m-auto w-full max-w-2xl h-full max-h-[6.5rem] opacity-[0.28] select-none"
+              >
+                <defs>
+                  <path id="bj-felt-arc-top" d="M 110 38 Q 380 96 650 38" />
+                  <path id="bj-felt-arc-bottom" d="M 150 64 Q 380 116 610 64" />
+                </defs>
+                <path
+                  d="M 45 14 Q 380 86 715 14"
+                  fill="none"
+                  stroke="#c8a45c"
+                  strokeWidth="1.1"
+                  strokeDasharray="3 6"
+                />
+                <path
+                  d="M 105 52 Q 380 112 655 52"
+                  fill="none"
+                  stroke="#c8a45c"
+                  strokeWidth="0.9"
+                  opacity="0.7"
+                />
+                <text
+                  fill="#e4c680"
+                  fontSize="15"
+                  fontWeight="700"
+                  letterSpacing="5"
+                  fontFamily="Georgia, serif"
+                >
+                  <textPath href="#bj-felt-arc-top" startOffset="50%" textAnchor="middle">
+                    BLACKJACK PAYS {rules.bjPayout === '6:5' ? '6 TO 5' : '3 TO 2'}
+                  </textPath>
+                </text>
+                <text
+                  fill="#d8bc7e"
+                  fontSize="12"
+                  fontWeight="600"
+                  letterSpacing="2.5"
+                >
+                  <textPath href="#bj-felt-arc-bottom" startOffset="50%" textAnchor="middle">
+                    {feltRuleStamp} · 保險賠付 2:1
+                  </textPath>
+                </text>
+              </svg>
+
               <AnimatePresence mode="wait">
                 {message && (
                   <motion.div
                     key={message}
-                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    initial={{ opacity: 0, y: 8, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -10, scale: 0.95 }}
-                    className="text-sm sm:text-xl md:text-2xl font-black text-amber-400 drop-shadow-[0_0_10px_rgba(251,191,36,0.5)] tracking-wide text-center"
+                    exit={{ opacity: 0, y: -8, scale: 0.97 }}
+                    className="relative z-10 px-4 py-1 rounded-full bg-[#1c110a]/92 border border-[#c8a45c]/40 text-xs sm:text-base font-black text-[#f4d78f] tracking-wide text-center shadow-lg"
                   >
                     {message}
                   </motion.div>
@@ -1711,10 +1600,10 @@ export default function App() {
               </AnimatePresence>
               {gameState === 'gameOver' && settings.feedbackEnabled && handVerdicts.length > 0 && (
                 <div
-                  className={`mt-1 text-[11px] sm:text-xs font-bold text-center ${
+                  className={`relative z-10 mt-1 text-[11px] sm:text-xs font-bold text-center ${
                     feedbackSummary.correct === feedbackSummary.total
-                      ? 'text-emerald-300'
-                      : 'text-sky-200/90'
+                      ? 'text-[#9be0bc]'
+                      : 'text-[#e6d7ba]'
                   }`}
                 >
                   {feedbackSummary.headline}
@@ -1723,516 +1612,348 @@ export default function App() {
               )}
             </div>
 
-            <div className="flex flex-col items-center gap-1 min-h-0 w-full overflow-x-auto overflow-y-hidden pb-1">
-              <div className="flex gap-3 sm:gap-6 justify-center min-w-max px-2">
-                <AnimatePresence>
-                  {playerHands.map((hand, i) => (
-                    <motion.div
-                      key={hand.id}
-                      initial={{ opacity: 0, y: 30 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className={`flex flex-col items-center gap-1 transition-all duration-300 ${
-                        activeHandIndex === i && gameState === 'playing' ? 'scale-105' : 'opacity-90'
+            {/* Player Zone: Betting Circle OR Active Hands (never vertically clipped) */}
+            <div className="shrink-0 w-full flex flex-col items-center justify-end gap-1.5 pb-0.5">
+              {gameState === 'betting' ? (
+                <div className="flex items-center justify-center gap-5 sm:gap-7">
+                  <div className="flex flex-col items-center gap-1">
+                    <div
+                      className={`w-20 h-20 sm:w-24 sm:h-24 md:w-[6.5rem] md:h-[6.5rem] rounded-full border-2 border-dashed flex flex-col items-center justify-center transition-colors ${
+                        currentBet > 0
+                          ? 'border-[#e4c680]/75 bg-[#0a2c21]/70 shadow-[inset_0_0_24px_rgba(200,164,92,0.18)]'
+                          : 'border-[#c8a45c]/40 bg-[#09241b]/45'
                       }`}
                     >
-                      <div className="text-white/40 uppercase tracking-widest text-xs font-bold bg-black/20 px-2 py-0.5 rounded-full border border-white/5">
-                        玩家 {playerHands.length > 1 ? i + 1 : ''}
-                      </div>
-                      <div className="relative">
-                        {activeHandIndex === i && gameState === 'playing' && (
-                          <div className="absolute -inset-2 border-2 border-amber-400/50 rounded-xl animate-pulse"></div>
-                        )}
-                        <div className="flex -space-x-4 sm:-space-x-5 md:-space-x-6 relative z-10">
-                          {hand.cards.map((card, j) => (
-                            <motion.div
-                              key={`${dealKey}-${hand.id}-${j}-${card.rank}`}
-                              initial={{ opacity: 0, y: -40, x: -36, rotate: -10, scale: 0.85 }}
-                              animate={{ opacity: 1, y: 0, x: 0, rotate: 0, scale: 1 }}
-                              transition={{
-                                type: 'spring',
-                                stiffness: 320,
-                                damping: 22,
-                                delay: j * 0.1,
-                              }}
-                            >
-                              <Card card={card} />
-                            </motion.div>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap justify-center items-center gap-1.5 mt-0.5">
-                        <div className="bg-black/60 px-2 py-1 rounded-full text-xs font-bold border border-white/10">
-                          {formatHandTotal(hand.cards)}
-                        </div>
-                        <div className="bg-amber-500/10 text-amber-400 px-2 py-1 rounded-full text-xs font-bold border border-amber-500/30">
-                          ${hand.bet}
-                        </div>
-                        {hand.status !== 'playing' && (
-                          <div
-                            className={`px-2 py-1 rounded-full text-xs font-bold tracking-wider ${
-                              hand.status === 'won' || hand.status === 'blackjack'
-                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/50'
-                                : hand.status === 'lost' ||
-                                    hand.status === 'busted' ||
-                                    hand.status === 'surrendered'
-                                  ? 'bg-red-500/20 text-red-400 border border-red-500/50'
-                                  : 'bg-gray-500/20 text-gray-300 border border-gray-500/50'
-                            }`}
-                          >
-                            {statusLabel(hand.status)}
-                          </div>
-                        )}
-                      </div>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              </div>
-            </div>
-          </div>
-
-          {/* Controls */}
-          <div className="w-full bg-black/40 p-3 sm:p-4 rounded-2xl backdrop-blur-md border border-white/10 shadow-lg z-10 shrink-0">
-            {isBankrupt ? (
-              <div className="flex flex-col items-center gap-3 py-2">
-                <p className="text-red-400 font-bold tracking-widest text-sm">籌碼不足（破產）</p>
-                {tableMode === 'career' ? (
-                  <>
-                    <p className="text-white/50 text-xs text-center">
-                      {table.name}下限 ${table.minBet}。已用救濟 {stats.recoveriesUsed} 次
-                      {stats.recoveriesUsed < MAX_RECOVERIES
-                        ? `（剩餘標準額度 ${MAX_RECOVERIES - stats.recoveriesUsed} 次）`
-                        : '（已啟用緊急無上限救濟，生涯戰績完全保留）'}
-                      。
-                    </p>
-                    <button
-                      type="button"
-                      onClick={tryRecovery}
-                      className="px-6 py-3 min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-black text-base tracking-widest shadow-lg transition-all flex items-center gap-2 touch-manipulation"
-                    >
-                      <Coins className="w-5 h-5" />
-                      {stats.recoveriesUsed < MAX_RECOVERIES ? '領取救濟籌碼' : '領取應急籌碼（$200）'}
-                    </button>
-                    {stats.recoveriesUsed >= MAX_RECOVERIES && (
-                      <button
-                        type="button"
-                        onClick={doHardReset}
-                        className="px-4 py-2 min-h-[36px] rounded-lg bg-white/10 hover:bg-white/20 text-white/70 text-xs font-semibold tracking-wider transition-all flex items-center gap-1.5 touch-manipulation"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        手動重置生涯進度（可選）
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <p className="text-white/50 text-xs text-center">
-                      {tableMode === 'tournament'
-                        ? '錫標賽不可領取救濟，本場以目前籌碼結算。'
-                        : '每日牌靴以目前結餘記錄成績。'}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (tableMode === 'daily') finishDailyRun(balance, false);
-                        else finishTournament(balance);
-                      }}
-                      className="px-6 py-3 min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-400 text-amber-950 font-black text-base tracking-widest shadow-lg touch-manipulation"
-                    >
-                      查看結算
-                    </button>
-                  </>
-                )}
-              </div>
-            ) : gameState === 'betting' ? (
-              <div className="flex flex-col items-center gap-2 sm:gap-3">
-                {tableMode === 'career' && (
-                  <div className="w-full flex gap-1.5 overflow-x-auto pb-1">
-                    {TABLES.map(t => {
-                      const unlocked = isTableUnlocked(t.id, stats.peakBankroll);
-                      const active = t.id === stats.tableId;
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          disabled={!unlocked}
-                          onClick={() => switchTable(t.id)}
-                          className={`shrink-0 px-2.5 py-2 min-h-[40px] rounded-lg text-[11px] font-bold border touch-manipulation ${
-                            active
-                              ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
-                              : unlocked
-                                ? 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
-                                : 'bg-black/30 border-white/5 text-white/25 cursor-not-allowed'
-                          }`}
-                          title={
-                            unlocked ? `下限 $${t.minBet}` : `峰值籌碼達 $${t.unlockPeak} 解鎖`
-                          }
-                        >
-                          {t.name}
-                          {!unlocked && ' 🔒'}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-                <div className="text-white/50 text-xs font-bold tracking-widest">
-                  主注（下限 ${table.minBet}）
-                </div>
-                <div className="flex flex-wrap justify-center gap-2 sm:gap-3">
-                  {table.chipValues.map((amount, idx) => (
-                    <button
-                      key={amount}
-                      type="button"
-                      aria-label={`$${amount}`}
-                      onClick={() => placeBet(amount)}
-                      disabled={
-                        currentBet + sideBet + amount > balance ||
-                        currentBet + amount > table.maxBet
-                      }
-                      className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-b from-amber-300 to-amber-600 border-2 border-amber-200 shadow-lg text-amber-950 font-black text-sm flex items-center justify-center hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-30 disabled:cursor-not-allowed transition-all touch-manipulation"
-                    >
-                      ${amount}
-                      {idx < 5 && (
-                        <span aria-hidden="true" className="absolute -top-1 -right-1 text-[9px] px-1 bg-black/70 rounded-full font-mono text-amber-300 border border-white/10 hidden sm:inline">
-                          {idx + 1}
+                      {currentBet > 0 ? (
+                        <FeltChipStack amount={currentBet} denominations={table.chipValues} />
+                      ) : (
+                        <span className="text-[11px] tracking-[0.2em] text-[#d6c29a]/65 font-bold">
+                          下注區
                         </span>
                       )}
-                    </button>
-                  ))}
-                </div>
-                {sideBetsAllowed && (
-                  <div className="w-full flex flex-col items-center gap-1.5">
-                    <div className="text-white/45 text-[11px] font-bold tracking-wider">
-                      Perfect Pairs 邊注（最多主注一半）· 目前 ${sideBet}
                     </div>
-                    <div className="flex flex-wrap justify-center gap-2">
-                      {[10, 25, 50].map(amount => (
-                        <button
-                          key={`pp-${amount}`}
-                          type="button"
-                          onClick={() => placeSideBet(amount)}
-                          disabled={
-                            currentBet < table.minBet ||
-                            sideBet + amount >
-                              maxPerfectPairsBet(currentBet, balance - currentBet) ||
-                            currentBet + sideBet + amount > balance
-                          }
-                          className="min-h-[40px] px-3 rounded-lg bg-sky-600/80 hover:bg-sky-500 text-white text-xs font-black tracking-wider disabled:opacity-30 touch-manipulation"
-                        >
-                          邊注 +${amount}
-                        </button>
-                      ))}
+                    <div className="text-xs font-bold text-[#f3dfb4] tracking-wider tabular-nums">
+                      {currentBet > 0 ? `主注 $${currentBet}` : `下限 $${table.minBet}`}
                     </div>
                   </div>
-                )}
-                <div className="flex justify-center gap-2 w-full max-w-sm mt-1">
-                  <button
-                    type="button"
-                    onClick={clearBet}
-                    className="flex-1 py-2.5 min-h-[44px] rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 font-bold text-sm tracking-wider transition-colors flex items-center justify-center gap-1.5 touch-manipulation"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    清除 <kbd aria-hidden="true" className="text-[10px] opacity-60 font-mono hidden sm:inline">C</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={setMinBet}
-                    className="flex-1 py-2.5 min-h-[44px] rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 font-bold text-sm tracking-wider transition-colors touch-manipulation"
-                  >
-                    下限 <kbd aria-hidden="true" className="text-[10px] opacity-60 font-mono hidden sm:inline">M</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={deal}
-                    disabled={
-                      currentBet < table.minBet || currentBet + sideBet > balance || !!sessionResult
-                    }
-                    className="flex-[2] py-2.5 min-h-[44px] rounded-lg bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black text-base tracking-widest shadow-lg disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 touch-manipulation"
-                  >
-                    <Play className="w-5 h-5 fill-current" />
-                    發牌 <kbd aria-hidden="true" className="ml-1 text-[10px] opacity-75 font-mono hidden sm:inline">Space</kbd>
-                  </button>
+
+                  {sideBetsAllowed && sideBet > 0 && (
+                    <div className="flex flex-col items-center gap-1">
+                      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border border-dashed border-[#8fd3ae]/60 bg-[#0b2e22]/75 flex items-center justify-center shadow-inner">
+                        <span className="text-xs font-black text-[#b8ebd0] tabular-nums">
+                          ${sideBet}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-bold text-[#9fd9ba]">對子邊注</div>
+                    </div>
+                  )}
                 </div>
-              </div>
-            ) : gameState === 'evenMoney' ? (
-              <div className="flex flex-wrap justify-center gap-2 sm:gap-3">
-                <button
-                  type="button"
-                  onClick={takeEvenMoney}
-                  className={`px-4 py-2.5 sm:px-5 sm:py-3 min-h-[44px] rounded-lg bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black text-sm sm:text-base tracking-widest shadow hover:-translate-y-0.5 active:translate-y-0 transition-all touch-manipulation ${hintLabel === '均分 1:1' ? 'ring-2 ring-sky-400 ring-offset-2 ring-offset-black/40' : ''}`}
-                >
-                  均分 1:1 <kbd aria-hidden="true" className="ml-1 text-[11px] opacity-75 font-mono hidden sm:inline">Y</kbd>
-                </button>
-                <button
-                  type="button"
-                  onClick={declineEvenMoney}
-                  className={`px-4 py-2.5 sm:px-5 sm:py-3 min-h-[44px] rounded-lg bg-white/10 hover:bg-white/20 text-white font-black text-sm sm:text-base tracking-widest shadow hover:-translate-y-0.5 active:translate-y-0 transition-all touch-manipulation ${hintLabel === '繼續比牌' ? 'ring-2 ring-sky-400 ring-offset-2 ring-offset-black/40' : ''}`}
-                >
-                  繼續比牌 <kbd aria-hidden="true" className="ml-1 text-[11px] opacity-75 font-mono hidden sm:inline">N</kbd>
-                </button>
-              </div>
-            ) : gameState === 'insurance' ? (
-              <div className="flex flex-wrap justify-center gap-2 sm:gap-3">
-                <button
-                  type="button"
-                  onClick={takeInsurance}
-                  disabled={balance < insuranceCost}
-                  className={`px-4 py-2.5 sm:px-5 sm:py-3 min-h-[44px] rounded-lg bg-amber-500 hover:bg-amber-400 text-amber-950 font-black text-sm sm:text-base tracking-widest shadow disabled:opacity-30 hover:-translate-y-0.5 active:translate-y-0 transition-all touch-manipulation ${hintLabel === '買保險' ? 'ring-2 ring-sky-400 ring-offset-2 ring-offset-black/40' : ''}`}
-                >
-                  保險 ${insuranceCost} <kbd aria-hidden="true" className="ml-1 text-[11px] opacity-75 font-mono hidden sm:inline">I</kbd>
-                </button>
-                <button
-                  type="button"
-                  onClick={declineInsurance}
-                  className={`px-4 py-2.5 sm:px-5 sm:py-3 min-h-[44px] rounded-lg bg-white/10 hover:bg-white/20 text-white font-black text-sm sm:text-base tracking-widest shadow hover:-translate-y-0.5 active:translate-y-0 transition-all touch-manipulation ${hintLabel === '不保險' ? 'ring-2 ring-sky-400 ring-offset-2 ring-offset-black/40' : ''}`}
-                >
-                  不保險 <kbd aria-hidden="true" className="ml-1 text-[11px] opacity-75 font-mono hidden sm:inline">N</kbd>
-                </button>
-                {canSurrenderNow() && (
-                  <button
-                    type="button"
-                    onClick={surrender}
-                    className={`px-4 py-2.5 sm:px-5 sm:py-3 min-h-[44px] rounded-lg bg-slate-600 hover:bg-slate-500 text-white font-black text-sm sm:text-base tracking-widest shadow hover:-translate-y-0.5 active:translate-y-0 transition-all touch-manipulation ${hintLabel === '投降' ? 'ring-2 ring-sky-400 ring-offset-2 ring-offset-black/40' : ''}`}
-                  >
-                    投降 <kbd aria-hidden="true" className="ml-1 text-[11px] opacity-75 font-mono hidden sm:inline">R</kbd>
-                  </button>
-                )}
-              </div>
-            ) : gameState === 'playing' ? (
-              <div className="flex flex-wrap justify-center gap-2 sm:gap-3">
-                <button
-                  type="button"
-                  onClick={hit}
-                  disabled={!!playerHands[activeHandIndex]?.fromSplitAces}
-                  className={`px-4 py-2.5 sm:px-5 sm:py-3 min-h-[44px] rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-black text-sm sm:text-base tracking-widest shadow hover:-translate-y-0.5 active:translate-y-0 transition-all touch-manipulation disabled:opacity-30 ${hintLabel === '要牌' ? 'ring-2 ring-sky-400 ring-offset-2 ring-offset-black/40' : ''}`}
-                >
-                  要牌 <kbd aria-hidden="true" className="ml-1 text-[11px] opacity-75 font-mono hidden sm:inline">H</kbd>
-                </button>
-                <button
-                  type="button"
-                  onClick={stand}
-                  className={`px-4 py-2.5 sm:px-5 sm:py-3 min-h-[44px] rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black text-sm sm:text-base tracking-widest shadow hover:-translate-y-0.5 active:translate-y-0 transition-all touch-manipulation ${hintLabel === '停牌' ? 'ring-2 ring-sky-400 ring-offset-2 ring-offset-black/40' : ''}`}
-                >
-                  停牌 <kbd aria-hidden="true" className="ml-1 text-[11px] opacity-75 font-mono hidden sm:inline">S</kbd>
-                </button>
-                <button
-                  type="button"
-                  onClick={doubleDown}
-                  disabled={!canDoubleActive()}
-                  className={`px-4 py-2.5 sm:px-5 sm:py-3 min-h-[44px] rounded-lg bg-amber-500 hover:bg-amber-400 text-amber-950 font-black text-sm sm:text-base tracking-widest shadow disabled:opacity-30 hover:-translate-y-0.5 active:translate-y-0 transition-all touch-manipulation ${hintLabel === '加倍' ? 'ring-2 ring-sky-400 ring-offset-2 ring-offset-black/40' : ''}`}
-                >
-                  加倍 <kbd aria-hidden="true" className="ml-1 text-[11px] opacity-75 font-mono hidden sm:inline">D</kbd>
-                </button>
-                {canSplitActive() && (
-                  <button
-                    type="button"
-                    onClick={split}
-                    className={`px-4 py-2.5 sm:px-5 sm:py-3 min-h-[44px] rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-black text-sm sm:text-base tracking-widest shadow hover:-translate-y-0.5 active:translate-y-0 transition-all touch-manipulation ${hintLabel === '分牌' ? 'ring-2 ring-sky-400 ring-offset-2 ring-offset-black/40' : ''}`}
-                  >
-                    分牌 <kbd aria-hidden="true" className="ml-1 text-[11px] opacity-75 font-mono hidden sm:inline">P</kbd>
-                  </button>
-                )}
-                {canSurrenderNow() && (
-                  <button
-                    type="button"
-                    onClick={surrender}
-                    className={`px-4 py-2.5 sm:px-5 sm:py-3 min-h-[44px] rounded-lg bg-slate-600 hover:bg-slate-500 text-white font-black text-sm sm:text-base tracking-widest shadow hover:-translate-y-0.5 active:translate-y-0 transition-all touch-manipulation ${hintLabel === '投降' ? 'ring-2 ring-sky-400 ring-offset-2 ring-offset-black/40' : ''}`}
-                  >
-                    投降 <kbd aria-hidden="true" className="ml-1 text-[11px] opacity-75 font-mono hidden sm:inline">R</kbd>
-                  </button>
-                )}
-              </div>
-            ) : gameState === 'gameOver' ? (
-              <div className="flex justify-center">
-                <button
-                  type="button"
-                  onClick={resetRoundToBetting}
-                  className="px-6 py-3 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black text-base tracking-widest shadow-lg hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center gap-2 touch-manipulation"
-                >
-                  <RotateCcw className="w-5 h-5" />
-                  再下一局 <kbd aria-hidden="true" className="ml-1 text-[11px] opacity-75 font-mono hidden sm:inline">Space</kbd>
-                </button>
-              </div>
-            ) : (
-              <div className="flex justify-center items-center h-12">
-                <div className="flex items-center gap-2 text-white/60 font-bold tracking-widest text-sm">
-                  <div className="w-1.5 h-1.5 bg-white/60 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                  <div className="w-1.5 h-1.5 bg-white/60 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                  <div className="w-1.5 h-1.5 bg-white/60 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-                  <span className="ml-1">莊家回合</span>
+              ) : (
+                <div className="w-full overflow-x-auto flex justify-center">
+                  <div className="flex gap-4 sm:gap-7 justify-center min-w-max px-2">
+                  <AnimatePresence>
+                    {playerHands.map((hand, i) => {
+                      const isActive = activeHandIndex === i && gameState === 'playing';
+                      return (
+                        <motion.div
+                          key={hand.id}
+                          initial={{ opacity: 0, y: 24 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className={`flex flex-col items-center gap-1.5 transition-all duration-200 ${
+                            isActive ? 'scale-[1.03]' : 'opacity-90'
+                          }`}
+                        >
+                          <div className="text-[#d6c7ae] tracking-[0.18em] text-[11px] font-bold">
+                            玩家 {playerHands.length > 1 ? i + 1 : ''}
+                          </div>
+                          <div className="relative">
+                            {isActive && (
+                              <div
+                                aria-hidden="true"
+                                className="absolute -inset-2 rounded-2xl border border-[#e4c680]/65 bg-[#c8a45c]/[0.06] pointer-events-none"
+                              />
+                            )}
+                            <div
+                              className={`flex relative z-10 ${
+                                hand.cards.length <= 3
+                                  ? 'gap-2 sm:gap-2.5'
+                                  : '-space-x-4 sm:-space-x-5 md:-space-x-6'
+                              }`}
+                            >
+                              {hand.cards.map((card, j) => (
+                                <motion.div
+                                  key={`${dealKey}-${hand.id}-${j}-${card.rank}`}
+                                  initial={{ opacity: 0, y: -36, x: -28, rotate: -8, scale: 0.88 }}
+                                  animate={{ opacity: 1, y: 0, x: 0, rotate: 0, scale: 1 }}
+                                  transition={{
+                                    type: 'spring',
+                                    stiffness: 310,
+                                    damping: 24,
+                                    delay: j * 0.09,
+                                  }}
+                                >
+                                  <Card card={card} />
+                                </motion.div>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap justify-center items-center gap-1.5 mt-0.5">
+                            <div className="bg-[#23150d]/92 px-2.5 py-0.5 rounded-full text-xs font-bold text-[#faf6ee] border border-[#c8a45c]/35 tabular-nums">
+                              {formatHandTotal(hand.cards)}
+                            </div>
+                            <div className="bg-[#c8a45c]/18 text-[#f5e1b3] px-2.5 py-0.5 rounded-full text-xs font-bold border border-[#c8a45c]/45 tabular-nums">
+                              ${hand.bet}
+                            </div>
+                            {hand.status !== 'playing' && (
+                              <div
+                                className={`px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wider ${
+                                  hand.status === 'won' || hand.status === 'blackjack'
+                                    ? 'bg-[#1d5e41]/85 text-[#e6faef] border border-[#7ad1a6]/50'
+                                    : hand.status === 'lost' ||
+                                        hand.status === 'busted' ||
+                                        hand.status === 'surrendered'
+                                      ? 'bg-[#6f2025]/85 text-[#fce6e6] border border-[#d67a7d]/45'
+                                      : 'bg-[#382b22]/85 text-[#e6dbc8] border border-[#c8a45c]/35'
+                                }`}
+                              >
+                                {statusLabel(hand.status)}
+                              </div>
+                            )}
+                          </div>
+                        </motion.div>
+                      );
+                    })}
+                  </AnimatePresence>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          </main>
+
+          {/* Tactile Action Dock */}
+          <TableActionDock
+            gameState={gameState}
+            tableMode={tableMode}
+            table={table}
+            stats={stats}
+            balance={balance}
+            currentBet={currentBet}
+            sideBet={sideBet}
+            sideBetsAllowed={sideBetsAllowed}
+            isBankrupt={isBankrupt}
+            hasSessionResult={!!sessionResult}
+            canUndoBet={canUndoBet}
+            canDouble={canDoubleActive()}
+            canSplit={canSplitActive()}
+            canSurrender={canSurrenderNow()}
+            activeHand={playerHands[activeHandIndex]}
+            insuranceCost={insuranceCost}
+            hintLabel={hintLabel}
+            onSwitchTable={switchTable}
+            onPlaceBet={placeBet}
+            onPlaceSideBet={placeSideBet}
+            onClearBet={clearBet}
+            onSetMinBet={setMinBet}
+            onUndoBet={handleUndo}
+            onDeal={() => void deal()}
+            onHit={() => void hit()}
+            onStand={() => void stand()}
+            onDouble={() => void doubleDown()}
+            onSplit={() => void split()}
+            onSurrender={surrender}
+            onTakeInsurance={() => void takeInsurance()}
+            onDeclineInsurance={() => void declineInsurance()}
+            onTakeEvenMoney={takeEvenMoney}
+            onDeclineEvenMoney={() => void declineEvenMoney()}
+            onResetRound={resetRoundToBetting}
+            onTryRecovery={tryRecovery}
+            onHardReset={doHardReset}
+            onFinishSpecialBankrupt={() => {
+              if (tableMode === 'daily') finishDailyRun(balance, false);
+              else finishTournament(balance);
+            }}
+          />
         </div>
 
-        {/* Right Wing (Tactical Odds Wing) */}
-        <TacticalOddsWing
+        {/* Optional Collapsed-by-Default Table Data Drawer */}
+        <TableDataDrawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
           shoe={shoe}
           dealerCards={dealerCards}
           playerHands={playerHands}
           activeHandIndex={activeHandIndex}
           gameState={gameState}
-          streak={stats.streak}
+          runningHiLo={runningHiLo}
           trueCountVal={tc}
+          showCountSetting={settings.mode === 'counting' && settings.showCount}
+          streak={stats.streak}
           canDouble={canDoubleActive()}
           canSplit={canSplitActive()}
           canSurrender={canSurrenderNow()}
+          canHint={!!canHint}
+          hintLabel={hintLabel}
+          onRequestHint={handleHint}
+          onOpenStats={() => setShowStats(true)}
+          onOpenLore={() => setShowLore(true)}
           onOpenShortcuts={() => setShowShortcuts(true)}
         />
-      </div>
 
-      {gameState === 'gameOver' && resultPrompt && !sessionResult && (
-        <ResultOverlay
-          title={
-            resultPrompt === 'win' ? '你贏了！' : resultPrompt === 'lose' ? '你輸了' : '和局'
-          }
-          subtitle={
-            settings.feedbackEnabled && feedbackSummary.total > 0
-              ? `${message} · ${feedbackSummary.headline}`
-              : message || undefined
-          }
-          variant={resultPrompt === 'win' ? 'win' : resultPrompt === 'lose' ? 'lose' : 'neutral'}
-          stats={[
-            { label: '餘額', value: `$${balance}` },
-            { label: '本局', value: `$${currentBet}` },
-            ...(tableMode === 'career'
-              ? [{ label: '連勝', value: String(stats.streak) }]
-              : [{ label: '進度', value: modeProgressLabel ?? '—' }]),
-            ...(tableMode === 'career' && strategyRate != null
-              ? [{ label: '策略命中', value: `${strategyRate}%` }]
-              : []),
-            ...(tableMode === 'daily' && dailyStrategyTotal > 0
-              ? [
-                  {
-                    label: '本日策略',
-                    value: `${dailyStrategyCorrect}/${dailyStrategyTotal}`,
-                  },
-                ]
-              : []),
-          ]}
-          primaryLabel={balance < table.minBet ? '處理破產' : '下一局'}
-          onPrimary={() => {
-            resetRoundToBetting();
-          }}
-          secondaryLabel="遊戲選單"
-          onSecondary={() => setShowModes(true)}
-        />
-      )}
+        {gameState === 'gameOver' && resultPrompt && !sessionResult && (
+          <ResultOverlay
+            title={
+              resultPrompt === 'win' ? '你贏了！' : resultPrompt === 'lose' ? '你輸了' : '和局'
+            }
+            subtitle={
+              settings.feedbackEnabled && feedbackSummary.total > 0
+                ? `${message.replace(/。$/, '')} · ${feedbackSummary.headline}`
+                : message || undefined
+            }
+            variant={resultPrompt === 'win' ? 'win' : resultPrompt === 'lose' ? 'lose' : 'neutral'}
+            stats={[
+              { label: '餘額', value: `$${balance}` },
+              { label: '本局', value: `$${currentBet}` },
+              ...(tableMode === 'career'
+                ? [{ label: '連勝', value: String(stats.streak) }]
+                : [{ label: '進度', value: modeProgressLabel ?? '—' }]),
+              ...(tableMode === 'career' && strategyRate != null
+                ? [{ label: '策略命中', value: `${strategyRate}%` }]
+                : []),
+              ...(tableMode === 'daily' && dailyStrategyTotal > 0
+                ? [
+                    {
+                      label: '本日策略',
+                      value: `${dailyStrategyCorrect}/${dailyStrategyTotal}`,
+                    },
+                  ]
+                : []),
+            ]}
+            primaryLabel={balance < table.minBet ? '處理破產' : '下一局'}
+            onPrimary={() => {
+              resetRoundToBetting();
+            }}
+            secondaryLabel="遊戲選單"
+            onSecondary={() => setShowModes(true)}
+          />
+        )}
 
-      {sessionResult && (
-        <ResultOverlay
-          title={sessionResult.title}
-          subtitle={sessionResult.subtitle}
-          variant={sessionResult.kind === 'tournament' ? 'win' : 'neutral'}
-          stats={sessionResult.stats}
-          primaryLabel="返回生涯桌"
-          onPrimary={returnToCareer}
-          secondaryLabel="複製分享"
-          onSecondary={() => {
-            void copySessionShare();
-          }}
-        />
-      )}
+        {sessionResult && (
+          <ResultOverlay
+            title={sessionResult.title}
+            subtitle={sessionResult.subtitle}
+            variant={sessionResult.kind === 'tournament' ? 'win' : 'neutral'}
+            stats={sessionResult.stats}
+            primaryLabel="返回生涯桌"
+            onPrimary={returnToCareer}
+            secondaryLabel="複製分享"
+            onSecondary={() => {
+              void copySessionShare();
+            }}
+          />
+        )}
 
-      {showRules && (
-        <RulesPanel
-          settings={settings}
-          disabled={gameState !== 'betting' || tableMode !== 'career'}
-          onChange={applySettings}
-          onClose={() => setShowRules(false)}
+        {showRules && (
+          <RulesPanel
+            settings={settings}
+            disabled={gameState !== 'betting' || tableMode !== 'career'}
+            onChange={applySettings}
+            onClose={() => setShowRules(false)}
+            onOpenLore={() => {
+              setShowRules(false);
+              setShowLore(true);
+            }}
+          />
+        )}
+
+        {showLore && (
+          <OriginLoreModal dossier={BLACKJACK_LORE} onClose={() => setShowLore(false)} />
+        )}
+
+        <ModesPanel
+          open={showModes}
+          onClose={() => setShowModes(false)}
+          careerBalance={tableMode === 'career' ? balance : loadBalance()}
+          dailyPersist={dailyPersist}
+          todayKey={todayKey}
+          todayRecord={dailyPersist.days[todayKey]}
+          tournamentBest={tournamentBest}
+          onStartDaily={startDaily}
+          onStartTournament={startTournament}
+          onReturnCareer={returnToCareer}
+          activeMode={tableMode}
           onOpenLore={() => {
-            setShowRules(false);
+            setShowModes(false);
             setShowLore(true);
           }}
         />
-      )}
 
-      {showLore && (
-        <OriginLoreModal dossier={BLACKJACK_LORE} onClose={() => setShowLore(false)} />
-      )}
-
-      <ModesPanel
-        open={showModes}
-        onClose={() => setShowModes(false)}
-        careerBalance={tableMode === 'career' ? balance : loadBalance()}
-        dailyPersist={dailyPersist}
-        todayKey={todayKey}
-        todayRecord={dailyPersist.days[todayKey]}
-        tournamentBest={tournamentBest}
-        onStartDaily={startDaily}
-        onStartTournament={startTournament}
-        onReturnCareer={returnToCareer}
-        activeMode={tableMode}
-        onOpenLore={() => {
-          setShowModes(false);
-          setShowLore(true);
-        }}
-      />
-
-      {showStats && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-3">
-          <div className="w-full max-w-md rounded-2xl bg-emerald-950 border border-white/15 shadow-2xl p-4 text-white">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-lg font-black tracking-wider">戰績</h2>
-              <button
-                type="button"
-                onClick={() => setShowStats(false)}
-                className="min-h-[44px] min-w-[44px] rounded-lg bg-white/10 font-bold touch-manipulation"
-                aria-label="關閉"
-              >
-                ✕
-              </button>
+        {showStats && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-[2px] p-3">
+            <div className="w-full max-w-md rounded-2xl bg-[#1f1510] border border-[#c8a45c]/35 shadow-2xl p-4 sm:p-5 text-[#f5ede0]">
+              <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-[#c8a45c]/20">
+                <h2 className="text-lg font-black tracking-wider text-[#f3dfb4]">戰績</h2>
+                <button
+                  type="button"
+                  onClick={() => setShowStats(false)}
+                  className="min-h-[44px] min-w-[44px] rounded-xl bg-[#2d1e15] hover:bg-[#3d291d] border border-[#c8a45c]/25 font-bold touch-manipulation"
+                  aria-label="關閉"
+                >
+                  ✕
+                </button>
+              </div>
+              <dl className="grid grid-cols-2 gap-2 text-sm">
+                {[
+                  ['局數', stats.hands],
+                  ['勝', stats.wins],
+                  ['負', stats.losses],
+                  ['和', stats.pushes],
+                  ['Blackjack', stats.blackjacks],
+                  ['連勝', `${stats.streak}（最佳 ${stats.bestStreak}）`],
+                  ['峰值籌碼', `$${stats.peakBankroll}`],
+                  ['淨利', `$${stats.netProfit}`],
+                  ['破產次數', stats.bustOuts],
+                  [
+                    '救濟已用',
+                    stats.recoveriesUsed > MAX_RECOVERIES
+                      ? `${stats.recoveriesUsed} 次（標準上限 ${MAX_RECOVERIES}）`
+                      : `${stats.recoveriesUsed}/${MAX_RECOVERIES}`,
+                  ],
+                  [
+                    '策略命中',
+                    stats.strategyTotal
+                      ? `${stats.strategyCorrect}/${stats.strategyTotal}（${strategyRate}%）`
+                      : '—',
+                  ],
+                  ['已解鎖桌', unlockedTables(stats.peakBankroll).length],
+                  ['每日連續', `${currentStreak(dailyPersist, todayKey)} 天`],
+                  [
+                    '錫標最佳',
+                    tournamentBest.entries
+                      ? `第 ${tournamentBest.bestRank}（${tournamentBest.wins} 冠）`
+                      : '—',
+                  ],
+                ].map(([label, value]) => (
+                  <div
+                    key={String(label)}
+                    className="bg-[#150e0a] rounded-lg px-3 py-2 border border-[#c8a45c]/20"
+                  >
+                    <dt className="text-[10px] text-[#a9977e] font-bold tracking-wider">{label}</dt>
+                    <dd className="font-black text-[#f3dfb4]">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-3 text-[11px] text-[#a9977e]">
+                本局起始餘額 ${sessionStartBalance}。桌級以峰值籌碼解鎖，破產不會再白送 $1000。
+              </p>
             </div>
-            <dl className="grid grid-cols-2 gap-2 text-sm">
-              {[
-                ['局數', stats.hands],
-                ['勝', stats.wins],
-                ['負', stats.losses],
-                ['和', stats.pushes],
-                ['Blackjack', stats.blackjacks],
-                ['連勝', `${stats.streak}（最佳 ${stats.bestStreak}）`],
-                ['峰值籌碼', `$${stats.peakBankroll}`],
-                ['淨利', `$${stats.netProfit}`],
-                ['破產次數', stats.bustOuts],
-                [
-                  '救濟已用',
-                  stats.recoveriesUsed > MAX_RECOVERIES
-                    ? `${stats.recoveriesUsed} 次（標準上限 ${MAX_RECOVERIES}）`
-                    : `${stats.recoveriesUsed}/${MAX_RECOVERIES}`,
-                ],
-                [
-                  '策略命中',
-                  stats.strategyTotal
-                    ? `${stats.strategyCorrect}/${stats.strategyTotal}（${strategyRate}%）`
-                    : '—',
-                ],
-                ['已解鎖桌', unlockedTables(stats.peakBankroll).length],
-                ['每日連續', `${currentStreak(dailyPersist, todayKey)} 天`],
-                [
-                  '錫標最佳',
-                  tournamentBest.entries
-                    ? `第 ${tournamentBest.bestRank}（${tournamentBest.wins} 冠）`
-                    : '—',
-                ],
-              ].map(([label, value]) => (
-                <div key={String(label)} className="bg-black/30 rounded-lg px-3 py-2 border border-white/10">
-                  <dt className="text-[10px] text-white/45 font-bold tracking-wider">{label}</dt>
-                  <dd className="font-black text-emerald-300">{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mt-3 text-[11px] text-white/40">
-              本 session 起始餘額 ${sessionStartBalance}。桌級以峰值籌碼解鎖，破產不會再白送 $1000。
-            </p>
           </div>
-        </div>
-      )}
+        )}
 
-      <KeyboardShortcutsModal
-        open={showShortcuts}
-        onClose={() => setShowShortcuts(false)}
-      />
-    </div>
+        <KeyboardShortcutsModal
+          open={showShortcuts}
+          onClose={() => setShowShortcuts(false)}
+        />
+      </div>
     </MotionConfig>
   );
 }

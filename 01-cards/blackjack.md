@@ -73,17 +73,17 @@
 - 局後顯示「正確／應為 X」回饋並累計策略命中率。
 - 算牌練習模式：Hi-Lo Running／True Count（可選擇顯示或隱藏計數）。
 
-### 雙翼戰情艙（Battle Station VIP Cockpit）與即時遙測儀
+### 牌桌數據抽屜（Table Data Drawer）與即時決策輔助
 
-- **即時爆牌率量表（Bust Probability Meter）**：動態依牌靴實際剩餘牌張計算若要牌之精準爆牌機率（0%～100%），以安全（綠）、警戒（黃）、極危（紅）視覺化警示。
+- **預設收合、按需展開**：牌桌主舞台保持寬敞純粹的胡桃木與深翠綠呢絨視覺；點擊頂欄「牌桌數據」即可從右側滑出數據抽屜，檢視所有進階數據與俱樂部手冊。
+- **即時爆牌率量表（Bust Probability Meter）**：動態依牌靴實際剩餘牌張計算若要牌之精準爆牌機率（0%～100%），以安全（綠）、警戒（金）、極危（紅）視覺化警示。
 - **莊家爆牌預估（Dealer Bust Odds）**：根據莊家明牌與 Hi-Lo 真數，即時演算莊家爆牌機率（如 4～6 弱牌易爆達 40%+），輔助玩家停牌決策。
 - **算牌與牌靴雷達（Shoe & Count Radar）**：
-  - 實時呈現 Hi-Lo 流水數（RC）與真數（TC）。
+  - 實時呈現牌靴餘量、洗牌切點穿透率，以及可選的 Hi-Lo 流水數（RC）與真數（TC）。
   - **玩家期望值優勢儀（Player Edge Meter）**：換算當前真數下的期望值優勢（-0.5% 至 +3.0%+），指引重注或防守時機。
   - **大中小型牌分佈（Shoe Density）**：實時統計剩餘 10-A 大牌、7-9 中性牌、2-6 小牌張數與百分比。
-  - 穿透率與洗靴警報標籤。
-- **連勝熱度與豪客光環（Win Streak Prestige）**：
-  - 連續勝局解鎖專屬光環稱號（手氣轉燙 🔥、三連勝勢 🔥🔥、豪客連勝 ⚡、賭神附體 ⚡⚡、傳奇巨鯨 👑）與氣勢倍率標籤。
+- **連勝稱號與氣勢倍率（Win Streak Prestige）**：
+  - 連續勝局於頂欄顯示連勝徽章，並於抽屜呈現對應稱號與氣勢倍率標籤。
 - **全方位實體鍵盤戰術快速鍵（Physical Keyboard Shortcuts）**：
   - `H`：要牌（Hit）
   - `S`：停牌（Stand）
@@ -95,12 +95,11 @@
   - `M`：下限（Min Bet）
   - `C`：清除下注
   - `Z`：復原下注（Undo）
-  - `T` 或 `?`：戰術提示
+  - `T` 或 `?`：策略提示
   - `I` / `N`：保險 是／否
   - `Y` / `N`：均分 是／否
   - `K`：隨時呼叫／關閉快速鍵說明面板
-- **響應式手機戰情膠囊（Mobile Tactical Capsule Bar）**：
-  - 行動裝置上以頂部精美毛玻璃膠囊條呈現，單鍵展開半透明遙測抽屜，隨時掌握爆牌率、真數與 AI 戰術顧問建議。
+- **俱樂部手冊入口**：抽屜內整合生涯戰績、文化由來與決策圖鑑、以及鍵盤快速鍵一覽，減少常駐工具列雜訊。
 
 ### 演出、音效與遊戲手感（Sakurai 遊戲哲學對齊）
 
@@ -139,27 +138,27 @@
 | **模式／變體** | 生涯進程桌級天梯（5 級解鎖：休閒 $0、銀 $2.5k、金 $8k、白金 $20k、高注 $50k）、每日挑戰（Taipei 換日、確定性牌靴種子、日曆戰績）、錫標錦標賽（5 人桌 15 局決賽、4 位 AI 競爭對手、即時名次榜與半彩池獎金）；可選賭場規則（H17/S17、1/2/4/6/8 副、穿透率 50%~90%、3:2/6:5 BJ 賠率、DAS、再分 A、提前/延遲/無投降） |
 | **Replay hook & 經濟循環** | 餘額持久化；標準 5 次桌級救濟 + **無限應急重載（$200，休閒桌）**，完全杜絕破產永久鎖定，100% 保留生涯局數、勝負、BJ 數、最佳連勝、淨利、策略命中與峰值籌碼；每日牌靴連續挑戰；連勝豪客光環尊榮標籤（1.0x~3.0x） |
 | **對手 AI & 決策輔助** | 完整真實基本策略顧問提示（要牌／停牌／加倍／分牌／投降／保險／均分）；局後即時策略回饋診斷（正確 vs 應為 X）；Hi-Lo 算牌練習模式（即時流水數與真數）；即時爆牌率量表；莊家爆牌預估天秤；玩家期望值優勢儀（-0.5%~+3.0%+）；牌靴大中小牌密度分佈 |
-| **Feedback** | 精美綠呢絨賭桌視覺；真實重質陶瓷黏土籌碼物理合成音效（依面額多層堆疊敲擊、抹檯收注聲）、發牌／翻牌／收牌動畫；莊家暗牌 250ms 懸念停頓（心跳脈動與桌面聚光暗角）；天生 Blackjack 與加倍勝局之金幣籌碼噴泉粒子效果與呢絨震顫脈動；勝局籌碼飛入與和局退注；實體鍵盤戰術 HUD（按鍵提示條與 K 鍵全覽抽屜）；行動裝置專屬頂部毛玻璃戰情膠囊 |
-| **Touch & Keyboard** | 實體鍵盤全功能覆蓋：`H`（Hit）、`S`（Stand）、`D`（Double）、`P`（Split）、`R`（Surrender）、`Space/Enter`（發牌/結算）、`1~5`（籌碼下注）、`M`（Min Bet）、`C`（Clear）、`Z`（Undo 下注）、`T/?`（提示）、`I/N`（保險）、`Y/N`（均分）、`K`（快速鍵面板）；觸控雙翼戰情艙一鍵呼叫 |
+| **Feedback** | 胡桃木邊框與深翠綠呢絨牌桌視覺；真實重質陶瓷黏土籌碼立體堆疊與物理合成音效（依面額多層堆疊敲擊、抹檯收注聲）、象牙亞麻紙紋向量牌面、發牌／翻牌動畫；莊家暗牌 250ms 懸念停頓（心跳脈動與桌面聚光暗角）；天生 Blackjack 與加倍勝局之籌碼噴泉粒子效果與呢絨震顫脈動；統一胡桃木黃銅風格的結算覆蓋層；實體鍵盤快速鍵與 K 鍵全覽面板；可收合的「牌桌數據」側抽屜 |
+| **Touch & Keyboard** | 實體鍵盤全功能覆蓋：`H`（Hit）、`S`（Stand）、`D`（Double）、`P`（Split）、`R`（Surrender）、`Space/Enter`（發牌/結算）、`1~5`（籌碼下注）、`M`（Min Bet）、`C`（Clear）、`Z`（Undo 下注）、`T/?`（提示）、`I/N`（保險）、`Y/N`（均分）、`K`（快速鍵面板）；觸控頂欄一鍵展開牌桌數據抽屜 |
 | **Check & Lint** | `npm run lint -w blackjack`（`tsc --noEmit` 零錯誤）與 `npm run check -w blackjack`（`check-blackjack.mjs` >860 行深度驗證：救濟零戰績損失、校準門檻解鎖、H17/S17 不變量、保險 EV、多手分牌結算、Hi-Lo 零和不變量、遙測機率數學、黏土籌碼多層堆疊階層、暗牌 250ms 懸念常數、慶祝衝擊觸發條件、SSR 安全性） |
 
-### 櫻井政博美術原則實踐（Sakurai Visual Art Design）
+### 經典俱樂部桌面視覺重製（Heritage Club Tabletop Remaster）
 
-依據櫻井政博遊戲美學與視覺原則，全面升級二十一點之賭桌質感與卡牌呈現：
+以溫暖實木俱樂部與純粹牌桌可讀性為核心重製二十一點視覺體驗：
 
-1. **頂級奢華綠呢絨賭桌視覺（`skill-gfx-001`）**：
-   - 升級為 1350×900 皇家賭城綠呢絨材質（`public/felt.jpg`），融合周圍暗角漸層與金色賽事警戒線，強化莊家與玩家對決的舞台焦點。
-2. **高對比度 384×384 撲克四花色材質（`skill-gfx-013`）**：
-   - 全面告別 96×96 像素模糊，導入高銳利度 384×384 花色（`public/suits/`：黑桃、紅心、方塊、梅花），具備精緻立體高光與金屬收邊。
-3. **皇家金箔幾何牌背與象牙白底板（`skill-gfx-007`）**：
-   - 導入 1024×1536 雙金邊菱格皇家海軍藍牌背（`public/card-back.jpg`）與 746×1120 象牙白細緻紋理牌板（`public/face-plate.jpg`）。
-4. **專業荷官角色頭像引入**：
-   - 新增 4 款 512×512 荷官與 VIP 肖像（`public/avatars/`），莊家抬頭導入「金牌荷官 · 艾蓮娜」專屬精緻圓形頭像框。
+1. **胡桃木邊框與深翠綠細織呢絨牌桌**：
+   - 以細膩木紋胡桃木外框（`.bj-walnut-frame`）包覆帶有柔和頂燈暈影與細織呢絨肌理的深翠綠牌桌（`.bj-felt-well`），中央印有弧形黃銅規則銘文（`BLACKJACK PAYS 3 TO 2`／`6 TO 5` 與 `H17/S17` 提示），讓視線自然集中於手牌與下注圈。
+2. **象牙亞麻紋理向量撲克牌與酒紅金格牌背**：
+   - 採高銳利度向量花色、襯線角標與象牙亞麻紙紋底板（`.bj-linen-card`），A／J／Q／K 具備古典框紋徽章，暗牌為酒紅與古銅金交錯格紋牌背（`.bj-card-back`），在任何解析度皆清晰無模糊。
+3. **陶瓷黏土籌碼與牌桌籌碼堆疊**：
+   - 依面額以緋紅、翠綠、海軍藍、黑曜金四色呈現陶瓷鑲邊籌碼（`ClayChip`），下注區即時依金額自動拆解並立體堆疊（`FeltChipStack`）。
+4. **收斂頂欄、底部操作塢與可收合數據抽屜**：
+   - `TableTopBar`、`TableActionDock`、`TableDataDrawer` 與統一胡桃木黃銅配色的 `ResultOverlay` 及各設定／模式彈窗，確保桌機與手機皆無遮擋、無裁切、節奏俐落。
 
 ## 實作
 
 - 專案路徑：[Games/Blackjack-main/](../Games/Blackjack-main/)
-- 核心邏輯：`src/utils/rules.ts`、`src/utils/basicStrategy.ts`、`src/utils/tables.ts`、`src/utils/storage.ts`、`src/utils/shoe.ts`、`src/utils/hiLo.ts`、`src/utils/telemetry.ts`、`src/utils/tournament.ts`、`src/utils/daily.ts`；UI：`src/App.tsx`
+- 核心邏輯：`src/utils/rules.ts`、`src/utils/basicStrategy.ts`、`src/utils/tables.ts`、`src/utils/storage.ts`、`src/utils/shoe.ts`、`src/utils/hiLo.ts`、`src/utils/telemetry.ts`、`src/utils/tournament.ts`、`src/utils/daily.ts`；UI：`src/App.tsx`、`src/components/TableTopBar.tsx`、`src/components/TableActionDock.tsx`、`src/components/TableDataDrawer.tsx`、`src/components/ClayChip.tsx`、`src/components/Card.tsx`
 
 ## 參考來源
 
