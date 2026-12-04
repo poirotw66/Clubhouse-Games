@@ -61,9 +61,12 @@ test('artifact preview returns real 404s and survives malformed paths', { tag: '
   expect((await request.get('./')).status()).toBe(200);
 });
 
+const BOUTIQUE_FOLDERS = new Set(['Cinder-Keep', 'Clip-Clop', 'Wall-Flip', 'Blackjack-main', 'Reversi', 'Tetris']);
+const labGames = games.filter((g) => !BOUTIQUE_FOLDERS.has(g.gameFolder));
+
 test('menu search, shared URL, categories and responsive covers', { tag: ['@smoke', '@mobile-smoke'] }, async ({ page }) => {
-  await page.goto('./');
-  await expect(page.locator('.game-tile')).toHaveCount(games.length);
+  await page.goto('./lab.html');
+  await expect(page.locator('.game-tile')).toHaveCount(labGames.length);
   await page.locator('#game-search').fill('記憶配對');
   await expect(page.locator('.game-tile:visible')).toHaveCount(1);
   await page.reload();
@@ -74,21 +77,25 @@ test('menu search, shared URL, categories and responsive covers', { tag: ['@smok
   expect(await cover.evaluate((img) => img.currentSrc)).toMatch(/optimized\/Memory-Match-(320|640)\.webp$/);
   await page.locator('#search-clear').click();
   await page.locator('[data-filter="board"]').click();
-  await expect(page.locator('.game-tile:visible')).toHaveCount(categories.find((c) => c.id === 'board').games.length);
+  const labBoardCount = categories.find((c) => c.id === 'board').games.filter((g) => !BOUTIQUE_FOLDERS.has(g.gameFolder)).length;
+  await expect(page.locator('.game-tile:visible')).toHaveCount(labBoardCount);
   await page.locator('#game-search').fill('no-such-game-xyz');
   await expect(page.locator('#empty-state')).toBeVisible();
   await page.locator('#reset-filters').click();
   await expect(page.locator('#game-search')).toHaveValue('');
   await expect(page.locator('.filter-pill.is-active')).toHaveAttribute('data-filter', 'all');
-  await expect(page.locator('.game-tile:visible')).toHaveCount(games.length);
+  await expect(page.locator('.game-tile:visible')).toHaveCount(labGames.length);
 });
 
 for (const game of workspaceGames) {
   test(`${game.gameFolder}: loads from the menu and returns`, { tag: '@smoke' }, async ({ page }) => {
     // Menu navigation + game bundle boot + return navigation needs headroom on 2-vCPU CI runners.
     test.setTimeout(60_000);
-    await page.goto('./');
-    const playBtn = page.locator(`.game-tile[data-folder="${game.gameFolder}"] .tile-play`);
+    const isBoutique = BOUTIQUE_FOLDERS.has(game.gameFolder);
+    await page.goto(isBoutique ? './' : './lab.html');
+    const playBtn = isBoutique
+      ? page.locator(`.flagship-card[data-flagship="${game.gameFolder}"] a.flagship-play`)
+      : page.locator(`.game-tile[data-folder="${game.gameFolder}"] .tile-play`);
     await playBtn.scrollIntoViewIfNeeded();
     await playBtn.click({ force: true });
     await expect(page).toHaveURL(new RegExp(`/Games/${game.gameFolder}/$`));
@@ -109,8 +116,9 @@ for (const game of workspaceGames) {
     const back = page.getByRole('link', { name: /返回總覽/ });
     await expect(back).toBeVisible({ timeout: 45_000 });
     await back.click();
-    await expect(page.locator('#game-search')).toBeVisible();
-    await expect(page.locator('#recent-list')).toContainText(game.name);
+    await expect(page.locator('#flagship-showcase, #game-search')).toBeVisible();
+    const expectedName = game.gameFolder === 'Cinder-Keep' ? '燼火要塞' : game.name;
+    await expect(page.locator('#recent-list')).toContainText(expectedName);
   });
 }
 
@@ -120,7 +128,7 @@ for (const game of games.filter((game) => game.playPath
   && includesAstra(game.playPath.split('/')[1]))) {
   test(`${game.gameFolder}: static demo loads from the menu`, { tag: '@smoke' }, async ({ page }) => {
     test.setTimeout(60_000);
-    await page.goto('./');
+    await page.goto('./lab.html');
     const playBtn = page.locator(`.game-tile[data-folder="${game.gameFolder}"] .tile-play`);
     await playBtn.scrollIntoViewIfNeeded();
     await playBtn.click({ force: true });
@@ -128,14 +136,14 @@ for (const game of games.filter((game) => game.playPath
     await expect(page.locator('h1:visible, canvas:visible, main:visible').first()).toBeVisible();
     await expect(page).not.toHaveTitle('');
     await page.goBack();
-    await expect(page.locator('#game-search')).toBeVisible();
+    await expect(page.locator('#flagship-showcase, #game-search')).toBeVisible();
   });
 }
 
 test('Astra playPath tiles are listed and point at gpt6-astra/', { tag: '@smoke' }, async ({ page }) => {
   const astra = games.filter((game) => game.playPath);
   expect(astra.length).toBeGreaterThan(0);
-  await page.goto('./');
+  await page.goto('./lab.html');
   await page.locator('[data-filter="astra"]').click();
   await expect(page.locator('.game-tile:visible')).toHaveCount(astra.length);
   const first = astra[0];
@@ -144,7 +152,7 @@ test('Astra playPath tiles are listed and point at gpt6-astra/', { tag: '@smoke'
 });
 
 test('homepage Astra zone and nav reach the gallery hub', { tag: ['@smoke', '@mobile-smoke'] }, async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./lab.html');
   const navAstra = page.locator('.site-nav a[href="gpt6-astra/"]');
   await expect(navAstra).toBeVisible();
   const zone = page.locator('#astra-zone');

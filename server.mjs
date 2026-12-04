@@ -67,7 +67,7 @@ const PUBLIC_DIRECTORIES = new Set([
   'assets', 'docs', 'gpt6-astra', '01-cards', '02-board', '03-tiles-dice',
   '04-sports-arcade', '05-puzzle', '06-minigames', '07-astra',
 ]);
-const PUBLIC_FILES = new Set(['index.html', 'README.md', 'README_tw.md', 'title-image.jpg', 'data/games.json']);
+const PUBLIC_FILES = new Set(['index.html', 'lab.html', 'README.md', 'README_tw.md', 'title-image.jpg', 'data/games.json']);
 
 /** A configurable root lets the regression check use isolated, non-secret fixtures. */
 export function createRequestListener(rootDirectory = __dirname, repoName = REPO_NAME) {

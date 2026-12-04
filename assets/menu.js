@@ -28,10 +28,10 @@
   let currentQuery = '';
   let currentCategory = 'all';
 
-  if (gameCountStat) gameCountStat.textContent = String(tiles.length);
-  if (flagshipTotalStat) flagshipTotalStat.textContent = String(tiles.length);
-  if (categoryCountStat) categoryCountStat.textContent = String(groups.length);
-  if (emptyTotal) emptyTotal.textContent = String(tiles.length);
+  if (gameCountStat && tiles.length > 0) gameCountStat.textContent = String(tiles.length);
+  if (flagshipTotalStat && tiles.length === 0) flagshipTotalStat.textContent = String(document.querySelectorAll('.flagship-card').length || 6);
+  if (categoryCountStat && groups.length > 0) categoryCountStat.textContent = String(groups.length);
+  if (emptyTotal && tiles.length > 0) emptyTotal.textContent = String(tiles.length);
 
   /* ---------- juice / reduced-motion gate for lobby FX ---------- */
 
@@ -72,19 +72,19 @@
     document.documentElement.setAttribute('data-juice-fx', fx);
   }
 
-  /* ---------- filtering ---------- */
+  /* ---------- filtering (lab.html) ---------- */
 
   function apply() {
+    if (groups.length === 0 && tiles.length === 0) return;
     const needle = currentQuery.trim().toLowerCase();
-    const isCockpitFilter = currentCategory === 'cockpit';
     let visible = 0;
 
     groups.forEach((group) => {
-      const inCategory = currentCategory === 'all' || isCockpitFilter || group.dataset.category === currentCategory;
+      const inCategory = currentCategory === 'all' || group.dataset.category === currentCategory;
       let groupHasMatch = false;
 
       group.querySelectorAll('.game-tile').forEach((tile) => {
-        const matchesCategory = isCockpitFilter ? tile.dataset.cockpit === 'true' : inCategory;
+        const matchesCategory = inCategory;
         const haystack = (tile.dataset.search || '').toLowerCase();
         const show = matchesCategory && (!needle || haystack.includes(needle));
         tile.hidden = !show;
@@ -122,6 +122,7 @@
 
   /** Keep search/category in the URL so a filtered view can be shared and restored. */
   function syncUrl() {
+    if (!categoryNav && !searchInput) return;
     const params = new URLSearchParams();
     if (currentQuery.trim()) params.set('q', currentQuery.trim());
     if (currentCategory !== 'all') params.set('cat', currentCategory);
@@ -183,7 +184,6 @@
     if (now - lastResetAt < 400) return;
     lastResetAt = now;
     resetFilters();
-    // preventScroll avoids a sticky-toolbar jump eating the gesture on mobile.
     searchInput?.focus({ preventScroll: true });
   }
 
@@ -192,191 +192,13 @@
     requestResetFilters();
   });
 
-  // Touch / stylus: act on pointerup so a layout shift between down/up cannot
-  // drop the synthesized click while the control still looks "active".
   resetButton?.addEventListener('pointerup', (event) => {
     if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
     if (!currentQuery && currentCategory === 'all') return;
     requestResetFilters();
   });
 
-  /* ---------- flagship spotlight showcase ---------- */
-
-  const SPOTLIGHT_GAMES = [
-    {
-      name: '二十一點 VIP',
-      en: 'Blackjack Pro Cockpit',
-      desc: '高額賭桌戰情室：即時牌靴真數與莊家爆牌率雷達，支援全鍵盤快捷發牌。',
-      tags: ['⚡ 算牌雷達', '📊 勝率遙測', '⌨️ 鍵盤矩陣'],
-      badge: '🔥 旗艦焦點 · 雙翼座艙',
-      folder: 'Blackjack-main',
-      href: 'Games/Blackjack-main/',
-    },
-    {
-      name: '俄羅斯方塊',
-      en: 'Tetris Grandmaster HUD',
-      desc: '電競指法硬降極限：左翼即時消行速度與攻防曲線，右翼完整次塊投影矩陣。',
-      tags: ['⚡ PPS 消行遙測', '🧩 7-Bag 投影', '⌨️ 硬降瞬移'],
-      badge: '🔥 旗艦焦點 · 雙翼座艙',
-      folder: 'Tetris',
-      href: 'Games/Tetris/',
-    },
-    {
-      name: '玩具棒球',
-      en: 'Toy Baseball StatCast',
-      desc: '昭和復古彈珠球場：左右翼即時擊球仰角與擊球初速雷達，九宮格落點遙測！',
-      tags: ['⚡ 擊球初速 StatCast', '⚾ 彈珠控球', '📊 落點熱區'],
-      badge: '🔥 旗艦焦點 · 雙翼座艙',
-      folder: 'Toy-Baseball',
-      href: 'Games/Toy-Baseball/',
-    },
-    {
-      name: '西洋跳棋',
-      en: 'Checkers Tactical Radar',
-      desc: '國際跳棋戰術雷達：左翼強制跳吃多重路徑推演，右翼兵力差與升王線壓制力。',
-      tags: ['⚡ 強制連跳預判', '👑 升王壓制力', '🧠 AI 三段深度'],
-      badge: '🔥 旗艦焦點 · 雙翼座艙',
-      folder: 'Checkers',
-      href: 'Games/Checkers/',
-    },
-    {
-      name: '積木賽車',
-      en: 'Brick Kart Telemetry',
-      desc: '頂尖積木卡丁車大獎賽：左右翼即時轉速表與漂移角感測，全賽道遙測分析。',
-      tags: ['⚡ G 值感測', '🏎️ 賽道分段計時', '⌨️ 雙翼儀表'],
-      badge: '🔥 旗艦焦點 · 雙翼座艙',
-      folder: 'Brick-Kart-Racing',
-      href: 'Games/Brick-Kart-Racing/',
-    },
-  ];
-
-  const heroSpotlight = document.getElementById('hero-spotlight');
-  const spotlightActiveCard = document.getElementById('spotlight-active-card');
-  const spotlightImgWebp = document.getElementById('spotlight-img-webp');
-  const spotlightImg = document.getElementById('spotlight-img');
-  const spotlightBadgeText = document.getElementById('spotlight-badge-text');
-  const spotlightTitle = document.getElementById('spotlight-title');
-  const spotlightSub = document.getElementById('spotlight-sub');
-  const spotlightDesc = document.getElementById('spotlight-desc');
-  const spotlightTags = document.getElementById('spotlight-tags');
-  const spotlightPlayLink = document.getElementById('spotlight-play-link');
-  const spotlightPrev = document.getElementById('spotlight-prev');
-  const spotlightNext = document.getElementById('spotlight-next');
-  const spotlightPips = document.getElementById('spotlight-pips');
-
-  let currentSpotlightIndex = 0;
-  let spotlightAutoTimer = null;
-  let spotlightTransition = null;
-  let spotlightHovered = heroSpotlight?.matches(':hover');
-  let spotlightFocused = heroSpotlight?.contains(document.activeElement);
-
-  const spotlightPipButtons = spotlightPips ? SPOTLIGHT_GAMES.map((_, idx) => {
-    const pip = document.createElement('button');
-    pip.type = 'button';
-    pip.className = 'spotlight-pip';
-    pip.setAttribute('aria-label', `焦點項目 ${idx + 1}`);
-    pip.setAttribute('role', 'tab');
-    pip.addEventListener('click', () => {
-      setSpotlight(idx);
-      restartSpotlightTimer();
-    });
-    spotlightPips.appendChild(pip);
-    return pip;
-  }) : [];
-
-  function updateSpotlightPips() {
-    spotlightPipButtons.forEach((pip, idx) => {
-      const isActive = idx === currentSpotlightIndex;
-      pip.classList.toggle('is-active', isActive);
-      pip.setAttribute('aria-selected', String(isActive));
-    });
-  }
-
-  function setSpotlight(index) {
-    if (index < 0) index = SPOTLIGHT_GAMES.length - 1;
-    if (index >= SPOTLIGHT_GAMES.length) index = 0;
-    currentSpotlightIndex = index;
-    const item = SPOTLIGHT_GAMES[index];
-    updateSpotlightPips();
-
-    if (spotlightImgWebp) {
-      spotlightImgWebp.srcset = `assets/covers/optimized/${item.folder}-320.webp 320w, assets/covers/optimized/${item.folder}-640.webp 640w`;
-    }
-    if (spotlightImg) {
-      spotlightImg.src = `assets/covers/optimized/${item.folder}-640.jpg`;
-      spotlightImg.alt = `${item.name} ${item.en}`;
-    }
-    if (spotlightBadgeText) spotlightBadgeText.textContent = item.badge;
-    if (spotlightTitle) spotlightTitle.textContent = item.name;
-    if (spotlightSub) spotlightSub.textContent = item.en;
-    if (spotlightDesc) spotlightDesc.textContent = item.desc;
-    if (spotlightPlayLink) spotlightPlayLink.href = item.href;
-
-    if (spotlightTags) {
-      const tags = item.tags.map((tag) => {
-        const span = document.createElement('span');
-        span.className = 'spotlight-tag';
-        span.textContent = tag;
-        return span;
-      });
-      spotlightTags.replaceChildren(...tags);
-    }
-
-    if (!spotlightActiveCard || prefersReducedMotion()) return;
-    clearTimeout(spotlightTransition);
-    spotlightActiveCard.style.opacity = '0.7';
-    spotlightActiveCard.style.transform = 'scale(0.98)';
-    spotlightTransition = setTimeout(() => {
-      spotlightActiveCard.style.opacity = '1';
-      spotlightActiveCard.style.transform = 'none';
-    }, 120);
-  }
-
-  function restartSpotlightTimer() {
-    clearInterval(spotlightAutoTimer);
-    spotlightAutoTimer = null;
-    if (heroSpotlight && !spotlightHovered && !spotlightFocused && !prefersReducedMotion()) {
-      spotlightAutoTimer = setInterval(() => {
-        setSpotlight(currentSpotlightIndex + 1);
-      }, 6000);
-    }
-  }
-
-  spotlightPrev?.addEventListener('click', () => {
-    setSpotlight(currentSpotlightIndex - 1);
-    restartSpotlightTimer();
-  });
-
-  spotlightNext?.addEventListener('click', () => {
-    setSpotlight(currentSpotlightIndex + 1);
-    restartSpotlightTimer();
-  });
-
-  heroSpotlight?.addEventListener('mouseenter', () => {
-    spotlightHovered = true;
-    restartSpotlightTimer();
-  });
-
-  heroSpotlight?.addEventListener('mouseleave', () => {
-    spotlightHovered = false;
-    restartSpotlightTimer();
-  });
-
-  heroSpotlight?.addEventListener('focusin', () => {
-    spotlightFocused = true;
-    restartSpotlightTimer();
-  });
-
-  heroSpotlight?.addEventListener('focusout', (event) => {
-    if (heroSpotlight.contains(event.relatedTarget)) return;
-    spotlightFocused = false;
-    restartSpotlightTimer();
-  });
-
-  updateSpotlightPips();
-  restartSpotlightTimer();
-
-  /* ---------- feeling lucky arcade roulette ---------- */
+  /* ---------- feeling lucky roulette & random pick ---------- */
 
   const rouletteDialog = document.getElementById('roulette-dialog');
   const rouletteClose = document.getElementById('roulette-close');
@@ -403,15 +225,21 @@
   }
 
   function getPlayableCandidates() {
-    return getVisibleTiles().filter((tile) => tile.querySelector('a.tile-play[href]'));
+    const tileCandidates = getVisibleTiles().filter((tile) => tile.querySelector('a.tile-play[href]'));
+    if (tileCandidates.length > 0) return tileCandidates;
+    const flagshipCards = [...document.querySelectorAll('.flagship-card')].filter((card) =>
+      card.querySelector('a.flagship-play[href]')
+    );
+    return flagshipCards;
   }
 
   function updateLuckyButtons() {
     const candidates = getPlayableCandidates();
-    const action = candidates.length === 0
-      ? '重設篩選'
-      : candidates.length === 1
-        ? `玩《${candidates[0].dataset.name}》`
+    const action =
+      candidates.length === 0
+        ? '重設篩選'
+        : candidates.length === 1
+        ? `玩《${candidates[0].dataset.name || candidates[0].querySelector('.flagship-name')?.textContent?.trim()}》`
         : null;
     for (const { button, label, defaultLabel } of luckyButtons) {
       label.textContent = action ?? defaultLabel;
@@ -428,7 +256,8 @@
     }
     if (candidates.length === 1) {
       if (isRouletteOpen()) closeRoulette();
-      candidates[0].querySelector('a.tile-play[href]').click();
+      const play = candidates[0].querySelector('a.tile-play[href], a.flagship-play[href]');
+      play?.click();
       return;
     }
     if (!rouletteDialog) return;
@@ -458,20 +287,21 @@
 
   function renderRouletteCard(tile) {
     if (!rouletteReel || !tile) return;
-    const name = tile.dataset.name || '精選遊戲';
-    const folder = tile.dataset.folder || '';
-    const en = tile.querySelector('.tile-en')?.textContent || '';
-    const desc = tile.querySelector('.tile-desc')?.textContent || '';
-    const isCockpit = tile.dataset.cockpit === 'true';
+    const name = tile.dataset.name || tile.querySelector('.flagship-name')?.textContent?.trim() || '精選遊戲';
+    const folder = tile.dataset.folder || tile.dataset.flagship || '';
+    const en = tile.querySelector('.tile-en, .flagship-en')?.textContent || '';
+    const desc = tile.querySelector('.tile-desc, .flagship-pitch')?.textContent || '';
+    const group = tile.closest('.game-group');
+    const catTitle = group?.querySelector('.group-title')?.textContent?.trim() || '館藏推薦';
 
     rouletteReel.innerHTML = `
       <div class="roulette-card-active font-tc">
         <div class="roulette-card-thumb">
-          <img src="assets/covers/optimized/${folder ? `${folder}-320.webp` : 'Cyber-Neon-Rush-320.webp'}" alt="${name}" onerror="this.src='assets/covers/optimized/Cyber-Neon-Rush-640.jpg'" />
+          <img src="assets/covers/optimized/${folder ? `${folder}-320.webp` : 'Blackjack-main-320.webp'}" alt="${name}" onerror="this.src='assets/covers/optimized/Blackjack-main-640.jpg'" />
         </div>
         <div class="roulette-card-info">
-          <span class="roulette-card-category">${isCockpit ? '🔥 雙翼座艙' : '精選休閒'}</span>
-          <div class="roulette-card-name font-heading">${name}</div>
+          <span class="roulette-card-category">${catTitle}</span>
+          <div class="roulette-card-name font-serif">${name}</div>
           <div class="roulette-card-en">${en}</div>
           <p class="roulette-card-desc">${desc}</p>
         </div>
@@ -491,11 +321,10 @@
       rouletteLaunchBtn.removeAttribute('href');
     }
 
-    const totalSteps = 20;
+    const totalSteps = 16;
     let step = 0;
-    let delay = 40;
+    let delay = 45;
 
-    // Pick random target winner
     const winnerIndex = Math.floor(Math.random() * candidates.length);
     const winnerTile = candidates[winnerIndex];
 
@@ -505,8 +334,8 @@
       renderRouletteCard(currentCandidate);
 
       if (step < totalSteps) {
-        if (step > 10) delay += 15;
-        if (step > 16) delay += 35;
+        if (step > 8) delay += 15;
+        if (step > 12) delay += 35;
         rouletteTimer = setTimeout(stepSpin, delay);
       } else {
         renderRouletteCard(winnerTile);
@@ -520,14 +349,14 @@
   function finishSpin(winnerTile) {
     isRouletteSpinning = false;
     chosenRouletteGame = winnerTile;
-    const name = winnerTile.dataset.name || '';
-    const playLink = winnerTile.querySelector('a.tile-play');
+    const name = winnerTile.dataset.name || winnerTile.querySelector('.flagship-name')?.textContent?.trim() || '';
+    const playLink = winnerTile.querySelector('a.tile-play, a.flagship-play');
     const href = playLink?.getAttribute('href') || '#';
 
     if (rouletteResult) {
       rouletteResult.hidden = false;
       if (rouletteResultBadge) {
-        rouletteResultBadge.textContent = winnerTile.dataset.cockpit === 'true' ? '🔥 雙翼座艙特選' : '🎲 幸運命中';
+        rouletteResultBadge.textContent = '🎲 幸運命中';
       }
       if (rouletteResultHint) {
         rouletteResultHint.textContent = `命中《${name}》，準備進入！`;
@@ -539,7 +368,6 @@
       rouletteLaunchBtn.href = href;
     }
 
-    // Start 3 second auto-countdown launch
     let secondsLeft = 3;
     if (rouletteCountdownNum) rouletteCountdownNum.textContent = String(secondsLeft);
 
@@ -561,8 +389,11 @@
   rouletteLaunchBtn?.addEventListener('click', () => {
     if (rouletteCountdownTimer) clearInterval(rouletteCountdownTimer);
     if (chosenRouletteGame) {
-      const name = chosenRouletteGame.dataset.name || '';
-      const playLink = chosenRouletteGame.querySelector('a.tile-play');
+      const name =
+        chosenRouletteGame.dataset.name ||
+        chosenRouletteGame.querySelector('.flagship-name')?.textContent?.trim() ||
+        '';
+      const playLink = chosenRouletteGame.querySelector('a.tile-play, a.flagship-play');
       const href = playLink?.getAttribute('href') || '#';
       rememberGame(name, href);
     }
@@ -579,7 +410,9 @@
   let focusedTileIndex = -1;
 
   function getVisibleTiles() {
-    return tiles.filter((tile) => !tile.hidden);
+    const visible = tiles.filter((tile) => !tile.hidden);
+    if (visible.length > 0) return visible;
+    return [...document.querySelectorAll('.flagship-card')];
   }
 
   function setMatrixFocus(index) {
@@ -589,7 +422,7 @@
     if (index >= visibleTiles.length) index = visibleTiles.length - 1;
     focusedTileIndex = index;
 
-    tiles.forEach((t) => t.classList.remove('is-matrix-focused'));
+    [...tiles, ...document.querySelectorAll('.flagship-card')].forEach((t) => t.classList.remove('is-matrix-focused'));
     const targetTile = visibleTiles[focusedTileIndex];
     if (targetTile) {
       targetTile.classList.add('is-matrix-focused');
@@ -599,7 +432,7 @@
 
   function clearMatrixFocus() {
     focusedTileIndex = -1;
-    tiles.forEach((t) => t.classList.remove('is-matrix-focused'));
+    [...tiles, ...document.querySelectorAll('.flagship-card')].forEach((t) => t.classList.remove('is-matrix-focused'));
   }
 
   document.addEventListener('keydown', (event) => {
@@ -608,7 +441,6 @@
       target instanceof HTMLElement &&
       (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
 
-    // If roulette modal is open, handle its keys
     if (isRouletteOpen()) {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -622,21 +454,21 @@
 
     const isFindShortcut = (event.key === 'k' || event.key === 'K') && (event.metaKey || event.ctrlKey);
     if (isFindShortcut || (event.key === '/' && !typing && !event.metaKey && !event.ctrlKey && !event.altKey)) {
-      event.preventDefault();
-      searchInput?.focus();
-      searchInput?.select();
-      return;
+      if (searchInput) {
+        event.preventDefault();
+        searchInput.focus();
+        searchInput.select();
+        return;
+      }
     }
 
     if (!typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
-      // Hotkey 'R' opens Lucky Draw
       if (event.key === 'r' || event.key === 'R') {
         event.preventDefault();
         pickLuckyGame();
         return;
       }
 
-      // Matrix navigation keys
       const visibleTiles = getVisibleTiles();
       if (visibleTiles.length === 0) return;
 
@@ -654,7 +486,7 @@
         setMatrixFocus(focusedTileIndex === -1 ? 0 : focusedTileIndex - 1);
       } else if (event.key === 'Enter' && focusedTileIndex >= 0 && focusedTileIndex < visibleTiles.length) {
         const activeTile = visibleTiles[focusedTileIndex];
-        const playLink = activeTile?.querySelector('a.tile-play');
+        const playLink = activeTile?.querySelector('a.tile-play, a.flagship-play');
         if (playLink && playLink.getAttribute('href')) {
           event.preventDefault();
           playLink.click();
@@ -670,7 +502,6 @@
 
   /* ---------- recently played ---------- */
 
-  /** Only ever trust stored links that point at a game folder. */
   function isGameHref(href) {
     return typeof href === 'string' && /^(Games|gpt6-astra)\/[\w.-]+\/$/.test(href);
   }
@@ -689,7 +520,7 @@
     try {
       localStorage.setItem(RECENT_KEY, JSON.stringify(entries));
     } catch {
-      /* storage unavailable (private mode / disabled) — recents are optional */
+      /* storage unavailable */
     }
   }
 
@@ -724,10 +555,14 @@
   }
 
   document.addEventListener('click', (event) => {
-    const play = event.target.closest('a.tile-play, a.flagship-play, a#spotlight-play-link');
+    const play = event.target.closest('a.tile-play, a.flagship-play');
     if (!play) return;
-    const tile = play.closest('.game-tile');
-    const name = tile?.dataset.name || play.dataset.game || spotlightTitle?.textContent?.trim();
+    const tile = play.closest('.game-tile, .flagship-card');
+    const name =
+      tile?.dataset.name ||
+      play.dataset.game ||
+      tile?.querySelector('.flagship-name')?.textContent?.trim() ||
+      '';
     rememberGame(name, play.getAttribute('href'));
   });
 
@@ -749,33 +584,27 @@
     backToTop.addEventListener('click', () => {
       const reduceMotion = prefersReducedMotion();
       window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-      // Move focus to the top of the page without opening a mobile keyboard.
       document.querySelector('.brand')?.focus();
     });
   }
 
-  /* ---------- mist-neon ambient FX (transform/opacity only) ---------- */
+  /* ---------- warm tactile ambient dust motes ---------- */
 
   const dreamBg = document.getElementById('dream-bg');
   const lobbyCanvas = document.getElementById('lobby-fx');
-  const cursorGlow = document.getElementById('cursor-glow');
-  const rootStyle = document.documentElement.style;
   const parallaxOrbs = dreamBg ? [...dreamBg.querySelectorAll('[data-parallax]')] : [];
-  const floatProps = [...document.querySelectorAll('[data-float]')];
 
   let pageVisible = document.visibilityState !== 'hidden';
   let rafId = 0;
   let pointerX = 0.5;
   let pointerY = 0.35;
   let dust = [];
-  let sparks = [];
   let lastDustAt = 0;
-  let activeTiltTile = null;
 
   function dustBudget() {
     if (lobbyFxMultiplier <= 0) return 0;
     const narrow = window.innerWidth < 768;
-    const base = coarsePointer?.matches || narrow ? 28 : 56;
+    const base = coarsePointer?.matches || narrow ? 16 : 32;
     return Math.round(base * lobbyFxMultiplier);
   }
 
@@ -795,30 +624,18 @@
   function seedDust() {
     const budget = dustBudget();
     dust = [];
-    sparks = [];
     if (budget <= 0 || !lobbyCanvas) return;
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const colors = ['#67e8f9', '#2dd4bf', '#a5f3fc', '#f472b6', '#fb7185', '#fbbf24'];
+    const colors = ['#b68d4c', '#c99f5d', '#1e4d38', '#2d6b50', '#8b5e34', '#dfc495'];
     for (let i = 0; i < budget; i += 1) {
       dust.push({
         x: Math.random() * w,
         y: Math.random() * h,
-        r: 0.7 + Math.random() * 2.2,
-        vx: (Math.random() - 0.5) * 0.22,
-        vy: -0.1 - Math.random() * 0.28,
-        a: 0.2 + Math.random() * 0.5,
-        color: colors[i % colors.length],
-      });
-    }
-    const sparkCount = Math.round(budget * 0.35);
-    for (let i = 0; i < sparkCount; i += 1) {
-      sparks.push({
-        x: Math.random() * w,
-        y: Math.random() * h * 0.7,
-        len: 8 + Math.random() * 18,
-        speed: 0.4 + Math.random() * 1.1,
-        a: 0.15 + Math.random() * 0.35,
+        r: 0.6 + Math.random() * 1.8,
+        vx: (Math.random() - 0.5) * 0.16,
+        vy: -0.06 - Math.random() * 0.18,
+        a: 0.12 + Math.random() * 0.32,
         color: colors[i % colors.length],
       });
     }
@@ -832,51 +649,21 @@
     const h = window.innerHeight;
     ctx.clearRect(0, 0, w, h);
 
-    // Soft aurora ribbons (cheap path strokes).
-    const ribbonCount = lobbyFxMultiplier >= 1 ? 3 : 1;
-    for (let i = 0; i < ribbonCount; i += 1) {
-      const y0 = h * (0.18 + i * 0.16);
-      ctx.beginPath();
-      ctx.moveTo(-20, y0);
-      for (let x = 0; x <= w + 40; x += 28) {
-        const y =
-          y0 +
-          Math.sin(x * 0.008 + now * 0.0008 + i) * (18 + i * 8) +
-          Math.sin(x * 0.02 + now * 0.0012) * 8;
-        ctx.lineTo(x, y);
-      }
-      ctx.strokeStyle = i % 2 === 0 ? 'rgba(45,212,191,0.12)' : 'rgba(244,114,182,0.1)';
-      ctx.lineWidth = 2 + i;
-      ctx.stroke();
-    }
-
     for (const p of dust) {
-      p.x += p.vx + (pointerX - 0.5) * 0.18;
-      p.y += p.vy + (pointerY - 0.5) * 0.05;
+      p.x += p.vx + (pointerX - 0.5) * 0.12;
+      p.y += p.vy + (pointerY - 0.5) * 0.04;
       if (p.y < -8) {
         p.y = h + 4;
         p.x = Math.random() * w;
       }
       if (p.x < -8) p.x = w + 4;
       if (p.x > w + 8) p.x = -4;
-      const pulse = 0.65 + 0.35 * Math.sin((now + p.x * 12) * 0.0015);
+      const pulse = 0.7 + 0.3 * Math.sin((now + p.x * 10) * 0.0012);
       ctx.globalAlpha = p.a * pulse;
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
-    }
-
-    for (const s of sparks) {
-      s.x += s.speed + (pointerX - 0.5) * 0.3;
-      if (s.x > w + 20) s.x = -10;
-      ctx.globalAlpha = s.a;
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(s.x, s.y);
-      ctx.lineTo(s.x - s.len, s.y + s.len * 0.15);
-      ctx.stroke();
     }
     ctx.globalAlpha = 1;
   }
@@ -887,30 +674,16 @@
       parallaxOrbs.forEach((orb) => {
         orb.style.transform = '';
       });
-      floatProps.forEach((prop) => {
-        prop.style.translate = '';
-      });
       return;
     }
     const dx = (pointerX - 0.5) * 2;
     const dy = (pointerY - 0.5) * 2;
     parallaxOrbs.forEach((orb) => {
       const depth = Number(orb.dataset.parallax) || 0.04;
-      const x = dx * depth * 56 * mult;
-      const y = dy * depth * 40 * mult;
+      const x = dx * depth * 40 * mult;
+      const y = dy * depth * 30 * mult;
       orb.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
     });
-    floatProps.forEach((prop) => {
-      const depth = Number(prop.dataset.float) || 0.05;
-      const x = dx * depth * 70 * mult;
-      const y = dy * depth * 50 * mult;
-      prop.style.translate = `${x.toFixed(2)}px ${y.toFixed(2)}px`;
-    });
-  }
-
-  function syncCursorCss() {
-    rootStyle.setProperty('--cursor-x', `${(pointerX * 100).toFixed(2)}%`);
-    rootStyle.setProperty('--cursor-y', `${(pointerY * 100).toFixed(2)}%`);
   }
 
   function tick(now) {
@@ -922,12 +695,11 @@
       }
       return;
     }
-    if (now - lastDustAt > 28) {
+    if (now - lastDustAt > 32) {
       paintDust(now);
       lastDustAt = now;
     }
     applyParallax();
-    syncCursorCss();
     rafId = requestAnimationFrame(tick);
   }
 
@@ -950,65 +722,8 @@
       startFxLoop();
     } else {
       applyParallax();
-      clearTilt(activeTiltTile);
-      activeTiltTile = null;
     }
   }
-
-  function clearTilt(tile) {
-    if (!tile) return;
-    tile.style.setProperty('--tilt-x', '0deg');
-    tile.style.setProperty('--tilt-y', '0deg');
-    tile.classList.remove('is-tilting');
-  }
-
-  function spawnRipple(tile, clientX, clientY) {
-    if (lobbyFxMultiplier <= 0) return;
-    const rect = tile.getBoundingClientRect();
-    const size = Math.max(rect.width, rect.height) * 1.1;
-    const ripple = document.createElement('span');
-    ripple.className = 'tile-ripple';
-    ripple.style.width = `${size}px`;
-    ripple.style.height = `${size}px`;
-    ripple.style.left = `${clientX - rect.left - size / 2}px`;
-    ripple.style.top = `${clientY - rect.top - size / 2}px`;
-    tile.appendChild(ripple);
-    window.setTimeout(() => ripple.remove(), 650);
-  }
-
-  tiles.forEach((tile) => {
-    tile.addEventListener(
-      'pointermove',
-      (event) => {
-        if (lobbyFxMultiplier <= 0 || coarsePointer?.matches) return;
-        const rect = tile.getBoundingClientRect();
-        const px = (event.clientX - rect.left) / Math.max(1, rect.width);
-        const py = (event.clientY - rect.top) / Math.max(1, rect.height);
-        const rotY = (px - 0.5) * 14 * lobbyFxMultiplier;
-        const rotX = (0.5 - py) * 10 * lobbyFxMultiplier;
-        tile.style.setProperty('--tilt-x', `${rotX.toFixed(2)}deg`);
-        tile.style.setProperty('--tilt-y', `${rotY.toFixed(2)}deg`);
-        tile.classList.add('is-tilting');
-        activeTiltTile = tile;
-      },
-      { passive: true },
-    );
-    tile.addEventListener('pointerleave', () => clearTilt(tile));
-    tile.addEventListener(
-      'pointerdown',
-      (event) => {
-        spawnRipple(tile, event.clientX, event.clientY);
-        if (coarsePointer?.matches && lobbyFxMultiplier > 0) {
-          tile.classList.add('is-tilting');
-          tile.style.setProperty('--tilt-x', '4deg');
-          tile.style.setProperty('--tilt-y', '-3deg');
-          activeTiltTile = tile;
-          window.setTimeout(() => clearTilt(tile), 220);
-        }
-      },
-      { passive: true },
-    );
-  });
 
   window.addEventListener(
     'pointermove',
@@ -1037,7 +752,6 @@
 
   const onMotionChange = () => {
     bootLobbyFx();
-    restartSpotlightTimer();
   };
   if (typeof reducedMotion?.addEventListener === 'function') {
     reducedMotion.addEventListener('change', onMotionChange);
@@ -1064,10 +778,6 @@
     if (event.persisted) setJuiceFx(readJuiceFx());
   });
 
-  if (cursorGlow) {
-    /* element present for CSS cursor glow; driven via --cursor-* vars */
-  }
-
   bootLobbyFx();
 
   /* ---------- restore state from the URL ---------- */
@@ -1078,4 +788,5 @@
   if (searchInput) searchInput.value = initialQuery;
   currentQuery = initialQuery;
   setCategory(initialCategory, { sync: false });
+  updateLuckyButtons();
 })();
