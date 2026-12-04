@@ -4,13 +4,18 @@ import { ResultOverlay } from '@clubhouse/shared/ResultOverlay';
 import { TouchButton } from '@clubhouse/shared/TouchButton';
 import { haptic, particles, shake } from '@clubhouse/shared/juice';
 import { playLose, playWin } from '@clubhouse/shared/synthAudio';
-import { RefreshCw, BookOpen, Undo2, Lightbulb, Keyboard, Eye, EyeOff } from 'lucide-react';
+import {
+  RefreshCw,
+  ScrollText,
+  SlidersHorizontal,
+  Undo2,
+  Lightbulb,
+} from 'lucide-react';
 import { BoardGrid } from './components/BoardGrid';
 import { MenuScreen, type MenuView } from './components/MenuScreen';
 import { RulesModal } from './components/RulesModal';
-import { TacticalLeftWing } from './components/TacticalLeftWing';
-import { TacticalRightWing } from './components/TacticalRightWing';
-import { TacticalCapsuleBar } from './components/TacticalCapsuleBar';
+import { StoneTray } from './components/StoneTray';
+import { AnalysisDrawer } from './components/AnalysisDrawer';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import type { Board, Piece, Difficulty } from './utils/reversiLogic';
 import {
@@ -140,14 +145,6 @@ function passTurn(state: GameState): GameState {
   });
 }
 
-const shellStyle = {
-  backgroundColor: '#022c22',
-  backgroundImage: [
-    'linear-gradient(rgba(2,44,34,0.78), rgba(2,26,18,0.88))',
-    `url(${import.meta.env.BASE_URL}table-bg.jpg)`,
-  ].join(', '),
-};
-
 export default function App() {
   const [menuView, setMenuView] = useState<MenuView>('home');
   const [playMode, setPlayMode] = useState<PlayMode | null>(null);
@@ -173,6 +170,7 @@ export default function App() {
   const [state, setState] = useState<GameState>(getInitialState);
   const [showRules, setShowRules] = useState(false);
   const [rulesInitialTab, setRulesInitialTab] = useState<'origin' | 'rules'>('origin');
+  const [showAnalysis, setShowAnalysis] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [tacticalVision, setTacticalVision] = useState(false);
   const [cursorCell, setCursorCell] = useState<[number, number] | null>(null);
@@ -789,6 +787,7 @@ export default function App() {
   const backToMenu = useCallback(() => {
     setPlayMode(null);
     setMenuView('home');
+    setShowAnalysis(false);
     setPuzzle(null);
     setSeries(null);
     setState(getInitialState());
@@ -936,10 +935,11 @@ export default function App() {
     if (playMode === null) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (showRules || showShortcutsModal) {
+      if (showRules || showShortcutsModal || showAnalysis) {
         if (e.key === 'Escape') {
           setShowRules(false);
           setShowShortcutsModal(false);
+          setShowAnalysis(false);
         }
         return;
       }
@@ -1022,6 +1022,7 @@ export default function App() {
     playMode,
     showRules,
     showShortcutsModal,
+    showAnalysis,
     canHint,
     handleHint,
     canUndo,
@@ -1035,7 +1036,7 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    if (state.phase !== 'over' || showRules || showShortcutsModal) return;
+    if (state.phase !== 'over' || showRules || showShortcutsModal || showAnalysis) return;
     const handleOverKeyDown = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLInputElement ||
@@ -1054,9 +1055,9 @@ export default function App() {
     };
     window.addEventListener('keydown', handleOverKeyDown);
     return () => window.removeEventListener('keydown', handleOverKeyDown);
-  }, [state.phase, showRules, showShortcutsModal, playMode, puzzleSolved, puzzle, startPuzzle, replaySame]);
+  }, [state.phase, showRules, showShortcutsModal, showAnalysis, playMode, puzzleSolved, puzzle, startPuzzle, replaySame]);
 
-  // Reticle coordinate badge & tactical explanation
+  // Subtle coordinate & flip readout for hovered/focused cell
   const reticleReadout = useMemo(() => {
     if (!activeFocusCell) return null;
     const [r, c] = activeFocusCell;
@@ -1069,42 +1070,33 @@ export default function App() {
     if (cell) {
       return {
         alg,
-        text: cell === 'black' ? '黑子佔有' : '白子佔有',
-        color: 'border-stone-700 bg-stone-900/80 text-stone-400',
+        text: cell === 'black' ? '黑子' : '白子',
+        tone: 'text-[#b59e80] border-[#d5b27a]/18 bg-[#1a110b]/75',
       };
     }
 
     if (isLegal) {
       const riskNote =
         risk === 'corner'
-          ? ' · ★永久角地！'
+          ? ' · 角位'
           : risk === 'x-square'
-            ? ' · ⚠️陷阱 X 格'
+            ? ' · X 格'
             : risk === 'c-square'
-              ? ' · 慎防 C 格'
+              ? ' · C 格'
               : '';
       return {
         alg,
-        text: `可下子 · 翻轉 ${flips} 枚${riskNote}`,
-        color:
+        text: `翻轉 ${flips} 枚${riskNote}`,
+        tone:
           risk === 'corner'
-            ? 'border-amber-500 bg-amber-950/80 text-amber-200'
+            ? 'text-[#f3d495] border-[#d5b27a]/55 bg-[#362313]/85'
             : risk === 'x-square'
-              ? 'border-rose-500 bg-rose-950/80 text-rose-200'
-              : 'border-emerald-500 bg-emerald-950/80 text-emerald-200',
+              ? 'text-rose-200 border-rose-400/45 bg-rose-950/75'
+              : 'text-[#e9d8bc] border-[#d5b27a]/35 bg-[#193b29]/85',
       };
     }
 
-    return {
-      alg,
-      text:
-        risk === 'corner'
-          ? '角地要塞（目前無法下子）'
-          : risk === 'x-square'
-            ? '危險 X 格（目前無翻子線）'
-            : '空格（目前無合法翻子路徑）',
-      color: 'border-stone-800 bg-stone-950/60 text-stone-500',
-    };
+    return null;
   }, [activeFocusCell, state.board, legalSet, flipsMap]);
 
   if (playMode === null) {
@@ -1177,116 +1169,307 @@ export default function App() {
   const endMargin = Math.abs(black - white);
   const seriesDone = series?.over ?? false;
 
+  const blackLabel = playMode !== 'two' && humanSide === 'black' ? '你 (黑)' : '黑方';
+  const whiteLabel = playMode !== 'two' && humanSide === 'white' ? '你 (白)' : '白方';
+
   return (
-    <div
-      className="min-h-screen text-white flex flex-col items-center p-3 sm:p-4 min-w-0 bg-cover bg-center overflow-x-hidden"
-      style={shellStyle}
-    >
+    <div className="rv-tabletop-stage min-h-screen text-[#f4ead8] flex flex-col items-center px-3 pt-2.5 pb-4 sm:px-5 sm:pt-3 sm:pb-5 min-w-0 overflow-x-hidden">
       <BackToMenu onBackToTitle={backToMenu} />
 
-      {/* Cockpit Top Navigation Header */}
-      <header className="w-full max-w-6xl flex justify-between items-center mb-2.5">
-        <div className="flex items-baseline gap-2 min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">黑白棋</h1>
+      {/* Minimal Top Bar — clears fixed BackToMenu on desktop, sits cleanly below on mobile */}
+      <header className="w-full max-w-[1160px] sm:pl-[234px] flex items-center justify-between gap-2 min-h-[44px] mb-2 sm:mb-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <h1 className="rv-serif text-lg sm:text-xl font-bold tracking-wide text-[#faf2e3] whitespace-nowrap">
+            黑白棋
+          </h1>
+          {playMode === 'two' && (
+            <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#2a1c12]/90 border border-[#d5b27a]/28 text-[11px] sm:text-xs text-[#e5cfa9] font-medium whitespace-nowrap">
+              雙人對局
+            </span>
+          )}
           {playMode === 'bot' && (
-            <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-emerald-800/60 border border-emerald-600/50 text-xs text-emerald-100 font-medium">
+            <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#16422c]/90 border border-[#d5b27a]/35 text-[11px] sm:text-xs text-[#f0dfc2] font-medium whitespace-nowrap">
               電腦・{DIFFICULTY_LABELS[difficulty]}
             </span>
           )}
           {playMode === 'ladder' && activeOpponent && (
-            <span
-              className="shrink-0 px-2.5 py-0.5 rounded-full border text-xs font-semibold"
-              style={{ borderColor: activeOpponent.accent, color: activeOpponent.accent }}
-            >
+            <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#2a1c12]/90 border border-[#d5b27a]/35 text-[11px] sm:text-xs font-semibold text-[#f3dfb8] whitespace-nowrap">
+              <span
+                className="w-2 h-2 rounded-full"
+                style={{ backgroundColor: activeOpponent.accent }}
+                aria-hidden="true"
+              />
               {activeOpponent.name}
             </span>
           )}
           {playMode === 'puzzle' && puzzle && (
-            <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-sky-900/70 border border-sky-500/50 text-xs font-medium">
-              殘局謎題 {puzzle.index + 1}
+            <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#2a1c12]/90 border border-[#d5b27a]/35 text-[11px] sm:text-xs text-[#f0dfc2] font-medium whitespace-nowrap">
+              殘局 {puzzle.index + 1} · {puzzle.title}
             </span>
+          )}
+
+          {/* Compact inline difficulty selector on desktop in Bot mode */}
+          {playMode === 'bot' && (
+            <div
+              className="hidden md:inline-flex items-center gap-1 ml-1 p-0.5 rounded-full bg-[#1a110b]/80 border border-[#d5b27a]/20"
+              role="group"
+              aria-label="電腦難度"
+            >
+              {DIFFICULTIES.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setDifficulty(id)}
+                  aria-pressed={difficulty === id}
+                  title={DIFFICULTY_BLURBS[id]}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+                    difficulty === id
+                      ? 'bg-[#4f311c] text-[#fdf4e4] border border-[#d5b27a]/50'
+                      : 'text-[#b59d7d] hover:text-[#f2e5cf]'
+                  }`}
+                >
+                  {DIFFICULTY_LABELS[id]}
+                </button>
+              ))}
+            </div>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Tactical Vision quick toggle */}
-          <TouchButton
-            label={
-              tacticalVision ? (
-                <Eye className="w-5 h-5 text-emerald-300" />
-              ) : (
-                <EyeOff className="w-5 h-5 text-stone-300" />
-              )
-            }
-            ariaLabel="戰術透視"
-            title="戰術透視熱圖 (按 T)"
-            onClick={() => setTacticalVision((v) => !v)}
-            className="p-2 rounded-lg hover:bg-white/10 transition-colors inline-flex items-center justify-center bg-transparent text-inherit border-0"
-          />
-          {/* Keyboard shortcuts */}
-          <TouchButton
-            label={<Keyboard className="w-5 h-5" />}
-            ariaLabel="快捷鍵指南"
-            title="快捷鍵指南 (按 ?)"
-            onClick={() => setShowShortcutsModal(true)}
-            className="p-2 rounded-lg hover:bg-white/10 transition-colors inline-flex items-center justify-center bg-transparent text-inherit border-0"
-          />
-          {/* Undo */}
-          <TouchButton
-            label={<Undo2 className="w-5 h-5" />}
-            ariaLabel="悔棋"
-            title="悔棋 (按 Z)"
-            disabled={!canUndo}
-            onClick={handleUndo}
-            className="p-2 rounded-lg hover:bg-white/10 transition-colors inline-flex items-center justify-center bg-transparent text-inherit border-0"
-          />
-          {/* Hint */}
-          <TouchButton
-            label={<Lightbulb className="w-5 h-5" />}
-            ariaLabel="提示"
-            title="提示 (按 H)"
-            disabled={!canHint}
-            onClick={handleHint}
-            className="p-2 rounded-lg hover:bg-white/10 transition-colors inline-flex items-center justify-center bg-transparent text-inherit border-0"
-          />
-          {/* Origin Lore */}
+        {/* Quiet Top-Right Utility Pair */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowAnalysis(true)}
+            className={`rv-walnut-pill min-h-[40px] sm:min-h-[42px] px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 touch-manipulation transition-colors cursor-pointer ${
+              tacticalVision ? 'border-[#d5b27a]/70 text-[#fbe9c6]' : ''
+            }`}
+            aria-label="對局分析"
+            title="開啟對局分析與戰術透視"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#d5b27a]" />
+            <span>對局分析</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
               setRulesInitialTab('origin');
               setShowRules(true);
             }}
-            className="min-h-[44px] px-2.5 py-1.5 rounded-lg border border-emerald-400/45 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-bold touch-manipulation inline-flex items-center gap-1"
-            aria-label="由來與圖鑑"
-            title="文化由來與決策圖鑑"
+            className="rv-walnut-pill min-h-[40px] sm:min-h-[42px] px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 touch-manipulation transition-colors cursor-pointer"
+            aria-label="規則圖鑑"
+            title="由來、規則與手感設定"
           >
-            <span>📜</span>
-            <span className="hidden sm:inline">圖鑑</span>
+            <ScrollText className="w-3.5 h-3.5 text-[#d5b27a]" />
+            <span className="hidden xs:inline sm:inline">規則圖鑑</span>
           </button>
-          {/* Rules */}
-          <TouchButton
-            label={<BookOpen className="w-5 h-5" />}
-            ariaLabel="規則"
-            title="規則與玩法圖解"
-            onClick={() => {
-              setRulesInitialTab('rules');
-              setShowRules(true);
-            }}
-            className="p-2 rounded-lg hover:bg-white/10 transition-colors inline-flex items-center justify-center bg-transparent text-inherit border-0"
-          />
-          {/* Restart */}
-          <TouchButton
-            label={<RefreshCw className="w-5 h-5" />}
-            ariaLabel="新對局"
-            title="新對局 (回選單)"
-            onClick={backToMenu}
-            className="p-2 rounded-lg hover:bg-white/10 transition-colors inline-flex items-center justify-center bg-transparent text-inherit border-0"
-          />
         </div>
       </header>
 
-      {/* Mobile/Tablet Tactical Capsule Bar */}
-      <TacticalCapsuleBar
+      {/* Mobile Bot Difficulty Bar */}
+      {playMode === 'bot' && (
+        <div
+          className="flex md:hidden items-center justify-center gap-1.5 mb-2 text-xs"
+          role="group"
+          aria-label="電腦難度"
+        >
+          {DIFFICULTIES.map((id) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setDifficulty(id)}
+              aria-pressed={difficulty === id}
+              className={`px-3 py-1 min-h-[34px] rounded-full border text-xs touch-manipulation transition-colors ${
+                difficulty === id
+                  ? 'bg-[#4f311c] border-[#d5b27a]/65 text-[#fdf4e4] font-semibold'
+                  : 'bg-[#1c120c]/85 border-[#d5b27a]/20 text-[#b59d7d]'
+              }`}
+            >
+              {DIFFICULTY_LABELS[id]}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Optional Series Line */}
+      {series && series.length > 1 && (
+        <p className="text-[#e3c286] text-xs mb-1.5 rv-mono">
+          {seriesLabel(series.length)} · {seriesScoreLine(series)}
+          {seriesDone
+            ? series.winner === 'player'
+              ? ' · 你拿下系列賽！'
+              : series.winner === 'cpu'
+                ? ' · 系列賽敗北'
+                : ' · 系列賽結束'
+            : ` · 第 ${series.gameIndex + 1} 局`}
+        </p>
+      )}
+
+      {/* Compact Puzzle Objective Banner (only shown in Puzzle Mode) */}
+      {playMode === 'puzzle' && puzzle && state.phase === 'playing' && !puzzleRefutation && (
+        <div className="w-full max-w-[580px] mb-2 px-3.5 py-1.5 rounded-full bg-[#241811]/90 border border-[#d5b27a]/30 text-center text-xs text-[#e9d8bc]">
+          <span className="text-[#e4c180] font-semibold">目標：</span>
+          {describePuzzleObjective(puzzle)}（已用 {puzzlePlies}/{puzzle.maxPlies} 手）
+        </div>
+      )}
+
+      {/* Puzzle Counter-Refutation Alert */}
+      {puzzleRefutation && (
+        <div className="w-full max-w-[580px] mb-2 py-1.5 px-3.5 rounded-xl bg-rose-950/90 text-rose-100 text-xs font-semibold text-center border border-rose-400/60">
+          對手於 {toAlgebraic(puzzleRefutation.counterMove[0], puzzleRefutation.counterMove[1])} 反擊破局！按 R 重試或按 Z 悔棋
+        </div>
+      )}
+
+      {/* Centerpiece Tabletop Stage: Board Commands Primary Visual Focus */}
+      <main className="flex-1 w-full max-w-[1160px] flex flex-col items-center justify-center">
+        {/* Mobile/Tablet Twin Recessed Stone Trays */}
+        <div className="w-full max-w-[374px] sm:max-w-[580px] flex lg:hidden items-stretch gap-2.5 mb-2.5">
+          <StoneTray
+            side="black"
+            label={blackLabel}
+            count={black}
+            isActive={state.phase === 'playing' && state.currentTurn === 'black'}
+            variant="compact"
+          />
+          <StoneTray
+            side="white"
+            label={whiteLabel}
+            count={white}
+            isActive={state.phase === 'playing' && state.currentTurn === 'white'}
+            variant="compact"
+          />
+        </div>
+
+        {/* Desktop: Symmetrical Carved Walnut Stone Trays Flanking the Board */}
+        <div className="w-full flex items-center justify-center gap-6 xl:gap-10 relative">
+          <div className="hidden lg:flex flex-col items-center shrink-0">
+            <StoneTray
+              side="black"
+              label={blackLabel}
+              subLabel="先手黑子"
+              count={black}
+              isActive={state.phase === 'playing' && state.currentTurn === 'black'}
+              variant="tabletop"
+            />
+          </div>
+
+          <div className="relative flex items-center justify-center shrink-0">
+            {/* Subtle Floating Combo Callout */}
+            {comboBanner && (
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-30 px-4 py-1 rounded-full bg-[#3a2414]/95 border border-[#e3c07f]/80 text-[#fdf3de] text-xs font-semibold tracking-wide shadow-lg whitespace-nowrap pointer-events-none">
+                {comboBanner}
+              </div>
+            )}
+
+            <BoardGrid
+              board={state.board}
+              legalSet={legalSet}
+              lastMove={lastMove}
+              hintCell={hintCell}
+              cursorCell={cursorCell}
+              refutationCell={puzzleRefutation?.counterMove ?? null}
+              flipCells={flipCells}
+              cascadeMap={cascadeMap}
+              previewFlips={previewFlips}
+              teachCells={teachCells}
+              showLegalHints={showLegalHints}
+              humanCanClick={humanCanClick}
+              phasePlaying={state.phase === 'playing'}
+              tacticalVision={tacticalVision}
+              flipsMap={flipsMap}
+              recentCornerLocked={recentCornerLocked}
+              stabilityAnalysis={stabilityAnalysis}
+              onCellClick={handleCellClick}
+              onCellHover={(r, c) => setHoveredCell(r !== null && c !== null ? [r, c] : null)}
+              shellRef={boardShellRef}
+            />
+          </div>
+
+          <div className="hidden lg:flex flex-col items-center shrink-0">
+            <StoneTray
+              side="white"
+              label={whiteLabel}
+              subLabel="後手白子"
+              count={white}
+              isActive={state.phase === 'playing' && state.currentTurn === 'white'}
+              variant="tabletop"
+            />
+          </div>
+        </div>
+
+        {/* Quiet Tabletop Status & Action Bar */}
+        <div className="w-full max-w-[374px] sm:max-w-[580px] mt-3 flex flex-col items-center gap-2">
+          {/* Status Whisper + Optional Focus Coordinate */}
+          <div className="w-full flex items-center justify-between gap-2 px-2 min-h-[24px] text-xs">
+            <span className="text-[#ccb596] font-medium truncate">{statusMessage}</span>
+            {reticleReadout && (
+              <span
+                className={`rv-mono text-[11px] px-2 py-0.5 rounded-full border shrink-0 ${reticleReadout.tone}`}
+              >
+                {reticleReadout.alg} · {reticleReadout.text}
+              </span>
+            )}
+          </div>
+
+          {/* Pass Button (only when no legal moves remain for active player) */}
+          {state.phase === 'playing' && humanCanClick && legalMoves.length === 0 && (
+            <button
+              type="button"
+              onClick={handlePass}
+              className="rv-baize-cta px-6 py-2.5 min-h-[44px] rounded-full text-sm font-semibold shadow-lg cursor-pointer"
+            >
+              Pass（放棄本回合，按 P）
+            </button>
+          )}
+
+          {/* Quiet Tactile Tabletop Controls (Undo / Hint / New Game) */}
+          <div className="flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap">
+            <TouchButton
+              label={
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                  <Undo2 className="w-4 h-4 text-[#d5b27a]" />
+                  <span>悔棋</span>
+                </span>
+              }
+              ariaLabel="悔棋"
+              title="悔棋 (按 Z)"
+              disabled={!canUndo}
+              onClick={handleUndo}
+              className="rv-walnut-pill px-3.5 py-2 rounded-full inline-flex items-center justify-center transition-colors"
+            />
+            <TouchButton
+              label={
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                  <Lightbulb className="w-4 h-4 text-[#d5b27a]" />
+                  <span>提示</span>
+                </span>
+              }
+              ariaLabel="提示"
+              title="走法提示 (按 H)"
+              disabled={!canHint}
+              onClick={handleHint}
+              className="rv-walnut-pill px-3.5 py-2 rounded-full inline-flex items-center justify-center transition-colors"
+            />
+            <TouchButton
+              label={
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                  <RefreshCw className="w-4 h-4 text-[#d5b27a]" />
+                  <span>新對局</span>
+                </span>
+              }
+              ariaLabel="新對局"
+              title="新對局 (回選單)"
+              onClick={backToMenu}
+              className="rv-walnut-pill px-3.5 py-2 rounded-full inline-flex items-center justify-center transition-colors"
+            />
+          </div>
+        </div>
+      </main>
+
+      {/* Optional Slide-Over Analysis Drawer (collapsed by default) */}
+      <AnalysisDrawer
+        isOpen={showAnalysis}
+        onClose={() => setShowAnalysis(false)}
         board={state.board}
         currentTurn={state.currentTurn}
         blackCount={black}
@@ -1301,192 +1484,9 @@ export default function App() {
         puzzle={puzzle}
         puzzlePlies={puzzlePlies}
         stabilityAnalysis={stabilityAnalysis}
+        teachTip={teach ? { title: teach.title, detail: teach.detail } : null}
         onOpenShortcuts={() => setShowShortcutsModal(true)}
       />
-
-      {/* Difficulty selection pills for Bot mode */}
-      {playMode === 'bot' && (
-        <div
-          className="flex flex-wrap items-center justify-center gap-2 mb-2 text-xs"
-          role="group"
-          aria-label="電腦難度"
-        >
-          <span className="text-stone-400">難度</span>
-          {DIFFICULTIES.map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setDifficulty(id)}
-              aria-pressed={difficulty === id}
-              title={DIFFICULTY_BLURBS[id]}
-              className={`px-3 py-1.5 min-h-[44px] rounded-full border touch-manipulation transition-colors ${
-                difficulty === id
-                  ? 'border-emerald-400 bg-emerald-700/40 text-emerald-100 font-semibold'
-                  : 'border-stone-600 bg-stone-800 text-stone-300 hover:bg-stone-700'
-              }`}
-            >
-              {DIFFICULTY_LABELS[id]}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Series status */}
-      {series && series.length > 1 && (
-        <p className="text-amber-200/90 text-xs mb-2">
-          {seriesLabel(series.length)} · {seriesScoreLine(series)}
-          {seriesDone
-            ? series.winner === 'player'
-              ? ' · 你拿下系列賽！'
-              : series.winner === 'cpu'
-                ? ' · 系列賽敗北'
-                : ' · 系列賽結束'
-            : ` · 第 ${series.gameIndex + 1} 局`}
-        </p>
-      )}
-
-      {/* Cockpit Command Center Layout: Left Wing - Center Stage - Right Wing */}
-      <div className="w-full max-w-6xl flex flex-col lg:flex-row items-center lg:items-start justify-center gap-4 lg:gap-6">
-        {/* Left Wing (Tactical Telemetry) on Desktop */}
-        <TacticalLeftWing
-          board={state.board}
-          currentTurn={state.currentTurn}
-          blackCount={black}
-          whiteCount={white}
-          tacticalVision={tacticalVision}
-          onToggleTacticalVision={() => setTacticalVision((v) => !v)}
-          stabilityAnalysis={stabilityAnalysis}
-          className="hidden lg:flex w-64 xl:w-72 shrink-0"
-        />
-
-        {/* Center Stage: Score / Board / Reticle Readout */}
-        <main className="flex flex-col items-center w-full max-w-md">
-          {/* Turn & Score indicators */}
-          <div className="flex items-center justify-center gap-4 sm:gap-6 mb-2 text-sm w-full">
-            <div
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all ${
-                state.phase === 'playing' && state.currentTurn === 'black'
-                  ? 'bg-amber-600/35 ring-2 ring-amber-400 shadow-md scale-105'
-                  : 'bg-stone-900/60 border border-stone-800'
-              }`}
-            >
-              <span
-                className="w-4 h-4 rounded-full bg-cover bg-center ring-2 ring-stone-600 shadow"
-                style={{
-                  backgroundColor: '#1c1917',
-                  backgroundImage: `url(${import.meta.env.BASE_URL}piece-black.jpg)`,
-                }}
-              />
-              <span className="font-semibold">
-                {playMode !== 'two' && humanSide === 'black' ? '你 (黑)' : '黑方'} {black}
-              </span>
-            </div>
-
-            <div
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all ${
-                state.phase === 'playing' && state.currentTurn === 'white'
-                  ? 'bg-amber-600/35 ring-2 ring-amber-400 shadow-md scale-105'
-                  : 'bg-stone-900/60 border border-stone-800'
-              }`}
-            >
-              <span
-                className="w-4 h-4 rounded-full bg-cover bg-center ring-2 ring-stone-400 shadow"
-                style={{
-                  backgroundColor: '#f8fafc',
-                  backgroundImage: `url(${import.meta.env.BASE_URL}piece-white.jpg)`,
-                }}
-              />
-              <span className="font-semibold">
-                {playMode !== 'two' && humanSide === 'white' ? '你 (白)' : '白方'} {white}
-              </span>
-            </div>
-          </div>
-
-          {/* Contextual Tactical Tip / Puzzle Tip */}
-          {teach && state.phase === 'playing' && (
-            <div className="teach-banner w-full mb-2 rounded-xl border border-amber-500/50 bg-amber-950/50 px-3.5 py-2 text-center shadow-md">
-              <p className="text-amber-200 text-xs font-bold">{teach.title}</p>
-              <p className="text-amber-100/85 text-xs mt-0.5">{teach.detail}</p>
-            </div>
-          )}
-
-          {/* Combo Cascade Wave Callout Banner */}
-          {comboBanner && (
-            <div className="w-full mb-2 py-1.5 px-3 rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 text-stone-950 text-xs font-black tracking-wide text-center shadow-lg border border-amber-300 animate-bounce select-none">
-              {comboBanner}
-            </div>
-          )}
-
-          {/* Puzzle Counter-Refutation Callout Banner */}
-          {puzzleRefutation && (
-            <div className="w-full mb-2 py-1.5 px-3 rounded-xl bg-gradient-to-r from-rose-950 via-rose-900 to-rose-950 text-rose-200 text-xs font-bold tracking-wide text-center shadow-lg border border-rose-500/80 animate-pulse select-none">
-              ⚔️ 對手於 {toAlgebraic(puzzleRefutation.counterMove[0], puzzleRefutation.counterMove[1])} 發動破著反擊！按 R 重試或按 Z 悔棋
-            </div>
-          )}
-
-          {/* Target Reticle / Active Focus Coordinate Readout */}
-          <div className="w-full flex items-center justify-between px-3 py-1.5 mb-2 bg-stone-900/70 border border-stone-800 rounded-xl text-xs">
-            <span className="text-stone-400 font-mono text-[11px]">
-              {statusMessage}
-            </span>
-            {reticleReadout && (
-              <span
-                className={`font-mono text-[11px] px-2 py-0.5 rounded-md border font-semibold ${reticleReadout.color}`}
-              >
-                {reticleReadout.alg} · {reticleReadout.text}
-              </span>
-            )}
-          </div>
-
-          {/* Main 8x8 Board Grid with algebraic coordinates & flip preview */}
-          <BoardGrid
-            board={state.board}
-            legalSet={legalSet}
-            lastMove={lastMove}
-            hintCell={hintCell}
-            cursorCell={cursorCell}
-            refutationCell={puzzleRefutation?.counterMove ?? null}
-            flipCells={flipCells}
-            cascadeMap={cascadeMap}
-            previewFlips={previewFlips}
-            teachCells={teachCells}
-            showLegalHints={showLegalHints}
-            humanCanClick={humanCanClick}
-            phasePlaying={state.phase === 'playing'}
-            tacticalVision={tacticalVision}
-            flipsMap={flipsMap}
-            recentCornerLocked={recentCornerLocked}
-            stabilityAnalysis={stabilityAnalysis}
-            onCellClick={handleCellClick}
-            onCellHover={(r, c) => setHoveredCell(r !== null && c !== null ? [r, c] : null)}
-            shellRef={boardShellRef}
-          />
-
-          {/* Pass button when no moves */}
-          {state.phase === 'playing' && humanCanClick && legalMoves.length === 0 && (
-            <button
-              type="button"
-              onClick={handlePass}
-              className="mt-4 px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition-all shadow-lg animate-bounce"
-            >
-              Pass（放棄本回合，按 P）
-            </button>
-          )}
-        </main>
-
-        {/* Right Wing (Opponent Dossier & Tactical Arsenal) on Desktop */}
-        <TacticalRightWing
-          playMode={playMode}
-          playerSide={playerSide}
-          difficulty={difficulty}
-          activeOpponent={activeOpponent}
-          series={series}
-          puzzle={puzzle}
-          puzzlePlies={puzzlePlies}
-          onOpenShortcuts={() => setShowShortcutsModal(true)}
-          className="hidden lg:flex w-72 xl:w-80 shrink-0"
-        />
-      </div>
 
       {/* Result Overlay when Game is Over */}
       {state.phase === 'over' && (
@@ -1563,16 +1563,16 @@ export default function App() {
       {/* Review Box on Game Over */}
       {state.phase === 'over' && review && review.lessons.length > 0 && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[min(92vw,24rem)] pointer-events-none">
-          <div className="rounded-xl border border-stone-600 bg-stone-950/90 p-3 text-left text-xs text-stone-300 shadow-lg pointer-events-auto">
-            <p className="font-semibold text-emerald-300 mb-1">對局複盤</p>
+          <div className="rv-walnut-panel rounded-xl p-3 text-left text-xs text-[#dfd0b8] pointer-events-auto">
+            <p className="font-semibold text-[#e6c384] mb-1">對局複盤</p>
             {review.mistakes.slice(0, 2).map((m) => (
               <p key={`${m.ply}-${m.move.join(',')}`} className="mb-1">
                 · {m.reason}
               </p>
             ))}
             {review.lessons.slice(0, 2).map((l) => (
-              <p key={l.title} className="text-stone-400">
-                <span className="text-amber-200">{l.title}</span> — {l.detail}
+              <p key={l.title} className="text-[#b8a184]">
+                <span className="text-[#f0d39a]">{l.title}</span> — {l.detail}
               </p>
             ))}
           </div>

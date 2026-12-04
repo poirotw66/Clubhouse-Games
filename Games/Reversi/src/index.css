@@ -2,30 +2,336 @@
 
 /* Scan @clubhouse/shared via shared/tailwind-source.css (path-depth independent @source). */
 @import "../../../shared/tailwind-source.css";
+@import "../../../shared/fonts/koi-koi.css";
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("../../../shared/fonts/files/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+}
+
+:root {
+  --rv-desk-lit: #2c1f16;
+  --rv-desk-mid: #241a13;
+  --rv-desk-edge: #17100b;
+  --rv-walnut-hi: #653c22;
+  --rv-walnut-mid: #4a2c18;
+  --rv-walnut-lo: #2e190c;
+  --rv-felt-lit: #185136;
+  --rv-felt-base: #13422b;
+  --rv-felt-deep: #0d311f;
+  --rv-brass: #d5b27a;
+  --rv-brass-dim: rgba(213, 178, 122, 0.42);
+  --rv-ivory: #f8f3e8;
+  --rv-obsidian: #1d2024;
+  --rv-cream: #f4ead8;
+  --rv-muted: #b59f84;
+}
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, sans-serif;
+  background-color: var(--rv-desk-edge);
+  color: var(--rv-cream);
+  font-family: "Zen Maru Gothic", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* 3D Perspective container on board cells */
+.rv-serif {
+  font-family: "Noto Serif TC", "Songti TC", "PMingLiU", Georgia, serif;
+}
+
+.rv-mono {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* =========================================================================
+   Studio Sunlit Dark Oak / Walnut Desk Backdrop
+   ========================================================================= */
+.rv-tabletop-stage {
+  background-color: var(--rv-desk-edge);
+  background-image:
+    /* Warm overhead lamp glow centered over the board */
+    radial-gradient(ellipse 72% 60% at 50% 34%, rgba(212, 152, 92, 0.14) 0%, rgba(126, 79, 42, 0.06) 44%, rgba(11, 7, 4, 0.56) 100%),
+    /* Soft horizontal walnut plank sheen */
+    repeating-linear-gradient(
+      178deg,
+      rgba(255, 224, 185, 0.018) 0px,
+      rgba(255, 224, 185, 0.018) 2px,
+      transparent 2px,
+      transparent 16px,
+      rgba(10, 5, 2, 0.07) 16px,
+      rgba(10, 5, 2, 0.07) 21px,
+      transparent 21px,
+      transparent 44px
+    ),
+    /* Studio desk falloff */
+    radial-gradient(circle at 50% 36%, var(--rv-desk-lit) 0%, var(--rv-desk-mid) 40%, #1c130d 72%, var(--rv-desk-edge) 100%);
+}
+
+/* =========================================================================
+   Harmonize Shared BackToMenu Navigation to Warm Walnut & Brushed Brass
+   ========================================================================= */
+body .clubhouse-back-to-menu__btn {
+  font-family: "Zen Maru Gothic", "Noto Sans TC", system-ui, sans-serif;
+  border-radius: 9999px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+body .clubhouse-back-to-menu__btn--title,
+body .clubhouse-back-to-menu__btn--solo {
+  color: #f4ead8;
+  background: linear-gradient(180deg, rgba(64, 40, 24, 0.94), rgba(38, 24, 15, 0.95));
+  border: 1px solid rgba(213, 178, 122, 0.36);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 232, 198, 0.16);
+}
+
+body .clubhouse-back-to-menu__btn--title:hover,
+body .clubhouse-back-to-menu__btn--title:focus-visible,
+body .clubhouse-back-to-menu__btn--solo:hover,
+body .clubhouse-back-to-menu__btn--solo:focus-visible {
+  color: #fff8ec;
+  background: linear-gradient(180deg, rgba(84, 52, 30, 0.96), rgba(50, 31, 18, 0.96));
+  border-color: rgba(227, 195, 140, 0.68);
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.5),
+    0 0 0 2px rgba(213, 178, 122, 0.18);
+}
+
+body .clubhouse-back-to-menu__btn--hub {
+  color: #dbcab1;
+  background: rgba(29, 19, 12, 0.86);
+  border: 1px solid rgba(213, 178, 122, 0.22);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+body .clubhouse-back-to-menu__btn--hub:hover,
+body .clubhouse-back-to-menu__btn--hub:focus-visible {
+  color: #fff6e8;
+  background: rgba(54, 34, 21, 0.92);
+  border-color: rgba(213, 178, 122, 0.5);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+/* =========================================================================
+   Carved Solid Walnut Tournament Board Frame & Inlaid Forest Baize Felt
+   ========================================================================= */
+.rv-walnut-frame {
+  background-color: var(--rv-walnut-mid);
+  background-image:
+    /* Subtle wood grain across carved walnut bezel */
+    repeating-linear-gradient(
+      92deg,
+      rgba(255, 224, 186, 0.04) 0px,
+      rgba(255, 224, 186, 0.04) 2px,
+      transparent 2px,
+      transparent 10px,
+      rgba(24, 11, 4, 0.09) 10px,
+      rgba(24, 11, 4, 0.09) 14px,
+      transparent 14px,
+      transparent 26px
+    ),
+    /* Top-left warm directional light on carved bevel */
+    linear-gradient(145deg, #6c4124 0%, #54321b 34%, #422614 70%, #2d180b 100%);
+  border: 1.5px solid rgba(222, 185, 130, 0.26);
+  box-shadow:
+    0 28px 64px -10px rgba(0, 0, 0, 0.72),
+    0 12px 24px -6px rgba(0, 0, 0, 0.54),
+    0 0 0 1px rgba(18, 9, 4, 0.85),
+    inset 0 2px 2px rgba(255, 224, 182, 0.22),
+    inset 0 -4px 8px rgba(20, 10, 4, 0.68);
+}
+
+/* Delicate inlaid brass hairline around the full-size board recess */
+.rv-walnut-frame--board::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 15px;
+  border: 1px solid rgba(213, 178, 122, 0.22);
+  pointer-events: none;
+}
+
+.rv-board-size {
+  width: min(94vw, calc(100dvh - 260px), 374px);
+}
+
+@media (min-width: 640px) {
+  .rv-board-size {
+    width: min(84vw, calc(100dvh - 184px), 588px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .rv-board-size {
+    width: min(calc(100vw - 410px), calc(100dvh - 180px), 596px);
+  }
+}
+
+.rv-brass-coord {
+  color: rgba(224, 193, 140, 0.82);
+  text-shadow: 0 1px 1px rgba(16, 8, 3, 0.9);
+  letter-spacing: 0.06em;
+}
+
+/* Deep-forest inlaid tournament baize / felt playing field */
+.rv-felt-surface {
+  background-color: var(--rv-felt-base);
+  background-image:
+    /* Subtle overhead table lamp light pool on felt */
+    radial-gradient(circle at 48% 42%, rgba(45, 126, 86, 0.28) 0%, rgba(19, 66, 43, 0.04) 56%, rgba(6, 26, 16, 0.45) 100%),
+    /* Fine diagonal baize weave micro-texture */
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.016) 0px,
+      rgba(255, 255, 255, 0.016) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(0, 0, 0, 0.04) 0px,
+      rgba(0, 0, 0, 0.04) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  box-shadow:
+    inset 0 3px 10px rgba(3, 14, 8, 0.72),
+    inset 0 0 0 1px rgba(6, 24, 15, 0.88),
+    0 1px 0 rgba(255, 224, 180, 0.16);
+}
+
+/* Subtle recessed baize grid seams */
+.rv-felt-cell {
+  box-shadow:
+    inset 0 0 0 0.5px rgba(5, 24, 15, 0.62),
+    inset 1px 1px 0 rgba(210, 240, 220, 0.04);
+}
+
+.rv-felt-cell-legal:hover {
+  background-color: rgba(248, 243, 232, 0.08);
+}
+
+/* Classic 4 calibration dots at C3 / G3 / C7 / G7 intersections */
+.rv-calibration-dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 38% 35%, #1c5036 0%, #092417 65%, #04140c 100%);
+  box-shadow:
+    0 1px 0 rgba(196, 235, 210, 0.16),
+    inset 0 1px 1.5px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Quiet legal-move ring */
+.rv-legal-ring {
+  width: 34%;
+  height: 34%;
+  border-radius: 9999px;
+  border: 1.75px solid rgba(236, 216, 178, 0.52);
+  background: radial-gradient(circle, rgba(248, 243, 232, 0.14) 0%, transparent 72%);
+  box-shadow: 0 1px 3px rgba(4, 18, 10, 0.35);
+  transition: transform 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+
+.rv-felt-cell-legal:hover .rv-legal-ring {
+  transform: scale(1.16);
+  border-color: rgba(248, 236, 206, 0.88);
+  background: radial-gradient(circle, rgba(248, 243, 232, 0.28) 0%, transparent 74%);
+}
+
+/* =========================================================================
+   Recessed Walnut Stone Trays & Warm Tabletop Surfaces
+   ========================================================================= */
+.rv-stone-tray {
+  background: linear-gradient(160deg, rgba(61, 38, 22, 0.92) 0%, rgba(36, 22, 13, 0.94) 100%);
+  border: 1px solid rgba(213, 178, 122, 0.22);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.48),
+    inset 0 2px 6px rgba(12, 6, 2, 0.65),
+    inset 0 1px 0 rgba(255, 226, 184, 0.12);
+  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
+.rv-stone-tray--active {
+  border-color: rgba(227, 190, 124, 0.75);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.56),
+    0 0 24px rgba(217, 169, 92, 0.22),
+    inset 0 2px 6px rgba(12, 6, 2, 0.52),
+    inset 0 0 0 1px rgba(235, 202, 142, 0.22);
+}
+
+.rv-stone-well {
+  background: radial-gradient(circle at 50% 42%, rgba(20, 12, 7, 0.85) 0%, rgba(32, 19, 11, 0.92) 100%);
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.75),
+    0 1px 0 rgba(255, 226, 184, 0.12);
+}
+
+.rv-walnut-panel {
+  background: linear-gradient(165deg, rgba(46, 30, 19, 0.96) 0%, rgba(28, 18, 12, 0.97) 100%);
+  border: 1px solid rgba(213, 178, 122, 0.24);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 228, 190, 0.12);
+}
+
+.rv-walnut-pill {
+  background: linear-gradient(180deg, rgba(56, 36, 22, 0.9), rgba(35, 22, 14, 0.94));
+  border: 1px solid rgba(213, 178, 122, 0.26);
+  color: #f2e5cf;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 232, 196, 0.12);
+}
+
+.rv-walnut-pill:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(74, 47, 29, 0.94), rgba(46, 29, 18, 0.96));
+  border-color: rgba(227, 195, 140, 0.56);
+  color: #fff8ec;
+}
+
+.rv-baize-cta {
+  background: linear-gradient(180deg, #1b5b3c 0%, #13422b 100%);
+  border: 1px solid rgba(213, 178, 122, 0.42);
+  color: #f8f2e6;
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 240, 210, 0.18);
+}
+
+.rv-baize-cta:hover:not(:disabled) {
+  background: linear-gradient(180deg, #216b47 0%, #174f34 100%);
+  border-color: rgba(232, 200, 146, 0.72);
+}
+
+/* =========================================================================
+   3D Sculptural Game Pieces (Ivory #f8f3e8 & Matte-Satin Obsidian #1d2024)
+   ========================================================================= */
 .piece-3d-scene {
-  perspective: 700px;
+  perspective: 720px;
   perspective-origin: center center;
 }
 
-/* 3D Disc Token with preserve-3d */
 .piece-disc-3d {
   position: relative;
-  width: 86%;
-  height: 86%;
+  width: 82%;
+  height: 82%;
   transform-style: preserve-3d;
-  transition: transform 0.15s ease-out;
+  transition: transform 0.16s ease-out;
   border-radius: 9999px;
   will-change: transform;
 }
 
-/* Front & Back Faces */
 .piece-face {
   position: absolute;
   inset: 0;
@@ -38,88 +344,103 @@ body {
   box-sizing: border-box;
 }
 
-/* Face A: Front (current side) */
 .piece-face-front {
   transform: rotateY(0deg) translateZ(2px);
 }
 
-/* Face B: Back (opposing side, shown at start of flip) */
 .piece-face-back {
   transform: rotateY(180deg) translateZ(2px);
 }
 
-/* Obsidian Black Token Styling */
+/* Matte-Satin Obsidian Disc (#1d2024 with soft graphite specular rim) */
 .disc-black {
-  background-color: #09090b;
-  background-image: radial-gradient(circle at 34% 30%, #3f3f46 0%, #18181b 45%, #09090b 100%);
-  background-size: cover;
+  background-color: #1d2024;
+  background-image:
+    radial-gradient(circle at 32% 26%, rgba(124, 132, 144, 0.55) 0%, rgba(56, 61, 68, 0.4) 24%, rgba(29, 32, 36, 0.96) 58%, #101215 100%);
   box-shadow:
-    inset 0 0 0 1.5px rgba(255, 255, 255, 0.12),
-    inset 0 2px 4px rgba(255, 255, 255, 0.2),
-    inset 0 -2px 5px rgba(0, 0, 0, 0.9),
-    0 4px 6px -1px rgba(0, 0, 0, 0.5),
-    0 2px 4px -2px rgba(0, 0, 0, 0.4);
+    inset 0 0 0 1.25px rgba(210, 218, 228, 0.18),
+    inset 0 2.5px 4px rgba(226, 232, 240, 0.18),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.88),
+    0 5px 10px -1px rgba(2, 12, 7, 0.66),
+    0 2px 4px rgba(2, 12, 7, 0.52);
 }
 
-/* Obsidian tactile concentric tactile ring */
 .disc-black::after {
-  content: '';
+  content: "";
   position: absolute;
-  inset: 16%;
+  inset: 17%;
   border-radius: 9999px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.6);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
   pointer-events: none;
 }
 
-/* Ivory Pearl White Token Styling */
+/* Sculpted Warm Ivory Disc (#f8f3e8 with subtle specular rim & bevel thickness) */
 .disc-white {
-  background-color: #f1f5f9;
-  background-image: radial-gradient(circle at 34% 28%, #ffffff 0%, #f1f5f9 45%, #cbd5e1 100%);
-  background-size: cover;
+  background-color: #f8f3e8;
+  background-image:
+    radial-gradient(circle at 32% 26%, #fffef9 0%, #f8f3e8 46%, #e3d8c3 80%, #c8b89b 100%);
   box-shadow:
-    inset 0 0 0 1.5px rgba(0, 0, 0, 0.08),
-    inset 0 2px 4px rgba(255, 255, 255, 0.95),
-    inset 0 -3px 6px rgba(100, 116, 139, 0.35),
-    0 4px 6px -1px rgba(0, 0, 0, 0.45),
-    0 2px 4px -2px rgba(0, 0, 0, 0.3);
+    inset 0 0 0 1.25px rgba(132, 112, 84, 0.2),
+    inset 0 2.5px 4px rgba(255, 255, 255, 0.96),
+    inset 0 -3.5px 6px rgba(122, 102, 76, 0.42),
+    0 5px 10px -1px rgba(2, 12, 7, 0.58),
+    0 2px 4px rgba(2, 12, 7, 0.44);
 }
 
-/* Ivory tactile concentric tactile ring */
 .disc-white::after {
-  content: '';
+  content: "";
   position: absolute;
-  inset: 16%;
+  inset: 17%;
   border-radius: 9999px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  box-shadow: inset 0 0 3px rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(154, 134, 104, 0.24);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.85);
   pointer-events: none;
 }
 
-/* Disc Cylindrical Thickness Rim Effect */
+/* Cylindrical Disc Bevel Thickness Rim */
 .piece-disc-3d::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: -1px;
   border-radius: 9999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(0, 0, 0, 0.6) 100%);
+  background: linear-gradient(180deg, rgba(255, 245, 224, 0.22) 0%, rgba(16, 12, 9, 0.72) 100%);
   transform: translateZ(-2px);
   z-index: -1;
   pointer-events: none;
 }
 
-/* Tactile Drop Impact Animation */
+/* Mini tactile disc swatch for trays & buttons */
+.rv-mini-disc-black {
+  background: radial-gradient(circle at 32% 28%, #525862 0%, #24282e 45%, #111316 100%);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.22),
+    inset 0 -1.5px 2px rgba(0, 0, 0, 0.85),
+    0 2px 5px rgba(0, 0, 0, 0.55);
+}
+
+.rv-mini-disc-white {
+  background: radial-gradient(circle at 32% 28%, #fffdf8 0%, #f5eee0 52%, #cbbba0 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 3px rgba(124, 102, 76, 0.4),
+    0 2px 5px rgba(0, 0, 0, 0.5);
+}
+
+/* =========================================================================
+   Weighted Tabletop Motion & Cascade Flip Animations
+   ========================================================================= */
 @keyframes piece-drop-impact {
   0% {
-    transform: scale(1.32) translateY(-18px) translateZ(30px);
-    opacity: 0.85;
+    transform: scale(1.24) translateY(-14px) translateZ(26px);
+    opacity: 0.86;
   }
-  60% {
-    transform: scale(0.96) translateY(1px) translateZ(0px);
+  62% {
+    transform: scale(0.97) translateY(1px) translateZ(0px);
     opacity: 1;
   }
-  80% {
-    transform: scale(1.03) translateY(-2px) translateZ(4px);
+  82% {
+    transform: scale(1.02) translateY(-1px) translateZ(3px);
   }
   100% {
     transform: scale(1) translateY(0) translateZ(0);
@@ -127,36 +448,37 @@ body {
 }
 
 .piece-drop {
-  animation: piece-drop-impact 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  animation: piece-drop-impact 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.15) forwards;
 }
 
 @keyframes drop-shockwave {
   0% {
-    transform: scale(0.4);
-    opacity: 0.9;
+    transform: scale(0.55);
+    opacity: 0.65;
   }
   100% {
-    transform: scale(1.4);
+    transform: scale(1.25);
     opacity: 0;
   }
 }
 
 .drop-ring {
-  animation: drop-shockwave 0.35s ease-out forwards;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(227, 193, 134, 0.55);
+  animation: drop-shockwave 0.34s ease-out forwards;
 }
 
-/* Domino Cascade 3D Wave Flip Animation */
 @keyframes domino-3d-flip {
   0% {
-    transform: rotateY(-180deg) scale(0.95) translateZ(0px);
-    filter: brightness(0.9);
+    transform: rotateY(-180deg) scale(0.96) translateZ(0px);
+    filter: brightness(0.92);
   }
-  45% {
-    transform: rotateY(-90deg) scale(1.15) translateZ(22px);
-    filter: brightness(1.25);
+  46% {
+    transform: rotateY(-90deg) scale(1.12) translateZ(20px);
+    filter: brightness(1.16);
   }
-  80% {
-    transform: rotateY(-10deg) scale(1.02) translateZ(3px);
+  82% {
+    transform: rotateY(-8deg) scale(1.01) translateZ(2px);
   }
   100% {
     transform: rotateY(0deg) scale(1) translateZ(0px);
@@ -165,129 +487,80 @@ body {
 }
 
 .piece-domino-flip {
-  animation: domino-3d-flip 0.42s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+  animation: domino-3d-flip 0.4s cubic-bezier(0.25, 1, 0.5, 1) forwards;
 }
 
-/* Chromatic Ripple wave along flip ray */
 @keyframes cascade-ripple {
   0% {
-    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.8);
-  }
-  50% {
-    box-shadow: 0 0 12px 4px rgba(52, 211, 153, 0.6);
+    background-color: rgba(227, 193, 134, 0.16);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+    background-color: transparent;
   }
 }
 
 .cell-cascade-ripple {
-  animation: cascade-ripple 0.45s ease-out forwards;
+  animation: cascade-ripple 0.42s ease-out forwards;
 }
 
-/* Corner Golden Fortress Lock Animations */
 @keyframes golden-pillar-beam {
   0% {
     opacity: 0;
-    transform: translateY(20px) scaleX(0.4);
+    transform: scale(0.6);
   }
-  30% {
-    opacity: 1;
-    transform: translateY(0) scaleX(1.1);
-  }
-  70% {
+  35% {
     opacity: 0.85;
-    transform: translateY(-8px) scaleX(1);
+    transform: scale(1.04);
   }
   100% {
     opacity: 0;
-    transform: translateY(-24px) scaleX(0.6);
+    transform: scale(1.2);
   }
 }
 
 .golden-pillar {
-  animation: golden-pillar-beam 0.75s ease-out forwards;
+  animation: golden-pillar-beam 0.7s ease-out forwards;
   background: radial-gradient(
-    ellipse at center,
-    rgba(251, 191, 36, 0.8) 0%,
-    rgba(245, 158, 11, 0.4) 50%,
+    circle at center,
+    rgba(235, 196, 126, 0.58) 0%,
+    rgba(213, 168, 92, 0.24) 55%,
     transparent 80%
   );
   pointer-events: none;
 }
 
-@keyframes fortress-rune-pulse {
+@keyframes hint-breathe {
   0%,
   100% {
-    box-shadow:
-      0 0 8px rgba(251, 191, 36, 0.6),
-      inset 0 0 6px rgba(251, 191, 36, 0.4);
-  }
-  50% {
-    box-shadow:
-      0 0 18px rgba(251, 191, 36, 0.95),
-      inset 0 0 12px rgba(251, 191, 36, 0.7);
-  }
-}
-
-.fortress-corner-locked {
-  animation: fortress-rune-pulse 2.2s ease-in-out infinite;
-  border-color: rgba(251, 191, 36, 0.85) !important;
-}
-
-@keyframes fortress-edge-flow {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 0.95;
-  }
-}
-
-.fortress-edge-aura {
-  animation: fortress-edge-flow 2s ease-in-out infinite;
-}
-
-@keyframes teach-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
+    transform: scale(0.92);
     opacity: 0.72;
   }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
 }
 
-.teach-banner {
-  animation: teach-pulse 2.4s ease-in-out infinite;
+.rv-hint-ring {
+  animation: hint-breathe 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .piece-disc-3d {
     transition: none !important;
   }
-  .piece-drop {
-    animation: none !important;
-  }
-  .drop-ring {
+  .piece-drop,
+  .drop-ring,
+  .cell-cascade-ripple,
+  .rv-hint-ring {
     animation: none !important;
   }
   .piece-domino-flip {
     animation: none !important;
     transform: rotateY(0deg) !important;
   }
-  .cell-cascade-ripple {
-    animation: none !important;
-  }
   .golden-pillar {
     display: none !important;
-  }
-  .fortress-corner-locked {
-    animation: none !important;
-  }
-  .teach-banner {
-    animation: none;
   }
 }
 
@@ -295,8 +568,8 @@ body {
   display: none;
 }
 .rv-more-modes > summary::after {
-  content: '▸';
-  color: rgba(168, 162, 158, 0.7);
+  content: "▸";
+  color: rgba(213, 178, 122, 0.7);
   transition: transform 160ms ease;
 }
 .rv-more-modes[open] > summary::after {
