@@ -25,6 +25,9 @@ test('hub fonts stay offline, retain all weights and fit the transfer budget', {
     return faces.map((list) => list.length > 0 && list.every((face) => face.status === 'loaded'));
   });
   expect(loaded).toEqual([true, true, true]);
+  await expect(page.locator('.flagship-card').first()).toBeVisible();
+  // Navigate to lab.html for catalog font, search and filter verification
+  await page.goto('./lab.html');
   await expect(page.locator('.game-tile').first()).toBeVisible();
   await page.locator('#game-search').fill('記憶配對');
   await expect(page.locator('.game-tile:visible')).toHaveCount(1);
@@ -33,8 +36,9 @@ test('hub fonts stay offline, retain all weights and fit the transfer budget', {
   await expect(page.locator('#empty-state')).toBeVisible();
   await page.locator('#search-clear').click();
   await page.locator('[data-filter="board"]').click();
-  await expect(page.locator('.game-tile:visible')).toHaveCount(3);
-  const sizes = await Promise.all(fonts.map(async (response) => (await response.body()).length));
+  await expect(page.locator('.game-tile:visible')).toHaveCount(2);
+  const uniqueFonts = [...new Map(fonts.map((r) => [new URL(r.url()).pathname, r])).values()];
+  const sizes = await Promise.all(uniqueFonts.map(async (response) => (await response.body()).length));
   expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(420 * 1024);
   for (const weight of [400, 500, 600]) {
     expect(fonts.some((response) => response.url().endsWith(`noto-sans-tc-hub-${weight}.woff2`))).toBe(true);

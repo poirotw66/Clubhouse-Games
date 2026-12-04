@@ -4,16 +4,16 @@
   <script>document.documentElement.classList.remove('no-js');</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Clubhouse Games｜遊戲總覽</title>
-  <meta name="description" content="Clubhouse Games 遊戲總覽：紙牌、棋盤、牌張、運動機檯、益智與迷你遊戲共 49 款，可直接在瀏覽器開玩，並附完整規格文件。" />
-  <meta name="theme-color" content="#06080f" />
-  <meta name="color-scheme" content="dark" />
+  <title>Clubhouse Games｜精品桌遊館</title>
+  <meta name="description" content="Clubhouse Games 精品桌遊館：六款大師級微縮與實體工藝桌遊（燼火要塞、達達馬蹄、牆上翻滾、二十一點、黑白棋、俄羅斯方塊），開箱即玩。" />
+  <meta name="theme-color" content="#ebe3d5" />
+  <meta name="color-scheme" content="light" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Clubhouse Games｜遊戲總覽" />
-  <meta property="og:description" content="紙牌、棋盤、運動機檯、益智與迷你遊戲共 49 款，開瀏覽器就能玩。" />
+  <meta property="og:title" content="Clubhouse Games｜精品桌遊館" />
+  <meta property="og:description" content="六款大師級微縮與實體工藝桌遊，開瀏覽器就能玩。" />
   <meta property="og:image" content="title-image.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2306080f'/%3E%3Cpath d='M9 20a3 3 0 100-6 3 3 0 000 6zm14 0a3 3 0 100-6 3 3 0 000 6z' fill='%232dd4bf'/%3E%3Cpath d='M16 9v14' stroke='%23fb7185' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232a1e17'/%3E%3Cpath d='M9 20a3 3 0 100-6 3 3 0 000 6zm14 0a3 3 0 100-6 3 3 0 000 6z' fill='%23b68d4c'/%3E%3Cpath d='M16 9v14' stroke='%231e4d38' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="assets/menu.css" />
   <link rel="stylesheet" href="assets/fonts/hub.css" />
 </head>
@@ -24,12 +24,8 @@
     <div class="dream-orb-track" data-parallax="0.04"><div class="dream-orb dream-orb-1"></div></div>
     <div class="dream-orb-track" data-parallax="0.07"><div class="dream-orb dream-orb-2"></div></div>
     <div class="dream-orb-track" data-parallax="0.025"><div class="dream-orb dream-orb-3"></div></div>
-    <div class="dream-mesh" data-lobby-mesh></div>
-    <div class="dream-floor" data-lobby-floor></div>
-    <div class="dream-sweep" data-lobby-sweep></div>
     <div class="dream-vignette"></div>
     <div class="dream-veil"></div>
-    <div class="dream-cursor-glow" id="cursor-glow"></div>
     <canvas id="lobby-fx" width="1" height="1"></canvas>
   </div>
 
@@ -42,16 +38,17 @@
         <span class="brand-text">Clubhouse Games</span>
       </a>
       <div class="flex items-center gap-1.5 sm:gap-2">
-        <a href="gpt6-astra/" class="btn-nav focus-ring" title="Astra 實驗畫廊">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-          <span class="hidden sm:inline">Astra</span>
+        <a href="./lab.html" class="btn-nav btn-nav--highlight focus-ring font-tc" title="探索經典實驗室（43 款早期與實驗作品）">
+          <span class="badge-dot" aria-hidden="true"></span>
+          <span class="hidden sm:inline">經典實驗室 (43)</span>
+          <span class="sm:hidden">實驗室 (43)</span>
         </a>
         <a href="README.md" class="btn-nav focus-ring">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
           <span class="hidden sm:inline">README</span>
         </a>
         <a href="docs/PROJECT-STRUCTURE.md" class="btn-nav focus-ring">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h3l2 2h7a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2V6z" /></svg>
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h3l2 2h7a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2V6z" /></svg>
           <span class="hidden sm:inline">架構</span>
         </a>
       </div>
@@ -59,120 +56,65 @@
   </header>
 
   <main id="main-content" class="page">
-    <!-- Hero — compact mist-neon masthead framing the flagship showcase above the fold -->
-    <section class="hero hero-stage" data-hero-stage>
-      <div class="hero-props" aria-hidden="true">
-        <span class="hero-prop hero-prop--card" data-float="0.06">
-          <svg viewBox="0 0 48 64" fill="none"><rect x="4" y="4" width="40" height="56" rx="6" stroke="currentColor" stroke-width="2"/><path d="M16 18h16M16 28h12M16 38h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </span>
-        <span class="hero-prop hero-prop--dice" data-float="0.09">
-          <svg viewBox="0 0 48 48" fill="none"><rect x="6" y="6" width="36" height="36" rx="8" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="2.5" fill="currentColor"/><circle cx="32" cy="16" r="2.5" fill="currentColor"/><circle cx="24" cy="24" r="2.5" fill="currentColor"/><circle cx="16" cy="32" r="2.5" fill="currentColor"/><circle cx="32" cy="32" r="2.5" fill="currentColor"/></svg>
-        </span>
-        <span class="hero-prop hero-prop--pawn" data-float="0.05">
-          <svg viewBox="0 0 40 56" fill="none"><circle cx="20" cy="12" r="8" stroke="currentColor" stroke-width="2"/><path d="M10 48c2-14 6-22 10-22s8 8 10 22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8 50h24" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </span>
-        <span class="hero-prop hero-prop--chip" data-float="0.08">
-          <svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="18" stroke="currentColor" stroke-width="2"/><circle cx="24" cy="24" r="10" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/></svg>
-        </span>
-      </div>
-      <div class="hero-poster">
+    <!-- Hero — warm tactile boutique tabletop masthead -->
+    <section class="hero hero-stage" id="hero-stage" data-hero-stage>
+      <div class="hero-poster hero-poster--boutique">
         <div class="hero-copy">
-          <h1 class="hero-title neon-tube" data-text="Clubhouse Games">
-            <span class="neon-tube__glow" aria-hidden="true">Clubhouse Games</span>
-            <span class="neon-tube__text">Clubhouse Games</span>
-            <span class="neon-tube__scan" aria-hidden="true"></span>
-          </h1>
+          <div class="boutique-eyebrow">
+            <span class="boutique-eyebrow-icon" aria-hidden="true">✦</span>
+            <span>MUSEUM-GRADE TABLETOP CURATION</span>
+            <span class="boutique-eyebrow-sep" aria-hidden="true">·</span>
+            <span class="font-tc">典藏精品展廳</span>
+          </div>
+          <h1 class="hero-title font-serif">Clubhouse Games</h1>
           <p class="hero-sub font-tc">
-            夜間霓廊開箱即玩：49 款無縫暢遊，全新升級旗艦 3D 場景、雙翼電競座艙與全鍵盤矩陣。
+            六款大師級微縮與實體工藝桌遊：天然胡桃木、墨綠絨面毛氈、象牙雙色棋與 3D 微縮場景，開箱即玩。
           </p>
           <div class="hero-actions">
+            <a href="./lab.html" class="hero-cta font-tc focus-ring">
+              <span>探索經典實驗室（43 款早期與實驗作品）</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
+            </a>
             <button type="button" id="hero-lucky-btn" class="hero-btn-lucky font-tc focus-ring" aria-keyshortcuts="R">
               <span class="btn-dice-icon" aria-hidden="true">🎲</span>
               <span data-lucky-label>好手氣開局</span>
               <span class="btn-hotkey-chip" aria-hidden="true">R</span>
             </button>
-            <a href="#game-search" class="hero-cta font-tc focus-ring">探索全部遊戲</a>
-          </div>
-        </div>
-
-        <div class="hero-spotlight" id="hero-spotlight" aria-label="雙翼座艙焦點展示">
-          <div class="spotlight-deck">
-            <div class="spotlight-card spotlight-card--compact is-active" id="spotlight-active-card">
-              <div class="spotlight-media">
-                <picture class="block h-full">
-                  <source id="spotlight-img-webp" type="image/webp" srcset="assets/covers/optimized/Blackjack-main-320.webp 320w, assets/covers/optimized/Blackjack-main-640.webp 640w" sizes="(min-width: 768px) 180px, 38vw" />
-                  <img id="spotlight-img" src="assets/covers/optimized/Blackjack-main-640.jpg" alt="二十一點 Blackjack VIP" width="640" height="480" decoding="async" />
-                </picture>
-                <div class="spotlight-overlay" aria-hidden="true"></div>
-              </div>
-              <div class="spotlight-body">
-                <div class="spotlight-meta">
-                  <div class="spotlight-badge font-tc">
-                    <span class="badge-pulse" aria-hidden="true"></span>
-                    <span id="spotlight-badge-text">🔥 旗艦焦點 · 雙翼座艙</span>
-                  </div>
-                  <div class="spotlight-title-row">
-                    <h2 class="spotlight-title font-heading" id="spotlight-title">二十一點 VIP</h2>
-                    <p class="spotlight-subtitle" id="spotlight-sub">Blackjack Pro Cockpit</p>
-                  </div>
-                  <p class="spotlight-desc font-tc" id="spotlight-desc">高額賭桌戰情室：即時牌靴真數與莊家爆牌率雷達，支援全鍵盤快捷發牌。</p>
-                  <div class="spotlight-tags font-tc" id="spotlight-tags">
-                    <span class="spotlight-tag">⚡ 算牌雷達</span>
-                    <span class="spotlight-tag">📊 勝率遙測</span>
-                    <span class="spotlight-tag">⌨️ 鍵盤矩陣</span>
-                  </div>
-                </div>
-                <div class="spotlight-actions">
-                  <a href="Games/Blackjack-main/" class="spotlight-play font-tc focus-ring" id="spotlight-play-link">
-                    立即開局
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                  </a>
-                  <div class="spotlight-nav">
-                    <button type="button" class="spotlight-nav-btn spotlight-prev focus-ring" id="spotlight-prev" aria-label="上一款焦點遊戲">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
-                    </button>
-                    <div class="spotlight-pips" id="spotlight-pips" role="tablist" aria-label="焦點分頁"></div>
-                    <button type="button" class="spotlight-nav-btn spotlight-next focus-ring" id="spotlight-next" aria-label="下一款焦點遊戲">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Flagship Showcase: premier above-the-fold curation for the 3 upgraded flagships -->
+    <!-- Flagship Showcase: strictly the 6 curated boutique titles -->
     <section class="flagship-showcase" id="flagship-showcase" aria-labelledby="flagship-heading">
       <header class="flagship-header">
         <div class="flagship-heading-group">
           <div class="flagship-eyebrow-row">
             <span class="flagship-eyebrow">
               <span class="flagship-eyebrow-dot" aria-hidden="true"></span>
-              <span>FLAGSHIP CURATION</span>
+              <span>CURATED MASTERS</span>
               <span class="flagship-eyebrow-sep" aria-hidden="true">·</span>
-              <span class="font-tc">全新旗艦升級</span>
+              <span class="font-tc">六款館藏推薦</span>
             </span>
           </div>
           <div class="flagship-title-line">
             <h2 id="flagship-heading" class="flagship-title font-tc">鎮館推薦</h2>
-            <p class="flagship-lead font-tc">三款精雕 3D 與雙引擎代表作，實機畫面所見即所得，點開即玩。</p>
+            <p class="flagship-lead font-tc">三款 3D 微縮代表作與三款典藏胡桃木實體棋牌，實機畫面所見即所得，點開即玩。</p>
           </div>
         </div>
-        <a href="#game-search" class="flagship-more font-tc focus-ring">
-          <span>全部 <span id="flagship-total-stat">49</span> 款館藏</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" /></svg>
+        <a href="./lab.html" class="flagship-more font-tc focus-ring">
+          <span>探索經典實驗室（<span id="lab-total-stat">43</span> 款）</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
         </a>
       </header>
 
       <div class="flagship-grid" role="list">
-        <article class="flagship-card" data-flagship="Cinder-Keep" role="listitem" style="--flagship-accent: #f59e0b; --flagship-glow: rgba(245, 158, 11, 0.34)">
+        <!-- GENERATED_BOUTIQUE_GALLERY -->
+        <article class="flagship-card" data-flagship="Cinder-Keep" role="listitem" style="--flagship-accent: #c9933e; --flagship-glow: rgba(201, 147, 62, 0.24)">
           <div class="flagship-media">
             <picture class="block h-full">
               <source type="image/webp" srcset="assets/flagship/cinder-keep.webp" />
-              <img src="assets/flagship/cinder-keep.jpg" alt="燼火要塞 Cinder-Keep 實機 3D 微縮塔防畫面" width="960" height="540" decoding="async" fetchpriority="high" />
+              <img src="assets/flagship/cinder-keep.jpg" alt="燼火要塞 Cinder-Keep 實機畫面" width="960" height="540" decoding="async" fetchpriority="high" />
             </picture>
             <span class="flagship-index" aria-hidden="true">NO. 01</span>
           </div>
@@ -198,11 +140,11 @@
           </div>
         </article>
 
-        <article class="flagship-card" data-flagship="Clip-Clop" role="listitem" style="--flagship-accent: #34d399; --flagship-glow: rgba(52, 211, 153, 0.34)">
+        <article class="flagship-card" data-flagship="Clip-Clop" role="listitem" style="--flagship-accent: #2d7a54; --flagship-glow: rgba(45, 122, 84, 0.24)">
           <div class="flagship-media">
             <picture class="block h-full">
               <source type="image/webp" srcset="assets/flagship/clip-clop.webp" />
-              <img src="assets/flagship/clip-clop.jpg" alt="達達馬蹄 Clip-Clop 實機 3D 田園障礙賽馬畫面" width="960" height="540" decoding="async" fetchpriority="high" />
+              <img src="assets/flagship/clip-clop.jpg" alt="達達馬蹄 Clip-Clop 實機畫面" width="960" height="540" decoding="async" fetchpriority="high" />
             </picture>
             <span class="flagship-index" aria-hidden="true">NO. 02</span>
           </div>
@@ -213,7 +155,7 @@
             </div>
             <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
               <span class="flagship-tag flagship-tag--tier">鎮館旗艦</span>
-              <span class="flagship-tag">3D 田園障礙賽馬</span>
+              <span class="flagship-tag">日光微縮競速</span>
               <span class="flagship-tag">雙蹄實體律動</span>
             </div>
             <p class="flagship-pitch font-tc">陽光德比看台與草地跨欄衝刺，四鍵分控馬蹄節奏、雙人同機對決。</p>
@@ -228,11 +170,11 @@
           </div>
         </article>
 
-        <article class="flagship-card" data-flagship="Wall-Flip" role="listitem" style="--flagship-accent: #38bdf8; --flagship-glow: rgba(56, 189, 248, 0.36)">
+        <article class="flagship-card" data-flagship="Wall-Flip" role="listitem" style="--flagship-accent: #357599; --flagship-glow: rgba(53, 117, 153, 0.24)">
           <div class="flagship-media">
             <picture class="block h-full">
               <source type="image/webp" srcset="assets/flagship/wall-flip.webp" />
-              <img src="assets/flagship/wall-flip.jpg" alt="牆上翻滾 Wall-Flip 實機 3D 霓虹夜賽畫面" width="960" height="540" decoding="async" fetchpriority="high" />
+              <img src="assets/flagship/wall-flip.jpg" alt="牆上翻滾 Wall-Flip 實機畫面" width="960" height="540" decoding="async" fetchpriority="high" />
             </picture>
             <span class="flagship-index" aria-hidden="true">NO. 03</span>
           </div>
@@ -243,10 +185,10 @@
             </div>
             <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
               <span class="flagship-tag flagship-tag--tier">鎮館旗艦</span>
-              <span class="flagship-tag">HDR 霓虹夜賽</span>
+              <span class="flagship-tag">反重力特技</span>
               <span class="flagship-tag">2D / 3D 雙引擎</span>
             </div>
-            <p class="flagship-pitch font-tc">全速衝上 165° 反翹霓虹弧牆，磁力吸附騰空翻滾、雙引擎即時切換。</p>
+            <p class="flagship-pitch font-tc">全速衝上 165° 反翹賽道弧牆，磁力吸附騰空翻滾、雙引擎即時切換。</p>
             <div class="flagship-foot">
               <a href="./Games/Wall-Flip/" class="flagship-play font-tc focus-ring" data-game="牆上翻滾">
                 <span>立即開玩</span>
@@ -257,21 +199,124 @@
             </div>
           </div>
         </article>
+
+        <article class="flagship-card" data-flagship="Blackjack-main" role="listitem" style="--flagship-accent: #1e4d38; --flagship-glow: rgba(30, 77, 56, 0.24)">
+          <div class="flagship-media">
+            <picture class="block h-full">
+              <source type="image/webp" srcset="assets/flagship/blackjack.webp" />
+              <img src="assets/flagship/blackjack.jpg" alt="二十一點 Blackjack 實機畫面" width="960" height="540" decoding="async" fetchpriority="auto" />
+            </picture>
+            <span class="flagship-index" aria-hidden="true">NO. 04</span>
+          </div>
+          <div class="flagship-body">
+            <div class="flagship-titles">
+              <h3 class="flagship-name font-tc">二十一點</h3>
+              <p class="flagship-en">Blackjack</p>
+            </div>
+            <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
+              <span class="flagship-tag flagship-tag--tier">典藏重構</span>
+              <span class="flagship-tag">胡桃木毛氈</span>
+              <span class="flagship-tag">黏土籌碼手感</span>
+            </div>
+            <p class="flagship-pitch font-tc">經典二十一點高額賭桌：深綠細絨呢面、象牙色亞麻壓紋紙牌與重磅黏土籌碼。</p>
+            <div class="flagship-foot">
+              <a href="./Games/Blackjack-main/" class="flagship-play font-tc focus-ring" data-game="二十一點">
+                <span>立即開玩</span>
+                <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
+                <span class="sr-only">：二十一點</span>
+              </a>
+              <a href="01-cards/blackjack.md" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：二十一點</span></a>
+            </div>
+          </div>
+        </article>
+
+        <article class="flagship-card" data-flagship="Reversi" role="listitem" style="--flagship-accent: #3b2a20; --flagship-glow: rgba(59, 42, 32, 0.24)">
+          <div class="flagship-media">
+            <picture class="block h-full">
+              <source type="image/webp" srcset="assets/flagship/reversi.webp" />
+              <img src="assets/flagship/reversi.jpg" alt="黑白棋 Reversi 實機畫面" width="960" height="540" decoding="async" fetchpriority="auto" />
+            </picture>
+            <span class="flagship-index" aria-hidden="true">NO. 05</span>
+          </div>
+          <div class="flagship-body">
+            <div class="flagship-titles">
+              <h3 class="flagship-name font-tc">黑白棋</h3>
+              <p class="flagship-en">Reversi</p>
+            </div>
+            <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
+              <span class="flagship-tag flagship-tag--tier">典藏重構</span>
+              <span class="flagship-tag">錦標賽胡桃木</span>
+              <span class="flagship-tag">雙色棋子翻轉</span>
+            </div>
+            <p class="flagship-pitch font-tc">錦標賽級胡桃木滾邊絨面棋盤，3D 雙色象牙黑曜石棋子翻轉清脆落子。</p>
+            <div class="flagship-foot">
+              <a href="./Games/Reversi/" class="flagship-play font-tc focus-ring" data-game="黑白棋">
+                <span>立即開玩</span>
+                <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
+                <span class="sr-only">：黑白棋</span>
+              </a>
+              <a href="02-board/reversi.md" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：黑白棋</span></a>
+            </div>
+          </div>
+        </article>
+
+        <article class="flagship-card" data-flagship="Tetris" role="listitem" style="--flagship-accent: #8b5e34; --flagship-glow: rgba(139, 94, 52, 0.24)">
+          <div class="flagship-media">
+            <picture class="block h-full">
+              <source type="image/webp" srcset="assets/flagship/tetris.webp" />
+              <img src="assets/flagship/tetris.jpg" alt="俄羅斯方塊 Tetris 實機畫面" width="960" height="540" decoding="async" fetchpriority="auto" />
+            </picture>
+            <span class="flagship-index" aria-hidden="true">NO. 06</span>
+          </div>
+          <div class="flagship-body">
+            <div class="flagship-titles">
+              <h3 class="flagship-name font-tc">俄羅斯方塊</h3>
+              <p class="flagship-en">Tetris</p>
+            </div>
+            <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
+              <span class="flagship-tag flagship-tag--tier">典藏重構</span>
+              <span class="flagship-tag">石板木質機台</span>
+              <span class="flagship-tag">雕花樹脂積木</span>
+            </div>
+            <p class="flagship-pitch font-tc">天然石板胡桃木工藝積木機台，彩色透光樹脂方塊落下與陶瓷托座質感。</p>
+            <div class="flagship-foot">
+              <a href="./Games/Tetris/" class="flagship-play font-tc focus-ring" data-game="俄羅斯方塊">
+                <span>立即開玩</span>
+                <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
+                <span class="sr-only">：俄羅斯方塊</span>
+              </a>
+              <a href="05-puzzle/tetris.md" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：俄羅斯方塊</span></a>
+            </div>
+          </div>
+        </article>
+<!-- /GENERATED_BOUTIQUE_GALLERY -->
       </div>
     </section>
 
-    <div class="lobby-marquee" aria-hidden="true">
-      <div class="lobby-marquee__track">
-        <span class="lobby-marquee__chunk">Clubhouse Games · 鎮館推薦 · 燼火要塞 · 達達馬蹄 · 牆上翻滾 · 紙牌 · 棋盤 · 運動 · 益智 · Astra</span>
-        <span class="lobby-marquee__chunk">Clubhouse Games · 鎮館推薦 · 燼火要塞 · 達達馬蹄 · 牆上翻滾 · 紙牌 · 棋盤 · 運動 · 益智 · Astra</span>
-      </div>
-    </div>
-
     <ul class="hero-stats lobby-proof" aria-label="總覽數字" role="list">
-      <li class="stat-badge font-tc"><strong id="game-count-stat">49</strong> 款遊戲</li>
-      <li class="stat-badge font-tc"><strong id="category-count-stat">7</strong> 大分類</li>
+      <li class="stat-badge font-tc"><strong id="flagship-total-stat">6</strong> 款精品旗艦</li>
+      <li class="stat-badge font-tc"><strong>43</strong> 款實驗室作品</li>
       <li class="stat-badge font-tc"><strong>0</strong> 元・免安裝</li>
     </ul>
+
+    <!-- Curator Doorway Card to Classic & Astra Lab (43 Titles) -->
+    <section class="curator-doorway" aria-labelledby="doorway-title">
+      <div class="doorway-card">
+        <div class="doorway-body">
+          <div class="doorway-badge font-tc">歷史與探索作品庫</div>
+          <h2 id="doorway-title" class="doorway-title font-serif">探索「經典實驗室」</h2>
+          <p class="doorway-desc font-tc">
+            完整收錄 43 款早期原形、經典機檯與 GPT-6 Astra 探索專案，涵蓋紙牌、棋盤、牌張、運動、益智與迷你街機。支援全文檢索與好手氣隨機開局。
+          </p>
+        </div>
+        <div class="doorway-action">
+          <a href="./lab.html" id="doorway-lab-link" class="doorway-cta font-tc focus-ring">
+            <span>進入經典實驗室（43 款早期與實驗作品）</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
+          </a>
+        </div>
+      </div>
+    </section>
 
     <!-- Recently played (populated by menu.js, hidden when empty) -->
     <section id="recent-section" class="recent" aria-labelledby="recent-title" hidden>
@@ -280,1708 +325,13 @@
       <button type="button" id="recent-clear" class="recent-clear font-tc focus-ring">清除紀錄</button>
     </section>
 
-    <!-- Search + category filter -->
-    <section class="menu-toolbar" aria-label="搜尋與篩選">
-      <div class="toolbar-search-row">
-        <div class="search-field">
-          <label for="game-search" class="sr-only">搜尋遊戲</label>
-          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" /></svg>
-          <input
-            type="search"
-            id="game-search"
-            class="search-input font-tc"
-            placeholder="搜尋遊戲名稱、英文名或玩法…"
-            autocomplete="off"
-            enterkeyhint="search"
-            aria-describedby="search-status"
-          />
-          <kbd class="search-kbd" aria-hidden="true">/</kbd>
-          <button type="button" id="search-clear" class="search-clear focus-ring" hidden aria-label="清除搜尋">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
-        </div>
-        <button type="button" id="toolbar-lucky-btn" class="toolbar-lucky-btn font-tc focus-ring" aria-keyshortcuts="R" title="隨機挑選遊戲開玩 (R)">
-          <span aria-hidden="true">🎲</span>
-          <span data-lucky-label>好手氣</span>
-        </button>
-      </div>
-      <div id="category-nav" class="category-nav font-tc" role="group" aria-label="依分類篩選">
-        <!-- GENERATED_CATEGORY_NAV -->
-        <button type="button" class="filter-pill is-active" data-filter="all" aria-pressed="true">
-          全部<span class="filter-pill-count">49</span>
-        </button>
-        <button type="button" class="filter-pill filter-pill--cockpit" data-filter="cockpit" aria-pressed="false" style="--accent: #2dd4bf">
-          🔥 雙翼座艙<span class="filter-pill-count">34</span>
-        </button>
-        <button type="button" class="filter-pill" data-filter="cards" aria-pressed="false" style="--accent: #f59e0b">
-          紙牌<span class="filter-pill-count">6</span>
-        </button>
-        <button type="button" class="filter-pill" data-filter="board" aria-pressed="false" style="--accent: #38bdf8">
-          棋盤<span class="filter-pill-count">3</span>
-        </button>
-        <button type="button" class="filter-pill" data-filter="tiles" aria-pressed="false" style="--accent: #34d399">
-          牌張<span class="filter-pill-count">1</span>
-        </button>
-        <button type="button" class="filter-pill" data-filter="sports" aria-pressed="false" style="--accent: #fb7185">
-          運動<span class="filter-pill-count">12</span>
-        </button>
-        <button type="button" class="filter-pill" data-filter="puzzle" aria-pressed="false" style="--accent: #fbbf24">
-          益智<span class="filter-pill-count">9</span>
-        </button>
-        <button type="button" class="filter-pill" data-filter="minigames" aria-pressed="false" style="--accent: #f472b6">
-          迷你<span class="filter-pill-count">3</span>
-        </button>
-        <button type="button" class="filter-pill" data-filter="astra" aria-pressed="false" style="--accent: #64748b">
-          Astra<span class="filter-pill-count">15</span>
-        </button>
-        <!-- /GENERATED_CATEGORY_NAV -->
-      </div>
-      <p id="search-status" class="search-status font-tc" role="status" aria-live="polite"></p>
-    </section>
-
-    <!-- GENERATED_ASTRA_ZONE -->
-    <section class="astra-zone" id="astra-zone" aria-labelledby="astra-zone-title" style="--accent: #64748b">
-      <div class="astra-zone-copy">
-        <h2 id="astra-zone-title" class="astra-zone-title font-tc">Astra</h2>
-        <p class="astra-zone-sub font-tc">GPT-6 實驗畫廊 · 15 款</p>
-      </div>
-      <div class="astra-zone-actions">
-        <a href="gpt6-astra/" class="astra-zone-cta focus-ring font-tc">進入畫廊</a>
-        <a href="#category-astra" class="astra-zone-list focus-ring font-tc">本頁清單</a>
-      </div>
-    </section>
-    <!-- /GENERATED_ASTRA_ZONE -->
-
-    <!-- Game categories -->
-    <div class="game-groups">
-    <!-- GENERATED_GAMES_MENU -->
-      <section class="game-group" id="category-cards" data-category="cards" style="--accent: #f59e0b" aria-labelledby="category-cards-title">
-        <div class="group-head">
-          <span class="group-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-          </span>
-          <h2 class="group-title font-tc" id="category-cards-title">紙牌類型</h2>
-          <span class="group-count" aria-label="共 6 款遊戲">6</span>
-        </div>
-        <ul class="game-grid" role="list">
-
-          <li class="game-tile has-cover is-cockpit" data-search="二十一點 Blackjack 讓手牌點數逼近 21 又不爆牌，跟莊家比大小的經典賭桌牌戲。 1 人 單人 单人 一人 1 人 1人 solo 紙牌 雙翼座艙 cockpit pro 戰術雷達 遙測 Blackjack-main blackjack" data-name="二十一點" data-folder="Blackjack-main" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Blackjack-main-320.webp 320w, assets/covers/optimized/Blackjack-main-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Blackjack-main-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">二十一點</h3>
-                <p class="tile-en">Blackjack</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">讓手牌點數逼近 21 又不爆牌，跟莊家比大小的經典賭桌牌戲。</p>
-            <div class="tile-foot">
-              <a href="Games/Blackjack-main/" class="tile-play" data-game="二十一點">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：二十一點</span>
-              </a>
-              <a href="01-cards/blackjack.md" class="tile-spec">規格<span class="sr-only">：二十一點</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="連環新接龍（FreeCell） FreeCell 四個暫存格、全部攤開的牌面，幾乎每一局都有解的純策略接龍。 1 人 單人 单人 一人 1 人 1人 solo 紙牌 雙翼座艙 cockpit pro 戰術雷達 遙測 FreeCell freecell" data-name="連環新接龍（FreeCell）" data-folder="FreeCell" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/FreeCell-320.webp 320w, assets/covers/optimized/FreeCell-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/FreeCell-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">連環新接龍（FreeCell）</h3>
-                <p class="tile-en">FreeCell</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">四個暫存格、全部攤開的牌面，幾乎每一局都有解的純策略接龍。</p>
-            <div class="tile-foot">
-              <a href="Games/FreeCell/" class="tile-play" data-game="連環新接龍（FreeCell）">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：連環新接龍（FreeCell）</span>
-              </a>
-              <a href="01-cards/freecell.md" class="tile-spec">規格<span class="sr-only">：連環新接龍（FreeCell）</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="克朗代克接龍 Klondike 紅黑交替遞減接龍，把 52 張牌依花色全數收上 foundation。 1 人 單人 单人 一人 1 人 1人 solo 紙牌 雙翼座艙 cockpit pro 戰術雷達 遙測 Klondike klondike" data-name="克朗代克接龍" data-folder="Klondike" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Klondike-320.webp 320w, assets/covers/optimized/Klondike-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Klondike-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">克朗代克接龍</h3>
-                <p class="tile-en">Klondike</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">紅黑交替遞減接龍，把 52 張牌依花色全數收上 foundation。</p>
-            <div class="tile-foot">
-              <a href="Games/Klondike/" class="tile-play" data-game="克朗代克接龍">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：克朗代克接龍</span>
-              </a>
-              <a href="01-cards/klondike.md" class="tile-spec">規格<span class="sr-only">：克朗代克接龍</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="花牌 Koi-Koi Koi-Koi 日本花札對戰：配對取牌、組成役得分，可喊 Koi-Koi 繼續博更高分。 1 人 單人 单人 一人 1 人 1人 solo 紙牌 雙翼座艙 cockpit pro 戰術雷達 遙測 Koi-Koi koi-koi" data-name="花牌 Koi-Koi" data-folder="Koi-Koi" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Koi-Koi-320.webp 320w, assets/covers/optimized/Koi-Koi-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Koi-Koi-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">花牌 Koi-Koi</h3>
-                <p class="tile-en">Koi-Koi</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">日本花札對戰：配對取牌、組成役得分，可喊 Koi-Koi 繼續博更高分。</p>
-            <div class="tile-foot">
-              <a href="Games/Koi-Koi/" class="tile-play" data-game="花牌 Koi-Koi">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：花牌 Koi-Koi</span>
-              </a>
-              <a href="01-cards/koi-koi.md" class="tile-spec">規格<span class="sr-only">：花牌 Koi-Koi</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="撿紅點 Pick Red 湊十撿牌的台灣傳統紙牌：黑牌一分不值，只是拿來換紅牌的工具。可選 2～4 席，由電腦補位。 1 人 單人 单人 一人 1 人 1人 solo 紙牌 雙翼座艙 cockpit pro 戰術雷達 遙測 Pick-Red pick-red" data-name="撿紅點" data-folder="Pick-Red" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Pick-Red-320.webp 320w, assets/covers/optimized/Pick-Red-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Pick-Red-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">撿紅點</h3>
-                <p class="tile-en">Pick Red</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">湊十撿牌的台灣傳統紙牌：黑牌一分不值，只是拿來換紅牌的工具。可選 2～4 席，由電腦補位。</p>
-            <div class="tile-foot">
-              <a href="Games/Pick-Red/" class="tile-play" data-game="撿紅點">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：撿紅點</span>
-              </a>
-              <a href="01-cards/pick-red.md" class="tile-spec">規格<span class="sr-only">：撿紅點</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="大老二 Big Two 2 最大、3 最小的四人出牌競速：張數要跟檯面一樣，所以領出權才是真正的資源。 1 人 單人 单人 一人 1 人 1人 solo 紙牌 雙翼座艙 cockpit pro 戰術雷達 遙測 Big-Two big-two" data-name="大老二" data-folder="Big-Two" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Big-Two-320.webp 320w, assets/covers/optimized/Big-Two-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Big-Two-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">大老二</h3>
-                <p class="tile-en">Big Two</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">2 最大、3 最小的四人出牌競速：張數要跟檯面一樣，所以領出權才是真正的資源。</p>
-            <div class="tile-foot">
-              <a href="Games/Big-Two/" class="tile-play" data-game="大老二">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：大老二</span>
-              </a>
-              <a href="01-cards/big-two.md" class="tile-spec">規格<span class="sr-only">：大老二</span></a>
-            </div>
-          </li>
-
-        </ul>
-      </section>
-
-      <section class="game-group" id="category-board" data-category="board" style="--accent: #38bdf8" aria-labelledby="category-board-title">
-        <div class="group-head">
-          <span class="group-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
-          </span>
-          <h2 class="group-title font-tc" id="category-board-title">棋盤類型</h2>
-          <span class="group-count" aria-label="共 3 款遊戲">3</span>
-        </div>
-        <ul class="game-grid" role="list">
-
-          <li class="game-tile has-cover is-cockpit" data-search="黑白棋 Reversi 在 8×8 盤上夾住對手棋子翻面，可選三段電腦難度對戰。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus 棋盤 雙翼座艙 cockpit pro 戰術雷達 遙測 Reversi reversi" data-name="黑白棋" data-folder="Reversi" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Reversi-320.webp 320w, assets/covers/optimized/Reversi-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Reversi-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">黑白棋</h3>
-                <p class="tile-en">Reversi</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1–2 人">1–2 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">在 8×8 盤上夾住對手棋子翻面，可選三段電腦難度對戰。</p>
-            <div class="tile-foot">
-              <a href="Games/Reversi/" class="tile-play" data-game="黑白棋">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：黑白棋</span>
-              </a>
-              <a href="02-board/reversi.md" class="tile-spec">規格<span class="sr-only">：黑白棋</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="西洋跳棋 Checkers 斜向跳吃、連跳與升王。可與電腦或朋友對局，也能在分岔殘局比較兩條吃子路線。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus 棋盤 雙翼座艙 cockpit pro 戰術雷達 遙測 Checkers checkers" data-name="西洋跳棋" data-folder="Checkers" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Checkers-320.webp 320w, assets/covers/optimized/Checkers-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Checkers-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">西洋跳棋</h3>
-                <p class="tile-en">Checkers</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1–2 人">1–2 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">斜向跳吃、連跳與升王。可與電腦或朋友對局，也能在分岔殘局比較兩條吃子路線。</p>
-            <div class="tile-foot">
-              <a href="Games/Checkers/" class="tile-play" data-game="西洋跳棋">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：西洋跳棋</span>
-              </a>
-              <a href="02-board/checkers.md" class="tile-spec">規格<span class="sr-only">：西洋跳棋</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="四子棋 Connect Four 輪流投子先連成四顆者勝，可選三段電腦難度對戰。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus 棋盤 雙翼座艙 cockpit pro 戰術雷達 遙測 Connect-Four connect-four" data-name="四子棋" data-folder="Connect-Four" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Connect-Four-320.webp 320w, assets/covers/optimized/Connect-Four-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Connect-Four-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">四子棋</h3>
-                <p class="tile-en">Connect Four</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1–2 人">1–2 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">輪流投子先連成四顆者勝，可選三段電腦難度對戰。</p>
-            <div class="tile-foot">
-              <a href="Games/Connect-Four/" class="tile-play" data-game="四子棋">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：四子棋</span>
-              </a>
-              <a href="02-board/connect-four.md" class="tile-spec">規格<span class="sr-only">：四子棋</span></a>
-            </div>
-          </li>
-
-        </ul>
-      </section>
-
-      <section class="game-group" id="category-tiles" data-category="tiles" style="--accent: #34d399" aria-labelledby="category-tiles-title">
-        <div class="group-head">
-          <span class="group-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" /></svg>
-          </span>
-          <h2 class="group-title font-tc" id="category-tiles-title">牌張類型</h2>
-          <span class="group-count" aria-label="共 1 款遊戲">1</span>
-        </div>
-        <ul class="game-grid" role="list">
-
-          <li class="game-tile has-cover is-cockpit" data-search="西洋骨牌 Dominoes 把點數相同的一端接上牌線，先出完手牌或比總點數計分。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus 牌張 雙翼座艙 cockpit pro 戰術雷達 遙測 Dominoes dominoes" data-name="西洋骨牌" data-folder="Dominoes" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Dominoes-320.webp 320w, assets/covers/optimized/Dominoes-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Dominoes-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">西洋骨牌</h3>
-                <p class="tile-en">Dominoes</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1–2 人">1–2 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">把點數相同的一端接上牌線，先出完手牌或比總點數計分。</p>
-            <div class="tile-foot">
-              <a href="Games/Dominoes/" class="tile-play" data-game="西洋骨牌">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：西洋骨牌</span>
-              </a>
-              <a href="03-tiles-dice/dominoes.md" class="tile-spec">規格<span class="sr-only">：西洋骨牌</span></a>
-            </div>
-          </li>
-
-        </ul>
-      </section>
-
-      <section class="game-group" id="category-sports" data-category="sports" style="--accent: #fb7185" aria-labelledby="category-sports-title">
-        <div class="group-head">
-          <span class="group-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-          </span>
-          <h2 class="group-title font-tc" id="category-sports-title">運動機檯類型</h2>
-          <span class="group-count" aria-label="共 12 款遊戲">12</span>
-        </div>
-        <ul class="game-grid" role="list">
-
-          <li class="game-tile has-cover is-cockpit" data-search="玩具拳擊 Toy Boxing 刺拳勾拳搭配閃避與格擋，先清空對手體力條的一方獲勝。 1 人 單人 单人 一人 1 人 1人 solo 運動 雙翼座艙 cockpit pro 戰術雷達 遙測 Toy-Boxing toy-boxing" data-name="玩具拳擊" data-folder="Toy-Boxing" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Toy-Boxing-320.webp 320w, assets/covers/optimized/Toy-Boxing-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Toy-Boxing-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">玩具拳擊</h3>
-                <p class="tile-en">Toy Boxing</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">刺拳勾拳搭配閃避與格擋，先清空對手體力條的一方獲勝。</p>
-            <div class="tile-foot">
-              <a href="Games/Toy-Boxing/" class="tile-play" data-game="玩具拳擊">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：玩具拳擊</span>
-              </a>
-              <a href="04-sports-arcade/toy-boxing.md" class="tile-spec">規格<span class="sr-only">：玩具拳擊</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="玩具棒球 Toy Baseball 抓準揮棒時機擊出安打或全壘打，打完約定局數比得分。 1 人 單人 单人 一人 1 人 1人 solo 運動 雙翼座艙 cockpit pro 戰術雷達 遙測 Toy-Baseball toy-baseball" data-name="玩具棒球" data-folder="Toy-Baseball" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Toy-Baseball-320.webp 320w, assets/covers/optimized/Toy-Baseball-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Toy-Baseball-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">玩具棒球</h3>
-                <p class="tile-en">Toy Baseball</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">抓準揮棒時機擊出安打或全壘打，打完約定局數比得分。</p>
-            <div class="tile-foot">
-              <a href="Games/Toy-Baseball/" class="tile-play" data-game="玩具棒球">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：玩具棒球</span>
-              </a>
-              <a href="04-sports-arcade/toy-baseball.md" class="tile-spec">規格<span class="sr-only">：玩具棒球</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="羽毛球接殺訓練 Block the Smash 對手殺球來襲時移動球拍精準擋下，鍛鍊反應與判斷。 1 人 單人 单人 一人 1 人 1人 solo 運動 雙翼座艙 cockpit pro 戰術雷達 遙測 Block-the-smash badminton-smash" data-name="羽毛球接殺訓練" data-folder="Block-the-smash" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Block-the-smash-320.webp 320w, assets/covers/optimized/Block-the-smash-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Block-the-smash-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">羽毛球接殺訓練</h3>
-                <p class="tile-en">Block the Smash</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">對手殺球來襲時移動球拍精準擋下，鍛鍊反應與判斷。</p>
-            <div class="tile-foot">
-              <a href="Games/Block-the-smash/" class="tile-play" data-game="羽毛球接殺訓練">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：羽毛球接殺訓練</span>
-              </a>
-              <a href="04-sports-arcade/badminton-smash.md" class="tile-spec">規格<span class="sr-only">：羽毛球接殺訓練</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="積木賽車 Brick Kart Racing Mode-7 偽 3D 積木卡丁車，靠飄移蓄力與道具磚競速三圈。 1 人 單人 单人 一人 1 人 1人 solo 運動 雙翼座艙 cockpit pro 戰術雷達 遙測 Brick-Kart-Racing brick-kart-racing" data-name="積木賽車" data-folder="Brick-Kart-Racing" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Brick-Kart-Racing-320.webp 320w, assets/covers/optimized/Brick-Kart-Racing-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Brick-Kart-Racing-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">積木賽車</h3>
-                <p class="tile-en">Brick Kart Racing</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">Mode-7 偽 3D 積木卡丁車，靠飄移蓄力與道具磚競速三圈。</p>
-            <div class="tile-foot">
-              <a href="Games/Brick-Kart-Racing/" class="tile-play" data-game="積木賽車">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：積木賽車</span>
-              </a>
-              <a href="04-sports-arcade/brick-kart-racing.md" class="tile-spec">規格<span class="sr-only">：積木賽車</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="海灣帆航 Sailing 在 WebGL2 海面上依相對風調帆操舵，依序繞過浮標完成賽程。 1 人 單人 单人 一人 1 人 1人 solo 運動 雙翼座艙 cockpit pro 戰術雷達 遙測 Sailing sailing" data-name="海灣帆航" data-folder="Sailing" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Sailing-320.webp 320w, assets/covers/optimized/Sailing-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Sailing-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">海灣帆航</h3>
-                <p class="tile-en">Sailing</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">在 WebGL2 海面上依相對風調帆操舵，依序繞過浮標完成賽程。</p>
-            <div class="tile-foot">
-              <a href="Games/Sailing/" class="tile-play" data-game="海灣帆航">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：海灣帆航</span>
-              </a>
-              <a href="04-sports-arcade/sailing.md" class="tile-spec">規格<span class="sr-only">：海灣帆航</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="霓虹疾馳 Cyber Neon Rush 3D 賽博龐克無限跑酷：彎曲霓虹賽道、靈敏切道避障與頂部動態計分板。 1 人 單人 单人 一人 1 人 1人 solo 運動 雙翼座艙 cockpit pro 戰術雷達 遙測 Cyber-Neon-Rush cyber-neon-rush" data-name="霓虹疾馳" data-folder="Cyber-Neon-Rush" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Cyber-Neon-Rush-320.webp 320w, assets/covers/optimized/Cyber-Neon-Rush-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Cyber-Neon-Rush-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">霓虹疾馳</h3>
-                <p class="tile-en">Cyber Neon Rush</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">3D 賽博龐克無限跑酷：彎曲霓虹賽道、靈敏切道避障與頂部動態計分板。</p>
-            <div class="tile-foot">
-              <a href="Games/Cyber-Neon-Rush/" class="tile-play" data-game="霓虹疾馳">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：霓虹疾馳</span>
-              </a>
-              <a href="04-sports-arcade/cyber-neon-rush.md" class="tile-spec">規格<span class="sr-only">：霓虹疾馳</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="棒球人生 Baseball Life 從高一春天到引退的文字型棒球生涯模擬，用骰子與選擇養成球員，種子碼可分享同一個世界。 1 人 單人 单人 一人 1 人 1人 solo 運動 雙翼座艙 cockpit pro 戰術雷達 遙測 Baseball-Life baseball-life" data-name="棒球人生" data-folder="Baseball-Life" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Baseball-Life-320.webp 320w, assets/covers/optimized/Baseball-Life-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Baseball-Life-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">棒球人生</h3>
-                <p class="tile-en">Baseball Life</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">從高一春天到引退的文字型棒球生涯模擬，用骰子與選擇養成球員，種子碼可分享同一個世界。</p>
-            <div class="tile-foot">
-              <a href="Games/Baseball-Life/" class="tile-play" data-game="棒球人生">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：棒球人生</span>
-              </a>
-              <a href="04-sports-arcade/baseball-life.md" class="tile-spec">規格<span class="sr-only">：棒球人生</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="球團王朝 Dynasty 中職球團經營：十年任期內與董事會協商期望、靠模糊的球探報告下注選秀，在薪資帽與球迷熱度之間建立王朝。 1 人 單人 单人 一人 1 人 1人 solo 運動 雙翼座艙 cockpit pro 戰術雷達 遙測 Dynasty dynasty" data-name="球團王朝" data-folder="Dynasty" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Dynasty-320.webp 320w, assets/covers/optimized/Dynasty-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Dynasty-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">球團王朝</h3>
-                <p class="tile-en">Dynasty</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">中職球團經營：十年任期內與董事會協商期望、靠模糊的球探報告下注選秀，在薪資帽與球迷熱度之間建立王朝。</p>
-            <div class="tile-foot">
-              <a href="Games/Dynasty/" class="tile-play" data-game="球團王朝">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：球團王朝</span>
-              </a>
-              <a href="04-sports-arcade/dynasty.md" class="tile-spec">規格<span class="sr-only">：球團王朝</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="彈幕深淵 Danmaku Abyss Roguelike 縱捲彈幕射擊：傷害與擦彈都隨距離上升，逼你站到最危險的位置；五個階段逐步構築戰機，敵方彈幕沿一條連續的強度曲線越來越變態。 1 人 單人 单人 一人 1 人 1人 solo 運動 雙翼座艙 cockpit pro 戰術雷達 遙測 Danmaku-Abyss danmaku-abyss" data-name="彈幕深淵" data-folder="Danmaku-Abyss" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Danmaku-Abyss-320.webp 320w, assets/covers/optimized/Danmaku-Abyss-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Danmaku-Abyss-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">彈幕深淵</h3>
-                <p class="tile-en">Danmaku Abyss</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">Roguelike 縱捲彈幕射擊：傷害與擦彈都隨距離上升，逼你站到最危險的位置；五個階段逐步構築戰機，敵方彈幕沿一條連續的強度曲線越來越變態。</p>
-            <div class="tile-foot">
-              <a href="Games/Danmaku-Abyss/" class="tile-play" data-game="彈幕深淵">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：彈幕深淵</span>
-              </a>
-              <a href="04-sports-arcade/danmaku-abyss.md" class="tile-spec">規格<span class="sr-only">：彈幕深淵</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="岔道疾走 Switchpoint Run 看清岔道再選線，別讓後車追上。在同一個路口比較不同車距，試試何時值得冒險。 1 人 單人 单人 一人 1 人 1人 solo 運動 雙翼座艙 cockpit pro 戰術雷達 遙測 Switchpoint-Run switchpoint-run" data-name="岔道疾走" data-folder="Switchpoint-Run" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Switchpoint-Run-320.webp 320w, assets/covers/optimized/Switchpoint-Run-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Switchpoint-Run-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">岔道疾走</h3>
-                <p class="tile-en">Switchpoint Run</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">看清岔道再選線，別讓後車追上。在同一個路口比較不同車距，試試何時值得冒險。</p>
-            <div class="tile-foot">
-              <a href="Games/Switchpoint-Run/" class="tile-play" data-game="岔道疾走">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：岔道疾走</span>
-              </a>
-              <a href="04-sports-arcade/switchpoint-run.md" class="tile-spec">規格<span class="sr-only">：岔道疾走</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="牆上翻滾 Wall Flip 全速衝上反翘的弧形道路，倒掛段靠磁力吸附撐住，唇端倒著飛出後用推進器翻滾回正、輪胎著地。附 2D 與 Three.js 3D 兩個版本。 1 人 單人 单人 一人 1 人 1人 solo 運動 雙翼座艙 cockpit pro 戰術雷達 遙測 Wall-Flip wall-flip" data-name="牆上翻滾" data-folder="Wall-Flip" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Wall-Flip-320.webp 320w, assets/covers/optimized/Wall-Flip-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Wall-Flip-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">牆上翻滾</h3>
-                <p class="tile-en">Wall Flip</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">全速衝上反翘的弧形道路，倒掛段靠磁力吸附撐住，唇端倒著飛出後用推進器翻滾回正、輪胎著地。附 2D 與 Three.js 3D 兩個版本。</p>
-            <div class="tile-foot">
-              <a href="Games/Wall-Flip/" class="tile-play" data-game="牆上翻滾">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：牆上翻滾</span>
-              </a>
-              <a href="04-sports-arcade/wall-flip.md" class="tile-spec">規格<span class="sr-only">：牆上翻滾</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="達達馬蹄 Clip-Clop 四鍵分控馬的四條腿：按住抬腿前擺、放開踢地推進，90 秒內走完 50 公尺的高難度平衡賽馬。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus 運動 雙翼座艙 cockpit pro 戰術雷達 遙測 Clip-Clop clip-clop" data-name="達達馬蹄" data-folder="Clip-Clop" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Clip-Clop-320.webp 320w, assets/covers/optimized/Clip-Clop-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Clip-Clop-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">達達馬蹄</h3>
-                <p class="tile-en">Clip-Clop</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1–2 人">1–2 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">四鍵分控馬的四條腿：按住抬腿前擺、放開踢地推進，90 秒內走完 50 公尺的高難度平衡賽馬。</p>
-            <div class="tile-foot">
-              <a href="Games/Clip-Clop/" class="tile-play" data-game="達達馬蹄">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：達達馬蹄</span>
-              </a>
-              <a href="04-sports-arcade/clip-clop.md" class="tile-spec">規格<span class="sr-only">：達達馬蹄</span></a>
-            </div>
-          </li>
-
-        </ul>
-      </section>
-
-      <section class="game-group" id="category-puzzle" data-category="puzzle" style="--accent: #fbbf24" aria-labelledby="category-puzzle-title">
-        <div class="group-head">
-          <span class="group-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-          </span>
-          <h2 class="group-title font-tc" id="category-puzzle-title">串聯拼砌類型</h2>
-          <span class="group-count" aria-label="共 9 款遊戲">9</span>
-        </div>
-        <ul class="game-grid" role="list">
-
-          <li class="game-tile has-cover is-cockpit" data-search="神秘液體排序 Mystery Liquid Sort 在瓶子之間傾倒彩色液體，讓每個瓶子只剩下單一顏色。 1 人 單人 单人 一人 1 人 1人 solo 益智 雙翼座艙 cockpit pro 戰術雷達 遙測 Mystery-Liquid-Sort mystery-liquid-sort" data-name="神秘液體排序" data-folder="Mystery-Liquid-Sort" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Mystery-Liquid-Sort-320.webp 320w, assets/covers/optimized/Mystery-Liquid-Sort-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Mystery-Liquid-Sort-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">神秘液體排序</h3>
-                <p class="tile-en">Mystery Liquid Sort</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">在瓶子之間傾倒彩色液體，讓每個瓶子只剩下單一顏色。</p>
-            <div class="tile-foot">
-              <a href="Games/Mystery-Liquid-Sort/" class="tile-play" data-game="神秘液體排序">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：神秘液體排序</span>
-              </a>
-              <a href="05-puzzle/mystery-liquid-sort.md" class="tile-spec">規格<span class="sr-only">：神秘液體排序</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="俄羅斯方塊 Tetris SRS 旋轉搭配 Hold 與 Next，另有衝刺 40 行與限時兩分模式。 1 人 單人 单人 一人 1 人 1人 solo 益智 雙翼座艙 cockpit pro 戰術雷達 遙測 Tetris tetris" data-name="俄羅斯方塊" data-folder="Tetris" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Tetris-320.webp 320w, assets/covers/optimized/Tetris-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Tetris-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">俄羅斯方塊</h3>
-                <p class="tile-en">Tetris</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">SRS 旋轉搭配 Hold 與 Next，另有衝刺 40 行與限時兩分模式。</p>
-            <div class="tile-foot">
-              <a href="Games/Tetris/" class="tile-play" data-game="俄羅斯方塊">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：俄羅斯方塊</span>
-              </a>
-              <a href="05-puzzle/tetris.md" class="tile-spec">規格<span class="sr-only">：俄羅斯方塊</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="蛇窟迴廊（Roguelike 貪吃蛇） Roguelike Snake 貪吃蛇融合 Roguelike 遺物構築，一路深入十五層地窟。 1 人 單人 单人 一人 1 人 1人 solo 益智 雙翼座艙 cockpit pro 戰術雷達 遙測 Roguelike-Snake roguelike-snake" data-name="蛇窟迴廊（Roguelike 貪吃蛇）" data-folder="Roguelike-Snake" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Roguelike-Snake-320.webp 320w, assets/covers/optimized/Roguelike-Snake-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Roguelike-Snake-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">蛇窟迴廊（Roguelike 貪吃蛇）</h3>
-                <p class="tile-en">Roguelike Snake</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">貪吃蛇融合 Roguelike 遺物構築，一路深入十五層地窟。</p>
-            <div class="tile-foot">
-              <a href="Games/Roguelike-Snake/" class="tile-play" data-game="蛇窟迴廊（Roguelike 貪吃蛇）">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：蛇窟迴廊（Roguelike 貪吃蛇）</span>
-              </a>
-              <a href="05-puzzle/roguelike-snake.md" class="tile-spec">規格<span class="sr-only">：蛇窟迴廊（Roguelike 貪吃蛇）</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="魔法氣泡 Puyo Puyo 任務梯與連鎖教室、CPU 達人難度；同色四顆消除並引爆長連鎖。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus 益智 雙翼座艙 cockpit pro 戰術雷達 遙測 Puyo-Puyo puyo-puyo" data-name="魔法氣泡" data-folder="Puyo-Puyo" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Puyo-Puyo-320.webp 320w, assets/covers/optimized/Puyo-Puyo-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Puyo-Puyo-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">魔法氣泡</h3>
-                <p class="tile-en">Puyo Puyo</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1–2 人">1–2 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">任務梯與連鎖教室、CPU 達人難度；同色四顆消除並引爆長連鎖。</p>
-            <div class="tile-foot">
-              <a href="Games/Puyo-Puyo/" class="tile-play" data-game="魔法氣泡">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：魔法氣泡</span>
-              </a>
-              <a href="05-puzzle/puyo-puyo.md" class="tile-spec">規格<span class="sr-only">：魔法氣泡</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="發條守城 Clockwork Keep 塔就是牆的築迷宮塔防：改寫敵人最短路，但不得封死出口。 1 人 單人 单人 一人 1 人 1人 solo 益智 雙翼座艙 cockpit pro 戰術雷達 遙測 Clockwork-Keep clockwork-keep" data-name="發條守城" data-folder="Clockwork-Keep" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Clockwork-Keep-320.webp 320w, assets/covers/optimized/Clockwork-Keep-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Clockwork-Keep-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">發條守城</h3>
-                <p class="tile-en">Clockwork Keep</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">塔就是牆的築迷宮塔防：改寫敵人最短路，但不得封死出口。</p>
-            <div class="tile-foot">
-              <a href="Games/Clockwork-Keep/" class="tile-play" data-game="發條守城">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：發條守城</span>
-              </a>
-              <a href="05-puzzle/clockwork-keep.md" class="tile-spec">規格<span class="sr-only">：發條守城</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="餘燼守城 Cinder Keep 五境 3D 微縮立體透視塔防，支援五境速切與繁體中文介面。AI 自動佈防守城，點選空塔位即可接手。 1 人 單人 单人 一人 1 人 1人 solo 益智 雙翼座艙 cockpit pro 戰術雷達 遙測 Cinder-Keep cinder-keep" data-name="餘燼守城" data-folder="Cinder-Keep" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Cinder-Keep-320.webp 320w, assets/covers/optimized/Cinder-Keep-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Cinder-Keep-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">餘燼守城</h3>
-                <p class="tile-en">Cinder Keep</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">五境 3D 微縮立體透視塔防，支援五境速切與繁體中文介面。AI 自動佈防守城，點選空塔位即可接手。</p>
-            <div class="tile-foot">
-              <a href="Games/Cinder-Keep/" class="tile-play" data-game="餘燼守城">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：餘燼守城</span>
-              </a>
-              <a href="05-puzzle/cinder-keep.md" class="tile-spec">規格<span class="sr-only">：餘燼守城</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="數字推盤 Fifteen Puzzle 滑動方塊，讓數字依序歸位。透過三個短盤面練習排好一列的最後兩塊。 1 人 單人 单人 一人 1 人 1人 solo 益智 雙翼座艙 cockpit pro 戰術雷達 遙測 Fifteen-Puzzle fifteen-puzzle" data-name="數字推盤" data-folder="Fifteen-Puzzle" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Fifteen-Puzzle-320.webp 320w, assets/covers/optimized/Fifteen-Puzzle-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Fifteen-Puzzle-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">數字推盤</h3>
-                <p class="tile-en">Fifteen Puzzle</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">滑動方塊，讓數字依序歸位。透過三個短盤面練習排好一列的最後兩塊。</p>
-            <div class="tile-foot">
-              <a href="Games/Fifteen-Puzzle/" class="tile-play" data-game="數字推盤">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：數字推盤</span>
-              </a>
-              <a href="05-puzzle/fifteen-puzzle.md" class="tile-spec">規格<span class="sr-only">：數字推盤</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="記憶配對 Memory Match 翻開兩張卡配對圖案，全部配對即過關。 1 人 單人 单人 一人 1 人 1人 solo 益智 雙翼座艙 cockpit pro 戰術雷達 遙測 Memory-Match memory-match" data-name="記憶配對" data-folder="Memory-Match" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Memory-Match-320.webp 320w, assets/covers/optimized/Memory-Match-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Memory-Match-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">記憶配對</h3>
-                <p class="tile-en">Memory Match</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">翻開兩張卡配對圖案，全部配對即過關。</p>
-            <div class="tile-foot">
-              <a href="Games/Memory-Match/" class="tile-play" data-game="記憶配對">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：記憶配對</span>
-              </a>
-              <a href="05-puzzle/memory-match.md" class="tile-spec">規格<span class="sr-only">：記憶配對</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="走透透 Every Corner 依序經過每個數字並走滿整個盤面的單筆路徑解謎，題目即時生成且保證唯一解，另有每日挑戰。 1 人 單人 单人 一人 1 人 1人 solo 益智 雙翼座艙 cockpit pro 戰術雷達 遙測 Every-Corner every-corner" data-name="走透透" data-folder="Every-Corner" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Every-Corner-320.webp 320w, assets/covers/optimized/Every-Corner-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Every-Corner-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">走透透</h3>
-                <p class="tile-en">Every Corner</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">依序經過每個數字並走滿整個盤面的單筆路徑解謎，題目即時生成且保證唯一解，另有每日挑戰。</p>
-            <div class="tile-foot">
-              <a href="Games/Every-Corner/" class="tile-play" data-game="走透透">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：走透透</span>
-              </a>
-              <a href="05-puzzle/every-corner.md" class="tile-spec">規格<span class="sr-only">：走透透</span></a>
-            </div>
-          </li>
-
-        </ul>
-      </section>
-
-      <section class="game-group" id="category-minigames" data-category="minigames" style="--accent: #f472b6" aria-labelledby="category-minigames-title">
-        <div class="group-head">
-          <span class="group-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 010-4V7a2 2 0 00-2-2H5z" /></svg>
-          </span>
-          <h2 class="group-title font-tc" id="category-minigames-title">迷你遊戲類型</h2>
-          <span class="group-count" aria-label="共 3 款遊戲">3</span>
-        </div>
-        <ul class="game-grid" role="list">
-
-          <li class="game-tile has-cover is-cockpit" data-search="武士反應訓練 Instant Flash 提示閃現的瞬間出刀，考驗居合一閃般的極限反應。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus 迷你 雙翼座艙 cockpit pro 戰術雷達 遙測 Instant-Flash instant-flash" data-name="武士反應訓練" data-folder="Instant-Flash" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Instant-Flash-320.webp 320w, assets/covers/optimized/Instant-Flash-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Instant-Flash-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 010-4V7a2 2 0 00-2-2H5z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">武士反應訓練</h3>
-                <p class="tile-en">Instant Flash</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1–2 人">1–2 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">提示閃現的瞬間出刀，考驗居合一閃般的極限反應。</p>
-            <div class="tile-foot">
-              <a href="Games/Instant-Flash/" class="tile-play" data-game="武士反應訓練">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：武士反應訓練</span>
-              </a>
-              <a href="06-minigames/instant-flash.md" class="tile-spec">規格<span class="sr-only">：武士反應訓練</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="色感記憶 Dialed Color 每日種子色、混色／互補／閃擊／生存等多模式；記色後以 HSL 滑桿重現，可分享結果。 1 人 單人 单人 一人 1 人 1人 solo 迷你 雙翼座艙 cockpit pro 戰術雷達 遙測 Dialed-Color dialed-color" data-name="色感記憶" data-folder="Dialed-Color" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Dialed-Color-320.webp 320w, assets/covers/optimized/Dialed-Color-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Dialed-Color-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 010-4V7a2 2 0 00-2-2H5z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">色感記憶</h3>
-                <p class="tile-en">Dialed Color</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">每日種子色、混色／互補／閃擊／生存等多模式；記色後以 HSL 滑桿重現，可分享結果。</p>
-            <div class="tile-foot">
-              <a href="Games/Dialed-Color/" class="tile-play" data-game="色感記憶">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：色感記憶</span>
-              </a>
-              <a href="06-minigames/dialed-color.md" class="tile-spec">規格<span class="sr-only">：色感記憶</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover is-cockpit" data-search="幣潮 Coin Cascade 推幣機：沒掉下去的幣會留在台面上成為之後要被推的地形，投在哪裡是佈局而非隨機動作，彩池觸發區與連鎖雪崩都要自己安排。 1 人 單人 单人 一人 1 人 1人 solo 迷你 雙翼座艙 cockpit pro 戰術雷達 遙測 Coin-Cascade coin-cascade" data-name="幣潮" data-folder="Coin-Cascade" data-cockpit="true">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Coin-Cascade-320.webp 320w, assets/covers/optimized/Coin-Cascade-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Coin-Cascade-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 010-4V7a2 2 0 00-2-2H5z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">幣潮</h3>
-                <p class="tile-en">Coin Cascade</p>
-              </div>
-              <div class="tile-meta-badges">
-                <span class="tile-badge-cockpit font-tc" title="已搭載雙翼電競座艙與即時戰況遙測"><span class="badge-dot" aria-hidden="true"></span>雙翼座艙</span>
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">推幣機：沒掉下去的幣會留在台面上成為之後要被推的地形，投在哪裡是佈局而非隨機動作，彩池觸發區與連鎖雪崩都要自己安排。</p>
-            <div class="tile-foot">
-              <a href="Games/Coin-Cascade/" class="tile-play" data-game="幣潮">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：幣潮</span>
-              </a>
-              <a href="06-minigames/coin-cascade.md" class="tile-spec">規格<span class="sr-only">：幣潮</span></a>
-            </div>
-          </li>
-
-        </ul>
-      </section>
-
-      <section class="game-group" id="category-astra" data-category="astra" style="--accent: #64748b" aria-labelledby="category-astra-title">
-        <div class="group-head">
-          <span class="group-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-          </span>
-          <h2 class="group-title font-tc" id="category-astra-title">Astra 實驗</h2>
-          <a href="gpt6-astra/" class="group-hub focus-ring font-tc">畫廊</a>
-          <span class="group-count" aria-label="共 15 款遊戲">15</span>
-        </div>
-        <ul class="game-grid" role="list">
-
-          <li class="game-tile has-cover" data-search="AI 智慧家庭 AI Smart Home 人機共用同一 SmartHome 狀態；WebMCP tools 直接驅動裝置。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-ai-smart-home gpt6-astra/webmcp-ai-smart-home/ webmcp-ai-smart-home" data-name="AI 智慧家庭" data-folder="Astra-webmcp-ai-smart-home">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-ai-smart-home-320.webp 320w, assets/covers/optimized/Astra-webmcp-ai-smart-home-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-ai-smart-home-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">AI 智慧家庭</h3>
-                <p class="tile-en">AI Smart Home</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">人機共用同一 SmartHome 狀態；WebMCP tools 直接驅動裝置。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/webmcp-ai-smart-home/" class="tile-play" data-game="AI 智慧家庭">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：AI 智慧家庭</span>
-              </a>
-              <a href="07-astra/webmcp-ai-smart-home.md" class="tile-spec">規格<span class="sr-only">：AI 智慧家庭</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="迷你電商 Mini Amazon 電商目錄、購物車與訂單流程，AI 透過結構化 tools 操作。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-mini-amazon gpt6-astra/webmcp-mini-amazon/ webmcp-mini-amazon" data-name="迷你電商" data-folder="Astra-webmcp-mini-amazon">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-mini-amazon-320.webp 320w, assets/covers/optimized/Astra-webmcp-mini-amazon-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-mini-amazon-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">迷你電商</h3>
-                <p class="tile-en">Mini Amazon</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">電商目錄、購物車與訂單流程，AI 透過結構化 tools 操作。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/webmcp-mini-amazon/" class="tile-play" data-game="迷你電商">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：迷你電商</span>
-              </a>
-              <a href="07-astra/webmcp-mini-amazon.md" class="tile-spec">規格<span class="sr-only">：迷你電商</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="迷你戰術地牢 Mini Tactical Dungeon 戰術地牢 demo：UI 與 agent 共用遊戲能力層。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-mini-tactical-dungeon gpt6-astra/webmcp-mini-tactical-dungeon/ webmcp-mini-tactical-dungeon" data-name="迷你戰術地牢" data-folder="Astra-webmcp-mini-tactical-dungeon">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-mini-tactical-dungeon-320.webp 320w, assets/covers/optimized/Astra-webmcp-mini-tactical-dungeon-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-mini-tactical-dungeon-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">迷你戰術地牢</h3>
-                <p class="tile-en">Mini Tactical Dungeon</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">戰術地牢 demo：UI 與 agent 共用遊戲能力層。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/webmcp-mini-tactical-dungeon/" class="tile-play" data-game="迷你戰術地牢">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：迷你戰術地牢</span>
-              </a>
-              <a href="07-astra/webmcp-mini-tactical-dungeon.md" class="tile-spec">規格<span class="sr-only">：迷你戰術地牢</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="迷你工廠 Mini Factory 工廠產線控制面板，展示 WebMCP 對應用狀態的雙向控制。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-mini-factory gpt6-astra/webmcp-mini-factory/ webmcp-mini-factory" data-name="迷你工廠" data-folder="Astra-webmcp-mini-factory">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-mini-factory-320.webp 320w, assets/covers/optimized/Astra-webmcp-mini-factory-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-mini-factory-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">迷你工廠</h3>
-                <p class="tile-en">Mini Factory</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">工廠產線控制面板，展示 WebMCP 對應用狀態的雙向控制。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/webmcp-mini-factory/" class="tile-play" data-game="迷你工廠">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：迷你工廠</span>
-              </a>
-              <a href="07-astra/webmcp-mini-factory.md" class="tile-spec">規格<span class="sr-only">：迷你工廠</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="密室逃脫 Escape Room 密室逃脫互動；agent 用 tools 調查與解謎，不靠點擊模擬。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-escape-room gpt6-astra/webmcp-escape-room/ webmcp-escape-room" data-name="密室逃脫" data-folder="Astra-webmcp-escape-room">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-escape-room-320.webp 320w, assets/covers/optimized/Astra-webmcp-escape-room-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-escape-room-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">密室逃脫</h3>
-                <p class="tile-en">Escape Room</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">密室逃脫互動；agent 用 tools 調查與解謎，不靠點擊模擬。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/webmcp-escape-room/" class="tile-play" data-game="密室逃脫">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：密室逃脫</span>
-              </a>
-              <a href="07-astra/webmcp-escape-room.md" class="tile-spec">規格<span class="sr-only">：密室逃脫</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="Agent 看板 Agent Trello 看板式任務板，人與 AI 共用同一套卡片／列表操作。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-agent-trello gpt6-astra/webmcp-agent-trello/ webmcp-agent-trello" data-name="Agent 看板" data-folder="Astra-webmcp-agent-trello">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-agent-trello-320.webp 320w, assets/covers/optimized/Astra-webmcp-agent-trello-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-agent-trello-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">Agent 看板</h3>
-                <p class="tile-en">Agent Trello</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">看板式任務板，人與 AI 共用同一套卡片／列表操作。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/webmcp-agent-trello/" class="tile-play" data-game="Agent 看板">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：Agent 看板</span>
-              </a>
-              <a href="07-astra/webmcp-agent-trello.md" class="tile-spec">規格<span class="sr-only">：Agent 看板</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="披薩／漢堡組裝 Pizza / Burger Builder 食物組裝器：UI 與 WebMCP tools 同步同一份配方狀態。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-pizza gpt6-astra/webmcp-pizza/ webmcp-pizza" data-name="披薩／漢堡組裝" data-folder="Astra-webmcp-pizza">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-pizza-320.webp 320w, assets/covers/optimized/Astra-webmcp-pizza-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-pizza-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">披薩／漢堡組裝</h3>
-                <p class="tile-en">Pizza / Burger Builder</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">食物組裝器：UI 與 WebMCP tools 同步同一份配方狀態。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/webmcp-pizza/" class="tile-play" data-game="披薩／漢堡組裝">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：披薩／漢堡組裝</span>
-              </a>
-              <a href="07-astra/webmcp-pizza.md" class="tile-spec">規格<span class="sr-only">：披薩／漢堡組裝</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="魔術方塊學院 Rubik’s Cube Academy 新手層層法學習站：課程進度、公式播放、計時練習與 WebMCP AI 導師工具。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-rubiks-cube gpt6-astra/webmcp-rubiks-cube/ webmcp-rubiks-cube" data-name="魔術方塊學院" data-folder="Astra-webmcp-rubiks-cube">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-rubiks-cube-320.webp 320w, assets/covers/optimized/Astra-webmcp-rubiks-cube-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-rubiks-cube-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">魔術方塊學院</h3>
-                <p class="tile-en">Rubik’s Cube Academy</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">新手層層法學習站：課程進度、公式播放、計時練習與 WebMCP AI 導師工具。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/webmcp-rubiks-cube/" class="tile-play" data-game="魔術方塊學院">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：魔術方塊學院</span>
-              </a>
-              <a href="07-astra/webmcp-rubiks-cube.md" class="tile-spec">規格<span class="sr-only">：魔術方塊學院</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="循環之路 Loop Hero 循環路線建造式 Roguelike 風格 one-shot 遊戲。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-loop-hero gpt6-astra/loop-hero/ loop-hero" data-name="循環之路" data-folder="Astra-loop-hero">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-loop-hero-320.webp 320w, assets/covers/optimized/Astra-loop-hero-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-loop-hero-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">循環之路</h3>
-                <p class="tile-en">Loop Hero</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">循環路線建造式 Roguelike 風格 one-shot 遊戲。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/loop-hero/" class="tile-play" data-game="循環之路">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：循環之路</span>
-              </a>
-              <a href="07-astra/loop-hero.md" class="tile-spec">規格<span class="sr-only">：循環之路</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="弓箭手 Archer 射箭／瞄準互動遊戲 one-shot 產出。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-archer gpt6-astra/archer/ archer" data-name="弓箭手" data-folder="Astra-archer">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-archer-320.webp 320w, assets/covers/optimized/Astra-archer-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-archer-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">弓箭手</h3>
-                <p class="tile-en">Archer</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">射箭／瞄準互動遊戲 one-shot 產出。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/archer/" class="tile-play" data-game="弓箭手">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：弓箭手</span>
-              </a>
-              <a href="07-astra/archer.md" class="tile-spec">規格<span class="sr-only">：弓箭手</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="動力雕塑展 Exhibition Web 當代動力雕塑展網站，含捲動驅動的機械節奏互動。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-exhibition-web gpt6-astra/exhibition-web/ exhibition-web" data-name="動力雕塑展" data-folder="Astra-exhibition-web">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-exhibition-web-320.webp 320w, assets/covers/optimized/Astra-exhibition-web-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-exhibition-web-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">動力雕塑展</h3>
-                <p class="tile-en">Exhibition Web</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">當代動力雕塑展網站，含捲動驅動的機械節奏互動。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/exhibition-web/" class="tile-play" data-game="動力雕塑展">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：動力雕塑展</span>
-              </a>
-              <a href="07-astra/exhibition-web.md" class="tile-spec">規格<span class="sr-only">：動力雕塑展</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="3D 航行 3D Sailing Windward：八航線計時、PB 與每日幽靈賽；本機 Three.js，支援觸控。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-3d-sailing gpt6-astra/3d-sailing/ 3d-sailing" data-name="3D 航行" data-folder="Astra-3d-sailing">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-3d-sailing-320.webp 320w, assets/covers/optimized/Astra-3d-sailing-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-3d-sailing-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">3D 航行</h3>
-                <p class="tile-en">3D Sailing</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">Windward：八航線計時、PB 與每日幽靈賽；本機 Three.js，支援觸控。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/3d-sailing/" class="tile-play" data-game="3D 航行">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：3D 航行</span>
-              </a>
-              <a href="07-astra/3d-sailing.md" class="tile-spec">規格<span class="sr-only">：3D 航行</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="無盡火車 Endless Train 永不停止的火車：採集、鋪軌、趕在出軌前前進。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 雙人合作 双人合作 同機合作 同机合作 local co-op Astra Astra-train gpt6-astra/train/ train" data-name="無盡火車" data-folder="Astra-train">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-train-320.webp 320w, assets/covers/optimized/Astra-train-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-train-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">無盡火車</h3>
-                <p class="tile-en">Endless Train</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1–2 人">1–2 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">永不停止的火車：採集、鋪軌、趕在出軌前前進。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/train/" class="tile-play" data-game="無盡火車">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：無盡火車</span>
-              </a>
-              <a href="07-astra/train.md" class="tile-spec">規格<span class="sr-only">：無盡火車</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="3D 填空 3D Fill the Void 3D 空間填補／拼板解謎：20 關三包、星等標準桿與每日關；本機 Three.js。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-3d-fill-the-void gpt6-astra/3d-fill-the-void/ 3d-fill-the-void" data-name="3D 填空" data-folder="Astra-3d-fill-the-void">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-3d-fill-the-void-320.webp 320w, assets/covers/optimized/Astra-3d-fill-the-void-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-3d-fill-the-void-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">3D 填空</h3>
-                <p class="tile-en">3D Fill the Void</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">3D 空間填補／拼板解謎：20 關三包、星等標準桿與每日關；本機 Three.js。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/3d-fill-the-void/" class="tile-play" data-game="3D 填空">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：3D 填空</span>
-              </a>
-              <a href="07-astra/3d-fill-the-void.md" class="tile-spec">規格<span class="sr-only">：3D 填空</span></a>
-            </div>
-          </li>
-
-          <li class="game-tile has-cover" data-search="邊疆 Borderland 邊疆主題 3D 生存射擊：波次防衛與武器升級；本機 Three.js。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-borderland gpt6-astra/borderland/ borderland" data-name="邊疆" data-folder="Astra-borderland">
-            <div class="tile-cover" aria-hidden="true">
-              <picture class="block h-full">
-                <source type="image/webp" srcset="assets/covers/optimized/Astra-borderland-320.webp 320w, assets/covers/optimized/Astra-borderland-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-borderland-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
-              </picture>
-            </div>
-            <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
-              <div class="tile-titles">
-                <h3 class="tile-name font-tc">邊疆</h3>
-                <p class="tile-en">Borderland</p>
-              </div>
-              <div class="tile-meta-badges">
-                
-                <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
-              </div>
-            </div>
-            <p class="tile-desc font-tc">邊疆主題 3D 生存射擊：波次防衛與武器升級；本機 Three.js。</p>
-            <div class="tile-foot">
-              <a href="gpt6-astra/borderland/" class="tile-play" data-game="邊疆">
-                進入遊戲
-                <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：邊疆</span>
-              </a>
-              <a href="07-astra/borderland.md" class="tile-spec">規格<span class="sr-only">：邊疆</span></a>
-            </div>
-          </li>
-
-        </ul>
-      </section>
-    <!-- /GENERATED_GAMES_MENU -->
-    </div>
-
-    <!-- Empty state -->
-    <div id="empty-state" class="empty-state" hidden>
-      <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" /></svg>
-      <p class="empty-title font-tc">找不到符合的遊戲</p>
-      <p class="empty-hint font-tc">換個關鍵字，或重設篩選看看全部 <span id="empty-total">17</span> 款遊戲。</p>
-      <button type="button" id="reset-filters" class="btn-reset font-tc focus-ring">重設搜尋與篩選</button>
-    </div>
-
     <footer class="site-footer font-tc">
       <p>
-        規格文件與架構說明：<a href="README.md" class="footer-link focus-ring">README</a>
-        · <a href="docs/PROJECT-STRUCTURE.md" class="footer-link focus-ring">專案架構與部署指南</a>
+        探索專區：<a href="./lab.html" class="footer-link focus-ring">經典實驗室（43 款早期與實驗作品）</a>
+        · <a href="README.md" class="footer-link focus-ring">README</a>
+        · <a href="docs/PROJECT-STRUCTURE.md" class="footer-link focus-ring">專案架構</a>
       </p>
-      <p class="footer-hint">小技巧：按 <kbd>R</kbd> 隨機開局、按 <kbd>/</kbd> 快速搜尋、按方向鍵導航卡片。</p>
+      <p class="footer-hint">小技巧：按 <kbd>R</kbd> 隨機開局、按方向鍵導航卡片。</p>
     </footer>
   </main>
 
@@ -1991,7 +341,7 @@
       <div class="roulette-header">
         <div class="roulette-title-wrap">
           <span class="roulette-icon" aria-hidden="true">🎲</span>
-          <h2 id="roulette-title" class="roulette-title font-heading">街機幸運輪盤 · 隨機開局</h2>
+          <h2 id="roulette-title" class="roulette-title font-serif">幸運輪盤 · 隨機開局</h2>
         </div>
         <button type="button" id="roulette-close" class="roulette-close focus-ring" aria-label="關閉輪盤">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-5 h-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
@@ -1999,16 +349,14 @@
       </div>
 
       <div class="roulette-stage">
-        <div class="roulette-scanline" aria-hidden="true"></div>
         <div class="roulette-reel-container" id="roulette-reel">
           <!-- Dynamic rotating card -->
         </div>
-        <div class="roulette-target-reticle" aria-hidden="true"></div>
       </div>
 
       <div class="roulette-result" id="roulette-result" hidden>
-        <div class="roulette-result-badge font-tc" id="roulette-result-badge">🔥 命中推薦</div>
-        <p class="text-xs text-slate-300 font-tc" id="roulette-result-hint">即將為您啟動遊戲…</p>
+        <div class="roulette-result-badge font-tc" id="roulette-result-badge">🎲 幸運命中</div>
+        <p class="text-xs font-tc text-[#5c4a3d]" id="roulette-result-hint">即將為您啟動遊戲…</p>
       </div>
 
       <div class="roulette-footer">
@@ -2029,7 +377,6 @@
   <aside class="lobby-hotkeys" id="lobby-hotkeys" aria-label="全鍵盤操作提示">
     <div class="lobby-hotkeys__inner font-tc">
       <span class="hotkey-item"><kbd>R</kbd> 隨機開局</span>
-      <span class="hotkey-item"><kbd>/</kbd> 搜尋</span>
       <span class="hotkey-item"><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd><kbd>←</kbd> 矩陣導航</span>
       <span class="hotkey-item"><kbd>Enter</kbd> 啟動</span>
       <span class="hotkey-item"><kbd>Esc</kbd> 重設</span>

@@ -91,7 +91,27 @@ if (fs.existsSync(astraDir)) {
   }
 }
 
-if (scannedGames === 0 && scannedStatic === 0) {
+/** Static hub pages: index.html and lab.html (plus assets/menu.js). */
+const hubFiles = pages
+  ? [path.join(root, 'dist', 'index.html'), path.join(root, 'dist', 'lab.html'), path.join(root, 'dist', 'assets', 'menu.js')]
+  : [path.join(root, 'index.html'), path.join(root, 'lab.html'), path.join(root, 'assets', 'menu.js')];
+
+let scannedHub = 0;
+for (const file of hubFiles) {
+  if (!fs.existsSync(file)) continue;
+  scannedHub += 1;
+  const text = fs.readFileSync(file, 'utf8');
+  const hits = [...new Set(text.match(CODE_CDN) ?? [])];
+  if (hits.length > 0) {
+    offenders.push({
+      game: path.basename(file),
+      file: path.relative(root, file),
+      hits: hits.slice(0, 3),
+    });
+  }
+}
+
+if (scannedGames === 0 && scannedStatic === 0 && scannedHub === 0) {
   console.log('No built games found — run a build first. Nothing to check.');
   process.exit(0);
 }
@@ -113,4 +133,5 @@ if (offenders.length > 0) {
 const parts = [];
 if (scannedGames > 0) parts.push(`${scannedGames} built game(s)`);
 if (scannedStatic > 0) parts.push('gpt6-astra');
+if (scannedHub > 0) parts.push(`hub (${scannedHub} files)`);
 console.log(`No runtime CDN code references in ${parts.join(' + ')}.`);

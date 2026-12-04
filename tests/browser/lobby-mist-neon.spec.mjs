@@ -18,14 +18,10 @@ test.afterEach(async ({ page }) => {
   expect(page.__runtimeErrors, 'browser runtime / asset errors').toEqual([]);
 });
 
-test('lobby mist-neon stage mounts and respects juice fx off', async ({ page }) => {
+test('lobby boutique stage mounts and respects juice fx off', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('#dream-bg')).toBeVisible();
-  await expect(page.locator('[data-lobby-sweep]')).toHaveCount(1);
-  await expect(page.locator('[data-lobby-mesh]')).toHaveCount(1);
-  await expect(page.locator('[data-hero-stage]')).toBeVisible();
-  await expect(page.locator('.neon-tube')).toBeVisible();
-  await expect(page.locator('.hero-prop')).toHaveCount(4);
+  await expect(page.locator('#hero-stage')).toBeVisible();
   await expect(page.locator('#lobby-fx')).toHaveCount(1);
   await expect(page.locator('.dream-orb')).toHaveCount(3);
   await expect(page.locator('html')).toHaveAttribute('data-juice-fx', /^(full|low|off)$/);
@@ -37,29 +33,36 @@ test('lobby mist-neon stage mounts and respects juice fx off', async ({ page }) 
   await expect(page.locator('html')).toHaveAttribute('data-juice-fx', 'off');
   // Canvas stays in DOM but CSS hides it when fx is off.
   await expect(page.locator('#lobby-fx')).toBeHidden();
-  await expect(page.locator('.neon-tube')).toBeVisible();
+  await expect(page.locator('#flagship-showcase')).toBeVisible();
 });
 
-test('lobby mist-neon respects prefers-reduced-motion', { tag: '@mobile-smoke' }, async ({ page }) => {
+test('lobby respects prefers-reduced-motion on gallery and lab', { tag: '@mobile-smoke' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('./');
   await expect(page.locator('html')).toHaveAttribute('data-juice-fx', 'off');
   await expect(page.locator('#lobby-fx')).toBeHidden();
-  // Core menu chrome must remain usable.
+  // Boutique gallery chrome must remain usable.
+  await expect(page.locator('#flagship-showcase')).toBeVisible();
+  await expect(page.locator('.flagship-card').first()).toBeVisible();
+
+  // Lab chrome must also remain usable under reduced motion.
+  await page.goto('./lab.html');
+  await expect(page.locator('html')).toHaveAttribute('data-juice-fx', 'off');
+  await expect(page.locator('#lobby-fx')).toBeHidden();
   await expect(page.locator('#game-search')).toBeVisible();
   await expect(page.locator('.game-tile').first()).toBeVisible();
 });
 
-test('lobby search still works under mist-neon chrome', async ({ page }) => {
-  await page.goto('./');
+test('lab search still works under boutique chrome', async ({ page }) => {
+  await page.goto('./lab.html');
   await page.locator('#game-search').fill('記憶配對');
   await expect(page.locator('.game-tile:visible')).toHaveCount(1);
   await page.locator('#search-clear').click();
   await expect(page.locator('#game-search')).toHaveValue('');
 });
 
-test('lobby searches introductions and actual same-device modes', async ({ page }) => {
-  await page.goto('./');
+test('lab searches introductions and actual same-device modes', async ({ page }) => {
+  await page.goto('./lab.html');
   const search = page.locator('#game-search');
   const visibleNames = page.locator('.game-tile:visible .tile-name');
 
@@ -70,12 +73,12 @@ test('lobby searches introductions and actual same-device modes', async ({ page 
     await search.fill(query);
     const matches = await page.locator('.game-tile:visible').evaluateAll((tiles) =>
       tiles.map((tile) => tile.dataset.folder));
-    expect(matches).toEqual(['Reversi', 'Checkers', 'Connect-Four', 'Dominoes',
-      'Clip-Clop', 'Puyo-Puyo', 'Instant-Flash', 'Astra-train']);
+    expect(matches).toEqual(['Checkers', 'Connect-Four', 'Dominoes',
+      'Puyo-Puyo', 'Instant-Flash', 'Astra-train']);
   }
 
   await search.fill('本机对战');
-  await expect(visibleNames).toHaveCount(7);
+  await expect(visibleNames).toHaveCount(5);
   await expect(page.locator('[data-folder="Astra-train"]')).toBeHidden();
 
   await search.fill('1 人');
@@ -86,7 +89,7 @@ test('lobby searches introductions and actual same-device modes', async ({ page 
 test('lucky draw stays within the two filtered games, including on reroll', async ({ page }) => {
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now() + 1_000));
-  await page.goto('./?q=玩具&cat=sports');
+  await page.goto('./lab.html?q=玩具&cat=sports');
   await expect(page.locator('.game-tile:visible')).toHaveCount(2);
   const dialog = page.locator('#roulette-dialog');
   const name = dialog.locator('.roulette-card-name');
@@ -110,7 +113,7 @@ test('lucky draw stays within the two filtered games, including on reroll', asyn
 });
 
 test('lucky controls reset empty filters, launch a single result, and draw from the full lobby', async ({ page }) => {
-  await page.goto('./?q=no-matching-game&cat=board');
+  await page.goto('./lab.html?q=no-matching-game&cat=board');
   const hero = page.locator('#hero-lucky-btn');
   const toolbar = page.locator('#toolbar-lucky-btn');
   const search = page.locator('#game-search');
@@ -127,7 +130,7 @@ test('lucky controls reset empty filters, launch a single result, and draw from 
   await page.locator('#roulette-close').click();
 
   for (const entry of ['hero', 'toolbar', 'keyboard']) {
-    await page.goto('./?q=Connect+Four');
+    await page.goto('./lab.html?q=Connect+Four');
     await expect(hero).toHaveText(/玩《四子棋》/);
     await expect(toolbar).toHaveText(/玩《四子棋》/);
     // Observe the selected route without requiring the destination game to boot.
@@ -147,7 +150,7 @@ test('lucky controls reset empty filters, launch a single result, and draw from 
 test('single-game lucky label fits alongside usable search on narrow phones', async ({ page }) => {
   for (const width of [320, 375]) {
     await page.setViewportSize({ width, height: 720 });
-    await page.goto('./?q=FreeCell');
+    await page.goto('./lab.html?q=FreeCell');
     const search = page.locator('#game-search');
     const lucky = page.getByRole('button', { name: '玩《連環新接龍（FreeCell）》', exact: true }).last();
     await expect(lucky).toBeVisible();
@@ -159,52 +162,26 @@ test('single-game lucky label fits alongside usable search on narrow phones', as
   }
 });
 
-test('spotlight keeps pagination focus and waits until both focus and hover leave', async ({ page }) => {
-  await page.clock.install();
-  await page.clock.pauseAt(new Date(Date.now() + 1_000));
+test('boutique gallery supports keyboard matrix navigation across the 6 curated titles', async ({ page }) => {
   await page.goto('./');
+  const cards = page.locator('#flagship-showcase .flagship-card');
+  await expect(cards).toHaveCount(6);
 
-  const spotlight = page.locator('#hero-spotlight');
-  const pips = spotlight.getByRole('tab');
-  const next = spotlight.locator('#spotlight-next');
-  const play = spotlight.locator('#spotlight-play-link');
-  const outside = page.locator('#game-search');
-  const secondPip = pips.nth(1);
-  const secondPipNode = await secondPip.elementHandle();
-  const initialHref = await play.getAttribute('href');
+  // ArrowDown focuses first card
+  await page.keyboard.press('ArrowDown');
+  await expect(cards.nth(0)).toHaveClass(/is-matrix-focused/);
 
-  await secondPip.focus();
-  await page.keyboard.press('Space');
-  await page.clock.runFor(121);
-  await expect(secondPip).toBeFocused();
-  await expect(secondPip).toHaveAttribute('aria-selected', 'true');
-  expect(await secondPip.evaluate((node, original) => node === original, secondPipNode)).toBe(true);
-  await expect(play).not.toHaveAttribute('href', initialHref);
+  // ArrowRight advances to next card
+  await page.keyboard.press('ArrowRight');
+  await expect(cards.nth(1)).toHaveClass(/is-matrix-focused/);
 
-  await next.focus();
-  await page.clock.runFor(6_200);
-  await expect(secondPip).toHaveAttribute('aria-selected', 'true');
+  // ArrowLeft moves back
+  await page.keyboard.press('ArrowLeft');
+  await expect(cards.nth(0)).toHaveClass(/is-matrix-focused/);
 
-  // Model hover independently of focus, including browsers without a mouse.
-  await spotlight.dispatchEvent('mouseenter');
-  await outside.focus();
-  await page.clock.runFor(6_200);
-  await expect(secondPip).toHaveAttribute('aria-selected', 'true');
-
-  await play.focus();
-  await spotlight.dispatchEvent('mouseleave');
-  await page.clock.runFor(6_200);
-  await expect(secondPip).toHaveAttribute('aria-selected', 'true');
-
-  await outside.focus();
-  const secondHref = await play.getAttribute('href');
-  await page.clock.runFor(6_000);
-  await expect(pips.nth(2)).toHaveAttribute('aria-selected', 'true');
-  const thirdHref = await play.getAttribute('href');
-  expect(thirdHref).not.toBe(secondHref);
-  await play.focus();
-  await page.clock.runFor(120);
-  await expect(play).toHaveAttribute('href', thirdHref);
+  // Escape clears matrix focus
+  await page.keyboard.press('Escape');
+  await expect(cards.nth(0)).not.toHaveClass(/is-matrix-focused/);
 });
 
 test('lobby caches FX settings and refreshes after same-page, cross-page and motion changes', async ({ page, context }) => {
@@ -249,7 +226,7 @@ test('lobby caches FX settings and refreshes after same-page, cross-page and mot
   await expect(canvas).toBeVisible();
 });
 
-test('flagship showcase renders three curated previews with valid local art and direct play links', async ({ page }) => {
+test('flagship showcase renders six curated previews with valid local art and direct play links', async ({ page }) => {
   await page.goto('./');
   const showcase = page.locator('#flagship-showcase');
   await expect(showcase).toBeVisible();
@@ -259,6 +236,9 @@ test('flagship showcase renders three curated previews with valid local art and 
     { folder: 'Cinder-Keep', title: '燼火要塞', href: './Games/Cinder-Keep/', img: /assets\/flagship\/cinder-keep\.(webp|jpg)$/ },
     { folder: 'Clip-Clop', title: '達達馬蹄', href: './Games/Clip-Clop/', img: /assets\/flagship\/clip-clop\.(webp|jpg)$/ },
     { folder: 'Wall-Flip', title: '牆上翻滾', href: './Games/Wall-Flip/', img: /assets\/flagship\/wall-flip\.(webp|jpg)$/ },
+    { folder: 'Blackjack-main', title: '二十一點', href: './Games/Blackjack-main/', img: /assets\/flagship\/blackjack\.(webp|jpg)$/ },
+    { folder: 'Reversi', title: '黑白棋', href: './Games/Reversi/', img: /assets\/flagship\/reversi\.(webp|jpg)$/ },
+    { folder: 'Tetris', title: '俄羅斯方塊', href: './Games/Tetris/', img: /assets\/flagship\/tetris\.(webp|jpg)$/ },
   ];
 
   await expect(showcase.locator('.flagship-card')).toHaveCount(expected.length);
@@ -284,4 +264,48 @@ test('flagship showcase renders three curated previews with valid local art and 
     name: '燼火要塞',
     href: 'Games/Cinder-Keep/',
   });
+});
+
+test('mobile viewports have zero horizontal overflow across index and lab', async ({ page }) => {
+  for (const viewport of [
+    { width: 390, height: 664 },
+    { width: 390, height: 844 },
+    { width: 375, height: 667 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const path of ['./', './lab.html']) {
+      await page.goto(path);
+      const isOverflowing = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      expect(isOverflowing, `Horizontal overflow detected at ${path} on ${viewport.width}x${viewport.height}`).toBe(false);
+    }
+  }
+});
+
+test('purge verification: zero cockpit or sci-fi telemetry copy on index and lab', async ({ page }) => {
+  for (const path of ['./', './lab.html']) {
+    await page.goto(path);
+    const text = await page.evaluate(() => document.body.innerText);
+    expect(text).not.toContain('雙翼座艙');
+    expect(text).not.toContain('雙翼電競座艙');
+    expect(text).not.toContain('座艙');
+    expect(text.toLowerCase()).not.toContain('cockpit');
+  }
+});
+
+test('curator doorway on index links cleanly to lab.html and lab links back', async ({ page }) => {
+  await page.goto('./');
+  const doorwayCard = page.locator('#doorway-lab-link');
+  await expect(doorwayCard).toBeVisible();
+
+  await doorwayCard.click();
+  await expect(page).toHaveURL(/lab\.html$/);
+  await expect(page.locator('#lab-heading')).toBeVisible();
+  await expect(page.locator('.game-tile')).toHaveCount(43);
+
+  const backLink = page.locator('a.btn-back-gallery');
+  await expect(backLink).toBeVisible();
+  await backLink.click();
+  await expect(page).toHaveURL(/\/(index\.html)?$/);
+  await expect(page.locator('#flagship-showcase')).toBeVisible();
 });

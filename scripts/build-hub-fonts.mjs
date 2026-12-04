@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const fontsDir = path.join(root, 'assets/fonts');
 // Include generated markup, catalogue text, and dynamic status/recent-game copy.
 // New catalogue entries are included automatically on every npm run generate.
-const inputs = ['index.html', 'data/games.json', 'assets/menu.js'];
+const inputs = ['index.html', 'lab.html', 'data/games.json', 'assets/menu.js'];
 const sources = await Promise.all(inputs.map((file) => fs.readFile(path.join(root, file), 'utf8')));
 const text = [...new Set([...sources.join('\n')].filter((char) => char.codePointAt(0) > 0xff))]
   .sort((a, b) => a.codePointAt(0) - b.codePointAt(0))
