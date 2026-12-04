@@ -3,30 +3,273 @@
 /* Scan @clubhouse/shared via shared/tailwind-source.css (path-depth independent @source). */
 @import "../../../shared/tailwind-source.css";
 
-body {
-  margin: 0;
-  font-family: system-ui, -apple-system, sans-serif;
+:root {
+  --tetris-linen: #ebe4d6;
+  --tetris-linen-deep: #dfd5c3;
+  --tetris-card: #f7f2e8;
+  --tetris-card-muted: #efe8da;
+  --tetris-ink: #2b221a;
+  --tetris-ink-soft: #6a5b4c;
+  --tetris-walnut: #4a3121;
+  --tetris-walnut-deep: #352116;
+  --tetris-brass: #c7a257;
+  --tetris-brass-soft: rgba(199, 162, 87, 0.42);
+  --tetris-well-bg: #171a1d;
+  --tetris-well-cell: #1d2125;
 }
 
+body {
+  margin: 0;
+  background-color: var(--tetris-linen);
+  color: var(--tetris-ink);
+  font-family: 'Noto Sans TC', 'PingFang TC', 'Hiragino Sans TC', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Warm matte stone-linen tabletop surface with subtle directional studio light */
+.tetris-studio {
+  background-color: var(--tetris-linen);
+  background-image:
+    radial-gradient(ellipse 90% 70% at 50% 18%, rgba(255, 251, 242, 0.72) 0%, rgba(235, 228, 214, 0.25) 55%, rgba(194, 179, 155, 0.45) 100%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(95, 74, 52, 0.016) 0px,
+      rgba(95, 74, 52, 0.016) 1px,
+      transparent 1px,
+      transparent 6px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(95, 74, 52, 0.014) 0px,
+      rgba(95, 74, 52, 0.014) 1px,
+      transparent 1px,
+      transparent 6px
+    );
+  color: var(--tetris-ink);
+}
+
+/* Sculpted oiled walnut tabletop cabinet frame */
+.tetris-cabinet-frame {
+  background: linear-gradient(160deg, #5c3e2b 0%, #483020 45%, #372317 100%);
+  border: 1px solid rgba(224, 192, 134, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 208, 0.24),
+    inset 0 -2px 4px rgba(18, 10, 5, 0.48),
+    0 22px 48px -12px rgba(45, 28, 15, 0.34),
+    0 6px 16px -4px rgba(45, 28, 15, 0.2);
+}
+
+/* Brushed brass inlay rim surrounding the recessed charcoal well */
+.tetris-brass-inlay {
+  border: 1px solid rgba(199, 162, 87, 0.52);
+  box-shadow:
+    inset 0 1px 0 rgba(246, 227, 180, 0.22),
+    0 1px 0 rgba(255, 242, 214, 0.14);
+}
+
+/* Deeply carved matte-charcoal puzzle pit */
+.tetris-well-pit {
+  background-color: var(--tetris-well-bg);
+  background-image:
+    radial-gradient(ellipse 100% 60% at 50% 0%, rgba(255, 248, 232, 0.035) 0%, transparent 70%);
+  box-shadow:
+    inset 0 6px 18px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.65);
+}
+
+/* Warm ceramic/ivory pedestal card */
+.tetris-pedestal {
+  background: linear-gradient(180deg, #faf6ee 0%, #f3ece0 100%);
+  border: 1px solid rgba(140, 114, 84, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 10px 26px -10px rgba(61, 41, 22, 0.16),
+    0 2px 6px -2px rgba(61, 41, 22, 0.09);
+}
+
+/* Miniature recessed charcoal tray inside pedestals for Hold & Next */
+.tetris-mini-well {
+  background: linear-gradient(180deg, #16191c 0%, #1d2126 100%);
+  border: 1px solid rgba(199, 162, 87, 0.32);
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.65),
+    0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+/* Sculpted tactile resin / bakelite block facet */
+.tetris-resin-cell {
+  position: relative;
+  border-radius: 3px;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 252, 244, 0.34),
+    inset -2px -2px 0 rgba(16, 12, 8, 0.34),
+    inset 0 0 0 1px rgba(20, 16, 12, 0.18),
+    0 1px 2px rgba(0, 0, 0, 0.38);
+}
+
+.tetris-resin-cell::after {
+  content: '';
+  position: absolute;
+  inset: 22%;
+  border-radius: 1.5px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.16) 0%, rgba(0, 0, 0, 0.08) 100%);
+  pointer-events: none;
+}
+
+/* Harmonize shared BackToMenu buttons inside Tetris studio */
+.tetris-studio .clubhouse-back-to-menu__btn {
+  font-family: 'Noto Sans TC', 'PingFang TC', system-ui, sans-serif !important;
+  border-radius: 0.65rem !important;
+  font-weight: 600 !important;
+}
+
+.tetris-studio .clubhouse-back-to-menu__btn--title {
+  color: #f9f4ea !important;
+  background: linear-gradient(180deg, #523725 0%, #3d271a 100%) !important;
+  border: 1px solid rgba(199, 162, 87, 0.58) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 237, 206, 0.2),
+    0 4px 12px rgba(45, 28, 15, 0.22) !important;
+}
+
+.tetris-studio .clubhouse-back-to-menu__btn--title:hover,
+.tetris-studio .clubhouse-back-to-menu__btn--title:focus-visible {
+  background: linear-gradient(180deg, #62422e 0%, #4a3020 100%) !important;
+  border-color: #d6b267 !important;
+  box-shadow: 0 6px 16px rgba(45, 28, 15, 0.28) !important;
+}
+
+.tetris-studio .clubhouse-back-to-menu__btn--hub,
+.tetris-studio .clubhouse-back-to-menu__btn--solo {
+  color: #3a2b1e !important;
+  background: rgba(248, 243, 234, 0.94) !important;
+  border: 1px solid rgba(138, 112, 82, 0.42) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 4px 12px rgba(45, 28, 15, 0.12) !important;
+}
+
+.tetris-studio .clubhouse-back-to-menu__btn--hub:hover,
+.tetris-studio .clubhouse-back-to-menu__btn--hub:focus-visible,
+.tetris-studio .clubhouse-back-to-menu__btn--solo:hover,
+.tetris-studio .clubhouse-back-to-menu__btn--solo:focus-visible {
+  color: #241910 !important;
+  background: #ffffff !important;
+  border-color: rgba(168, 126, 56, 0.72) !important;
+  box-shadow: 0 6px 14px rgba(45, 28, 15, 0.16) !important;
+}
+
+/* Harmonize shared JuiceSettingsPanel inside warm tactile studio */
+.tetris-studio [data-juice-settings="1"] {
+  border: 1px solid rgba(154, 125, 86, 0.34) !important;
+  background: rgba(239, 231, 217, 0.72) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75) !important;
+  color: #2b221a !important;
+  border-radius: 0.75rem !important;
+}
+
+.tetris-studio [data-juice-settings="1"] legend {
+  color: #4a3121 !important;
+  text-shadow: none !important;
+}
+
+.tetris-studio [data-juice-settings="1"] button {
+  color: #3b2d21 !important;
+  background: #faf6ee !important;
+  border-color: rgba(140, 114, 84, 0.4) !important;
+  box-shadow: 0 1px 2px rgba(45, 28, 15, 0.08) !important;
+}
+
+.tetris-studio [data-juice-settings="1"] button[aria-pressed="true"] {
+  color: #faf6ee !important;
+  background: #4a3121 !important;
+  border-color: #c7a257 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 200, 0.25) !important;
+}
+
+/* Keep the mobile haptic/FX bar on one compact row so the 10x20 cabinet never overlaps touch controls */
+@media (max-width: 767px) {
+  .tetris-studio [data-juice-settings="1"] {
+    padding: 3px 6px !important;
+    border-radius: 0.5rem !important;
+  }
+
+  .tetris-studio [data-juice-settings="1"] > div {
+    gap: 6px !important;
+    font-size: 11px !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+  }
+
+  .tetris-studio [data-juice-settings="1"] label {
+    min-height: 30px !important;
+    gap: 4px !important;
+    white-space: nowrap !important;
+  }
+
+  .tetris-studio [data-juice-settings="1"] input[type="checkbox"] {
+    width: 15px !important;
+    height: 15px !important;
+  }
+
+  .tetris-studio [data-juice-settings="1"] [role="group"] {
+    gap: 4px !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .tetris-studio [data-juice-settings="1"] [role="group"] > span {
+    margin-right: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  .tetris-studio [data-juice-settings="1"] button {
+    min-height: 30px !important;
+    min-width: 34px !important;
+    padding: 2px 6px !important;
+    font-size: 11px !important;
+    border-radius: 6px !important;
+    white-space: nowrap !important;
+  }
+}
+
+/* Hard-drop tactile cushion flash on the recessed well rim */
+@keyframes tetris-cushion-impact {
+  0% {
+    box-shadow:
+      inset 0 -8px 18px rgba(214, 173, 92, 0.45),
+      inset 0 6px 18px rgba(0, 0, 0, 0.72),
+      0 0 0 1px rgba(214, 173, 92, 0.65);
+  }
+  100% {
+    box-shadow:
+      inset 0 -2px 4px rgba(214, 173, 92, 0),
+      inset 0 6px 18px rgba(0, 0, 0, 0.72),
+      0 0 0 1px rgba(0, 0, 0, 0.65);
+  }
+}
+
+.tetris-cushion-flash {
+  animation: tetris-cushion-impact 180ms ease-out;
+}
 
 /*
- * Completed rows flash white and blow out before they collapse. The row stays
- * on the board for CLEAR_ANIM_MS in App.tsx, which this is timed to match.
+ * Completed rows sweep warm ivory-gold before collapsing.
+ * Timed to CLEAR_ANIM_MS (220ms) in App.tsx.
  */
 @keyframes tetris-row-clear {
   0% {
     transform: scaleY(1);
-    filter: brightness(1);
+    filter: brightness(1.05);
   }
-  35% {
-    transform: scaleY(1.12);
-    filter: brightness(3.2) saturate(0.25);
-    box-shadow: 0 0 12px rgba(255, 255, 255, 0.9);
+  38% {
+    transform: scaleY(1.06);
+    filter: brightness(2.2) saturate(0.35);
+    box-shadow: 0 0 10px rgba(250, 241, 218, 0.85);
   }
   100% {
-    transform: scaleY(0.1);
-    filter: brightness(4) saturate(0);
-    opacity: 0.15;
+    transform: scaleY(0.12);
+    filter: brightness(2.6) saturate(0.15);
+    opacity: 0.12;
   }
 }
 
@@ -35,24 +278,21 @@ body {
   z-index: 1;
 }
 
-/*
- * Golden line clearance flash for 4-line Tetris and T-Spin (Sakurai fx-004).
- * Escalates visual intensity with warm golden aura and radiant blowout.
- */
+/* Golden sweep for 4-line Tetris and T-Spin */
 @keyframes tetris-golden-clear {
   0% {
     transform: scaleY(1);
-    filter: brightness(1.2);
-    box-shadow: 0 0 10px rgba(251, 191, 36, 0.7);
+    filter: brightness(1.15);
+    box-shadow: 0 0 10px rgba(218, 172, 76, 0.7);
   }
-  35% {
-    transform: scaleY(1.16);
-    filter: brightness(3.8) saturate(2);
-    box-shadow: 0 0 24px rgba(245, 158, 11, 1), 0 0 45px rgba(251, 191, 36, 0.85);
+  38% {
+    transform: scaleY(1.12);
+    filter: brightness(2.6) saturate(1.55);
+    box-shadow: 0 0 20px rgba(214, 161, 45, 0.95), 0 0 34px rgba(246, 214, 126, 0.65);
   }
   100% {
     transform: scaleY(0.1);
-    filter: brightness(4.5) saturate(2.2);
+    filter: brightness(3) saturate(1.6);
     opacity: 0.1;
   }
 }
@@ -62,24 +302,10 @@ body {
   z-index: 2;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  /* The rows still get a beat of highlight, they just do not move. */
-  .tetris-clearing {
-    animation: none;
-    filter: brightness(2.5);
-  }
-  .tetris-clearing-golden {
-    animation: none;
-    filter: brightness(3) saturate(1.8);
-    box-shadow: 0 0 16px rgba(251, 191, 36, 0.85);
-  }
-}
-
-/* Subtle pulse when B2B is armed — skill-state feedback without chrome clutter. */
 @keyframes tetris-b2b-ready {
   0%,
   100% {
-    opacity: 0.65;
+    opacity: 0.78;
   }
   50% {
     opacity: 1;
@@ -87,78 +313,62 @@ body {
 }
 
 .tetris-b2b-ready {
-  animation: tetris-b2b-ready 1.2s ease-in-out infinite;
+  animation: tetris-b2b-ready 1.6s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tetris-b2b-ready {
-    animation: none;
-    opacity: 1;
-  }
-}
-
-/* Daily progress fill — width is set inline; only animate when motion is OK. */
 .tetris-daily-fill {
   transition: width 200ms ease-out;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tetris-daily-fill {
-    transition: none;
-  }
-}
-
-/* Danger Line laser animation */
 @keyframes tetris-danger-pulse {
   0%,
   100% {
     opacity: 0.9;
-    filter: drop-shadow(0 0 4px rgba(244, 63, 94, 0.8));
   }
   50% {
-    opacity: 0.4;
-    filter: drop-shadow(0 0 1px rgba(244, 63, 94, 0.3));
+    opacity: 0.45;
   }
 }
 
 .tetris-danger-pulse {
-  animation: tetris-danger-pulse 1s ease-in-out infinite;
+  animation: tetris-danger-pulse 1.1s ease-in-out infinite;
 }
 
 @keyframes tetris-danger-glow {
   0%,
   100% {
-    box-shadow: 0 0 15px rgba(244, 63, 94, 0.45);
+    box-shadow:
+      inset 0 6px 18px rgba(0, 0, 0, 0.72),
+      0 0 0 2px rgba(201, 81, 69, 0.55);
   }
   50% {
-    box-shadow: 0 0 24px rgba(244, 63, 94, 0.7);
+    box-shadow:
+      inset 0 6px 18px rgba(0, 0, 0, 0.72),
+      0 0 0 2px rgba(201, 81, 69, 0.9);
   }
 }
 
 .tetris-danger-glow {
-  animation: tetris-danger-glow 1.5s ease-in-out infinite;
-}
-
-/* Combo Fever pulsing glow */
-@keyframes tetris-fever-pulse {
-  0%,
-  100% {
-    filter: brightness(1) drop-shadow(0 0 6px rgba(244, 63, 94, 0.6));
-  }
-  50% {
-    filter: brightness(1.3) drop-shadow(0 0 14px rgba(244, 63, 94, 0.95));
-  }
-}
-
-.tetris-fever-pulse {
-  animation: tetris-fever-pulse 0.8s ease-in-out infinite;
+  animation: tetris-danger-glow 1.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .tetris-cushion-flash,
+  .tetris-b2b-ready,
   .tetris-danger-pulse,
-  .tetris-danger-glow,
-  .tetris-fever-pulse {
+  .tetris-danger-glow {
     animation: none;
   }
+  .tetris-daily-fill {
+    transition: none;
+  }
+  .tetris-clearing {
+    animation: none;
+    filter: brightness(2.1);
+  }
+  .tetris-clearing-golden {
+    animation: none;
+    filter: brightness(2.4) saturate(1.4);
+    box-shadow: 0 0 14px rgba(214, 161, 45, 0.8);
+  }
 }
-
