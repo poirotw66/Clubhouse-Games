@@ -283,6 +283,8 @@ export default function App() {
   const practiceRecordedRef = useRef(false);
   const boardRef = useRef<HTMLDivElement>(null);
   const boardShellRef = boardRef;
+  const stageRef = useRef<HTMLElement>(null);
+  const [stageSize, setStageSize] = useState<{ width: number; height: number } | null>(null);
 
   const lastDropTimeRef = useRef(performance.now());
   const cpuDropTimeRef = useRef(performance.now());
@@ -1290,7 +1292,59 @@ export default function App() {
                 ? '按住左右／軟降可連續移動；下方有旋轉與暫存'
                 : '使用方向鍵與空白鍵操作；C 暫存';
 
-  const wellWidth = isVersus ? (narrow ? 148 : 228) : narrow ? 204 : 284;
+  useEffect(() => {
+    if (!narrow || screen !== 'play') {
+      setStageSize(null);
+      return;
+    }
+    const el = stageRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setStageSize((prev) =>
+          prev &&
+          Math.abs(prev.width - rect.width) < 1 &&
+          Math.abs(prev.height - rect.height) < 1
+            ? prev
+            : { width: rect.width, height: rect.height },
+        );
+      }
+    };
+
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [narrow, screen, coachOpen, mode]);
+
+  const wellWidth = (() => {
+    if (!narrow) return isVersus ? 228 : 284;
+    const fallbackH =
+      typeof window !== 'undefined'
+        ? Math.max(240, window.innerHeight - (coachOpen ? 316 : 268))
+        : 360;
+    const fallbackW =
+      typeof window !== 'undefined' ? Math.max(280, window.innerWidth - 20) : 360;
+    const availH = stageSize?.height ?? fallbackH;
+    const availW = stageSize?.width ?? fallbackW;
+    // Cabinet vertical chrome (~34px) + breathing room (12px) leaves 2 * wellWidth for the 10:20 well.
+    const maxByHeight = Math.floor((availH - 46) / 2);
+    const maxByWidth = isVersus
+      ? Math.floor((availW - 52) / 2)
+      : Math.floor(availW - 28);
+    const mobileCap = isVersus ? 164 : 232;
+    return Math.max(112, Math.min(mobileCap, maxByHeight, maxByWidth));
+  })();
   const nextPreviewCount = isVersus || narrow ? 3 : 5;
 
   const playerTelemetry = computeStackTelemetry(player.board);
@@ -1445,7 +1499,7 @@ export default function App() {
   );
 
   return (
-    <div className="tetris-studio min-h-screen flex flex-col items-center px-3 sm:px-6 pt-3 pb-4 min-w-0">
+    <div className="tetris-studio h-[100dvh] md:h-auto md:min-h-screen overflow-hidden md:overflow-visible flex flex-col items-center pt-3 pb-0 md:pb-4 min-w-0">
       <BackToMenu
         onBackToTitle={() => {
           setPlayer((p) => ({ ...p, paused: true }));
@@ -1455,7 +1509,7 @@ export default function App() {
       />
 
       {/* Quiet Single-Row Tabletop Studio Bar */}
-      <header className="w-full max-w-[1220px] md:pl-[252px] flex flex-col gap-2 mb-2 sm:mb-3">
+      <header className="w-full max-w-[1220px] px-2.5 sm:px-6 sm:pl-[252px] shrink-0 flex flex-col gap-1.5 mb-1.5 md:mb-3">
         <div className="flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <h1 className="text-sm sm:text-lg font-bold tracking-tight text-[#2b221a] whitespace-nowrap">
@@ -1464,7 +1518,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => openDrawer('modes')}
-              className="min-h-[36px] sm:min-h-[38px] px-2.5 sm:px-3 py-1 rounded-full border border-[#c7a257]/60 bg-[#f7f2e8] hover:bg-[#efe6d6] text-[#4a3121] text-[11px] sm:text-xs font-semibold inline-flex items-center gap-0.5 sm:gap-1 transition-colors touch-manipulation cursor-pointer shadow-xs whitespace-nowrap"
+              className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3 py-1 rounded-full border border-[#c7a257]/60 bg-[#f7f2e8] hover:bg-[#efe6d6] text-[#4a3121] text-[11px] sm:text-xs font-semibold inline-flex items-center gap-0.5 sm:gap-1 transition-colors touch-manipulation cursor-pointer shadow-xs whitespace-nowrap"
               aria-label={`切換模式（目前：${MODES[mode].label}）`}
               title={MODES[mode].blurb}
             >
@@ -1479,7 +1533,7 @@ export default function App() {
               onClick={() => openDrawer('stats')}
               aria-expanded={drawerOpen}
               aria-label="牌局統計"
-              className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-xl bg-[#f7f2e8] hover:bg-[#ece2d0] border border-[#cfc0a8] text-[#3a2b1e] font-semibold touch-manipulation cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1 rounded-xl bg-[#f7f2e8] hover:bg-[#ece2d0] border border-[#cfc0a8] text-[#3a2b1e] font-semibold touch-manipulation cursor-pointer"
             >
               <BarChart3 className="w-3.5 h-3.5 text-[#8c6626]" />
               <span className="hidden sm:inline">牌局統計</span>
@@ -1489,7 +1543,7 @@ export default function App() {
               onClick={coachOpen ? dismissCoach : openCoach}
               aria-pressed={coachOpen}
               aria-label="技巧"
-              className={`inline-flex items-center gap-1 min-h-[38px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-xl border font-semibold touch-manipulation cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1 min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1 rounded-xl border font-semibold touch-manipulation cursor-pointer transition-colors ${
                 coachOpen
                   ? 'bg-[#4a3121] text-[#faf6ee] border-[#c7a257]'
                   : 'bg-[#f7f2e8] hover:bg-[#ece2d0] border-[#cfc0a8] text-[#3a2b1e]'
@@ -1502,7 +1556,7 @@ export default function App() {
               type="button"
               onClick={handleTogglePause}
               aria-label={player.paused ? '繼續遊戲' : '暫停遊戲'}
-              className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-xl bg-[#f7f2e8] hover:bg-[#ece2d0] border border-[#cfc0a8] text-[#3a2b1e] font-semibold touch-manipulation cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1 rounded-xl bg-[#f7f2e8] hover:bg-[#ece2d0] border border-[#cfc0a8] text-[#3a2b1e] font-semibold touch-manipulation cursor-pointer"
             >
               {player.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
               <span className="hidden sm:inline">{player.paused ? '繼續' : '暫停'}</span>
@@ -1511,7 +1565,7 @@ export default function App() {
               type="button"
               onClick={handleRestart}
               aria-label="重新開始"
-              className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 rounded-xl bg-[#f7f2e8] hover:bg-[#ece2d0] border border-[#cfc0a8] text-[#3a2b1e] font-semibold touch-manipulation cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1 rounded-xl bg-[#f7f2e8] hover:bg-[#ece2d0] border border-[#cfc0a8] text-[#3a2b1e] font-semibold touch-manipulation cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">重新開始</span>
@@ -1630,7 +1684,7 @@ export default function App() {
       </header>
 
       {/* Centerpiece Tabletop Cabinet Composition */}
-      <div className="w-full max-w-5xl flex flex-col md:flex-row items-center md:items-start justify-center gap-2.5 md:gap-5 my-auto">
+      <div className="w-full max-w-5xl px-2.5 sm:px-6 flex-1 min-h-0 md:flex-none flex flex-col md:flex-row items-center md:items-start justify-center gap-1.5 md:gap-5 md:my-auto">
         {/* Compact Mobile Hold / Score / Next Tray */}
         <MobileSummaryStrip
           hold={player.hold}
@@ -1694,22 +1748,25 @@ export default function App() {
         />
 
         {/* Center Recessed Walnut Puzzle Well */}
-        <main className="flex flex-col items-center">
+        <main
+          ref={stageRef}
+          className="w-full flex-1 min-h-0 md:w-auto md:flex-none flex flex-col items-center justify-center"
+        >
           <div
-            className={`flex justify-center gap-2.5 sm:gap-4 relative ${
+            className={`flex justify-center gap-2 sm:gap-4 relative ${
               isVersus && narrow ? 'flex-nowrap' : 'flex-wrap'
             }`}
           >
             <div
               ref={boardRef}
               data-tetris-board="1"
-              className={`tetris-cabinet-frame relative inline-block rounded-2xl p-2 sm:p-3 transition-shadow duration-200 ${
+              className={`tetris-cabinet-frame relative inline-block rounded-2xl p-1.5 sm:p-3 transition-shadow duration-200 ${
                 isPlayerGoldenClear
                   ? 'ring-2 ring-[#dfc181] shadow-[0_0_28px_rgba(212,160,44,0.45)]'
                   : ''
               }`}
             >
-              <div className="flex items-center justify-between px-1 mb-1.5 text-[11px] text-[#e6d5bc]">
+              <div className="flex items-center justify-between px-1 mb-1 sm:mb-1.5 text-[10px] sm:text-[11px] leading-tight text-[#e6d5bc]">
                 <span className="font-semibold tracking-wide truncate max-w-[210px]">
                   {isVersus
                     ? '玩家陣地'
@@ -1775,13 +1832,13 @@ export default function App() {
 
             {isVersus && (
               <div
-                className={`tetris-cabinet-frame relative inline-block rounded-2xl p-2 sm:p-3 transition-shadow duration-200 ${
+                className={`tetris-cabinet-frame relative inline-block rounded-2xl p-1.5 sm:p-3 transition-shadow duration-200 ${
                   isCpuGoldenClear
                     ? 'ring-2 ring-[#dfc181] shadow-[0_0_28px_rgba(212,160,44,0.45)]'
                     : ''
                 }`}
               >
-                <div className="flex items-center justify-between px-1 mb-1.5 text-[11px] text-[#e6d5bc]">
+                <div className="flex items-center justify-between px-1 mb-1 sm:mb-1.5 text-[10px] sm:text-[11px] leading-tight text-[#e6d5bc]">
                   <span className="font-semibold">CPU · {preset.label}</span>
                   {cpu.incomingGarbage > 0 ? (
                     <span className="text-[#f7c5be] bg-[#a93c31]/55 px-1.5 py-0.5 rounded text-[10px] font-mono">
@@ -1830,43 +1887,45 @@ export default function App() {
         />
       </div>
 
-      {/* Compact Collapsible Coach Note + Juice Settings (below board, never pushes board off-screen) */}
+      {/* Compact Collapsible Coach Note + Juice Settings (in-flow on mobile; desktop shows full scoring tips) */}
       {coachOpen && (
-        <section
-          className="w-full max-w-[740px] mt-3 tetris-pedestal rounded-2xl px-4 py-2.5 text-xs text-[#3a2b1e] relative"
-          role="region"
-          aria-label="技巧說明"
-        >
-          <button
-            type="button"
-            onClick={dismissCoach}
-            className="absolute top-1.5 right-1.5 min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-[#7a6958] hover:text-[#2b221a] hover:bg-[#e8decb] touch-manipulation cursor-pointer"
-            aria-label="關閉技巧說明"
+        <div className="w-full max-w-[740px] px-2.5 sm:px-6 md:px-0 shrink-0 mt-1 md:mt-3">
+          <section
+            className="w-full tetris-pedestal rounded-xl md:rounded-2xl px-2 py-1 md:px-4 md:py-2.5 text-xs text-[#3a2b1e] relative"
+            role="region"
+            aria-label="技巧說明"
           >
-            <X className="w-4 h-4" />
-          </button>
+            <button
+              type="button"
+              onClick={dismissCoach}
+              className="absolute top-1 right-1 md:top-1.5 md:right-1.5 min-h-[32px] min-w-[32px] md:min-h-[38px] md:min-w-[38px] inline-flex items-center justify-center rounded-lg text-[#7a6958] hover:text-[#2b221a] hover:bg-[#e8decb] touch-manipulation cursor-pointer"
+              aria-label="關閉技巧說明"
+            >
+              <X className="w-3.5 h-3.5 md:w-4 md:h-4" />
+            </button>
 
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pr-9">
-            <div className="space-y-0.5 leading-snug text-[11px] sm:text-xs text-[#5b4b3c]">
-              <p className="font-bold text-[#2b221a]">計分與對戰要訣</p>
-              <p>
-                <strong className="text-[#3a2b1e]">T-Spin</strong>：最後一步旋轉卡入空隙；
-                <strong className="text-[#3a2b1e]">Combo</strong> 連續消行與{' '}
-                <strong className="text-[#3a2b1e]">B2B</strong> 連續難度消行可倍增加分與抵消垃圾（單次上限{' '}
-                {PLAYER_GARBAGE_DROP_CAP} 行）。
-              </p>
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 md:gap-2.5 pr-8 md:pr-9">
+              <div className="hidden md:block space-y-0.5 leading-snug text-xs text-[#5b4b3c]">
+                <p className="font-bold text-[#2b221a]">計分與對戰要訣</p>
+                <p>
+                  <strong className="text-[#3a2b1e]">T-Spin</strong>：最後一步旋轉卡入空隙；
+                  <strong className="text-[#3a2b1e]">Combo</strong> 連續消行與{' '}
+                  <strong className="text-[#3a2b1e]">B2B</strong> 連續難度消行可倍增加分與抵消垃圾（單次上限{' '}
+                  {PLAYER_GARBAGE_DROP_CAP} 行）。
+                </p>
+              </div>
+              <div className="shrink-0">
+                <JuiceSettingsPanel compact hideLegend />
+              </div>
             </div>
-            <div className="shrink-0">
-              <JuiceSettingsPanel compact hideLegend />
-            </div>
-          </div>
-        </section>
+          </section>
+        </div>
       )}
 
-      {/* Spacer so fixed mobile touch controls never cover the well or coach note */}
-      <div className="md:hidden h-[118px] shrink-0" aria-hidden />
+      {/* In-flow Mobile Touch Control Dock (never overlaps the 10x20 cabinet frame) */}
       <div
-        className={`${touchControlsWrapClass} !mt-0 fixed bottom-0 left-0 right-0 z-30 bg-[#f2ebde]/95 backdrop-blur-md px-3 pt-2 pb-2.5 border-t border-[#cbb99b] shadow-[0_-8px_22px_rgba(45,28,15,0.12)] !max-w-none`}
+        data-tetris-touch-dock="1"
+        className={`${touchControlsWrapClass} !mt-2 shrink-0 w-full bg-[#f2ebde]/95 backdrop-blur-md px-3 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] border-t border-[#cbb99b] shadow-[0_-6px_18px_rgba(45,28,15,0.1)] !max-w-none !gap-1.5`}
       >
         <div className="flex gap-2 w-full max-w-sm justify-center">
           <TouchButton

@@ -335,26 +335,26 @@ export function MobileSummaryStrip({
 }: MobileSummaryStripProps) {
   return (
     <div
-      className="md:hidden w-full max-w-[356px] tetris-pedestal rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2"
+      className="md:hidden shrink-0 w-full max-w-[366px] tetris-pedestal rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2"
       aria-label="行動端精簡計分列"
     >
       {/* Mini Hold */}
       <div className="flex flex-col items-center shrink-0">
-        <span className="text-[9px] font-bold tracking-wider uppercase text-[#7a6958] mb-0.5">
+        <span className="text-[8px] font-bold tracking-wider uppercase text-[#7a6958] leading-none mb-0.5">
           HOLD
         </span>
         <div
-          className={`tetris-mini-well w-[48px] h-[36px] rounded-lg flex items-center justify-center ${
+          className={`tetris-mini-well w-[46px] h-[30px] rounded-lg flex items-center justify-center ${
             holdEnabled && canHold ? 'opacity-100' : 'opacity-50'
           }`}
         >
-          {hold ? <PieceIcon type={hold} cell={8} /> : <span className="text-[9px] text-[#7c7267]">—</span>}
+          {hold ? <PieceIcon type={hold} cell={7} /> : <span className="text-[9px] text-[#7c7267]">—</span>}
         </div>
       </div>
 
       {/* Score / Level / Lines */}
       <div className="flex-1 min-w-0 text-center">
-        <div className="text-[10px] text-[#7a6958] leading-none">
+        <div className="text-[9px] text-[#7a6958] leading-none">
           分數
           {backToBackReady && (
             <span className="ml-1.5 text-[9px] font-bold text-[#8c6626]">B2B</span>
@@ -363,10 +363,10 @@ export function MobileSummaryStrip({
             <span className="ml-1 text-[9px] font-bold text-[#a35a1d]">×{combo}</span>
           )}
         </div>
-        <div className="text-base font-mono font-bold tabular-nums text-[#2b221a] leading-tight">
+        <div className="text-[15px] font-mono font-bold tabular-nums text-[#2b221a] leading-tight">
           {score.toLocaleString('en-US')}
         </div>
-        <div className="text-[10px] font-mono text-[#6a5b4c] leading-none mt-0.5">
+        <div className="text-[9.5px] font-mono text-[#6a5b4c] leading-none mt-0.5">
           Lv.{level} · {remainingLines !== undefined ? `剩 ${remainingLines} 行` : `${lines} 行`}
           {timeDisplay ? ` · ${timeDisplay}` : ''}
         </div>
@@ -374,10 +374,10 @@ export function MobileSummaryStrip({
 
       {/* Mini Next (3 pieces) */}
       <div className="flex flex-col items-center shrink-0">
-        <span className="text-[9px] font-bold tracking-wider uppercase text-[#7a6958] mb-0.5">
+        <span className="text-[8px] font-bold tracking-wider uppercase text-[#7a6958] leading-none mb-0.5">
           NEXT
         </span>
-        <div className="tetris-mini-well px-1.5 h-[36px] rounded-lg flex items-center gap-1.5">
+        <div className="tetris-mini-well px-1.5 h-[30px] rounded-lg flex items-center gap-1.5">
           {queue.slice(0, 3).map((type, idx) => (
             <div key={`${type}-${idx}`} className={idx === 0 ? 'opacity-100' : 'opacity-75'}>
               <PieceIcon type={type} cell={idx === 0 ? 7 : 6} />

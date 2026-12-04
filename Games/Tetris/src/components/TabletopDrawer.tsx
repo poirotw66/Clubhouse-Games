@@ -3,7 +3,7 @@ import { X, BarChart3, SlidersHorizontal, BookOpen } from 'lucide-react';
 import type { Difficulty, Mode } from '../utils/tetrisLogic';
 import { MODES } from '../utils/tetrisLogic';
 import type { BagStatusItem, CombatStats, StackTelemetry } from '../utils/telemetry';
-import { DIFFICULTY_PRESETS } from '../utils/cpuAi';
+import { DIFFICULTY_PRESETS, PLAYER_GARBAGE_DROP_CAP } from '../utils/cpuAi';
 import { TSPIN_PUZZLES } from '../utils/practice';
 import { CPU_STYLES, CPU_STYLE_ORDER, isStyleUnlocked, type CpuStyleId } from '../utils/versusMeta';
 
@@ -501,6 +501,17 @@ export function TabletopDrawer({
 
           {tab === 'guide' && (
             <div className="space-y-4">
+              {/* Scoring & Battle Essentials (shown in drawer so mobile play viewport stays serene) */}
+              <section className="rounded-xl border border-[#dfd4c2] bg-[#faf6ee] p-3.5 space-y-1.5">
+                <h3 className="font-bold text-[#3d291a]">計分與對戰要訣</h3>
+                <p className="text-xs text-[#5b4b3c] leading-relaxed">
+                  <strong className="text-[#3a2b1e]">T-Spin</strong>：最後一步旋轉卡入空隙；
+                  <strong className="text-[#3a2b1e]">Combo</strong> 連續消行與{' '}
+                  <strong className="text-[#3a2b1e]">B2B</strong> 連續難度消行可倍增加分與抵消垃圾（單次上限{' '}
+                  {PLAYER_GARBAGE_DROP_CAP} 行）。
+                </p>
+              </section>
+
               {/* Tactile Keycap Reference */}
               <section className="rounded-xl border border-[#dfd4c2] bg-[#faf6ee] p-3.5 space-y-2.5">
                 <h3 className="font-bold text-[#3d291a]">鍵盤配置一覽</h3>
