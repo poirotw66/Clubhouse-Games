@@ -62,6 +62,7 @@ import {
   PUZZLES,
   doubleThreatDefense,
   findDoubleThreat,
+  immediateWinningDrops,
   loadPuzzleBoard,
   puzzleRules,
   type DoubleThreatFork,
@@ -115,20 +116,21 @@ interface DropFx {
   key: number;
 }
 
-function DoubleThreatReview({ board, fork }: { board: Board; fork: DoubleThreatFork }) {
+function DoubleThreatReview({ board, fork, attempted }: { board: Board; fork?: DoubleThreatFork; attempted?: number }) {
+  const [blocked, setBlocked] = useState<number | null>(null);
   const columns = board[0]?.length ?? 0;
   const describeCell = ({ col, row }: DoubleThreatFork['first']) =>
     `第 ${col + 1} 欄（從底數第 ${board.length - row} 格）`;
 
   return (
     <figure className="relative z-10 mx-auto mb-4 w-full text-center text-sm">
-      <figcaption className="mb-1 font-semibold text-slate-100">第一手落子後，黃方防守前</figcaption>
-      <table className="mx-auto mb-2 w-48 max-w-full table-fixed border-separate border-spacing-0.5 rounded-lg border border-sky-700 bg-slate-900 p-1" aria-label="雙威脅複盤棋面">
+      <figcaption className="mb-1 font-semibold text-slate-100">{fork ? blocked === null ? '第一手落子後，黃方防守前' : '模擬黃方落子後' : `落子前的棋面 · 你選了第 ${Number(attempted) + 1} 欄`}</figcaption>
+      <table className="mx-auto mb-2 w-48 max-w-full table-fixed border-separate border-spacing-0.5 rounded-lg border border-sky-700 bg-slate-900 p-1" aria-label={fork ? '雙威脅複盤棋面' : '落子前的棋面'}>
         <thead className="text-[10px] text-slate-300">
           <tr>
             <td />
             {Array.from({ length: columns }, (_, col) => (
-              <th key={col} scope="col"><span className="sr-only">第 </span>{col + 1}<span className="sr-only"> 欄</span></th>
+              <th key={col} scope="col" className={attempted === col ? "bg-amber-300 text-slate-950 rounded" : ""}><span className="sr-only">第 </span>{col + 1}<span className="sr-only"> 欄</span></th>
             ))}
           </tr>
         </thead>
@@ -139,16 +141,17 @@ function DoubleThreatReview({ board, fork }: { board: Board; fork: DoubleThreatF
                 <span className="sr-only">從底數第 </span>{board.length - row}<span className="sr-only"> 格</span>
               </th>
               {line.map((piece, col) => {
-                const first = fork.first.row === row && fork.first.col === col;
-                const win = fork.winningDrops.some((cell) => cell.row === row && cell.col === col);
-                const color = piece === 'red' ? 'bg-rose-600' : piece === 'yellow' ? 'bg-amber-300' : 'bg-slate-950';
-                const marker = first ? 'border-white' : win ? 'border-dashed border-cyan-300 text-cyan-200' : 'border-slate-700';
+                const first = fork?.first.row === row && fork.first.col === col;
+                const win = fork?.winningDrops.some((cell) => cell.row === row && cell.col === col);
+                const defended = win && col === blocked;
+                const color = piece === 'red' ? 'bg-rose-600' : defended || piece === 'yellow' ? 'bg-amber-300' : 'bg-slate-950';
+                const marker = defended ? 'border-amber-200 text-slate-900' : first ? 'border-white' : win ? 'border-dashed border-cyan-300 text-cyan-200' : 'border-slate-700';
                 return (
                   <td key={col}>
                     <span aria-hidden="true" className={`flex aspect-square items-center justify-center rounded-full border text-xs font-bold leading-none ${color} ${marker}`}>
-                      {first ? '1' : win ? '★' : ''}
+                      {defended ? '×' : first ? '1' : win ? '★' : ''}
                     </span>
-                    <span className="sr-only">{first ? '紅子，第一手' : win ? '空格，可立即連四' : piece === 'red' ? '紅子' : piece === 'yellow' ? '黃子' : '空格'}</span>
+                    <span className="sr-only">{defended ? '黃子，防守' : first ? '紅子，第一手' : win ? '空格，可立即連四' : piece === 'red' ? '紅子' : piece === 'yellow' ? '黃子' : '空格'}</span>
                   </td>
                 );
               })}
@@ -156,8 +159,22 @@ function DoubleThreatReview({ board, fork }: { board: Board; fork: DoubleThreatF
           ))}
         </tbody>
       </table>
+      {fork && <>
       <p className="mb-1 text-slate-100"><span aria-hidden="true" className="font-bold">① </span>你的第一手 · {describeCell(fork.first)}</p>
       <p className="text-cyan-200"><span aria-hidden="true" className="font-bold">★ </span>下一手的兩個勝點 · {fork.winningDrops.map(describeCell).join('、')}</p>
+      <div className="flex justify-center gap-2 mt-2" role="group" aria-label="模擬黃方防守">
+        {fork.winningDrops.map(({ col }) => (
+          <button type="button" key={col} aria-pressed={blocked === col}
+            className="min-h-11 px-3 rounded-lg bg-slate-700 aria-pressed:bg-amber-300 aria-pressed:text-slate-950"
+            onClick={() => setBlocked(blocked === col ? null : col)}>
+            擋第 {col + 1} 欄
+          </button>
+        ))}
+      </div>
+      <p role="status" className="mt-2 text-amber-100">{blocked === null
+        ? '試著擋住一邊，看看另一邊。'
+        : `紅方仍能在第 ${fork.winningDrops.find(cell => cell.col !== blocked)!.col + 1} 欄連四。`}</p>
+      </>}
     </figure>
   );
 }
@@ -223,6 +240,10 @@ export default function App() {
   const [seriesTarget, setSeriesTarget] = useState<SeriesTarget>(
     saved?.target ?? initialStats.lastSeriesTarget ?? DEFAULT_SERIES_TARGET,
   );
+  const settingsDialog = useRef<HTMLDialogElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const currentSettings = { gameMode, playerSide, difficulty, personality, variant, preset, seriesTarget };
+  const [draft, setDraft] = useState<typeof currentSettings | null>(null);
   const [series, setSeries] = useState<SeriesState>(() => {
     if (saved) {
       return {
@@ -250,11 +271,16 @@ export default function App() {
   const [puzzleProgress, setPuzzleProgress] = useState<PuzzleProgress>(
     loadPuzzleProgress,
   );
+  const suspendedMatch = useRef<{
+    gameMode: GameMode; playerSide: PieceColor; variant: RuleVariantId; preset: BoardPresetId;
+    state: GameState; history: GameState[]; actionMode: 'drop' | 'pop';
+  } | null>(null);
   const [activePuzzle, setActivePuzzle] = useState<PuzzleDef | null>(null);
   const [puzzlePlies, setPuzzlePlies] = useState(0);
   const [puzzleStatus, setPuzzleStatus] = useState<
     'playing' | 'won' | 'failed'
   >('playing');
+  const [attempted, setAttempted] = useState<number>();
   const [doubleThreatFork, setDoubleThreatFork] = useState<DoubleThreatFork | null>(null);
   const isFirstDoubleThreatBoard = screen === 'puzzles' && activePuzzle === DOUBLE_THREAT_PRACTICE[0];
   const isTransferBoard = screen === 'puzzles' && activePuzzle === DOUBLE_THREAT_PRACTICE[1];
@@ -409,12 +435,12 @@ export default function App() {
   );
 
   const startNewSeries = useCallback(
-    (target: SeriesTarget = seriesTarget) => {
+    (target: SeriesTarget = seriesTarget, nextRules?: RulesConfig) => {
       const next = createSeriesState(target);
       setSeries(next);
       seriesRecordedRef.current = false;
       clearSeries();
-      resetBoard();
+      resetBoard(nextRules);
     },
     [seriesTarget, resetBoard],
   );
@@ -508,6 +534,7 @@ export default function App() {
       setState(nextState);
 
       if (screen === 'puzzles' && activePuzzle && fromHuman) {
+        if (isDoubleThreatPractice) setAttempted(move.col);
         const plies = puzzlePlies + 1;
         setPuzzlePlies(plies);
         if (isDoubleThreatPractice && plies === 1) {
@@ -556,7 +583,7 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (!isBotTurn || botScheduled.current) return;
+    if (draft || !isBotTurn || botScheduled.current) return;
     botScheduled.current = true;
     const timer = setTimeout(() => {
       const botColor: PieceColor = state.currentTurn;
@@ -620,6 +647,7 @@ export default function App() {
     };
   }, [
     isBotTurn,
+    draft,
     isDoubleThreatPractice,
     doubleThreatFork,
     screen,
@@ -759,6 +787,7 @@ export default function App() {
     if (screen === 'puzzles') {
       setPuzzlePlies((n) => Math.max(0, n - 1));
       setPuzzleStatus('playing');
+      setAttempted(undefined);
       setDoubleThreatFork(null);
     }
   }, [canUndo, history, screen]);
@@ -810,6 +839,7 @@ export default function App() {
     setHoverCol(null);
     setActiveMoveEval(null);
     setDoubleThreatFork(null);
+    setAttempted(undefined);
     setPuzzlePlies(0);
     setPuzzleStatus('playing');
     setDropFx(null);
@@ -832,6 +862,7 @@ export default function App() {
     if (state.phase !== 'playing' || !humanCanAct) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (settingsDialog.current?.open) return;
       // Preserve browser shortcuts and native form/button keyboard controls.
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented) return;
       const target = e.target as HTMLElement | null;
@@ -1028,6 +1059,7 @@ export default function App() {
   const reviewBoard = forkReview && activePuzzle
     ? applyMove(loadPuzzleBoard(activePuzzle), { kind: 'drop', col: forkReview.first.col }, activePuzzle.sideToMove, rules)
     : null;
+  const failedFork = isDoubleThreatPractice && puzzleStatus === 'failed' && puzzlePlies === 1;
   const resultSubtitle = forkReview
     ? `黃方擋住第 ${forkReview.winningDrops[0].col + 1} 欄，你在第 ${forkReview.winningDrops[1].col + 1} 欄連四。若黃方改擋另一邊，原來的落點仍能連四。`
     : isDoubleThreatPractice && puzzleStatus === 'failed'
@@ -1054,6 +1086,40 @@ export default function App() {
   const boardMaxWidth =
     rules.cols >= 9 ? 'min(96vw, 490px)' : rules.cols >= 8 ? 'min(94vw, 460px)' : 'min(92vw, 430px)';
 
+  const resumeMatch = () => {
+    const match = suspendedMatch.current;
+    if (!match) return;
+    setActivePuzzle(null);
+    setScreen('play');
+    setGameMode(match.gameMode);
+    setPlayerSide(match.playerSide);
+    setVariant(match.variant);
+    setPreset(match.preset);
+    setState(match.state);
+    setHistory(match.history);
+    setActionMode(match.actionMode);
+    setHintMove(null);
+    setHoverCol(null);
+    setActiveMoveEval(null);
+    setDropFx(null);
+    suspendedMatch.current = null;
+  };
+
+  const applySettings = () => {
+    if (!draft) return;
+    setScreen('play');
+    setActivePuzzle(null);
+    setGameMode(draft.gameMode);
+    setPlayerSide(draft.playerSide);
+    setVariant(draft.variant);
+    setPreset(draft.preset);
+    setSeriesTarget(draft.seriesTarget);
+    setDifficulty(draft.difficulty);
+    setPersonality(draft.personality);
+    startNewSeries(draft.seriesTarget, buildRules(draft.variant, draft.preset));
+    settingsDialog.current?.close();
+  };
+
   const modeStats = getModeStats(stats, variant, preset, difficulty);
   const modeLabel = modeStatsLabel(variant, preset, difficulty);
 
@@ -1068,10 +1134,10 @@ export default function App() {
         ].join(', '),
       }}
     >
-      <BackToMenu onBackToTitle={screen === 'puzzles' ? () => { setActivePuzzle(null); setScreen('play'); } : () => startNewSeries()} />
-      <header className="w-full max-w-lg flex justify-between items-center mb-3">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h1 className="text-xl font-bold tracking-tight">四子棋</h1>
+      <BackToMenu onBackToTitle={screen === 'puzzles' ? resumeMatch : () => startNewSeries()} />
+      <header className="w-full max-w-lg flex flex-col sm:flex-row justify-between items-center mb-1 sm:mb-3">
+        <div className="flex items-center gap-2 flex-wrap justify-center">
+          <h1 className="text-xl whitespace-nowrap font-bold tracking-tight">四子棋</h1>
           <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-600">
             {screen === 'puzzles'
               ? '謎題'
@@ -1174,8 +1240,64 @@ export default function App() {
         </div>
       </header>
 
+      <dialog ref={settingsDialog} aria-label="對局設定" className="c4-settings"
+        onClose={() => { setDraft(null); settingsButton.current?.focus({ preventScroll: true }); }}>
+        {draft && <>
+          <h2 className="text-lg font-bold">對局設定</h2>
+          <label>對戰方式
+            <select value={draft.gameMode === 'two' ? 'two' : draft.playerSide}
+              onChange={e => setDraft({ ...draft, gameMode: e.target.value === 'two' ? 'two' : 'bot',
+                playerSide: e.target.value === 'yellow' ? 'yellow' : 'red' })}>
+              <option value="red">電腦（你執紅）</option><option value="yellow">電腦（你執黃）</option><option value="two">雙人對戰</option>
+            </select>
+          </label>
+          <label>規則變體
+            <select value={draft.variant} onChange={e => {
+              const id = e.target.value as RuleVariantId;
+              setDraft({ ...draft, variant: id, preset: RULE_VARIANTS[id].defaultPreset });
+            }}>
+              {Object.entries(RULE_VARIANTS).map(([id, rule]) => <option key={id} value={id}>{rule.label}</option>)}
+            </select>
+          </label>
+          <label>棋盤大小
+            <select value={draft.preset} onChange={e => setDraft({ ...draft, preset: e.target.value as BoardPresetId })}>
+              {Object.entries(BOARD_PRESETS).map(([id, board]) => <option key={id} value={id}>{board.label}</option>)}
+            </select>
+          </label>
+          <label>賽制
+            <select value={draft.seriesTarget} onChange={e => setDraft({ ...draft, seriesTarget: Number(e.target.value) as SeriesTarget })}>
+              {SERIES_TARGETS.map(n => <option key={n} value={n}>{isSingleTarget(n) ? '單局' : `先取 ${n} 勝`}</option>)}
+            </select>
+          </label>
+          {draft.gameMode === 'bot' && <>
+            <label>電腦難度
+              <select value={draft.difficulty} onChange={e => setDraft({ ...draft, difficulty: e.target.value as Difficulty })}>
+                {Object.entries(DIFFICULTY_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+            <label>對手個性
+              <select value={draft.personality} onChange={e => setDraft({ ...draft, personality: e.target.value as PersonalityId })}>
+                {PERSONALITY_IDS.map(id => <option key={id} value={id}>{PERSONALITIES[id].name}</option>)}
+              </select>
+            </label>
+            <p className="text-xs text-slate-300">{DIFFICULTY_BLURBS[draft.difficulty]} · {PERSONALITIES[draft.personality].blurb}</p>
+          </>}
+          <p className="my-3 text-sm text-amber-200">套用會清空目前棋盤與系列賽比分。</p>
+          <div className="flex gap-3">
+            <button className="rounded-lg bg-slate-700 px-5 min-h-11" onClick={() => settingsDialog.current?.close()}>取消</button>
+            <button className="rounded-lg bg-cyan-300 text-slate-950 font-bold grow" onClick={applySettings}>套用並開新局</button>
+          </div>
+        </>}
+      </dialog>
+
       {/* Mode tabs */}
-      <div className="flex flex-wrap items-center gap-2 mb-3 text-xs w-full max-w-lg justify-center">
+      <div className="flex flex-wrap items-center gap-1 sm:gap-2 mb-2 text-xs w-full max-w-lg justify-center">
+        <button ref={settingsButton} aria-label="對局設定" className="sm:hidden min-h-11 px-2 rounded-full bg-sky-800 font-semibold"
+          onClick={() => {
+            setDraft({ ...currentSettings, gameMode: gameMode === 'puzzle' ? 'bot' : gameMode });
+            settingsDialog.current?.showModal();
+          }}>對局設定{gameMode === 'bot' && ` · ${DIFFICULTY_LABELS[difficulty]}`}</button>
+        <div className="hidden sm:contents">
         <button
           type="button"
           onClick={() => {
@@ -1229,9 +1351,13 @@ export default function App() {
           <span className="w-3 h-3 rounded-full bg-yellow-400" />
           <span>電腦（你執黃）</span>
         </button>
+        </div>
         <button
           type="button"
           onClick={() => {
+            if (screen === 'play') {
+              suspendedMatch.current = { gameMode, playerSide, variant, preset, state, history, actionMode };
+            }
             setScreen('puzzles');
             setGameMode('puzzle');
             setActivePuzzle(null);
@@ -1294,7 +1420,7 @@ export default function App() {
       )}
 
       {screen === 'play' && (
-        <>
+        <div className="hidden sm:contents">
           <div className="flex flex-col items-center gap-2 mb-3 text-xs w-full max-w-lg">
             <div
               className="flex flex-wrap items-center justify-center gap-2"
@@ -1311,8 +1437,7 @@ export default function App() {
                     const nextPreset = RULE_VARIANTS[id].defaultPreset;
                     setPreset(nextPreset);
                     const nextRules = buildRules(id, nextPreset);
-                    startNewSeries(seriesTarget);
-                    resetBoard(nextRules);
+                    startNewSeries(seriesTarget, nextRules);
                   }}
                   aria-pressed={variant === id}
                   title={RULE_VARIANTS[id].blurb}
@@ -1339,8 +1464,7 @@ export default function App() {
                   onClick={() => {
                     setPreset(id);
                     const nextRules = buildRules(variant, id);
-                    startNewSeries(seriesTarget);
-                    resetBoard(nextRules);
+                    startNewSeries(seriesTarget, nextRules);
                   }}
                   aria-pressed={preset === id}
                   title={BOARD_PRESETS[id].blurb}
@@ -1453,7 +1577,7 @@ export default function App() {
               </p>
             </div>
           )}
-        </>
+        </div>
       )}
 
       {(screen === 'play' || activePuzzle) && (
@@ -2297,7 +2421,7 @@ export default function App() {
                   : undefined
           }
           stats={
-            forkReview ? undefined : screen === 'puzzles' && activePuzzle
+            isDoubleThreatPractice ? undefined : screen === 'puzzles' && activePuzzle
               ? [
                   { label: '謎題', value: activePuzzle.name },
                   { label: '使用步數', value: String(puzzlePlies) },
@@ -2353,12 +2477,27 @@ export default function App() {
           onSecondary={() => {
             if (screen === 'puzzles') {
               setActivePuzzle(null);
-              if (!isDoubleThreatPractice) setScreen('play');
+              if (!isDoubleThreatPractice) resumeMatch();
             } else {
               startNewSeries();
             }
           }}
         >
+          {isDoubleThreatPractice && puzzleStatus === 'failed' && history.length > 0 && (
+            <details className="relative z-10 mb-3 text-center">
+              <summary className="cursor-pointer py-3 text-cyan-200">看剛才的棋局</summary>
+              <DoubleThreatReview board={history[history.length - 1].board} attempted={attempted} />
+              {failedFork && (
+                <p className="text-sm text-amber-100">
+                  {immediateWinningDrops(state.board, 'yellow', rules).length
+                    ? '這手讓黃方能直接連四。先檢查對手的威脅。'
+                    : immediateWinningDrops(state.board, 'red', rules).length === 1
+                      ? '這手只留下 1 個勝點，黃方一子就能擋住。'
+                      : '這手沒有留下能直接連四的落點。找找兩端都能落子的三連線。'}
+                </p>
+              )}
+            </details>
+          )}
           {forkReview && reviewBoard && <DoubleThreatReview board={reviewBoard} fork={forkReview} />}
         </ResultOverlay>
       )}

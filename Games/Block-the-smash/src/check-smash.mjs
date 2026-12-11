@@ -25,6 +25,10 @@ import {
   getTimingWindowsMs,
   gradePosition,
   gradeTiming,
+  swingTarget,
+  estimatedOffsetMs,
+  timingLabel,
+  missCue,
   scoreForContact,
   versusReturnWinsPoint,
 } from './game/timing.js';
@@ -298,6 +302,21 @@ for (const mix of PHASE_MIX) {
   const windowsBase = getTimingWindowsMs(0, 0); // { perfect: 100, good: 260 }
   const swingDuration = 0.20;
   const peakSec = swingDuration * 0.45; // 0.09s
+
+  const incoming = z => ({ position: { z }, userData: { velocity: { z: 10 } } });
+  const near = incoming(3), far = incoming(-10), past = incoming(6);
+  assert(swingTarget([past, far, near]) === near, 'past shuttle cannot steal an incoming swing');
+  assert(swingTarget([near, past]) === near, 'incoming target independent of pool order');
+  assert(swingTarget([past]) === past, 'preserve late attempt if no new target');
+  near.userData.returning = true;
+  assert(swingTarget([near, far]) === far && swingTarget([]) === null, 'ignore returns and empty pool');
+  assert(estimatedOffsetMs(null, swingDuration) === null, 'no swing has no timing sample');
+  assert(timingLabel(null) === '未揮拍', 'no timing cannot count as perfect');
+  assert(timingLabel(estimatedOffsetMs(peakSec + 0.1, swingDuration)) === '早 100ms', 'early direction');
+  assert(timingLabel(estimatedOffsetMs(peakSec - 0.05, swingDuration)) === '晚 50ms', 'late direction');
+  assert(missCue(130, swingDuration).includes('等球'), 'early miss');
+  assert(missCue(-90, swingDuration).includes('提早'), 'late miss');
+  assert(missCue(0, swingDuration).includes('拍面'), 'aim miss');
 
   // Perfect window: error <= 100ms
   assert(gradeTiming(0.09, swingDuration, peakSec, windowsBase) === 'perfect', 'exact peak timing');

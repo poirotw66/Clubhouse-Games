@@ -46,10 +46,12 @@ for(const vehicle of ['roadster','mars'])for(const mode of ['2d','3d']) {
       await expect(coach).toHaveAttribute('data-flight-stage','climb');
       await page.keyboard.up('b');
     }
-    if(vehicle==='mars') {
-      if(mode==='2d')await page.evaluate(()=>window.__wfStep(8));
-      await expect.poll(()=>page.evaluate(mode=>mode==='3d'?window.__sim.state.mode==='landed':window.__stats.win,mode),{timeout:20000}).toBe(true);
-      await expect(page.getByTestId('flight-review')).toBeVisible({timeout:10000});
+    // A stationary jet hop is not a wall launch. Manual landings and reviews
+    // in both views are exercised in wall-flip-mars.spec.mjs.
+    if(vehicle==='mars' && mode==='2d') {
+      await page.evaluate(()=>window.__wfStep(8));
+      expect(await page.evaluate(()=>Boolean(window.__stats.win))).toBe(false);
+      await expect(page.getByTestId('flight-review')).toBeVisible();
     }
     expect(errors).toEqual([]);
   });

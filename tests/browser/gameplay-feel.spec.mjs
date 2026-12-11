@@ -87,12 +87,15 @@ if (includes('Baseball-Life')) {
     }
     await expect(page.locator('[data-training-workspace="true"]')).toBeVisible();
     const initial = await savedCareer(page);
-    await page.locator('[data-training-option="weight"]').click();
+    // An initial number press previews. A second distinct press would confirm.
+    const weight = page.locator('[data-training-option="weight"]');
+    const shortcut = await weight.locator('kbd').textContent();
+    await page.keyboard.down(shortcut.trim());
     await expect(page.locator('[data-training-preview="true"]')).toBeVisible();
     expect((await savedCareer(page)).choices.length).toBe(initial.choices.length);
-    await page.keyboard.down('2');
-    await page.keyboard.down('2');
-    await page.keyboard.up('2');
+    await page.keyboard.down(shortcut.trim());
+    await page.keyboard.up(shortcut.trim());
+    await expect(weight).toHaveAttribute('aria-pressed', 'true');
     expect((await savedCareer(page)).choices.length).toBe(initial.choices.length);
 
     await page.keyboard.down('Enter');
@@ -110,7 +113,8 @@ if (includes('Baseball-Life')) {
 
     await page.getByRole('button', { name: /上一步/ }).click();
     await expect.poll(async () => (await savedCareer(page)).pendingPrimaryId).toBe('weight');
-    await page.locator('[data-training-option="stretch"]').click();
+    const restored = page.locator('[data-training-option="stretch"]');
+    if (await restored.getAttribute('aria-pressed') !== 'true') await restored.click();
     await page.locator('[data-training-confirm="true"]').click();
     await expect.poll(async () => (await savedCareer(page)).choices.length).toBe(initial.choices.length + 2);
     const replayed = await savedCareer(page);

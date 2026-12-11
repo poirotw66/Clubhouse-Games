@@ -244,7 +244,7 @@ export function getPuzzleById(id: string): PuzzleDef | undefined {
   return PUZZLES.find((p) => p.id === id);
 }
 
-function immediateWinningDrops(board: Board, color: PieceColor, rules: RulesConfig): DropCell[] {
+export function immediateWinningDrops(board: Board, color: PieceColor, rules: RulesConfig): DropCell[] {
   const winners: DropCell[] = [];
   for (const move of getLegalMoves(board, color, rules)) {
     if (move.kind !== 'drop') continue;

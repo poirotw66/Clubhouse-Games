@@ -64,6 +64,7 @@ import {
   MOUND,
   MIN_STRIKE_Z,
   PITCH_DEFS,
+  swingCue,
   PITCH_TYPES,
   STEER_WINDOW_SEC,
   STRIKE_HALF_WIDTH,
@@ -306,6 +307,7 @@ interface GameState {
   steerDir: -1 | 0 | 1;
   selectedPitchType: PitchType;
   swingTime: number | null;
+  swingFeedback: ReturnType<typeof swingCue> | null;
   swingDir: SwingDir;
   handedness: 'left' | 'right';
   resultText: string;
@@ -391,6 +393,7 @@ class GameEngine {
       steerDir: 0,
       selectedPitchType: 'fastball',
       swingTime: null,
+      swingFeedback: null,
       swingDir: 'center',
       handedness: 'right',
       resultText: '',
@@ -603,6 +606,7 @@ class GameEngine {
     this.state.pitchAge = 0;
     this.state.steerDir = 0;
     this.state.swingTime = null;
+    this.state.swingFeedback = null;
     this.state.cpuPitchTimer = null;
     this.state.cpuSwingLocked = false;
     this.state.cpuSwingTargetY = null;
@@ -651,6 +655,7 @@ class GameEngine {
     this.state.selectedPitchType = type;
     this.state.pitchAge = 0;
     this.state.steerDir = 0;
+    this.state.swingFeedback = null;
     this.state.ballPos = { ...MOUND };
     this.state.ballVel = initialPitchVelocity(type, loc);
     this.state.cpuPitchTimer = null;
@@ -670,8 +675,10 @@ class GameEngine {
   }
 
   handleSwing() {
-    if (this.state.ballState !== 'pitching' || this.state.swingTime !== null) return;
+    if (this.state.ballState !== 'pitching' || this.state.swingFeedback !== null) return;
     // Bat animation countdown (visual only). Contact quality uses plate-relative timing.
+    const { ballPos, ballVel } = this.state;
+    if (ballPos && ballVel) this.state.swingFeedback = swingCue(ballPos.y, ballVel.y);
     this.state.swingTime = 0.18;
     this.onStateChange(this.state);
   }
@@ -739,7 +746,7 @@ class GameEngine {
     }
 
     // CPU Batting — read pitch type on hard, aim accordingly.
-    if (!this.isPlayerBatting && this.state.ballState === 'pitching' && this.state.swingTime === null) {
+    if (!this.isPlayerBatting && this.state.ballState === 'pitching' && this.state.swingFeedback === null) {
       const ball = this.state.ballPos;
       if (ball) {
         if (!this.state.cpuSwingLocked && ball.y > 360) {
@@ -1096,17 +1103,11 @@ class GameEngine {
     const loc = this.state.pitchLoc;
     const isStrike = isPlateStrike(this.state.ballPos, loc);
 
-    if (this.state.swingTime !== null) {
+    if (this.state.swingFeedback !== null) {
       this.state.strikes++;
-      // Swing started but never met the ball in the hit radius — usually early/late.
-      const remaining = this.state.swingTime;
-      if (remaining > 0.06) {
-        this.state.resultText = '太早揮棒 (STRIKE)';
-      } else if (remaining < -0.04) {
-        this.state.resultText = '太晚揮棒 (STRIKE)';
-      } else {
-        this.state.resultText = '揮棒落空 (STRIKE)';
-      }
+      this.state.resultText = this.state.swingFeedback === '準'
+        ? '揮棒落空 (STRIKE)'
+        : `太${this.state.swingFeedback}揮棒 (STRIKE)`;
       haptic('error', 0.4);
     } else if (isStrike) {
       this.state.strikes++;
@@ -1631,6 +1632,7 @@ class GameEngine {
       ctx.font = 'bold 28px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(CONTACT_LABELS[this.state.contactGrade], 400, 120);
+
       ctx.restore();
     }
 
@@ -2670,9 +2672,23 @@ export default function App() {
             className="w-full flex flex-col gap-2"
           >
             {isPlayerBatting && (
-              <p className="text-center text-xs font-medium text-zinc-300">
-                {waitingForCpuPitch ? '投手準備中' : gameState.ballState === 'pitching' ? '球近本壘時揮棒' : '打擊 · 空白鍵或點揮棒'}
-              </p>
+              <div className="flex h-7 items-center justify-center gap-3 text-sm font-semibold text-zinc-200" role="status" data-testid="match-swing">
+                {gameState.swingFeedback && gameState.ballState !== 'pitching' ? (
+                  <>
+                    <span aria-hidden="true" className="flex w-24 gap-1">
+                      {(['早', '準', '晚'] as const).map((zone) => (
+                        <span key={zone} className={`h-2 flex-1 rounded-full ${zone === gameState.swingFeedback
+                          ? zone === '準' ? 'bg-teal-300' : 'bg-amber-300'
+                          : 'bg-zinc-600'}`} />
+                      ))}
+                    </span>
+                    {gameState.swingFeedback === '準' ? '出棒正好' :
+                      gameState.swingFeedback === '早' ? '偏早 · 再等一下' : '偏晚 · 提早出棒'}
+                  </>
+                ) : gameState.swingFeedback ? '已揮棒' : waitingForCpuPitch ? '投手準備中'
+                  : gameState.ballState === 'pitching' ? '球近本壘時揮棒'
+                  : gameState.resultText ? '未揮棒' : '打擊 · 空白鍵或點揮棒'}
+              </div>
             )}
 
             {isPlayerBatting ? (

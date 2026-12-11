@@ -1307,7 +1307,7 @@
     }
 
     var controlsHint = player === players[0]
-      ? '方向鍵移動 · Z / X 旋轉 · Space 落下'
+      ? compactScreen.matches ? '左右移動 · 旋轉 · 落下' : '方向鍵移動 · Z / X 旋轉 · Space 落下'
       : 'A/D 移動 · Q/E 旋轉 · Shift 落下';
     if (player === players[0] && hintCells && hintUntil > global.performance.now()) {
       player.status.textContent = '提示：建議落點已標示（金色）';
@@ -1636,7 +1636,31 @@
     state.cpuTimer = cpuDelay();
   }
 
+  const settingsToggle = document.getElementById('mobile-settings');
+  const compactScreen = global.matchMedia('(max-width: 720px)');
+  function settingsOpen() {
+    return compactScreen.matches && settingsToggle.getAttribute('aria-expanded') === 'true';
+  }
+  function closeSettings() {
+    settingsToggle.setAttribute('aria-expanded', 'false');
+    settingsToggle.textContent = '對局設定';
+    refreshAssistButtons();
+  }
+  compactScreen.addEventListener('change', closeSettings);
+  settingsToggle.addEventListener('click', function () {
+    if (settingsOpen()) return closeSettings();
+    settingsToggle.setAttribute('aria-expanded', 'true');
+    settingsToggle.textContent = '收起設定';
+  });
+  global.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && settingsOpen()) {
+      closeSettings();
+      settingsToggle.focus();
+    }
+  });
+
   function update(dt) {
+    if (settingsOpen()) return;
     if (match.over || match.paused) {
       refreshAssistButtons();
       if (players[0] && players[0].state) updateTacticalTelemetry(players[0].state);
@@ -1838,6 +1862,7 @@
   }
 
   document.addEventListener('keydown', function (event) {
+    if (settingsOpen()) return;
     if (document.querySelector('[data-clubhouse-lore-modal="1"]')) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.defaultPrevented) return;
     var target = event.target;
@@ -2314,6 +2339,7 @@
     resetMatch();
   }
 
+  ui.pauseButton.addEventListener('click', closeSettings);
   ui.pauseButton.addEventListener('click', togglePause);
   ui.muteButton.addEventListener('click', toggleMute);
   if (ui.undoButton) ui.undoButton.addEventListener('click', undoLast);
@@ -2333,6 +2359,7 @@
       }
     });
   }
+  document.getElementById('btn-restart').addEventListener('click', closeSettings);
   document.getElementById('btn-restart').addEventListener('click', resetMatch);
   document.getElementById('result-restart').addEventListener('click', advanceTutorialOrReset);
   document.getElementById('result-to-title')?.addEventListener('click', function () {

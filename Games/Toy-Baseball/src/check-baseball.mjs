@@ -23,6 +23,7 @@ import {
   PITCH_DEFS,
   PITCH_TYPES,
   PLATE_Y,
+  swingCue,
   STEER_WINDOW_SEC,
   STRIKE_HALF_WIDTH,
   applyPitchFlight,
@@ -78,6 +79,11 @@ import {
   resolveStealAttempt,
 } from './tactics.ts';
 
+assert(swingCue(PLATE_Y - 30, 600) === '早', 'swing before the plate');
+assert(swingCue(PLATE_Y, 600) === '準', 'swing at the plate');
+assert(swingCue(PLATE_Y + 20, 600) === '準', 'frame tolerance boundary');
+assert(swingCue(PLATE_Y + 30, 600) === '晚', 'swing after the plate');
+
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
@@ -98,6 +104,15 @@ function assert(cond, msg) {
     assert(!first.contact && !retry.contact && practiceImprovement(first, retry) === 180, 'timing improvement is independent of contact');
     assert(practiceResult(delivery, delivery.plateMs + 150).deltaMs === 150, 'swing after crossing has a positive error');
     assert(practiceResult(delivery, null).kind === 'take', 'taking a pitch has no swing error');
+  }
+  // Same five offsets for each speed. Compare practice timestamps with match cues.
+  for (const delivery of [fast, change]) {
+    for (const [offset, expected] of [[-150, '早'], [-60, '早'], [0, '準'], [60, '晚'], [150, '晚']]) {
+      const time = delivery.plateMs + offset;
+      const y = practiceBallAt(delivery, time).y;
+      const speed = (practiceBallAt(delivery, time + 1).y - y) * 1000;
+      assert(swingCue(y, speed) === expected, `${delivery.pitch} cue at ${offset}ms`);
+    }
   }
   assert(practiceDelivery('mixed', () => 0.05) === fast && practiceDelivery('mixed', () => 0.95) === change, 'blind mode draws from the same deliveries');
   assert(practiceImprovement(practiceResult(fast, 0), practiceResult(change, 0)) === null, 'different deliveries cannot be compared as retries');

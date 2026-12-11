@@ -19,7 +19,9 @@
           <span class="badge margin-badge" id="margin-badge" hidden>⚡ 加時壓力 · 70分=1垃圾</span>
         </div>
         <a class="chain-practice-link" href="chain-practice.html">二連鎖練習 <span aria-hidden="true">→</span></a>
-        <div class="header-actions">
+        <button id="mobile-settings" type="button" class="ghost-button" aria-expanded="false" aria-controls="match-settings">對局設定</button>
+        <div class="header-actions" id="match-settings">
+          <span class="settings-note">更換模式、色數或難度會重開本局。</span>
           <label class="select-field">
             <span>模式</span>
             <select id="match-mode">
@@ -75,6 +77,8 @@
           <button type="button" id="btn-origin-lore" class="ghost-button lore-trigger-btn" aria-haspopup="dialog">📜 文化圖鑑</button>
           <button type="button" id="btn-undo" class="ghost-button" disabled>復原</button>
           <button type="button" id="btn-hint" class="ghost-button">提示</button>
+        </div>
+        <div class="match-actions">
           <button type="button" id="btn-pause" class="ghost-button">
             <span id="btn-pause-label">暫停</span>
           </button>

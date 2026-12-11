@@ -1,3 +1,4 @@
+import { setupTwoPlayers } from './connect-four-controls.mjs';
 import { test, expect } from '@playwright/test';
 
 /**
@@ -46,9 +47,7 @@ test('result overlay mist-neon chrome + juice particles on connect-four end', as
     localStorage.setItem('clubhouse:juice', JSON.stringify({ haptics: true, fx: 'full' }));
   });
   await page.goto('./Games/Connect-Four/');
-  await activate(page.getByRole('button', { name: '雙人對戰' }), isMobile);
-  await activate(page.getByRole('button', { name: '經典', exact: true }), isMobile);
-  await activate(page.getByRole('button', { name: '7×6', exact: true }), isMobile);
+  await setupTwoPlayers(page, isMobile);
   for (const column of [1, 2, 1, 2, 1, 2, 1]) {
     await activate(page.getByRole('button', { name: `投入第 ${column} 欄`, exact: true }), isMobile);
   }
@@ -84,7 +83,7 @@ test('result overlay skips confetti when juice fx is off', async ({ page, isMobi
     localStorage.setItem('clubhouse:juice', JSON.stringify({ haptics: false, fx: 'off' }));
   });
   await page.goto('./Games/Connect-Four/');
-  await activate(page.getByRole('button', { name: '雙人對戰' }), isMobile);
+  await setupTwoPlayers(page, isMobile);
   for (const column of [1, 2, 1, 2, 1, 2, 1]) {
     await activate(page.getByRole('button', { name: `投入第 ${column} 欄`, exact: true }), isMobile);
   }

@@ -1,3 +1,4 @@
+import { setupTwoPlayers } from './connect-four-controls.mjs';
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { includesAstra } from './astra-filter.mjs';
@@ -186,9 +187,7 @@ test('connect four: play a win and use the result overlay to restart', { tag: in
   test.skip(!includesGame('Connect-Four'), 'selective CI');
   await page.goto('./Games/Connect-Four/');
   const activateBtn = (locator) => (isMobile ? locator.tap() : locator.click());
-  await activateBtn(page.getByRole('button', { name: '雙人對戰' }));
-  await activateBtn(page.getByRole('button', { name: '經典', exact: true }));
-  await activateBtn(page.getByRole('button', { name: '7×6', exact: true }));
+  await setupTwoPlayers(page, isMobile);
   for (const column of [1, 2, 1, 2, 1, 2, 1]) {
     const button = page.getByRole('button', { name: `投入第 ${column} 欄`, exact: true });
     await activateBtn(button);
@@ -207,18 +206,33 @@ test('connect four: popout, series target, personality, and puzzle smoke', async
   await page.goto('./Games/Connect-Four/');
   const activateBtn = (locator) => (isMobile ? locator.tap() : locator.click());
 
-  await activateBtn(page.getByRole('button', { name: '電腦（你執紅）' }));
-  await activateBtn(page.getByRole('button', { name: 'PopOut', exact: true }));
-  await expect(page.getByRole('button', { name: '投下', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'PopOut 取出', exact: true })).toBeVisible();
-  await activateBtn(page.getByRole('button', { name: '8×7', exact: true }));
-  await expect(page.getByRole('button', { name: '投入第 8 欄', exact: true })).toBeVisible();
-  // Default is single; open「更多賽制」then pick 5 勝 for the series assertion.
-  await activateBtn(page.getByText('更多賽制', { exact: true }));
-  await activateBtn(page.getByRole('button', { name: '5 勝', exact: true }));
-  await expect(page.getByText('目前：先取 5 勝', { exact: false })).toBeVisible();
-  await activateBtn(page.getByRole('button', { name: '鐵壁', exact: true }));
-  await expect(page.getByText('優先擋殺', { exact: false })).toBeVisible();
+  if (isMobile) {
+    await page.getByRole('button', { name: '對局設定' }).tap();
+    const settings = page.getByRole('dialog');
+    await settings.getByLabel('規則變體').selectOption({ label: 'PopOut' });
+    await settings.getByLabel('棋盤大小').selectOption({ label: '8×7' });
+    await settings.getByLabel('賽制').selectOption({ label: '先取 5 勝' });
+    await settings.getByLabel('對手個性').selectOption({ label: '鐵壁' });
+    await expect(settings).toContainText('優先擋殺');
+    await settings.getByText('套用並開新局').tap();
+    await expect(page.getByRole('button', { name: '投下', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'PopOut 取出' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '投入第 8 欄' })).toBeVisible();
+    await expect(page.getByText(/先取 5 勝/).first()).toBeVisible();
+  } else {
+    await activateBtn(page.getByRole('button', { name: '電腦（你執紅）' }));
+    await activateBtn(page.getByRole('button', { name: 'PopOut', exact: true }));
+    await expect(page.getByRole('button', { name: '投下', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'PopOut 取出', exact: true })).toBeVisible();
+    await activateBtn(page.getByRole('button', { name: '8×7', exact: true }));
+    await expect(page.getByRole('button', { name: '投入第 8 欄', exact: true })).toBeVisible();
+    // Default is single; open「更多賽制」then pick 5 勝 for the series assertion.
+    await activateBtn(page.getByText('更多賽制', { exact: true }));
+    await activateBtn(page.getByRole('button', { name: '5 勝', exact: true }));
+    await expect(page.getByText('目前：先取 5 勝', { exact: false })).toBeVisible();
+    await activateBtn(page.getByRole('button', { name: '鐵壁', exact: true }));
+    await expect(page.getByText('優先擋殺', { exact: false })).toBeVisible();
+  }
 
   await activateBtn(page.getByRole('button', { name: /謎題/ }));
   await expect(page.getByRole('button', { name: /橫線一擊/ })).toBeVisible();
@@ -253,6 +267,13 @@ test('reversi: default series length is single under more modes', async ({ page,
 test('connect four: default lobby is single without series strip', async ({ page, isMobile }) => {
   test.skip(!includesGame('Connect-Four'), 'selective CI');
   await page.goto('./Games/Connect-Four/');
+  if (isMobile) {
+    await page.getByRole('button', { name: '對局設定' }).tap();
+    await expect(page.getByRole('dialog').getByLabel('賽制').locator('option:checked')).toHaveText('單局');
+    await page.getByText('取消', { exact: true }).tap();
+    await expect(page.getByText(/系列賽 \d/)).toHaveCount(0);
+    return;
+  }
   await expect(page.getByText('目前：單局', { exact: false })).toBeVisible();
   // Collapsed by default: series progress pill (先取 N 勝) not on the HUD.
   await expect(page.locator('span').filter({ hasText: /系列賽 \d/ })).toHaveCount(0);
@@ -271,15 +292,23 @@ test('connect four: juice win shake and vibrate stub', async ({ page, isMobile }
     };
   });
   await page.goto('./Games/Connect-Four/');
-  await activate(page.getByRole('button', { name: '雙人對戰' }), isMobile);
-  await activate(page.getByRole('button', { name: '經典', exact: true }), isMobile);
-  await activate(page.getByRole('button', { name: '7×6', exact: true }), isMobile);
+  await setupTwoPlayers(page, isMobile);
+  // Observe the transient attribute while the winning move is resolving.
+  await page.locator('[data-c4-board]').evaluate(board => {
+    const observer = new MutationObserver(() => {
+      if (board.dataset.juiceShake === '1') {
+        window.__boardShook = true;
+        observer.disconnect();
+      }
+    });
+    observer.observe(board, { attributes: true, attributeFilter: ['data-juice-shake'] });
+  });
   for (const column of [1, 2, 1, 2, 1, 2, 1]) {
     await activate(page.getByRole('button', { name: `投入第 ${column} 欄`, exact: true }), isMobile);
   }
   const result = page.getByRole('dialog');
   await expect(result).toBeVisible();
-  await expect(page.locator('[data-c4-board]')).toHaveAttribute('data-juice-shake', '1');
+  await expect.poll(() => page.evaluate(() => window.__boardShook)).toBe(true);
   const vibrateCount = await page.evaluate(() => window.__vibrateCalls.length);
   expect(vibrateCount).toBeGreaterThan(0);
 });
@@ -296,7 +325,7 @@ test('connect four: juice respects reduced-motion and haptics off', async ({ pag
     };
   });
   await page.goto('./Games/Connect-Four/');
-  await activate(page.getByRole('button', { name: '雙人對戰' }), isMobile);
+  await setupTwoPlayers(page, isMobile);
   for (const column of [1, 2, 1, 2, 1, 2, 1]) {
     await activate(page.getByRole('button', { name: `投入第 ${column} 欄`, exact: true }), isMobile);
   }
@@ -678,10 +707,13 @@ test('big-two: juice respects reduced-motion and haptics off', async ({ page, is
 test('fifteen-puzzle: slide a tile, undo, and restart', async ({ page, isMobile }) => {
   test.skip(!includesGame('Fifteen-Puzzle'), 'selective CI');
   await page.goto('./Games/Fifteen-Puzzle/');
-  // Title lobby: pick scramble tier, then start classic play (tiles are role=gridcell).
+  const classic = page.getByRole('button', { name: '經典模式', exact: true });
+  await expect(classic).toBeInViewport({ ratio: 1 });
+  await activate(page.getByRole('group', { name: '盤面大小' }).getByRole('button', { name: '3×3' }), isMobile);
   await expect(page.getByRole('heading', { name: '數字推盤' })).toBeVisible();
   await activate(page.getByRole('group', { name: '打亂難度' }).getByRole('button', { name: '簡單', exact: true }), isMobile);
-  await activate(page.getByRole('button', { name: '經典模式', exact: true }), isMobile);
+  await expect(page.locator('[data-fp-summary]')).toContainText('3×3 · 簡單');
+  await activate(classic, isMobile);
   await expect(page.getByText('經典', { exact: false })).toBeVisible();
   await expect(page.getByText('步數：0', { exact: false })).toBeVisible();
   await expect(page.getByRole('grid', { name: /乘 .* 推盤/ })).toBeVisible();
@@ -1274,6 +1306,7 @@ test('puyo-puyo: modes, mission ladder, tutorial panel, and nightmare difficulty
   test.skip(!includesGame('Puyo-Puyo'), 'selective CI');
   test.setTimeout(45_000);
   await page.goto('./Games/Puyo-Puyo/');
+  if (isMobile) await page.locator('#mobile-settings').tap();
   await expect(page.getByRole('heading', { name: /魔法氣泡/ })).toBeVisible();
   await expect(page.locator('#career-stats')).toBeVisible();
 
@@ -1315,6 +1348,7 @@ test('puyo-puyo: daily puzzle share + board theme unlock UI', async ({ page, isM
   test.skip(!includesGame('Puyo-Puyo'), 'selective CI');
   test.setTimeout(45_000);
   await page.goto('./Games/Puyo-Puyo/');
+  if (isMobile) await page.locator('#mobile-settings').tap();
   const mode = page.locator('#match-mode');
   await mode.selectOption('daily');
   await expect(page.locator('#mode-badge')).toContainText('每日');
@@ -1335,8 +1369,10 @@ test('puyo-puyo: mission hint drop clears first quest overlay', async ({ page, i
   test.skip(!includesGame('Puyo-Puyo'), 'selective CI');
   test.setTimeout(60_000);
   await page.goto('./Games/Puyo-Puyo/');
+  if (isMobile) await page.locator('#mobile-settings').tap();
   await page.locator('#match-mode').selectOption('mission');
   await expect(page.locator('#quest-panel')).toBeVisible();
+  if (isMobile) await page.locator('#mobile-settings').tap();
   // First mission is a one-move 2-chain; hard-drop the preloaded pair after aligning via hint.
   await activate(page.getByRole('button', { name: '顯示落點提示', exact: true }), isMobile);
   await page.keyboard.press('ArrowLeft');

@@ -40,6 +40,10 @@ test.describe('Astra WebMCP Mini Factory', () => {
 
   test('touch toolbar can select inspect and open a machine inspector', async ({ page }) => {
     await page.goto('gpt6-astra/webmcp-mini-factory/');
+    await expect(page.locator('#board')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      await page.evaluate(() => innerWidth),
+    );
     const inspect = page.locator('.tool-button[data-tool="inspect"]');
     await expect(inspect).toBeVisible();
     await inspect.tap().catch(async () => {

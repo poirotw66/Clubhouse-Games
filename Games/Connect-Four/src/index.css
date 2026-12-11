@@ -3,6 +3,34 @@
 /* Scan @clubhouse/shared via shared/tailwind-source.css (path-depth independent @source). */
 @import "../../../shared/tailwind-source.css";
 
+.c4-settings {
+  margin: auto;
+  width: min(92vw, 380px);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid #475569;
+  border-radius: 18px;
+  color: #f8fafc;
+  background: #0f172a;
+}
+.c4-settings::backdrop { background: #020617c9; }
+.c4-settings label {
+  display: grid;
+  grid-template-columns: 5em 1fr;
+  align-items: center;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.c4-settings select {
+  min-height: 44px;
+  border-radius: 8px;
+  padding: 0 10px;
+  background: #1e293b;
+  color: white;
+  font-size: 16px;
+}
+
 body { margin: 0; font-family: system-ui, -apple-system, sans-serif; }
 
 /* Physical gravity drop with elastic rebound and micro-bounce */

@@ -124,9 +124,10 @@ const styles = {
     pointerEvents: 'auto' as const,
     zIndex: 50,
     overflowY: 'auto' as const,
-    padding: '24px 12px',
+    padding: '64px 12px 24px',
   },
   modal: {
+    marginBlock: 'auto',
     backgroundColor: '#111',
     backgroundImage: [
       'linear-gradient(rgba(17,17,17,0.88), rgba(10,28,18,0.92))',
@@ -407,11 +408,18 @@ function App() {
         @media (prefers-reduced-motion: reduce) {
           * { animation: none !important; transition: none !important; }
         }
+        @media (max-width: 700px) {
+          .smash-header { padding: 4px 12px !important; white-space: nowrap; }
+          .smash-header > div:first-child > div { margin: 0 !important; font-size: 16px !important; }
+          .smash-header button { padding: 6px 9px !important; }
+          .smash-header button + div { display: none; }
+          .smash-menu { max-width: 100% !important; padding: 18px !important; }
+        }
         * { box-sizing: border-box; }
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
       `}</style>
 
-      <div style={styles.header}>
+      <div className="smash-header" style={styles.header}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <div style={styles.title}>羽毛球接殺</div>
         </div>
@@ -464,12 +472,12 @@ function App() {
           aria-modal="true"
           aria-labelledby="smash-start-title"
         >
-          <div style={styles.modal}>
+          <div className="smash-menu" style={styles.modal}>
             <h2 id="smash-start-title" style={styles.modalHeader}>
               羽毛球接殺
             </h2>
             <p style={{ ...styles.modalSub, color: '#ccc' }}>
-              讀對手預備動作與假動作，卡進時機窗揮拍。完美擋後進入回殺，選擇落點得分或打亂節奏。
+              看落點，瞄準後點一下揮拍。完美擋下後，選擇回殺方向。
             </p>
 
             <div style={{ marginBottom: 14 }}>
@@ -518,7 +526,7 @@ function App() {
 
             {mode === 'drill' && (
               <>
-                <p style={{ margin: '0 0 8px', color: '#aaa', fontSize: 13 }}>球數（熱身→加壓→混戰）</p>
+                <p style={{ margin: '0 0 8px', color: '#aaa', fontSize: 13 }}>選擇球數開始訓練</p>
                 <div style={{ display: 'flex', gap: 12 }}>
                   {([10, 25, 50] as const).map((count) => (
                     <button
@@ -687,7 +695,7 @@ function App() {
               }}
             >
               <div style={{ fontWeight: 700, color: '#00ffaa', marginBottom: 4 }}>
-                ⚡ 雙翼接殺電競座艙控制說明
+                操作說明
               </div>
               <div>• 左右步法：<kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4, color: '#00e5ff' }}>A</kbd> <kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4, color: '#00e5ff' }}>D</kbd> 左右橫移步法（或滑鼠／觸控拖曳）</div>
               <div>• 魚躍撲救：<kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4, color: '#ffe566' }}>Space</kbd> 極限撲救（消耗體能 30%）</div>

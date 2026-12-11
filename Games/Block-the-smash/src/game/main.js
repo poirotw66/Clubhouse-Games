@@ -10,6 +10,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { createRng } from './rng.js';
 import { PHASE_MIX, SMASH_DEFS, resolveAimX } from './smashTypes.js';
 import {
+  DIVE_COST,
+  swingTarget,
   HIT_STOP_GOOD,
   HIT_STOP_PERFECT,
   IMPACT_Z,
@@ -19,6 +21,9 @@ import {
   combineContact,
   comboPitchMultiplier,
   etaToImpact,
+  estimatedOffsetMs,
+  timingLabel,
+  missCue,
   getTimingWindowsMs,
   gradePosition,
   gradeTiming,
@@ -312,6 +317,7 @@ let state = {
   swinging: false,
   swingTime: 0,
   swingDuration: 0.15,
+  swingTarget: null,
   swingEtaAtStart: null,
   handedness: 'right',
   lastSpawnTime: 0,
@@ -352,7 +358,10 @@ let state = {
   // Dual-wing cockpit telemetry & controls
   currentKmh: 0,
   peakKmh: 0,
-  latencyHistory: [], // array of { offsetMs, grade, time }
+  latencyHistory: [],
+  lastTiming: null,
+  timingTotal: 0,
+  timingCount: 0,
   latencyDirty: true,
   stamina: 100,
   staminaWarnCooldown: 0,
@@ -852,12 +861,16 @@ function createShockwave(pos, grade) {
   sw.scale.setScalar(0.4);
 }
 
-function formatTimingOffset(etaAtStart, swingDuration) {
-  if (etaAtStart == null || !Number.isFinite(etaAtStart)) return '';
-  const peak = swingDuration * 0.45;
-  const diffMs = Math.round((etaAtStart - peak) * 1000);
-  const sign = diffMs >= 0 ? '+' : '';
-  return ` (${sign}${diffMs}ms)`;
+function recordTiming(s, grade) {
+  const offsetMs = s.userData.offsetMs;
+  state.latencyDirty = true;
+  state.lastTiming = { offsetMs, grade };
+  if (offsetMs !== null) {
+    state.timingTotal += Math.abs(offsetMs);
+    state.timingCount++;
+    state.latencyHistory.push(state.lastTiming);
+    if (state.latencyHistory.length > 14) state.latencyHistory.shift();
+  }
 }
 
 // --- INPUT & COCKPIT CONTROLS ---
@@ -871,15 +884,10 @@ function trySwing() {
   if (!state.swinging && state.isRunning && !state.isPaused && state.hitStop <= 0) {
     state.swinging = true;
     state.swingTime = 0;
-    // Capture ETA of nearest approaching shuttle for timing grade.
-    let bestEta = null;
-    for (const s of shuttlePool.active) {
-      if (s.userData.returning) continue;
-      const eta = etaToImpact(s.position, s.userData.velocity);
-      if (eta == null) continue;
-      if (bestEta == null || eta < bestEta) bestEta = eta;
-    }
-    state.swingEtaAtStart = bestEta;
+    const target = swingTarget(shuttlePool.active);
+    state.swingTarget = target;
+    state.swingEtaAtStart = target ? etaToImpact(target.position, target.userData.velocity) : null;
+    if (target) target.userData.offsetMs = estimatedOffsetMs(state.swingEtaAtStart, state.swingDuration);
     AudioSys.playSwoosh();
   }
 }
@@ -887,13 +895,13 @@ function trySwing() {
 function triggerPowerDive(forcedDir = null) {
   AudioSys.init();
   if (!state.isRunning || state.isPaused || state.hitStop > 0 || state.isDiving) return;
-  if (state.stamina < 25) {
-    showToast('體能不足！無法撲救', 'bad');
+  if (state.stamina < DIVE_COST) {
+    showToast('撲救需要 30% 體能', 'bad');
     AudioSys.playStaminaWarning();
     notifyParentHaptic('error');
     return;
   }
-  state.stamina = Math.max(0, state.stamina - 30);
+  state.stamina = Math.max(0, state.stamina - DIVE_COST);
   state.isDiving = true;
   state.diveTime = 0;
 
@@ -932,18 +940,19 @@ function setRacketAngle(bias) {
   updateCockpitTelemetry();
 }
 
-window.addEventListener('pointermove', (e) => updatePointer(e.clientX, e.clientY));
+window.addEventListener('pointermove', (e) => {
+  if (!e.target.closest('button, #game-over')) updatePointer(e.clientX, e.clientY);
+});
 window.addEventListener(
   'pointerdown',
   (e) => {
+    if (e.target.closest('button, #game-over')) return;
     if (e.pointerType === 'touch') e.preventDefault();
     updatePointer(e.clientX, e.clientY);
     trySwing();
   },
   { passive: false },
 );
-window.addEventListener('mousemove', (e) => updatePointer(e.clientX, e.clientY));
-window.addEventListener('mousedown', () => trySwing());
 
 window.addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
@@ -1090,11 +1099,16 @@ function renderLatencySparkline() {
   if (!pathEl || !dotsEl) return;
 
   const history = state.latencyHistory;
+  if (lastOffsetEl) {
+    const last = state.lastTiming;
+    const hasReading = last && (last.offsetMs !== null || last.grade === 'miss');
+    lastOffsetEl.textContent = hasReading ? timingLabel(last.offsetMs) : '—';
+    lastOffsetEl.style.color = last?.grade === 'miss' ? 'var(--neon-red)' : '';
+  }
   if (!history || history.length === 0) {
     pathEl.setAttribute('d', '');
     dotsEl.innerHTML = '';
-    if (avgEl) avgEl.textContent = '0ms (完美窗)';
-    if (lastOffsetEl) lastOffsetEl.textContent = '±0ms';
+    if (avgEl) avgEl.textContent = '—';
     return;
   }
 
@@ -1128,13 +1142,6 @@ function renderLatencySparkline() {
   if (avgEl) {
     const windowName = avg <= 35 ? '完美窗' : avg <= 75 ? '良好窗' : '需微調';
     avgEl.textContent = `±${avg}ms (${windowName})`;
-  }
-  if (lastOffsetEl) {
-    const last = history[history.length - 1];
-    const sign = last.offsetMs >= 0 ? '+' : '';
-    lastOffsetEl.textContent = `${sign}${last.offsetMs}ms`;
-    lastOffsetEl.style.color =
-      last.grade === 'perfect' ? 'var(--neon-yellow)' : last.grade === 'good' ? 'var(--neon-green)' : 'var(--neon-red)';
   }
 }
 
@@ -1210,7 +1217,10 @@ function updateCockpitTelemetry() {
     speedBadge.textContent = kmh >= 450 ? 'SUPERSONIC' : kmh >= 380 ? 'HEAVY' : 'STATCAST';
   }
 
-  renderLatencySparkline();
+  if (state.latencyDirty) {
+    renderLatencySparkline();
+    state.latencyDirty = false;
+  }
 
   const mult = getParryMultiplier(state.combo);
   const multValEl = document.getElementById('cockpit-multiplier-val');
@@ -1222,18 +1232,18 @@ function updateCockpitTelemetry() {
     parryTierEl.textContent = state.combo >= 8 ? 'GODLIKE' : state.combo >= 5 ? 'SURGE' : state.combo >= 3 ? 'HYPER' : 'PARRY';
   }
 
-  const staminaPct = Math.round(state.stamina);
+  const staminaPct = Math.floor(state.stamina);
   const staminaBar = document.getElementById('cockpit-stamina-bar');
   const staminaPctEl = document.getElementById('cockpit-stamina-pct');
   const staminaStateEl = document.getElementById('cockpit-stamina-state');
   if (staminaBar) {
     staminaBar.style.width = `${staminaPct}%`;
-    staminaBar.classList.toggle('low', staminaPct < 25);
+    staminaBar.classList.toggle('low', state.stamina < DIVE_COST);
   }
   if (staminaPctEl) staminaPctEl.textContent = `${staminaPct}%`;
   if (staminaStateEl) {
-    staminaStateEl.textContent = staminaPct < 25 ? '體能警戒' : staminaPct < 55 ? '體能中等' : '充沛';
-    staminaStateEl.style.color = staminaPct < 25 ? 'var(--neon-red)' : staminaPct < 55 ? 'var(--neon-orange)' : 'var(--neon-green)';
+    staminaStateEl.textContent = state.stamina < DIVE_COST ? '體能警戒' : staminaPct < 55 ? '體能中等' : '充沛';
+    staminaStateEl.style.color = state.stamina < DIVE_COST ? 'var(--neon-red)' : staminaPct < 55 ? 'var(--neon-orange)' : 'var(--neon-green)';
   }
 
   updateHeatmapGrid();
@@ -1628,7 +1638,13 @@ function startMatch(opts = {}) {
   state.countersLanded = 0;
   state.habitTempoFlip = false;
   state.currentKmh = 0;
+  state.swingTarget = null;
+  state.swingEtaAtStart = null;
+  state.latencyDirty = true;
   state.latencyHistory = [];
+  state.lastTiming = null;
+  state.timingTotal = 0;
+  state.timingCount = 0;
   state.stamina = 100;
   state.isDiving = false;
   state.diveTime = 0;
@@ -1852,6 +1868,8 @@ function spawnShuttleFromPlan(plan) {
   s.userData.rotSpeed = state.rng() * 10;
   s.userData.returning = false;
   s.userData.scored = false;
+  s.userData.offsetMs = null;
+  if (state.swingTarget === s) state.swingTarget = null;
   s.userData.history = [];
   s.userData.smashType = plan.real;
   s.userData.dropRate = def.dropRate;
@@ -1977,8 +1995,8 @@ function registerMiss(s) {
   state.combo = 0;
   state.rallyPressure = 0;
   state.stamina = Math.max(0, state.stamina - 10);
-  state.latencyHistory.push({ offsetMs: 80, grade: 'miss', time: Date.now() });
-  if (state.latencyHistory.length > 14) state.latencyHistory.shift();
+  recordTiming(s, 'miss');
+  const cue = missCue(s.userData.offsetMs, state.swingDuration);
   if (state.targetHeatmapCell >= 0 && state.targetHeatmapCell < 9) {
     state.heatmap[state.targetHeatmapCell] += 1;
   }
@@ -1987,15 +2005,13 @@ function registerMiss(s) {
 
   if (state.mode === 'scoreAttack') {
     state.lives -= 1;
-    showToast(state.lives > 0 ? '漏接!' : '結束!', 'bad');
+    showToast(state.lives > 0 ? cue : '結束!', 'bad');
   } else if (state.mode === 'versus') {
     state.cpuPoints += 1;
-    showToast('對手得分', 'bad');
+    showToast(`對手得分 · ${cue}`, 'bad');
     state.waitingForNextSmash = true;
-  } else if (state.mode === 'daily') {
-    showToast('漏接!', 'bad');
   } else {
-    showToast('漏接!', 'bad');
+    showToast(cue, 'bad');
   }
 
   AudioSys.playMiss();
@@ -2023,15 +2039,9 @@ function applyContactResult(s, grade) {
   s.userData.returning = true;
   const aimZone = aimZoneFromMouse(state.mouse.x);
   const style = opponentStyle();
-  const offsetStr = formatTimingOffset(state.swingEtaAtStart, state.swingDuration);
+  const offsetStr = s.userData.offsetMs === null ? '' : ` · ${timingLabel(s.userData.offsetMs)}`;
   createShockwave(s.position, grade);
-
-  const peak = state.swingDuration * 0.45;
-  const diffMs = state.swingEtaAtStart != null && Number.isFinite(state.swingEtaAtStart)
-    ? Math.round((state.swingEtaAtStart - peak) * 1000)
-    : 0;
-  state.latencyHistory.push({ offsetMs: diffMs, grade, time: Date.now() });
-  if (state.latencyHistory.length > 14) state.latencyHistory.shift();
+  recordTiming(s, grade);
 
   if (state.targetHeatmapCell >= 0 && state.targetHeatmapCell < 9) {
     state.heatmap[state.targetHeatmapCell] += 1;
@@ -2298,13 +2308,9 @@ function finishMatch() {
 
   const avgLatencyEl = document.getElementById('final-avg-latency');
   if (avgLatencyEl) {
-    if (state.latencyHistory.length > 0) {
-      const sum = state.latencyHistory.reduce((acc, h) => acc + Math.abs(h.offsetMs), 0);
-      const avg = Math.round(sum / state.latencyHistory.length);
-      avgLatencyEl.textContent = `±${avg}ms`;
-    } else {
-      avgLatencyEl.textContent = '±0ms';
-    }
+    avgLatencyEl.textContent = state.timingCount
+      ? `${Math.round(state.timingTotal / state.timingCount)}ms`
+      : '—';
   }
 
   const accPayload =
@@ -2482,7 +2488,7 @@ function animate() {
     if (!state.isDiving && state.stamina < 100) {
       state.stamina = Math.min(100, state.stamina + delta * 18);
     }
-    if (state.stamina < 25) {
+    if (state.stamina < DIVE_COST) {
       state.staminaWarnCooldown -= delta;
       if (state.staminaWarnCooldown <= 0) {
         state.staminaWarnCooldown = 2.5;
@@ -2657,11 +2663,12 @@ function animate() {
           const tier = phaseTier();
           const bonusMs = opponentHabit()?.goodWindowBonusMs ?? 0;
           const windows = getTimingWindowsMs(tier, state.combo, bonusMs, state.angleBias);
-          const timing = state.swinging
+          const swinging = state.swinging && state.swingTarget === s;
+          const timing = swinging
             ? gradeTiming(state.swingTime, state.swingDuration, state.swingEtaAtStart, windows)
             : 'late';
           const grade = combineContact({
-            swinging: state.swinging,
+            swinging,
             timing,
             position: posGrade,
           });

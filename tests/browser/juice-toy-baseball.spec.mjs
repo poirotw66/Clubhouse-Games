@@ -138,3 +138,30 @@ test('toy-baseball: juice respects haptics off', async ({ page, isMobile }) => {
   expect(vibrateCount).toBe(0);
   expect(page.__runtimeErrors || []).toEqual([]);
 });
+
+test('toy-baseball: early swing remains a miss after the bat animation ends', async ({ page, isMobile }) => {
+  test.skip(!includesGame('Toy-Baseball'));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => localStorage.setItem('clubhouse-toy-baseball-howto-seen', '1'));
+  await page.goto('./Games/Toy-Baseball/');
+  await dismissFirstRunIfPresent(page, isMobile);
+  const start = new Date('2026-01-01T12:00:00Z');
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(start.getTime() + 5000));
+  await page.reload();
+  await activate(page.getByRole('button', { name: '開始比賽' }), isMobile);
+  const cue = page.getByTestId('match-swing');
+  for (let step = 0; step < 25 && (await cue.textContent()) !== '球近本壘時揮棒'; step++) {
+    await page.clock.runFor(100);
+  }
+  await expect(cue).toHaveText('球近本壘時揮棒');
+  await page.keyboard.press('Space');
+  await expect(cue).toHaveText('已揮棒');
+  await page.clock.runFor(416);
+  await page.keyboard.press('Space');
+  for (let step = 0; step < 30 && !(await cue.textContent()).includes('偏早'); step++) {
+    await page.clock.runFor(100);
+  }
+  await expect(cue).toHaveText('偏早 · 再等一下');
+  await expect(cue).toBeInViewport();
+});

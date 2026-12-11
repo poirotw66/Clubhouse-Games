@@ -798,31 +798,32 @@
             #mobile-touch-bar {
                 display: flex;
             }
-            #instructions {
-                bottom: 74px;
-                font-size: 12px;
-            }
+            #instructions { display: none; }
         }
         @media (max-width: 680px) {
-            .cockpit-wings-container {
-                flex-direction: column;
-                justify-content: flex-start;
-                gap: 8px;
-                bottom: 80px;
-                overflow-y: auto;
-                pointer-events: none;
+            #cockpit-top-bar { padding: 6px 10px; }
+            #score-board { font-size: 19px; gap: 5px; }
+            #phase-banner, #versus-score { font-size: 14px; letter-spacing: 0; }
+            #tell-banner { top: 62px; font-size: 17px; white-space: nowrap; }
+            #hit-toast { top: 26%; font-size: clamp(16px, 4.7vw, 24px); letter-spacing: 0; }
+            .cockpit-wings-container { top: auto; bottom: 72px; left: 3%; right: 3%; }
+            #cockpit-wing-right, #cockpit-wing-left > :not(.timing-card, .energy-card),
+            .timing-card > :not(.card-header), .energy-card > :not(.stamina-labels) { display: none; }
+            #cockpit-wing-left { width: 100%; max-width: none; flex-direction: row; pointer-events: none; }
+            .cockpit-card { flex: 1; padding: 5px 8px; border-radius: 8px; }
+            .timing-card .card-header, .energy-card .stamina-labels {
+                margin: 0; letter-spacing: 0; font-size: 12px; line-height: 20px;
             }
-            .cockpit-wing {
-                width: 100%;
-                max-width: 100%;
-                pointer-events: auto;
-            }
-            #cockpit-wing-right {
-                display: none; /* Clean viewport on small phones; core telemetry stays on left */
-            }
-            #cockpit-top-bar {
-                padding: 6px 12px;
-            }
+            .energy-card .stamina-labels span:first-child { font-size: 0; }
+            .energy-card .stamina-labels span:first-child::after { content: '體能'; font-size: 12px; }
+            #mobile-touch-bar { gap: 4px; }
+            .mobile-touch-btn { padding: 6px 2px; font-size: 13px; white-space: nowrap; }
+            #game-over { padding: 16px; max-height: 96vh; overflow-y: auto; touch-action: pan-y; }
+            #end-actions button { font-size: 17px; padding: 10px; min-height: 44px; }
+            #grade-banner { font-size: 48px; }
+            #result-title { font-size: 22px; }
+            .stat-box { padding: 5px; }
+            .stat-val { font-size: 22px; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -880,10 +881,10 @@
                 </div>
 
                 <!-- Reaction Latency Sparkline -->
-                <div class="cockpit-card">
+                <div class="cockpit-card timing-card">
                     <div class="card-header">
-                        <span>反應延遲即時線圖</span>
-                        <span class="badge" id="cockpit-last-offset">±0ms</span>
+                        <span>揮拍時機估計</span>
+                        <span class="badge" id="cockpit-last-offset">—</span>
                     </div>
                     <div id="latency-sparkline-wrap">
                         <svg id="latency-svg" viewBox="0 0 200 52" preserveAspectRatio="none">
@@ -894,8 +895,8 @@
                         </svg>
                     </div>
                     <div class="latency-readout">
-                        <span style="color:#aaa">平均誤差</span>
-                        <span class="latency-avg" id="cockpit-avg-latency">0ms (完美窗)</span>
+                        <span style="color:#aaa">近 14 次揮拍誤差</span>
+                        <span class="latency-avg" id="cockpit-avg-latency">—</span>
                     </div>
                 </div>
 
@@ -915,7 +916,7 @@
                 </div>
 
                 <!-- Defense Stamina -->
-                <div class="cockpit-card">
+                <div class="cockpit-card energy-card">
                     <div class="card-header">
                         <span>體能耐力儲備</span>
                         <span class="badge" id="cockpit-stamina-state">充沛</span>
@@ -1028,7 +1029,7 @@
         <!-- Mobile Touch Deck -->
         <div id="mobile-touch-bar" aria-label="觸控防守按鍵">
             <button type="button" class="mobile-touch-btn" id="touch-left">◀ 步法</button>
-            <button type="button" class="mobile-touch-btn dive" id="touch-dive">⚡ 魚躍撲救</button>
+            <button type="button" class="mobile-touch-btn dive" id="touch-dive">⚡ 撲救</button>
             <button type="button" class="mobile-touch-btn" id="touch-right">步法 ▶</button>
             <button type="button" class="mobile-touch-btn" id="touch-angle-up">⯅ 截擊</button>
             <button type="button" class="mobile-touch-btn" id="touch-angle-down">⯆ 挑球</button>
@@ -1065,8 +1066,8 @@
                     <div class="stat-label">最高防禦球速</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-val" id="final-avg-latency">0ms</div>
-                    <div class="stat-label">平均反應延遲</div>
+                    <div class="stat-val" id="final-avg-latency">—</div>
+                    <div class="stat-label">平均揮拍誤差</div>
                 </div>
                 <div class="stat-box wide">
                     <div class="stat-val" id="final-best">—</div>

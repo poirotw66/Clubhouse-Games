@@ -133,6 +133,15 @@ export const STEER_WINDOW_SEC = 0.28;
 
 export const MOUND = { x: 400, y: 150, z: 20 };
 export const PLATE_Y = 450;
+// Feedback only. Allow roughly two frames at 60 Hz around the plate.
+export function swingCue(y: number, velocityY: number) {
+  const distance = y - PLATE_Y;
+  const tolerance = Math.abs(velocityY) / 30;
+  if (distance < -tolerance) return '早' as const;
+  if (distance > tolerance) return '晚' as const;
+  return '準' as const;
+}
+
 const AIR_RESISTANCE = 0.2;
 
 export type BallVector = typeof MOUND;

@@ -177,6 +177,14 @@ button,select,.tool-button,.prompt,.controls button{touch-action:manipulation}
   .level-bar select{flex:1;min-width:0}
   #dailyButton{flex:0 0 auto}
 }
+@media(max-width:800px){
+  .workspace,.info-grid,.bottom-grid{grid-template-columns:minmax(0,1fr)}
+  .workspace>*,.sidebar>*,.info-grid>*,.bottom-grid>*{min-width:0}
+  .controls{flex-wrap:wrap}
+  .toolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));padding:8px;touch-action:auto}
+  .tool-button{min-width:0}
+  .machine-name{max-width:100%;overflow:hidden}
+}
 </style>
 </head>
 <body>
