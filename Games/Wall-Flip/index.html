@@ -117,6 +117,7 @@
   }
 </style>
 <link rel="stylesheet" href="launch-screen.css">
+<script src="scenery.js"></script>
 <script src="launch-screen.js"></script>
 <link rel="stylesheet" href="flight-coach.css">
 <script src="flight-coach.js"></script>
@@ -252,7 +253,7 @@ const STR = {
     viewModeLabel: '顯示模式', view2d: '2D', view3d: '3D',
     viewModePickLabel: '選擇顯示模式',
     view2dTitle: '2D 經典', view2dDesc: '平面畫布 · 輕量流暢',
-    view3dTitle: '3D 立體', view3dDesc: 'Three.js 夜景 · 沉浸感',
+    view3dTitle: '3D 立體', view3dDesc: '立體場景 · 多視角',
     viewConfirmTitle: '切換為 3D？',
     viewConfirmHint: '切換會結束目前這局並重新載入。',
     viewConfirmOk: '切換', viewConfirmCancel: '取消',
@@ -328,7 +329,7 @@ const STR = {
     viewModeLabel: 'View mode', view2d: '2D', view3d: '3D',
     viewModePickLabel: 'Choose view mode',
     view2dTitle: '2D Classic', view2dDesc: 'Flat canvas · light & smooth',
-    view3dTitle: '3D Stereo', view3dDesc: 'Three.js night scene · immersive',
+    view3dTitle: '3D Stereo', view3dDesc: 'Multiple camera angles',
     viewConfirmTitle: 'Switch to 3D?',
     viewConfirmHint: 'This ends the current run and reloads the other view.',
     viewConfirmOk: 'Switch', viewConfirmCancel: 'Cancel',
@@ -1271,6 +1272,7 @@ function stepParts(dt) {
 
 // ---------- flow ----------
 function reset(ready) {
+  if (!ready) window.WallFlipScenes.begin(state !== ST.READY);
   garage.begin();
   ({MOTOR_A, MOTOR_P, THRUST, ANG, ROLL_DAMP, SPIN_DAMP, AIR_SUCK, AIR_JET, LANDING_ASSIST=false} = window.WallFlipGarage.tune(STOCK_TUNING, garage.active.id));
   buildCourse(courseIdx); // rebuild course-derived state (cheap; guards course switches)
@@ -1303,7 +1305,7 @@ function reset(ready) {
   apiPanel.classList.remove('on'); namePanel.classList.remove('on');
   stats.win = false; stats.reason = '';
   tailTrail2d.length = 0;
-  cam.snap = false;
+  cam.snap = false; cam.lead = cam.lift = 0;
   if (!ready) flightCoach.begin(!botOn);
   state = ready ? ST.READY : ST.RUN;
   stateT = 0;
@@ -1828,21 +1830,18 @@ function camTargets() {
 }
 function camStep(dt) {
   const isMobile = W() <= 768 || W() / H() < 1.0;
-  if (isMobile) {
-    // Mobile mode: keep car centered directly in the middle of the screen
-    const rate = car.mode === 'road' ? 6 : 9;
-    const k = cam.snap ? Math.min(1, dt * rate) : 1;
-    const targetLead = car.mode === 'road' ? 1.5 : (car.mode === 'air' ? Math.min(2.5, Math.max(-1.5, car.vx * 0.08)) : 0);
-    cam.x = lerp(cam.x, car.x + targetLead, k);
-    cam.y = lerp(cam.y, car.y + 0.5, k);
-    let targetScale = 22;
-    if (state === ST.RESULT) {
-      targetScale = 26;
-    } else if (car.mode === 'air') {
-      const spd = Math.hypot(car.vx, car.vy);
-      targetScale = clamp(23 - spd * 0.16, 14, 25);
-    }
-    cam.scale = lerp(cam.scale, targetScale, cam.snap ? Math.min(1, dt * 3.0) : 1);
+  if (state === ST.RUN) {
+    // Smooth the look-ahead, not the vehicle's world position.
+    const k = cam.snap ? 1 - Math.exp(-5 * dt) : 1;
+    const road = car.mode === 'road';
+    const lead = road ? Math.cos(car.th) * (isMobile ? 2 : 5) : clamp(car.vx * .1, -4, 4);
+    cam.lead = lerp(cam.lead || 0, lead, k);
+    cam.x = car.x + cam.lead;
+    const lift = road ? 1 + 3*Math.sin(car.th) : clamp(car.vy * .09, -2.5, 1);
+    cam.lift = lerp(cam.lift || 0, lift, k);
+    cam.y = car.y + cam.lift;
+    const scale = Math.min(W()/17, H()/21, isMobile ? 23 : 36);
+    cam.scale = lerp(cam.scale, scale, cam.snap ? 1 - Math.exp(-2.5 * dt) : 1);
     cam.snap = true;
     return;
   }
@@ -1888,7 +1887,13 @@ const tailTrail2d = [];
 
 function drawSky(t) {
   screenTransform();
-  window.WallFlipCity.draw2d(ctx, W(), H(), cam.x, cam.y, t);
+  const scenery = window.WallFlipScenes;
+  if (scenery.id === 'city') return window.WallFlipCity.draw2d(ctx, W(), H(), cam.x, cam.y, t);
+  const sky = scenery.panorama();
+  const scale = Math.max(W()/sky.width, H()/sky.height);
+  const margin = sky.width * scale - W();
+  const offset = clamp(margin * .5 + cam.x * scale * 1.4, 0, margin);
+  ctx.drawImage(sky, -offset, H() - sky.height * scale, sky.width * scale, sky.height * scale);
 }
 function drawScenery() {
   worldTransform();
@@ -1903,6 +1908,7 @@ function drawScenery() {
 }
 function drawRoad(t) {
   worldTransform();
+  const [edge, lipColor] = window.WallFlipScenes.edges;
   // scaffolding: one lattice tower behind the wall, braced to the curl
   ctx.strokeStyle = '#33465c'; ctx.lineWidth = 0.14; ctx.lineCap = 'round';
   const g = courseGeo;                                    // tower anchors rebuilt per course
@@ -1919,8 +1925,8 @@ function drawRoad(t) {
   ctx.stroke();
   // boundary posts along the runway and approach road (far side)
   for (let x = -680; x < -2; x += 8) {
-    ctx.fillStyle = '#f23e91'; ctx.fillRect(x, 0.62, 0.22, 0.6);
-    ctx.fillStyle = '#38e2fa'; ctx.fillRect(x + 2, 0.62, 0.22, 0.6);
+    ctx.fillStyle = lipColor; ctx.fillRect(x, 0.62, 0.22, 0.6);
+    ctx.fillStyle = edge; ctx.fillRect(x + 2, 0.62, 0.22, 0.6);
   }
   // distance milestone markers along the extended landing runway
   ctx.save();
@@ -1953,11 +1959,11 @@ function drawRoad(t) {
   for (let i = roadBot.length - 1; i >= 0; i--) ctx.lineTo(roadBot[i][0], roadBot[i][1]);
   ctx.closePath();
   ctx.fillStyle = '#1b2436'; ctx.fill();                       // dark wet cyber asphalt
-  line(roadBot, 0.12, '#24ddf2', null, 8);                     // glowing cyan outer spine
-  line(roadTop, 0.16, '#f23e91', null, 10);                    // glowing magenta ride lip
+  line(roadBot, 0.12, edge, null, 4);                     // glowing cyan outer spine
+  line(roadTop, 0.16, lipColor, null, 4);                    // glowing magenta ride lip
   line(roadDash, 0.08, 'rgba(130, 200, 224, 0.55)', [1.4, 1.8]);
-  line(roadHazIn, 0.1, '#58def2', [1.6, 1.6]);
-  line(roadHazOut, 0.1, '#ef4c98', [1.6, 1.6]);
+  line(roadHazIn, 0.1, edge, [1.6, 1.6]);
+  line(roadHazOut, 0.1, lipColor, [1.6, 1.6]);
 
   // Animated illuminated climb chevrons along the curved ramp surface
   ctx.save();
@@ -2607,7 +2613,7 @@ const launchScreen = window.WallFlipLaunch.mount({
 });
 function drawReady() {
   screenTransform();
-  ctx.fillStyle = 'rgba(7,14,22,.8)';
+  ctx.fillStyle = 'rgba(7,14,22,.32)';
   ctx.fillRect(0, 0, W(), H());
   setStartModePickVisible(true);
   launchHost.hidden = rankOn;
@@ -2847,6 +2853,7 @@ function drawRank() {
   ctx.fillText(t('boardClose'), cx, py + ph - 16);
 }
 
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let shakeT = 0, shakeA = 0;
 function render(t) {
   touchPad.hidden=!(isTouch && state===ST.RUN && !rankOn && !apiPanel.classList.contains('on') && !namePanel.classList.contains('on'));
@@ -2859,8 +2866,15 @@ function render(t) {
   toolsBar.hidden = state === ST.READY;
   telemetryButton.textContent=lang==='en'?'Instruments':'儀表';
   drawSky(t);
+  if (state === ST.READY) drawReady();
+  else drawRun(t);
+  flightCoach.render({mode:car.mode,u:car.u,th:car.th,tilt:tiltNow(),vy:car.vy,rw:car.rw,air:car.air,reason:car.crash,rolls:Math.max(rollsCount(car.phi,car.phiL),car.rollsAccum || 0)}, {active:state===ST.RUN,reviewing:state===ST.RESULT,blocked:rankOn || apiPanel.classList.contains('on') || namePanel.classList.contains('on')});
+  if (rankOn) drawRank();
+}
+
+function drawRun(t) {
   const ox = cam.x, oy = cam.y;
-  if (shakeT > 0) { cam.x += shakeA * shakeT * Math.sin(t * 63); cam.y += shakeA * shakeT * Math.sin(t * 71); }
+  if (shakeT > 0 && !reduceMotion.matches) { cam.x += shakeA * shakeT * Math.sin(t * 63); cam.y += shakeA * shakeT * Math.sin(t * 71); }
   drawScenery();
   drawRoad(t);
   drawTargetPad(t);
@@ -2882,18 +2896,16 @@ function render(t) {
     }
     ctx.stroke();
   }
-  drawTailTrail2d(t);
+  if (!reduceMotion.matches && window.WallFlipScenes.id === 'city') drawTailTrail2d(t);
   drawParts();
   drawCar(t);
   cam.x = ox; cam.y = oy;
   screenTransform();
   drawPops();
-  if (state !== ST.READY) { setStartModePickVisible(false); launchHost.hidden = true; }
+  setStartModePickVisible(false); launchHost.hidden = true;
   if (state === ST.RUN) drawHUD();
-  if (state === ST.READY) drawReady();
   if (state === ST.RESULT) drawResult();
-  flightCoach.render({mode:car.mode,u:car.u,th:car.th,tilt:tiltNow(),vy:car.vy,rw:car.rw,air:car.air,reason:car.crash,rolls:Math.max(rollsCount(car.phi,car.phiL),car.rollsAccum || 0)}, {active:state===ST.RUN,reviewing:state===ST.RESULT,blocked:rankOn || apiPanel.classList.contains('on') || namePanel.classList.contains('on')});
-  if (rankOn) drawRank();
+
 }
 
 // ---------- main loop ----------

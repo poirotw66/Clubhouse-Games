@@ -10,10 +10,10 @@ window.WallFlipLaunch = {
         <p class="wf-launch-eyebrow" data-copy="brand">牆上翻滾 / WALL FLIP</p>
         <h1 id="launchHeadline"></h1><p class="wf-launch-intro" data-copy="intro"></p>
         <canvas class="wf-showroom-2d" width="800" height="400" aria-label="Selected vehicle"></canvas>
-        <div class="wf-launch-caption"><span>09 / NIGHT DISTRICT</span><strong data-copy="mission"></strong></div>
+        <div class="wf-launch-caption"><span></span><strong data-copy="mission"></strong></div>
       </section>
       <section class="wf-launch-console" aria-label="Launch controls">
-        <div class="wf-launch-console-top"><span data-copy="ready"></span><button type="button" class="wf-launch-lang"></button></div>
+        <div class="wf-launch-console-top"><label class="wf-scenery"><span data-copy="scene"></span><select class="wf-scene-select"></select></label><button type="button" class="wf-launch-lang"></button></div>
         <h2 data-copy="title"></h2><p class="wf-launch-description" data-copy="description"></p>
         <div class="wf-launch-primary"><div class="wf-launch-action"></div><p class="wf-launch-keyhint" data-copy="keyHint"></p></div>
         <div class="wf-launch-modes"></div>
@@ -22,6 +22,7 @@ window.WallFlipLaunch = {
         <details class="wf-launch-guide wf-launch-achievements"><summary data-copy="achievements"></summary><div class="wf-launch-achievement-body"></div></details><div class="wf-launch-extras"><button type="button" class="wf-launch-lore-btn" data-copy="lore" aria-haspopup="dialog"></button></div>
       </section>`;
     host.append(launch);
+    const updateScene = window.WallFlipScenes.mount(launch);
     launch.querySelector('.wf-launch-modes').append(modes);
     modes.hidden = false;
     if (garage) {
@@ -76,10 +77,11 @@ window.WallFlipLaunch = {
         garage?.refresh();
         const key = [lang, course, ghost, garage?.active.id, garage?.surfaceReady, club?.paint.id, ...achievements].join('|'); if (key === current) return; current = key;
         const en = lang === 'en';
+        updateScene(en);
         const copy = en ? {
-          brand:'NIGHT DISTRICT / WALL FLIP', headline:'Wall Flip.', intro:'Neon streets below. Open sky above. Make the landing count.', mission:'Your first clean landing starts here.', ready:'● READY FOR TAKEOFF', title:'Ready to fly?', description:'Hold the throttle. Stick to the wall. Level out and brake before touchdown.', keyHint:'W / SPACE throttle · X suction · ← → roll · B brake', guide:'The 30-second flight guide', credit:'Inspired by tsuyatt.com 宙返りロードスター · Independent recreation.', achievements:'My stunt collection', ranking:'Leaderboard ↗', ghost:'Ghost ' + (ghost ? 'ON' : 'OFF'), lore:'📜 Origin & Strategy', start:'Launch this run →'
+          brand:'STUNT CLUB / WALL FLIP', headline:'Wall Flip.', intro:'Up the wall. Over the top. Land on all four.', mission:'Your first clean landing starts here.', scene:'Scene', title:'Ready to fly?', description:'Hold the throttle. Stick to the wall. Level out and brake before touchdown.', keyHint:'W / SPACE throttle · X suction · ← → roll · B brake', guide:'The 30-second flight guide', credit:'Inspired by tsuyatt.com 宙返りロードスター · Independent recreation.', achievements:'My stunt collection', ranking:'Leaderboard ↗', ghost:'Ghost ' + (ghost ? 'ON' : 'OFF'), lore:'📜 Origin & Strategy', start:'Launch this run →'
         } : {
-          brand:'夜航特技俱樂部 / WALL FLIP', headline:'牆上翻滾', intro:'霓虹之下起跑，翻過城市天際線。輪胎朝下，漂亮收場。', mission:'你的第一次完美著陸，從這裡開始。', ready:'● 發車準備完成', title:'選好座駕，準備起飛。', description:'油門衝上牆，反翹時吸附。離牆後扶正車身，再煞降落地。', keyHint:'W / SPACE 油門 · X 吸附 · ← → 翻滾 · B 煞降', guide:'30 秒飛行指南', credit:'靈感致敬：tsuyatt.com 宙返りロードスター · 自製復刻', achievements:'我的特技成就', ranking:'排行榜 ↗', ghost:'幽靈 ' + (ghost ? '開啟' : '關閉'), lore:'📜 文化源流與玩法圖鑑', start:'帶著挑戰起飛 →'
+          brand:'飛行特技俱樂部 / WALL FLIP', headline:'牆上翻滾', intro:'衝上弧牆，翻過天際線。輪胎朝下，漂亮收場。', mission:'你的第一次完美著陸，從這裡開始。', scene:'場景', title:'選好座駕，準備起飛。', description:'油門衝上牆，反翹時吸附。離牆後扶正車身，再煞降落地。', keyHint:'W / SPACE 油門 · X 吸附 · ← → 翻滾 · B 煞降', guide:'30 秒飛行指南', credit:'靈感致敬：tsuyatt.com 宙返りロードスター · 自製復刻', achievements:'我的特技成就', ranking:'排行榜 ↗', ghost:'幽靈 ' + (ghost ? '開啟' : '關閉'), lore:'📜 文化源流與玩法圖鑑', start:'帶著挑戰起飛 →'
         };
         launch.querySelector('#launchHeadline').textContent=copy.headline;
         launch.querySelectorAll('[data-copy]').forEach(el => { if (copy[el.dataset.copy]) el.textContent=copy[el.dataset.copy]; });
