@@ -700,6 +700,7 @@
   }
 </style>
 <link rel="stylesheet" href="launch-screen.css">
+<script src="scenery.js"></script>
 <script src="launch-screen.js"></script>
 <link rel="stylesheet" href="flight-coach.css">
 <script src="flight-coach.js"></script>
@@ -1190,7 +1191,7 @@ const STR = {
     viewModeLabel: '顯示模式', view2d: '2D', view3d: '3D',
     viewModePickLabel: '選擇顯示模式',
     view2dTitle: '2D 經典', view2dDesc: '平面畫布 · 輕量流暢',
-    view3dTitle: '3D 立體', view3dDesc: 'Three.js 夜景 · 沉浸感',
+    view3dTitle: '3D 立體', view3dDesc: '立體場景 · 多視角',
     viewConfirmTitle: '切換為 2D？',
     viewConfirmHint: '切換會結束目前這局並重新載入。',
     viewConfirmOk: '切換', viewConfirmCancel: '取消',
@@ -1307,7 +1308,7 @@ const STR = {
     viewModeLabel: 'View mode', view2d: '2D', view3d: '3D',
     viewModePickLabel: 'Choose view mode',
     view2dTitle: '2D Classic', view2dDesc: 'Flat canvas · light & smooth',
-    view3dTitle: '3D Stereo', view3dDesc: 'Three.js night scene · immersive',
+    view3dTitle: '3D Stereo', view3dDesc: 'Multiple camera angles',
     viewConfirmTitle: 'Switch to 2D?',
     viewConfirmHint: 'This ends the current run and reloads the other view.',
     viewConfirmOk: 'Switch', viewConfirmCancel: 'Cancel',
@@ -1530,7 +1531,8 @@ environmentRoom.traverse(object=>{object.geometry?.dispose();object.material?.di
 environmentGenerator.dispose();
 const camera = new THREE.PerspectiveCamera(46, 1, .5, 2500);
 
-scene.add(new THREE.HemisphereLight(0x7c9ad4, 0x101324, .78));
+const skyLight = new THREE.HemisphereLight(0x7c9ad4, 0x101324, .78);
+scene.add(skyLight);
 const sun = new THREE.DirectionalLight(0xc2d8ff, 1.95); sun.position.set(-14, 20, 20);
 const fill = new THREE.DirectionalLight(0x36c8ec, 0.95); fill.position.set(16, 11, -18);
 const bounce = new THREE.DirectionalLight(0xf03d8e, 0.9); bounce.position.set(-6, -4, 12);
@@ -1554,7 +1556,7 @@ try {
 } catch (_) {}
 function syncPostFxState() {
   postFX.setQuality(quality);
-  postFX.setEnabled(quality !== 'low' && !reducedMotionMQ.matches);
+  postFX.setEnabled(quality !== 'low' && !reducedMotionMQ.matches && window.WallFlipScenes.id === 'city');
 }
 syncPostFxState();
 if (reducedMotionMQ.addEventListener) reducedMotionMQ.addEventListener('change', syncPostFxState);
@@ -1585,7 +1587,55 @@ const grassR = new THREE.Mesh(new THREE.PlaneGeometry(1600, 40).rotateX(-Math.PI
 grassR.position.set(-690, .02, 26);
 scene.add(grassL, grassR);
 
-const cityRig = window.WallFlipCity.build(THREE, scene);
+const scenery = window.WallFlipScenes;
+let cityRig;
+const railMaterials = [];
+const skyMaps = new Map();
+const landscapes = new Map();
+const stadium = new THREE.Group();
+scene.add(stadium);
+let activeScene;
+function updateScenery() {
+  const id = scenery.id;
+  const night = id === 'city', snow = id === 'alpine';
+  if (id !== activeScene) {
+    activeScene = id;
+    if (night && !cityRig) cityRig = window.WallFlipCity.build(THREE, scene);
+    if (cityRig) cityRig.group.visible = night;
+    stars.visible = weather.visible = stadium.visible = night;
+    if (!night && !skyMaps.has(id)) {
+      const map = new THREE.CanvasTexture(scenery.panorama());
+      map.colorSpace = THREE.SRGBColorSpace;
+      skyMaps.set(id, map);
+      const terrain = scenery.landscape(THREE, snow);
+      landscapes.set(id, terrain);
+      scene.add(terrain);
+    }
+    landscapes.forEach((group,key) => group.visible = key === id);
+    scene.background = night ? new THREE.Color(BG) : skyMaps.get(id);
+    scene.fog.color.set(night ? 0x070c1a : snow ? 0xb4dff1 : 0xffab68);
+    scene.fog.density = night ? .0023 : .009;
+    skyLight.color.set(night ? 0x7c9ad4 : snow ? 0xd4f5ff : 0xffd5ab);
+    skyLight.intensity = night ? .78 : 1.8;
+    sun.color.set(night ? 0xc2d8ff : snow ? 0xfff8e8 : 0xffac63);
+    fill.intensity = night ? .95 : .25;
+    bounce.intensity = night ? .9 : .15;
+    groundMat.color.set(night ? 0x101725 : snow ? 0xb2cedc : 0xb76544);
+    grassMat.color.set(night ? 0x0c1223 : snow ? 0xd5e7ec : 0xc88154);
+    roadMat.envMapIntensity = night ? .55 : .09;
+    const edges = scenery.edges;
+    railMaterials.forEach((mat,i) => mat.color.set(edges[i%2]).multiplyScalar(night ? 1.2 : 1));
+    syncPostFxState();
+  }
+  if (!night) {
+    // Fit the skyline above the ground plane and pan gently along the runway.
+    const map = scene.background;
+    const stretch = 1.65;
+    const span = Math.min(1, camera.aspect * stretch / 3);
+    map.repeat.set(span, stretch);
+    map.offset.set((1-span) * clamp(.5 + camera.position.x / 1800, 0, 1), (screen === 'start' ? .82 : 1)-stretch);
+  }
+}
 
 // Rain-slicked dark wet tarmac with procedural albedo, puddle roughness, and grain bump maps.
 const wetAsphalt = createWetAsphaltMaps(THREE, renderer.capabilities.getMaxAnisotropy());
@@ -1651,11 +1701,13 @@ scene.add(apronRoad);
     pts.push(new THREE.Vector3(t.x - Math.sin(t.phi) * off, t.y + Math.cos(t.phi) * off, z));
     return new THREE.CatmullRomCurve3(pts);
   };
-  const addTube = (z, off, r, color, boost = 1) =>
-    scene.add(new THREE.Mesh(new THREE.TubeGeometry(curveOf(z, off), 420, r, 6), new THREE.MeshBasicMaterial({
-      color: new THREE.Color(color).multiplyScalar(boost),
-      toneMapped: boost <= 1,
-    })));
+  const addTube = (z, off, r, color, boost = 1) => {
+    const material = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(color).multiplyScalar(boost), toneMapped: boost <= 1,
+    });
+    if (boost > 1) railMaterials.push(material);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(curveOf(z, off), 420, r, 6), material));
+  };
   addTube(.75, .07, .032, 0x5c96ab, 1.0);
   addTube(-.75, .07, .032, 0x5c96ab, 1.0);
   addTube(ROAD_W / 2, .05, .062, 0x24ddf2, 1.65);
@@ -1677,6 +1729,7 @@ scene.add(apronRoad);
   apronBorderL.position.set(RUNWAY_MID_X, 0.07, 12);
   const apronBorderR = new THREE.Mesh(new THREE.BoxGeometry(RUNWAY_TOTAL_LEN, 0.07, 0.14), new THREE.MeshBasicMaterial({ color: 0x385766 }));
   apronBorderR.position.set(RUNWAY_MID_X, 0.07, -12);
+  railMaterials.push(boxRailL.material, boxRailR.material);
   scene.add(boxRailL, boxRailR, boxInnerL, boxInnerR, apronBorderL, apronBorderR);
 }
 const rampDiegetics = createRampDiegetics(THREE, scene, track, ROAD_W);
@@ -1837,7 +1890,9 @@ const glowTex = (() => {
   return tex;
 })();
 // Midnight neon rain and drifting runway mist (replaces legacy white glow orbs).
-const atmosphere = createAtmosphere(THREE, scene, glowTex);
+const weather = new THREE.Group();
+scene.add(weather);
+const atmosphere = createAtmosphere(THREE, weather, glowTex);
 // star dome (follows the camera)
 const stars = (() => {
   const arr = new Float32Array(3300);
@@ -1861,12 +1916,12 @@ const stars = (() => {
   const barrierMat=new THREE.MeshStandardMaterial({color:0x48606a,roughness:.85});
   const barrierGeo=new THREE.BoxGeometry(10,.6,.45);
   for(let x=-1400;x<30;x+=12) {
-    const barrier=new THREE.Mesh(barrierGeo,barrierMat);barrier.position.set(x,.3,-16);scene.add(barrier);
+    const barrier=new THREE.Mesh(barrierGeo,barrierMat);barrier.position.set(x,.3,-16);stadium.add(barrier);
   }
   const standMat=new THREE.MeshStandardMaterial({color:0x334b59,roughness:.8});
   for(const x of [-65,35])for(let tier=0;tier<4;tier++) {
     const stand=new THREE.Mesh(new THREE.BoxGeometry(36,.65,3.2),standMat);
-    stand.position.set(x,.35+tier*.65,-26-tier*3);scene.add(stand);
+    stand.position.set(x,.35+tier*.65,-26-tier*3);stadium.add(stand);
   }
 }
 // overhead speed gantries along the straightaway (x = -140, -80, -25)
@@ -2958,6 +3013,7 @@ const stuntClub = window.WallFlipClub.mount({language: () => lang, onPaint: pain
 const flightCoach = window.WallFlipFlight.mount({language: () => lang, mode: '3d', club: stuntClub, garage, onUpload: () => openNamePanel(), canUpload: () => !DEMO && !!apiBase() && !submitThrottled(), onRetry: () => { ensureAudio(); resetRun(); }});
 
 function resetRun() {
+  scenery.begin(screen !== 'start');
   garage.begin();
   flightCoach.begin(!DEMO);
   runTuning = runConsts();
@@ -3014,7 +3070,17 @@ function resetRun() {
 }
 
 function returnToStartScreen() {
+  screen = 'start';
   game.playing = false;
+  game.endAt = Infinity;
+  game.shake = 0;
+  game.wheel = 0;
+  sim = createSim(makeSimHooks(), runConsts());
+  startX = sim.state.x;
+  tailRibbons.reset();
+  touchdownRing.reset();
+  updatePadVisibility();
+  resize();
   el.start.hidden = false;
   el.resultWrap.hidden = true;
   el.hud.hidden = true;
@@ -3963,7 +4029,7 @@ function updateCar(dt, tm) {
   const trailSpanZ = garage.active.id === 'sparrow' ? 0.38 : 0.64;
   leftTailWorld.set(-1.92, 0.08, -trailSpanZ).applyMatrix4(body.matrixWorld);
   rightTailWorld.set(-1.92, 0.08, trailSpanZ).applyMatrix4(body.matrixWorld);
-  const trailActive = screen === null && st.mode !== 'crash' && (st.mode === 'air' || rawSpd > 3.5);
+  const trailActive = scenery.id === 'city' && !reducedMotionMQ.matches && screen === null && st.mode !== 'crash' && (st.mode === 'air' || rawSpd > 3.5);
   tailRibbons.sample(leftTailWorld, rightTailWorld, dt, camera.position, {
     active: trailActive,
     boostMix: dualJets ? 0.85 : st.suck ? 0.45 : 0,
@@ -3971,11 +4037,11 @@ function updateCar(dt, tm) {
   });
 
   // Update living cyber-noir metropolis, diegetic ramp, holographic pad, rain, mist & shockwave ring.
-  if (cityRig && cityRig.update) cityRig.update(dt, tm);
+  if (cityRig?.group.visible) cityRig.update(dt, tm);
   rampDiegetics.update(tm, st);
   holoTargetPad.update(tm);
   touchdownRing.update(dt);
-  atmosphere.update(dt, tm, carRoot.position, quality, reducedMotionMQ.matches, postFX.isSoftware);
+  if (weather.visible) atmosphere.update(dt, tm, carRoot.position, quality, reducedMotionMQ.matches, postFX.isSoftware);
   // slip smoke + word
   if (st.slip && game.playing) {
     for (const wx of [-CAR.WHEEL_X, CAR.WHEEL_X]) {
@@ -4117,10 +4183,11 @@ function updateCar(dt, tm) {
   }
 
   // Gantries sequential chevron pulsing
+  for (const drone of drones) drone.group.visible = scenery.id === 'city';
   if (gantries && gantries.length) {
     const pulseIdx = Math.floor(tm * 8) % 4;
     for (const g of gantries) {
-      g.group.visible=screen!=='start';
+      g.group.visible=screen!=='start' && scenery.id==='city';
       const near = Math.abs(st.x - g.x) < 35;
       for (let ci = 0; ci < g.chevrons.length; ci++) {
         const active = ci === pulseIdx;
@@ -4173,7 +4240,7 @@ function updateCar(dt, tm) {
 
 // ---------- fit camera (exact port of kn) ----------
 const camDir = new THREE.Vector3(-.5, .16, 1).normalize();
-const camState = { look: new THREE.Vector3(), dist: 30, init: false };
+const camState = { offset: new THREE.Vector3(), look: new THREE.Vector3(), dist: 30, init: false };
 const NDC = { left: -.94, right: .94, top: .66, bottom: -.94 };
 const frameCorners=[];
 for(const x of [-2.6,2.6])for(const y of [-.8,.8])for(const z of [-1.2,1.2])frameCorners.push(new THREE.Vector3(x,y,z));
@@ -4199,10 +4266,10 @@ function updateCamera(dt, tm = 0) {
     camera.up.set(0,1,0);
     const showroomScale=camera.aspect<1?Math.max(1,.95/camera.aspect):1;
     // Alive landing hero showcase: smooth slow orbit circling the selected gleaming car.
-    const orbit = reducedMotionMQ.matches ? 0 : Math.sin(tm * 0.26) * 0.34;
+    const orbit = reducedMotionMQ.matches ? 0 : Math.sin(tm * 0.19) * 0.14;
     const baseAngle = Math.atan2(6.6, 5.8) + orbit;
     const radius = 8.75 * showroomScale;
-    const bob = reducedMotionMQ.matches ? 0 : Math.sin(tm * 0.52) * 0.16;
+    const bob = reducedMotionMQ.matches ? 0 : Math.sin(tm * 0.52) * 0.06;
     camera.position.set(
       st.x + Math.cos(baseAngle) * radius,
       st.y + (camera.aspect < 1 ? 2.25 : 2.55) * showroomScale + bob,
@@ -4215,17 +4282,6 @@ function updateCamera(dt, tm = 0) {
     }
     camera.updateMatrixWorld();
     return;
-  }
-  // Speed-reactive FOV kick for visceral ramp acceleration & inverted flips.
-  if (!reducedMotionMQ.matches) {
-    const spdNow = st.mode === 'road' ? Math.abs(st.v) : Math.hypot(st.vx, st.vy, st.vz || 0);
-    const spinBoost = st.mode === 'air' ? clamp(Math.abs(st.rw) * 0.7, 0, 3.0) : 0;
-    const targetFov = screen === 'result' ? 45 : clamp(46 + clamp((spdNow - 14) * 0.24, 0, 6.2) + spinBoost, 45, 54.5);
-    const nextFov = camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 4.5);
-    if (Math.abs(nextFov - camera.fov) > 0.02) {
-      camera.fov = nextFov;
-      camera.updateProjectionMatrix();
-    }
   }
   if (cameraMode === 1) {
     // Mode 1: Side Broadcast 2.5D Cam (orthogonal side stunt broadcast)
@@ -4290,36 +4346,18 @@ function updateCamera(dt, tm = 0) {
   // Mode 0: Dynamic Stunt Action Cam (Default, 3/4 heroic chase with dynamic framing)
   camera.up.set(0, 1, 0);
 
-  // Focus directly around the car with smooth look-ahead
-  const leadScale=Math.min(1,camera.aspect*camera.aspect);
-  const targetLeadX = leadScale*(st.mode === 'road' ? 1.6 : (st.mode === 'air' ? clamp(st.vx * 0.05, -3.2, 2.5) : 0));
-  const targetLeadY = st.mode === 'road' ? 0.35 : (st.mode === 'air' ? clamp(st.vy * 0.04, -1.6, 2.0) : 0);
-  center.set(
-    st.x + targetLeadX,
-    Math.max(1.0, st.y + 0.6 + targetLeadY),
-    (st.z || 0) * 0.35
-  );
+  // Keep the car anchored during high-speed reversals. Only ease the lead.
+  const air = st.mode === 'air';
+  const road = st.mode === 'road';
+  const lead = road ? Math.cos(st.th) * 2.2 : air ? clamp(st.vx * .09, -3, 3) : 0;
+  center.set(lead * Math.min(1, camera.aspect), air ? clamp(st.vy * .09, -2.5, 1.2) : .45, 0);
+  camState.offset.lerp(center, camState.init ? 1 - Math.exp(-6 * dt) : 1);
+  camState.look.copy(carRoot.position).add(camState.offset);
+  camState.look.y = Math.max(1, camState.look.y);
+  const targetDist = screen === 'result' ? 14 : Math.max(21, 12 / camera.aspect);
+  camState.dist += (targetDist - camState.dist) * (camState.init ? 1 - Math.exp(-4 * dt) : 1);
 
-  const lookK = camState.init ? Math.min(1, dt * 5.2) : 1;
-  camState.look.lerp(center, lookK);
-
-  // Clear, close-up stunt distance (no artificial pull-back to 75m)
-  let targetDist = 18.0;
-  if (screen === 'result') {
-    targetDist = 13.5; // Heroic close-up victory frame
-  } else if (st.mode === 'road') {
-    targetDist = 17.5;
-  } else if (st.mode === 'air') {
-    const spd = Math.hypot(st.vx, st.vy, st.vz || 0);
-    targetDist = clamp(17.5 + spd * 0.08, 17.0, 22.5);
-  } else if (st.mode === 'crash') {
-    targetDist = 19.5;
-  }
-
-  const distK = camState.init ? Math.min(1, dt * 3.8) : 1;
-  camState.dist += (targetDist - camState.dist) * distK;
-
-  camDir.set(-0.42, 0.24, 0.88).normalize();
+  camDir.set(-0.28, 0.15, 0.95).normalize();
   if(screen!=='result') {
     for(let i=0;i<frameCorners.length;i++)fitPts[i].copy(frameCorners[i]).applyMatrix4(carRoot.matrixWorld);
     for(let i=0;i<24&&!camFits(camState.dist);i++)camState.dist*=1.06;
@@ -4644,26 +4682,20 @@ renderer.setAnimationLoop(now => {
   updateCar(dt, t);
   updateGhost();
   updateCamera(dt, t);
+  updateScenery();
   stars.position.copy(camera.position);
 
-  if (game.shake > 0) {
+  if (game.shake > 0 && !reducedMotionMQ.matches) {
     game.shake = Math.max(0, game.shake - dt * 1.6);
-    camera.position.x += rand(-1, 1) * game.shake * .5;
-    camera.position.y += rand(-1, 1) * game.shake * .5;
+    camera.position.x += rand(-1, 1) * game.shake * .16;
+    camera.position.y += rand(-1, 1) * game.shake * .16;
   }
   audioFrame();
   if (DEMO && screen === 'result') {
     retryT += dt;
     if (retryT > 2.5) { retryT = 0; resetRun(); }
   } else retryT = 0;
-  const spdFx = st.mode === 'road' ? Math.abs(st.v) : Math.hypot(st.vx, st.vy, st.vz || 0);
-  const rampBoost = st.mode === 'road' && st.u > 0 ? clamp(st.th / 2.6, 0, 1) : 0;
-  const flipBoost = st.mode === 'air' ? clamp(Math.abs(st.rw) / 6.5, 0, 1) : 0;
-  const chroma = (screen !== null || reducedMotionMQ.matches)
-    ? 0
-    : clamp((spdFx - 22) / 55, 0, 1) * 0.0022 + rampBoost * 0.0014 + flipBoost * 0.0018;
-  const bloomBoost = (st.suck ? 0.1 : 0) + (st.left && st.right ? 0.14 : 0) + flipBoost * 0.08;
-  postFX.render(scene, camera, { chroma, bloomBoost, time: t, reducedMotion: reducedMotionMQ.matches });
+  postFX.render(scene, camera, { chroma: 0, bloomBoost: -.32, time: t, reducedMotion: reducedMotionMQ.matches });
   const renderMs=performance.now()-paintStart;
   smoothRenderMs=smoothRenderMs?smoothRenderMs*.7+renderMs*.3:renderMs;
 });

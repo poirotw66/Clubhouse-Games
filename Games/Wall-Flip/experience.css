@@ -374,3 +374,28 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
 .wf-contract-mark{color:var(--wf-cyan);}
 .wf-paints button{border-radius:3px;}
 #stuntBanner{border-color:var(--wf-cyan);background:rgba(11,21,40,0.92);box-shadow:0 0 18px rgba(88,222,242,0.24);border-radius:4px;}
+
+.wf-scenery { display:flex; align-items:center; gap:12px; }
+.wf-scene-select {
+  min-height:36px;
+  padding:0 10px;
+  border:1px solid #617789;
+  border-radius:5px;
+  background:#102236;
+  color:#f3fbff;
+  font:600 14px 'IBM Plex Sans',sans-serif;
+  cursor:pointer;
+}
+.wf-scene-select:focus-visible { outline:2px solid var(--wf-cyan); }
+.wf-launch-hero :is(h1,.wf-launch-eyebrow,.wf-launch-intro,.wf-launch-caption) {
+  color:white;
+  text-shadow:0 1px 4px #071426,0 2px 18px #071426;
+}
+.wf-flight-coach.compact { width:fit-content; max-width:calc(100vw - 32px); padding:6px 9px; }
+.wf-flight-coach.compact header { float:right; margin-left:10px; }
+.wf-flight-coach.compact header span,
+.wf-flight-coach.compact .wf-flight-instruction p { display:none; }
+.wf-flight-coach.compact .wf-flight-instruction { display:inline-block; margin:0 6px 0 0; }
+.wf-flight-coach.compact .wf-flight-body { display:inline-block; line-height:24px; }
+.wf-flight-coach.compact kbd { display:inline-block; margin:0; line-height:16px; }
+.wf-flight-coach:not(.compact) { max-height:calc(100dvh - 180px); overflow:auto; pointer-events:auto; }
