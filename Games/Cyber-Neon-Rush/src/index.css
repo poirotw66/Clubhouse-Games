@@ -75,7 +75,7 @@ body,
 
 @media (max-width: 640px) {
   .scoreboard {
-    padding-top: 3.1rem;
+    padding-top: max(3.6rem, calc(env(safe-area-inset-top) + 3rem));
   }
   .scoreboard-inner {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -293,9 +293,21 @@ body,
 
 @media (max-width: 767px) {
   .cockpit-console {
-    bottom: max(9.6rem, calc(env(safe-area-inset-bottom, 0px) + 9.2rem));
-    justify-content: center;
-    padding: 0;
+    bottom: max(.5rem, env(safe-area-inset-bottom));
+    justify-content: flex-start;
+    padding-left: max(.75rem, calc(50% - 8.8rem));
+  }
+  .cockpit-console .speedometer-cluster {
+    width: auto;
+    height: auto;
+    border-radius: .4rem;
+    padding: .25rem .45rem;
+    background: #07111fe0;
+  }
+  .cockpit-console .speed-number { font-size: 1rem; }
+  .cockpit-console .speed-gear, .cockpit-console .tachometer-arc { display: none; }
+  .cockpit-console .speedometer-center {
+    margin: 0;
   }
   .nitro-pod {
     display: none;
@@ -603,7 +615,25 @@ body,
   background: var(--bg-deep);
 }
 
+.run-pause {
+  position: fixed;
+  top: max(.4rem, env(safe-area-inset-top));
+  right: .75rem;
+  z-index: 9100;
+  min-height: 44px;
+  padding: 0 .75rem;
+  border: 1px solid var(--neon-cyan);
+  border-radius: .5rem;
+  color: var(--neon-cyan);
+  background: #07111f;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+
 .menu-shell.is-pause {
+  z-index: 9200;
+  overflow-y: auto;
+  touch-action: pan-y;
   background: rgba(5, 8, 22, 0.72);
   align-items: center;
 }
@@ -817,20 +847,33 @@ body,
 }
 
 @media (max-width: 640px) {
+  .menu-poster {
+    display: grid;
+    grid-template-rows: minmax(305px, 1fr) auto;
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+  .menu-marquee { display: none; }
+  .menu-poster .menu-waterline, .menu-poster .menu-actions {
+    position: relative;
+    inset: auto;
+  }
+  .menu-waterline { grid-template-rows: 81% 19%; }
   .menu-sticker {
-    width: min(40vw, 140px);
+    width: min(37vw, 156px);
     right: 3%;
-    top: 48%;
+    top: auto;
+    bottom: 2%;
     border-width: 3px;
     transform: rotate(4deg) translateY(-10%);
   }
 
-  .menu-support {
-    max-width: 68%;
-  }
-
-  .menu-hero-copy {
-    padding-bottom: clamp(13rem, 36vh, 18rem);
+  .menu-support { max-width: 54%; margin-top: .5rem; }
+  .menu-title-stack { line-height: 1.05; }
+  .menu-hero-copy { padding: 3.75rem 1rem 2rem; }
+  .menu-title-line span { font-size: clamp(2.5rem, 13vw, 3.7rem); }
+  @media (max-height: 735px) {
+    .menu-support { display: none; }
   }
 }
 
@@ -981,6 +1024,7 @@ body,
 }
 
 .menu-card {
+  margin-block: auto;
   width: min(28rem, calc(100% - 2rem));
   text-align: center;
   padding: 1.75rem 1.5rem;

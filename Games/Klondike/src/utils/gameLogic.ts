@@ -173,7 +173,8 @@ export function findFoundationAutoMove(state: BoardSnapshot): FoundationAutoMove
 }
 
 /** Prefer foundation plays, then tableau builds, then draw/recycle. */
-export function findHint(state: BoardSnapshot): HintMove | null {
+export function findHint(state: BoardSnapshot, recycleAllowed = true): HintMove | null {
+  let alternateBuild: HintMove | null = null;
   for (let c = 0; c < 7; c++) {
     const col = state.tableau[c];
     if (col.length === 0) continue;
@@ -229,7 +230,12 @@ export function findHint(state: BoardSnapshot): HintMove | null {
 
         // Skip no-op king shuffles between empty columns unless revealing.
         if (card.rank === 'K' && tgtCol.length === 0 && cardIdx === 0) continue;
-        if (!reveals && !kingToEmpty && cardIdx === 0) continue;
+        // A legal rearrangement may be the only option when Vegas runs out of passes.
+        alternateBuild ??= {
+          kind: 'move',
+          source: { type: 'tableau', colIndex: srcC, cardIndex: cardIdx },
+          target: { type: 'tableau', index: tgtC },
+        };
         if (!reveals && !kingToEmpty) {
           // Still hint a build if the parent becomes free for foundation.
           if (cardIdx > 0 && srcCol[cardIdx - 1].faceUp) {
@@ -250,6 +256,17 @@ export function findHint(state: BoardSnapshot): HintMove | null {
   }
 
   if (state.stock.length > 0) return { kind: 'draw' };
-  if (state.waste.length > 0) return { kind: 'recycle' };
+  if (recycleAllowed && state.waste.length > 0) return { kind: 'recycle' };
+  if (alternateBuild) return alternateBuild;
+  // A foundation card can sometimes reopen a lane. Avoid suggesting this
+  // reversal until all forward plays, draws and allowed passes are exhausted.
+  for (const [pileIndex, pile] of state.foundation.entries()) {
+    const card = foundationTop(pile);
+    if (!card) continue;
+    const index = state.tableau.findIndex(col => canMoveToTableau(card, foundationTop(col)));
+    if (index >= 0) {
+      return { kind: 'move', source: { type: 'foundation', pileIndex }, target: { type: 'tableau', index } };
+    }
+  }
   return null;
 }

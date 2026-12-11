@@ -1644,6 +1644,31 @@ function Setup({
           </section>
         ) : (
           <>
+        <section id="pr-launch" className="scroll-mt-20 flex flex-col gap-2">
+          <p className="text-center text-sm text-emerald-100">
+            {rules.players} 人 · {DIFFICULTIES.find((item) => item.id === config.difficulty)?.label}
+            {' · '}{config.mode === 'hands' ? `${config.hands} 圈` : config.mode === 'target' ? `先達 ${config.target}` : '單局'}
+            {seedInput.trim() && <span className="block break-all">種子 {seedInput.trim()}</span>}
+          </p>
+          {resumeAvailable && (
+            <button
+              type="button"
+              onClick={onResume}
+              className="min-h-[48px] rounded-2xl border border-amber-400/50 bg-amber-500/15 text-amber-100 font-bold touch-manipulation hover:bg-amber-500/25"
+            >
+              繼續未完成的對局
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onStart}
+            className="min-h-[52px] rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-lg font-black"
+          >
+            {isSeriesMode(config.mode) ? '開始系列賽' : '開始單局'}
+          </button>
+        </section>
+
         <section
           className="pr-felt rounded-2xl p-4 text-sm"
           style={feltBackgroundStyle()}
@@ -1870,23 +1895,9 @@ function Setup({
           />
         </label>
 
-        {resumeAvailable && (
-          <button
-            type="button"
-            onClick={onResume}
-            className="min-h-[48px] rounded-2xl border border-amber-400/50 bg-amber-500/15 text-amber-100 font-bold touch-manipulation hover:bg-amber-500/25"
-          >
-            繼續未完成的對局
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={onStart}
-          className="min-h-[52px] rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-lg font-black"
-        >
-          {isSeriesMode(config.mode) ? '開始系列賽' : '開始單局'}
-        </button>
+        <a href="#pr-launch" className="flex items-center justify-center min-h-[44px] text-emerald-200 underline">
+          回到開局設定 ↑
+        </a>
 
         {(stats.wins + stats.losses + stats.draws > 0 || stats.matches > 0) && (
           <div className="text-center text-xs text-emerald-100/50 leading-relaxed space-y-1">

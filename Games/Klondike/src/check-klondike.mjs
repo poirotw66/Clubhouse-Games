@@ -236,6 +236,15 @@ function card(suit, rank, faceUp = true) {
     waste: [card('spades', '5')],
   };
   assert.deepEqual(findHint(stateRecycle), { kind: 'recycle' });
+  assert.equal(findHint(stateRecycle, canRecycle('vegas', 1, 0)), null);
+  const lastPass = { ...stateRecycle, tableau: [[card('clubs', '6')], [card('hearts', '7')], [], [], [], [], []] };
+  assert.deepEqual(findHint(lastPass, false), {
+    kind: 'move', source: { type: 'tableau', colIndex: 0, cardIndex: 0 },
+    target: { type: 'tableau', index: 1 },
+  });
+  const recover = { ...stateRecycle, tableau: [[card('clubs', '2')], [], [], [], [], [], []],
+    foundation: [[card('hearts', 'A')], [], [], []] };
+  assert.equal(findHint(recover, false).source.type, 'foundation');
 
   // Win condition: all 4 foundations have 13 cards
   const winFoundation = [
@@ -847,14 +856,12 @@ function card(suit, rank, faceUp = true) {
   const app = fs.readFileSync(appPath, 'utf8');
   assert.equal(app.includes('faceUp ? 20 : 10'), false, 'hardcoded 20/10px tableau step removed');
   assert.equal(app.includes('displayIndex * 12'), false, 'hardcoded 12px waste step removed');
-  assert.match(app, /top:\s*`calc\(\$\{faceDownAbove\}\s*\*\s*var\(--kl-fan-face-down\)\s*\+\s*\$\{faceUpAbove\}\s*\*\s*var\(--kl-fan-face-up\)\)`/);
+  assert.match(css, /\[data-tableau-slot\]:not\(:last-child\)\s*\{\s*height:\s*var\(--kl-slot-peek\)/);
+  for (const [faceUp, step] of [['true', 'up'], ['false', 'down']]) {
+    const selector = "[data-face-up='" + faceUp + "']";
+    assert.ok(css.split(selector)[1]?.split('}')[0].includes('var(--kl-fan-face-' + step + ')'));
+  }
   assert.match(app, /transform:\s*`translateX\(calc\(\$\{displayIndex\}\s*\*\s*var\(--kl-waste-fan-x\)\)\)`/);
-
-  // Tableau top coordinate formula verification
-  const calcTopOffsetFormula = (faceDownAbove, faceUpAbove) =>
-    `calc(${faceDownAbove} * var(--kl-fan-face-down) + ${faceUpAbove} * var(--kl-fan-face-up))`;
-  assert.equal(calcTopOffsetFormula(0, 0), 'calc(0 * var(--kl-fan-face-down) + 0 * var(--kl-fan-face-up))');
-  assert.equal(calcTopOffsetFormula(4, 2), 'calc(4 * var(--kl-fan-face-down) + 2 * var(--kl-fan-face-up))');
 
   // Waste 3-card fan display indices calculation
   const getWasteDisplayIndex = (cardIdx, totalWasteCards) => cardIdx - Math.max(0, totalWasteCards - 3);

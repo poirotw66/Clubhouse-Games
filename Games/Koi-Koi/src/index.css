@@ -982,3 +982,17 @@ button.kk-playing-card {
   .kk-shell .kk-navigation .clubhouse-back-to-menu__btn--hub { min-width: 44px; justify-content: center; }
   .kk-navigation .clubhouse-back-to-menu__btn--hub span:last-child { display: none; }
 }
+
+@media (max-width: 639px) {
+  .kk-seat--bot .kk-card-backs { display: none; }
+  .kk-seat--bot { align-items: center; grid-template-columns: auto minmax(0, 1fr); }
+  .kk-seat-frame { padding-block: 6px; }
+  .kk-match-table { gap: 6px; padding-block: 8px; }
+  .kk-hand-cards, .kk-field-cards { justify-content: center; }
+  /* Keep the opening hand in balanced rows, with room for the hint outline. */
+  .kk-hand-cards:has(> :nth-child(7)), .kk-field-cards:has(> :nth-child(7)):not(:has(> :nth-child(9))) {
+    max-width: 220px;
+    gap: 6px 12px;
+    margin-inline: auto;
+  }
+}

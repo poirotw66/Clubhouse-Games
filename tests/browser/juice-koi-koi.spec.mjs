@@ -209,6 +209,7 @@ test('koi-koi: juice match place+sparkle vibrate stub', async ({ page, isMobile 
   });
   await page.goto('./Games/Koi-Koi/');
 
+  if (isMobile) await page.setViewportSize({ width: 360, height: 780 });
   // Restart deals until a month match exists (most deals do).
   let captured = false;
   for (let attempt = 0; attempt < 12; attempt++) {
@@ -220,6 +221,9 @@ test('koi-koi: juice match place+sparkle vibrate stub', async ({ page, isMobile 
       await activate(page.getByRole('button', { name: '開始對局' }), isMobile);
     }
     await expect(page.locator('[data-kk-table="1"]')).toBeVisible();
+    if (isMobile && attempt === 0) {
+      await expect(page.locator('.kk-hand-cards')).toBeInViewport({ ratio: 1 });
+    }
     try {
       await playOneCapture(page, isMobile);
       await expect(page.getByText('配對成功', { exact: false })).toBeVisible({ timeout: 3_000 });

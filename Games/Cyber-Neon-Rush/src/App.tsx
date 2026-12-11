@@ -97,7 +97,7 @@ export default function App(): ReactElement {
   const worldRef = useRef<GameWorld | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const toastRef = useRef<string | null>(null);
-  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const swipeStart = useRef<{ id: number; x: number; y: number } | null>(null);
 
   const runConfig: RunConfig = useMemo(
     () => ({
@@ -178,7 +178,7 @@ export default function App(): ReactElement {
     setHud({ ...EMPTY_HUD, bestScore: b.score, bestDistance: b.distance });
     setRunId((n) => n + 1);
     setScreen('playing');
-    if (!hasSeenTip()) setShowTip(true);
+    setShowTip(!hasSeenTip());
   };
 
   const nudge = useCallback((dir: -1 | 1) => {
@@ -194,15 +194,15 @@ export default function App(): ReactElement {
   }, []);
 
   const onSwipePointerDown = useCallback((e: PointerEvent<HTMLDivElement>) => {
-    if (screen !== 'playing') return;
+    if (screen !== 'playing' || showTip || panel !== 'none' || !e.isPrimary) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('button, a, [role="dialog"]')) return;
-    swipeStart.current = { x: e.clientX, y: e.clientY };
-  }, [screen]);
+    swipeStart.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  }, [screen, showTip, panel]);
 
   const onSwipePointerUp = useCallback(
     (e: PointerEvent<HTMLDivElement>) => {
-      if (swipeStart.current == null) return;
+      if (swipeStart.current?.id !== e.pointerId) return;
       const dx = e.clientX - swipeStart.current.x;
       const dy = e.clientY - swipeStart.current.y;
       swipeStart.current = null;
@@ -217,6 +217,11 @@ export default function App(): ReactElement {
     },
     [nudge, jump, dash],
   );
+
+  const canDrive = screen === 'playing' && !showTip && panel === 'none';
+  useEffect(() => {
+    if (!canDrive) swipeStart.current = null;
+  }, [canDrive]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -234,11 +239,14 @@ export default function App(): ReactElement {
         setPanel('none');
         return;
       }
-      if (showTip && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) {
+      if ((e.code === 'Enter' || e.code === 'Space') && e.target instanceof Element &&
+          e.target.closest('button, a, input, select, [role="button"]')) return;
+      if (screen === 'playing' && showTip && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) {
         e.preventDefault();
         dismissTip();
         return;
       }
+      if (screen === 'playing' && showTip) return;
       if (screen === 'menu' && panel === 'none' && (e.code === 'Space' || e.code === 'Enter')) {
         e.preventDefault();
         startRun();
@@ -273,15 +281,20 @@ export default function App(): ReactElement {
 
   // Keep the run paused until the player explicitly resumes after leaving the tab.
   useEffect(() => {
-    const pauseWhenHidden = () => {
-      if (!document.hidden) return;
+    const interruptRun = () => {
+      if (screen !== 'playing' || showTip) return;
       swipeStart.current = null;
       worldRef.current?.setPaused(true);
       setScreen((current) => current === 'playing' ? 'paused' : current);
     };
+    const pauseWhenHidden = () => { if (document.hidden) interruptRun(); };
     document.addEventListener('visibilitychange', pauseWhenHidden);
-    return () => document.removeEventListener('visibilitychange', pauseWhenHidden);
-  }, []);
+    window.addEventListener('blur', interruptRun);
+    return () => {
+      document.removeEventListener('visibilitychange', pauseWhenHidden);
+      window.removeEventListener('blur', interruptRun);
+    };
+  }, [screen, showTip]);
 
   const handleBuyUpgrade = (id: UpgradeId) => {
     setMeta((prev) => {
@@ -330,8 +343,8 @@ export default function App(): ReactElement {
       className={`relative w-full h-dvh overflow-hidden select-none${shakeHard ? ' screen-shake-hard' : shakeSoft ? ' screen-shake' : ''}`}
       onPointerDown={onSwipePointerDown}
       onPointerUp={onSwipePointerUp}
-      onPointerCancel={() => {
-        swipeStart.current = null;
+      onPointerCancel={(event) => {
+        if (swipeStart.current?.id === event.pointerId) swipeStart.current = null;
       }}
     >
       <BackToMenu onBackToTitle={screen !== 'menu' ? () => setScreen('menu') : undefined} />
@@ -341,7 +354,7 @@ export default function App(): ReactElement {
           key={runId}
           config={runConfig}
           running={screen === 'playing' || screen === 'paused' || screen === 'gameover'}
-          paused={screen === 'paused' || screen === 'gameover' || panel === 'lore'}
+          paused={!canDrive}
           onHud={onHud}
           onGameOver={onGameOver}
           worldRef={worldRef}
@@ -356,7 +369,12 @@ export default function App(): ReactElement {
         />
       )}
 
-      <Scoreboard hud={hud} visible={showBoard} onOpenLore={() => setPanel('lore')} />
+      <Scoreboard hud={hud} visible={showBoard} onOpenLore={canDrive ? () => setPanel('lore') : undefined} />
+      {canDrive && (
+        <button type="button" className="run-pause" aria-label="暫停疾馳" onClick={() => setScreen('paused')}>
+          Ⅱ 暫停
+        </button>
+      )}
 
       {screen === 'menu' && (
         <div className="menu-shell" data-ui="cyber-neon-start">
@@ -382,7 +400,7 @@ export default function App(): ReactElement {
                 </h1>
                 <p className="menu-en">Cyber Neon Rush</p>
                 <p className="menu-support">
-                  三線霓虹賽道無限衝刺——切道、跳躍、衝刺讀障礙，擦身連擊把夜色點燃。
+                  切換三條車道，跳過矮牆，衝過橫桿。貼近障礙閃避可累積連擊。
                 </p>
               </div>
               <div className="menu-sticker" aria-hidden="true">
@@ -432,7 +450,8 @@ export default function App(): ReactElement {
                   </button>
                 </div>
                 <p className="hint">
-                  ←→ 切道・↑／空白鍵跳・↓／Shift 衝刺・P／Esc 暫停
+                  <span className="hidden sm:inline">←→ 切道・↑／空白鍵跳・↓／Shift 衝刺・P／Esc 暫停</span>
+                  <span className="sm:hidden">左右滑切道・上滑跳躍・下滑衝刺</span>
                   <br />
                   {RUSH_DIFFICULTY_LABELS[difficulty]} ・ 最佳 {modeBest.score || '—'} ・ 最遠{' '}
                   {modeBest.distance || '—'} m ・ 幣 {meta.credits}
@@ -464,7 +483,7 @@ export default function App(): ReactElement {
               </li>
               <li>
                 <strong>衝刺</strong>
-                ：↓ / S / Shift，或下滑；冷卻內無敵並鑽過橫桿，附帶爆發加速。
+                ：↓ / S / Shift，或下滑；衝刺時無敵並鑽過橫桿，附帶爆發加速。
               </li>
               <li>
                 <strong>道具</strong>
@@ -476,7 +495,7 @@ export default function App(): ReactElement {
               </li>
             </ol>
             <p className="hint" style={{ marginTop: '0.75rem' }}>
-              暫停：P 或 Esc ・ 霓虹幣存於本機車庫
+              按右上角暫停鍵、P 或 Esc 暫停 ・ 霓虹幣存於本機車庫
             </p>
             <button type="button" className="cta" onClick={() => setPanel('none')}>
               知道了
@@ -538,7 +557,7 @@ export default function App(): ReactElement {
         <div className="run-tip" role="status">
           <p>
             矮障可<strong>跳</strong>、橫桿可<strong>衝</strong>；撿彩色道具強化跑酷。
-            擦身而過可連擊並短暫加速。
+            擦身而過可連擊並短暫加速。按「知道了」後起跑。
           </p>
           <button type="button" className="run-tip-dismiss" onClick={dismissTip}>
             知道了
@@ -547,7 +566,7 @@ export default function App(): ReactElement {
       )}
 
       <TouchControls
-        visible={screen === 'playing'}
+        visible={canDrive}
         onLeft={() => nudge(-1)}
         onRight={() => nudge(1)}
         onJump={jump}

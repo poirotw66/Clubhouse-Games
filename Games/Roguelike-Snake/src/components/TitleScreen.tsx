@@ -111,29 +111,47 @@ export function TitleScreen({
         深入 {MAX_FLOOR} 層地窟，一路構築你的蛇。死亡即結束，但每一局都不一樣。
       </p>
 
-      <div className="flex justify-center mb-4">
+      <label className="block text-left text-xs text-slate-400 mb-1" htmlFor="seed-input">
+        種子（可留空隨機；相同種子＝相同地窟）
+      </label>
+      <div className="flex gap-2 mb-2">
+        <input
+          id="seed-input"
+          value={seed}
+          onChange={(event) => setSeed(event.target.value)}
+          placeholder="例如 20260727 或 clubhouse"
+          className="flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+        />
         <button
           type="button"
-          onClick={onOpenLore}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-emerald-400/50 bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-200 text-xs font-bold transition-all shadow-md touch-manipulation min-h-[44px]"
-          aria-label="地牢由來與聖物圖鑑"
+          onClick={() => setSeed('')}
+          className="rounded-xl border border-slate-700 bg-slate-800 px-3 text-sm hover:bg-slate-700"
         >
-          <span>📜</span>
-          <span>地牢由來與聖物圖鑑</span>
+          清除
+        </button>
+      </div>
+      <div className="flex gap-2 mb-5">
+        <button
+          type="button"
+          onClick={() => setSeed(today)}
+          className="flex-1 min-h-[44px] rounded-xl border border-slate-600 bg-slate-800/80 px-3 text-sm text-slate-200 hover:bg-slate-700"
+        >
+          填入今日種子
         </button>
       </div>
 
-      <div className="grid gap-2 text-left mb-6">
-        {RULES.map(([title, text]) => (
-          <div
-            key={title}
-            className="flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2"
-          >
-            <span className="text-sm font-semibold whitespace-nowrap">{title}</span>
-            <span className="text-sm text-slate-400">{text}</span>
-          </div>
-        ))}
-      </div>
+      <button
+        type="button"
+        onClick={() => onStart({ seedInput: seed })}
+        className="inline-flex mb-2 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-6 py-3 text-lg font-bold hover:bg-emerald-500 transition-colors"
+      >
+        <Play className="w-5 h-5" />
+        開始探索
+      </button>
+
+      <p className="mb-5 text-sm text-emerald-200">
+        {selectedBuild?.name} · {selectedBuild?.blurb}
+      </p>
 
       <section className="mb-5 text-left" aria-labelledby="build-picker-title">
         <h2 id="build-picker-title" className="text-xs text-slate-400 mb-2">
@@ -225,43 +243,29 @@ export function TitleScreen({
         </div>
       </section>
 
-      <label className="block text-left text-xs text-slate-400 mb-1" htmlFor="seed-input">
-        種子（可留空隨機；相同種子＝相同地窟）
-      </label>
-      <div className="flex gap-2 mb-2">
-        <input
-          id="seed-input"
-          value={seed}
-          onChange={(event) => setSeed(event.target.value)}
-          placeholder="例如 20260727 或 clubhouse"
-          className="flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm outline-none focus:border-emerald-500"
-        />
+      <div className="flex justify-center mb-4">
         <button
           type="button"
-          onClick={() => setSeed('')}
-          className="rounded-xl border border-slate-700 bg-slate-800 px-3 text-sm hover:bg-slate-700"
+          onClick={onOpenLore}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-emerald-400/50 bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-200 text-xs font-bold transition-all shadow-md touch-manipulation min-h-[44px]"
+          aria-label="地牢由來與聖物圖鑑"
         >
-          清除
-        </button>
-      </div>
-      <div className="flex gap-2 mb-5">
-        <button
-          type="button"
-          onClick={() => setSeed(today)}
-          className="flex-1 min-h-[44px] rounded-xl border border-slate-600 bg-slate-800/80 px-3 text-sm text-slate-200 hover:bg-slate-700"
-        >
-          填入今日種子
+          <span>📜</span>
+          <span>地牢由來與聖物圖鑑</span>
         </button>
       </div>
 
-      <button
-        type="button"
-        onClick={() => onStart({ seedInput: seed })}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-6 py-3 text-lg font-bold hover:bg-emerald-500 transition-colors"
-      >
-        <Play className="w-5 h-5" />
-        開始探索
-      </button>
+      <div className="grid gap-2 text-left mb-6">
+        {RULES.map(([title, text]) => (
+          <div
+            key={title}
+            className="flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2"
+          >
+            <span className="text-sm font-semibold whitespace-nowrap">{title}</span>
+            <span className="text-sm text-slate-400">{text}</span>
+          </div>
+        ))}
+      </div>
 
       <button
         type="button"

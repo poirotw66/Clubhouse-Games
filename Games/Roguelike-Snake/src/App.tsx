@@ -631,9 +631,10 @@ export default function App() {
         className="min-h-screen text-slate-50 flex flex-col items-center justify-center p-4 pt-16 bg-cover bg-center"
         style={{
           backgroundColor: '#020617',
+          backgroundSize: 'cover, 480px',
           backgroundImage: [
-            'linear-gradient(rgba(2,6,23,0.72), rgba(2,6,23,0.88))',
-            `url(${import.meta.env.BASE_URL}title-bg.jpg)`,
+            'radial-gradient(ellipse 80% 550px at 50% 0%, rgba(6, 62, 54, 0.8), rgba(2, 6, 23, 0.95))',
+            `url(${import.meta.env.BASE_URL}dungeon-floor.jpg)`,
           ].join(', '),
         }}
       >

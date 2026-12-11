@@ -1,11 +1,11 @@
 import type { CSSProperties } from 'react';
 
-/** Title screen backdrop from the menu cover art. */
+/** Keep the table texture behind the title without repeating cover lettering. */
 export function titleBackgroundStyle(): CSSProperties {
   return {
     backgroundImage: [
-      'linear-gradient(rgba(10, 20, 16, 0.52), rgba(10, 20, 16, 0.94))',
-      `url(${import.meta.env.BASE_URL}title-bg.jpg)`,
+      'radial-gradient(ellipse 75% 520px at 50% 10%, rgba(6, 64, 44, 0.55), rgba(4, 19, 15, 0.96))',
+      `url(${import.meta.env.BASE_URL}felt.jpg)`,
     ].join(', '),
   };
 }

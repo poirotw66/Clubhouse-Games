@@ -123,26 +123,43 @@ for (const viewport of VIEWPORTS) {
     expect(peek, 'face-up peek metrics').not.toBeNull();
     expect(peek.peekPx, `peek ${peek.peekPx} >= label ${peek.labelH}`).toBeGreaterThanOrEqual(peek.labelH - 0.5);
 
-    // Build a face-up stack via hint loops so overlap is measured, not only vars.
-    for (let i = 0; i < 12; i++) {
-      const hint = page.getByRole('button', { name: '提示' });
-      if (await hint.isDisabled()) break;
-      await hint.click();
-      await page.waitForTimeout(80);
-      // Tap the sky-ringed source if present, else try double-click playable cards.
-      const hinted = page.locator('.ring-sky-400, .ring-4.ring-sky-400').first();
-      if (await hinted.count()) {
-        await hinted.click({ force: true }).catch(() => {});
-      }
-      await page.waitForTimeout(120);
-      const stacked = await measureCornerOverlap(page);
-      if (stacked.pairs > 0) {
-        expect(
-          stacked.minClearance,
-          `klondike minClearance ${stacked.minClearance} @${viewport.width} samples=${JSON.stringify(stacked.samples)}`,
-        ).toBeGreaterThanOrEqual(-0.5);
-        break;
-      }
-    }
+    // The fixed deal opens with a black eight in column six and a red nine in two.
+    const card = name => page.getByRole('button', { name, exact: true });
+    await card('紅心 J').click();
+    await card('紅心 9').click();
+    await expect(page.locator('.kl-board [role="status"]')).toContainText('不同顏色');
+    await card('黑桃 8').click();
+    await card('紅心 9').click();
+    await expect(page.locator('[data-tableau-col="1"] [data-face-up="true"]')).toHaveCount(2);
+    const stacked = await measureCornerOverlap(page);
+    expect(stacked.pairs).toBeGreaterThan(0);
+    expect(stacked.minClearance).toBeGreaterThanOrEqual(2);
+    await card('復原').click();
+    await expect(page.locator('[data-tableau-col="5"] [aria-label="黑桃 8"]')).toBeVisible();
   });
 }
+
+test('klondike: last lane and all three waste corners stay usable on a small phone', async ({ page, isMobile }) => {
+  test.skip(!isMobile || !includesGame('Klondike'));
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('./Games/Klondike/');
+  await page.getByRole('button', { name: '翻 3', exact: true }).tap();
+  await page.locator('#klondike-seed').fill('11982');
+  await page.getByRole('button', { name: '發此局', exact: true }).tap();
+  const last = page.locator('[data-tableau-col="6"] [data-face-up="true"]').last().getByRole('button');
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await last.tap();
+  await expect(last).toHaveAttribute('aria-pressed', 'true');
+  await last.tap();
+  await page.getByRole('button', { name: '從牌庫翻牌' }).tap();
+  const waste = page.locator('[data-waste-fan]');
+  await expect(waste).toHaveCount(3);
+  await expect(waste.getByRole('button')).toHaveCount(1);
+  const clearances = await waste.evaluateAll(cards => cards.map((card, i) => {
+    const corner = card.querySelector('[data-card-corner="top"]').getBoundingClientRect();
+    const next = cards[i + 1] ?? document.querySelector('.kl-reserve > div:last-child');
+    return next.getBoundingClientRect().left - (i < 2 ? corner.right : card.getBoundingClientRect().right);
+  }));
+  expect(Math.min(...clearances)).toBeGreaterThanOrEqual(0);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});

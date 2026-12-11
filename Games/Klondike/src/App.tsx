@@ -188,7 +188,15 @@ export default function App() {
     });
   }, [scoreMode]);
 
-  const clearHint = () => setHint(null);
+  const [moveNote, setMoveNote] = useState('');
+  const clearHint = () => {
+    setHint(null);
+    setMoveNote('');
+  };
+  const explainInvalid = (message: string) => {
+    setMoveNote(message);
+    playError();
+  };
 
   const resetRuntime = (next: GameState, mode: ScoreMode = scoreMode) => {
     klondikeAudio.playRiffleShuffle();
@@ -206,7 +214,7 @@ export default function App() {
     setIsAutoCompleting(false);
     setIsGameOverNoMoves(false);
     setSelectedSource(null);
-    setHint(null);
+    clearHint();
     setClearedThisWin([]);
     setResultRecorded(false);
     setFlights([]);
@@ -422,13 +430,17 @@ export default function App() {
       const targetTopCard = targetCol.length > 0 ? targetCol[targetCol.length - 1] : undefined;
       if (canMoveToTableau(movingCard, targetTopCard)) {
         executeMove(source, target, cardsToMove, sourceEl);
+      } else {
+        explainInvalid(targetTopCard ? '請接在不同顏色、大一點的牌下。' : '空列只能放 K 或以 K 開頭的牌組。');
       }
     } else if (target.type === 'foundation') {
-      if (cardsToMove.length > 1) return;
+      if (cardsToMove.length > 1) return explainInvalid('基座一次只能收一張牌。');
       const targetPile = state.foundation[target.index];
       const targetTopCard = targetPile.length > 0 ? targetPile[targetPile.length - 1] : undefined;
       if (canMoveToFoundation(movingCard, targetTopCard)) {
         executeMove(source, target, cardsToMove, sourceEl);
+      } else {
+        explainInvalid(targetTopCard ? '基座要同花色，依序往上接。' : '空基座要從 A 開始。');
       }
     }
   };
@@ -562,6 +574,7 @@ export default function App() {
   };
 
   const recycleWaste = () => {
+    if (gameState.stock.length || !gameState.waste.length) return;
     if (!canRecycle(scoreMode, drawCount, recycleCount)) {
       playError();
       setFlash({ text: '無法再循環', tone: 'bad', key: Date.now() });
@@ -645,10 +658,22 @@ export default function App() {
 
   const showHint = () => {
     if (isBusy || isGameWon) return;
-    const move = findHint(gameState);
+    const move = findHint(gameState, canRecycle(scoreMode, drawCount, recycleCount));
+    setSelectedSource(null);
     setHint(move);
-    if (!move) playError();
-    else playGoal();
+    if (!move) return explainInvalid('目前沒有可建議的走法，試試復原。');
+    if (move.kind === 'draw') setMoveNote('翻開牌庫，看看下一張能放在哪裡。');
+    if (move.kind === 'recycle') setMoveNote('點空牌庫，回收廢牌再翻一輪。');
+    if (move.kind === 'move') {
+      const { source, target } = move;
+      const from = source.type === 'waste' ? '廢牌頂張'
+        : source.type === 'foundation' ? `基座 ${source.pileIndex + 1}` : `第 ${source.colIndex + 1} 列`;
+      const to = target.type === 'foundation' ? `基座 ${target.index + 1}` : `第 ${target.index + 1} 列`;
+      const reveal = source.type === 'tableau' && source.cardIndex > 0 &&
+        !gameState.tableau[source.colIndex][source.cardIndex - 1].faceUp;
+      setMoveNote(`${from} → ${to}${reveal ? '，翻開底下的暗牌' : ''}。`);
+    }
+    playGoal();
   };
 
   const isSourceHinted = (source: DragSource): boolean => {
@@ -678,21 +703,8 @@ export default function App() {
     return false;
   };
 
-  const checkHasMoves = (state: GameState): boolean => {
-    if (findHint(state)) return true;
-    if (state.stock.length > 0) return true;
-    if (
-      state.waste.length > 0 &&
-      canRecycle(scoreMode, drawCount, recycleRef.current)
-    ) {
-      return true;
-    }
-    if (state.waste.length > 0 && state.stock.length === 0) {
-      // Waste may still have tableau/foundation plays even if findHint missed edge cases.
-      return Boolean(findHint(state));
-    }
-    return false;
-  };
+  const checkHasMoves = (state: GameState): boolean =>
+    findHint(state, canRecycle(scoreMode, drawCount, recycleCount)) !== null;
 
   useEffect(() => {
     if (!timerActiveRef.current || isGameWon || isGameOverNoMoves) return;
@@ -721,7 +733,7 @@ export default function App() {
     } else {
       setIsGameOverNoMoves(false);
     }
-  }, [gameState, isGameWon, isAutoCompleting, scoreMode, drawCount]);
+  }, [gameState, isGameWon, isAutoCompleting, scoreMode, drawCount, recycleCount]);
 
   useEffect(() => {
     if (!isGameWon || prevWonRef.current || resultRecorded) {
@@ -1511,7 +1523,10 @@ export default function App() {
           </div>
 
           {/* Center Table */}
-          <div ref={boardRef} className="flex-1 max-w-4xl w-full">
+          <div ref={boardRef} className="kl-board flex-1 min-w-0 max-w-4xl w-full">
+            <p role="status" className="mb-2 min-h-5 text-xs font-medium text-emerald-100">
+              {moveNote || (selectedSource ? '點選要移往的牌位，再點原牌可取消。' : '點選一張牌或牌組，再點目的地。')}
+            </p>
             {reshuffleNotice && (
               <div className="mb-4 px-4 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs sm:text-sm text-center font-bold backdrop-blur-md shadow-lg animate-pulse">
                 {reshuffleNotice}
@@ -1521,11 +1536,13 @@ export default function App() {
               <p className="mb-4 text-sm text-emerald-200/90 font-medium">自動完成中…</p>
             )}
 
-            <div className="flex justify-between mb-12 gap-4 overflow-x-auto pb-4">
+            <div className="kl-reserve flex justify-between mb-12 gap-4 pb-4">
               <div className="flex gap-4 shrink-0">
-                <div
+                <button
+                  type="button"
+                  aria-label={gameState.stock.length > 0 ? '從牌庫翻牌' : '回收廢牌'}
+                  disabled={isBusy || (!gameState.stock.length && (!gameState.waste.length || !canRecycle(scoreMode, drawCount, recycleCount)))}
                   onClick={() => {
-                    if (isBusy) return;
                     if (gameState.stock.length > 0) drawCard();
                     else recycleWaste();
                   }}
@@ -1538,7 +1555,7 @@ export default function App() {
                       <RotateCcw className="text-black/30" size={32} />
                     </div>
                   )}
-                </div>
+                </button>
 
                 <div className="kl-waste-fan relative w-16 h-24 sm:w-24 sm:h-36 shrink-0">
                   {gameState.waste.length === 0 ? (
@@ -1572,7 +1589,7 @@ export default function App() {
                             }
                             onDragStart={(e) => isTop && !isBusy && handleDragStart(e, wasteSource)}
                             onDragEnd={handleDragEnd}
-                            onClick={(el) => isTop && handleCardTap(wasteSource, el)}
+                            onClick={isTop ? (el) => handleCardTap(wasteSource, el) : undefined}
                             onDoubleClick={(el) => isTop && handleDoubleClick(wasteSource, el)}
                           />
                         </div>
@@ -1615,7 +1632,7 @@ export default function App() {
                             }
                             onDragStart={(e) => handleDragStart(e, foundationSource)}
                             onDragEnd={handleDragEnd}
-                            onClick={() => isTop && handleCardTap(foundationSource)}
+                            onClick={isTop ? () => handleCardTap(foundationSource) : undefined}
                           />
                         </div>
                       );
@@ -1625,7 +1642,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex justify-between gap-2 sm:gap-4 overflow-x-auto pb-8">
+            <div className="kl-columns flex justify-between gap-2 sm:gap-4 pb-8">
               {gameState.tableau.map((col, colIndex) => (
                 <div
                   key={`tableau-${colIndex}`}
@@ -1633,9 +1650,17 @@ export default function App() {
                   className={`kl-tableau-col relative w-16 sm:w-24 min-h-[50vh] shrink-0 ${isTargetHinted('tableau', colIndex) ? 'ring-4 ring-sky-400/80 rounded-xl' : ''}`}
                   onDragOver={handleDragOver}
                   onDrop={(e) => handleDropOnTableau(e, colIndex)}
-                  onClick={() => col.length === 0 && handleTableauZoneTap(colIndex)}
                 >
-                  {col.length === 0 && <EmptySlot onClick={() => handleTableauZoneTap(colIndex)} />}
+                  {col.length === 0 && (
+                    <button
+                      type="button"
+                      aria-label={`空牌列 ${colIndex + 1}`}
+                      className="w-full"
+                      onClick={() => handleTableauZoneTap(colIndex)}
+                    >
+                      <EmptySlot />
+                    </button>
+                  )}
                   {col.map((card, cardIndex) => {
                     const isBottom = cardIndex === col.length - 1;
                     const tableauSource: DragSource = { type: 'tableau', colIndex, cardIndex };
@@ -1643,18 +1668,12 @@ export default function App() {
                       selectedSource?.type === 'tableau' &&
                       selectedSource.colIndex === colIndex &&
                       cardIndex >= selectedSource.cardIndex;
-                    const above = col.slice(0, cardIndex);
-                    const faceDownAbove = above.filter((c) => !c.faceUp).length;
-                    const faceUpAbove = above.filter((c) => c.faceUp).length;
                     return (
                       <div
                         key={card.id}
                         data-tableau-slot={cardIndex}
                         data-face-up={card.faceUp ? 'true' : 'false'}
-                        className="absolute top-0 left-0"
-                        style={{
-                          top: `calc(${faceDownAbove} * var(--kl-fan-face-down) + ${faceUpAbove} * var(--kl-fan-face-up))`,
-                        }}
+                        className="relative"
                       >
                         <Card
                           card={card}

@@ -297,7 +297,8 @@
     .piece:not(:disabled):hover { transform: translateY(-2px); background: #e8ece1; }
     .piece.selected { border-color: var(--green); background: #e5ebe0; }
     .piece:disabled { opacity: .25; }
-    .piece svg { width: 100%; height: 100%; overflow: visible; }
+    .piece { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+    .piece svg { width: 100%; height: 100%; min-height: 0; min-width: 0; }
     .piece .check { position: absolute; right: 6px; top: 3px; font-size: 12px; }
 
     .tool-row { display: flex; gap: 8px; margin-bottom: 8px; }
@@ -554,15 +555,28 @@
 
     @media (max-width: 700px) {
       header { height: auto; padding: 12px 4%; flex-wrap: wrap; }
-      .layout { grid-template-columns: 1fr; }
-      .stage { height: 380px; min-height: 0; }
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      main { padding-top: 12px; }
+      .intro { gap: 0; margin-bottom: 10px; }
+      .intro > div:first-child, .sidebar > .section-label { display: none; }
+      .level-name { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+      .sidebar { min-width: 0; padding: 12px; }
+      .progress-heading { margin: 0 0 4px; }
+      .progress-heading strong { font-size: 18px; }
+      .progress-track, .pieces-heading { margin-bottom: 8px; }
+      .tool-row kbd { display: none; }
+      .hub-card { padding: 16px; }
+      .hub-foot { position: sticky; bottom: -16px; background: #fcfbf7; padding: 10px 0; border-top: 1px solid var(--line); }
+      .hub-foot .section-label { letter-spacing: 0; }
+      #close-hub { min-height: 44px; }
+      .stage { height: clamp(300px, 47dvh, 390px); min-height: 0; }
       .intro { flex-direction: column; align-items: flex-start; }
       .level-name { text-align: left; }
       #pieces {
-        grid-template-columns: repeat(5, minmax(56px, 1fr));
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         overflow-x: auto;
       }
-      .piece { height: 60px; padding: 8px; }
+      .piece { height: 54px; padding: 6px; min-width: 0; }
       .mode-row { grid-template-columns: 1fr; }
       #toast { bottom: 58px; white-space: normal; }
       .meter { bottom: 12px; left: 12px; right: 12px; }
@@ -686,7 +700,7 @@
       <div class="mode-row">
         <button type="button" class="mode-card active" id="mode-campaign" data-mode="campaign">
           <strong>Campaign</strong>
-          <span>Unlock packs as you clear. Chase three stars with no undo and moves at par.</span>
+          <span>For three stars, solve without undo and stay within par. Only rotations and flips count as moves.</span>
         </button>
         <button type="button" class="mode-card" id="mode-daily" data-mode="daily">
           <strong>Daily calm</strong>
@@ -980,7 +994,9 @@
       renderPieces();
       rebuildGhost();
       updateGhost();
-      message('Tap a square to anchor · R rotate · F flip');
+      message(matchMedia('(pointer: coarse)').matches
+        ? 'Tap a square to place your piece'
+        : 'Click a square to place · R rotate · F flip');
     }
 
     function rebuildGhost() {
@@ -1274,36 +1290,45 @@
       renderer.setSize(rect.width, rect.height, false);
     }
 
+    // Browsing another pack must not change scoring for the current board.
+    let hubMode = mode;
+    let previewDaily = dailyMeta;
     function openHub() {
-      dailyMeta = dailyLevel();
+      hubMode = mode;
+      previewDaily = dailyLevel();
       $('daily-blurb').textContent =
-        `Today (${dailyMeta.dateKey}): ${dailyMeta.level.name}`;
+        `Today (${previewDaily.dateKey}): ${previewDaily.level.name}`;
       renderHub();
       $('hub').classList.add('visible');
       $('shell').classList.add('hub-open');
-      $('close-hub').focus();
+      $('shell').inert = true;
+      document.querySelector('.hub-card').scrollTop = 0;
+      $('mode-' + hubMode).focus({ preventScroll: true });
     }
 
     function closeHub() {
       $('hub').classList.remove('visible');
       $('shell').classList.remove('hub-open');
+      $('shell').inert = false;
+      const trigger = $('win').classList.contains('visible') ? 'win-map' : 'open-hub';
+      $(trigger).focus({ preventScroll: true });
     }
 
     function renderHub() {
       const body = $('hub-body');
       body.innerHTML = '';
 
-      if (mode === 'daily') {
+      if (hubMode === 'daily') {
         const wrap = document.createElement('div');
         wrap.className = 'pack';
-        const best = progress.daily?.dateKey === dailyMeta.dateKey
+        const best = progress.daily?.dateKey === previewDaily.dateKey
           ? progress.daily.stars
           : 0;
         wrap.innerHTML = `
           <div class="pack-head">
             <div>
-              <h3>Daily calm · ${dailyMeta.dateKey}</h3>
-              <p>${dailyMeta.level.name}</p>
+              <h3>Daily calm · ${previewDaily.dateKey}</h3>
+              <p>${previewDaily.level.name}</p>
             </div>
             <p>${starGlyph(best)}</p>
           </div>`;
@@ -1311,11 +1336,12 @@
         btn.type = 'button';
         btn.className = 'level-btn';
         btn.innerHTML = `
-          <div class="meta">${dailyMeta.level.rows[0].length}×${dailyMeta.level.rows.length}</div>
+          <div class="meta">${previewDaily.level.rows[0].length}×${previewDaily.level.rows.length}</div>
           <div class="title">Play today’s board</div>
           <div class="stars">${starGlyph(best)}</div>`;
         btn.addEventListener('click', () => {
           mode = 'daily';
+          dailyMeta = previewDaily;
           loadLevel(dailyMeta.level);
           closeHub();
         });
@@ -1365,8 +1391,10 @@
       $('hub-summary').textContent =
         `${totalStars(progress)} / ${campaignStarsPossible()} campaign stars`;
 
-      $('mode-campaign').classList.toggle('active', mode === 'campaign');
-      $('mode-daily').classList.toggle('active', mode === 'daily');
+      $('mode-campaign').setAttribute('aria-pressed', String(hubMode === 'campaign'));
+      $('mode-daily').setAttribute('aria-pressed', String(hubMode === 'daily'));
+      $('mode-campaign').classList.toggle('active', hubMode === 'campaign');
+      $('mode-daily').classList.toggle('active', hubMode === 'daily');
     }
 
     function goNext() {
@@ -1439,12 +1467,12 @@
     $('close-hub').addEventListener('click', closeHub);
 
     $('mode-campaign').addEventListener('click', () => {
-      mode = 'campaign';
+      hubMode = 'campaign';
       renderHub();
     });
     $('mode-daily').addEventListener('click', () => {
-      mode = 'daily';
-      dailyMeta = dailyLevel();
+      hubMode = 'daily';
+      previewDaily = dailyLevel();
       renderHub();
     });
 

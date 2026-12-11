@@ -51,6 +51,11 @@
     0 4px 12px -2px rgba(0, 0, 0, 0.5);
 }
 
+/* Flow the slots so even long runs reserve space above the footer. */
+.kl-tableau-col > [data-tableau-slot]:not(:last-child) {
+  height: var(--kl-slot-peek);
+}
+
 /* Covered tableau cards: hit-test/paint only the exposed fan strip. */
 .kl-tableau-col > [data-tableau-slot]:not(:last-child) .kl-card-face {
   clip-path: inset(0 0 calc(100% - var(--kl-slot-peek, var(--kl-fan-face-up))) 0);
@@ -97,4 +102,35 @@
     transition: none !important;
     transform: none !important;
   }
+}
+
+/* Keep the rank on the exposed edge of every covered waste card. */
+.kl-waste-fan [data-waste-fan]:not(:last-child) .kl-card-corner:first-child {
+  align-self: flex-start;
+  min-width: 0;
+}
+.kl-waste-fan [data-waste-fan]:not(:last-child) :is(img, [data-card-corner="bottom"]) {
+  visibility: hidden;
+}
+
+/* Size all seven lanes from the playing surface, including beside the desktop panels.
+   The third lane holds the two exposed waste corners in draw-three mode. */
+.kl-board { container: kl-table / inline-size; }
+@container kl-table (max-width: 768px) {
+  .kl-columns, .kl-reserve, .kl-reserve > div { gap: 5px; }
+  .kl-reserve { margin-bottom: 4px; }
+  .kl-tableau-col, .kl-reserve > div > * {
+    width: min(96px, calc((100cqi - 30px) / 7));
+  }
+  .kl-reserve > div > *, .kl-board .w-16:not(.kl-tableau-col) {
+    height: auto;
+    aspect-ratio: 2 / 3;
+    border-radius: 8px;
+  }
+  .kl-board :is([data-tableau-slot], .kl-reserve .absolute.top-0, .kl-tableau-col > button > .w-16, .kl-reserve > div > * > .w-16, .kl-card-face) {
+    width: 100%;
+  }
+  .kl-board .kl-card-face { padding: 3px; }
+  .kl-waste-fan [data-waste-fan]:not(:last-child) .kl-card-face { padding-inline-start: 2px; }
+  .kl-board .kl-card-face img { width: 35%; }
 }

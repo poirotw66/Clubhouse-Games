@@ -66,5 +66,9 @@ body { margin: 0; font-family: system-ui, -apple-system, sans-serif; }
 .dm-hand button:disabled { cursor: default; }
 @media (max-width: 639px) {
   .dm-hand { column-gap: 4px; row-gap: 16px; }
-  .dm-hand button { width: 44px; height: 80px; }
+  .dm-hand button {
+    width: clamp(34px, calc((100% - 24px) / 7), 48px);
+    height: auto;
+    aspect-ratio: 1 / 2;
+  }
 }
