@@ -316,7 +316,7 @@ export default function App() {
     setDealDifficulty(bundle.difficulty);
     setSeedDraft(String(bundle.seed));
     setSelectedPos(null);
-    setHint(null);
+    clearHint();
     setHasWon(false);
     setHasLost(false);
     setTimedOut(false);
@@ -535,6 +535,7 @@ export default function App() {
 
   const showHint = () => {
     if (inputLocked) return;
+    if (hint) return clearHint();
     setSelectedPos(null);
     setMoveFeedback('');
     const move = getHintMove(gameState);
@@ -549,7 +550,20 @@ export default function App() {
       ? { ...move.dest, index: SUITS.indexOf(card.suit) }
       : move.dest;
     setHint({ source: move.source, dest });
-    setMoveFeedback('提示已標出起點和目標。');
+    const from = move.source.zone === 'freeCell' ? '暫存格' : '第 ' + (move.source.index + 1) + ' 列';
+    const to = dest.zone === 'foundation' ? '回收區'
+      : dest.zone === 'freeCell' ? '暫存格 ' + (dest.index + 1) : '第 ' + (dest.index + 1) + ' 列';
+    const rank = (n: number) => ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][n - 1];
+    const label = card ? suitSymbols[card.suit] + rank(card.rank) : '';
+    const column = gameState.tableaus[move.source.index];
+    const index = move.source.cardIndex ?? 0;
+    const exposed = move.source.zone === 'tableau' ? column[index - 1] : null;
+    const count = move.source.zone === 'tableau' ? column.length - index : 1;
+    const reason = exposed && exposed.rank === gameState.foundations[exposed.suit] + 1
+      ? '，露出可回收的' + suitSymbols[exposed.suit] + rank(exposed.rank)
+      : move.source.zone === 'freeCell' ? '，空出暫存格'
+      : index === 0 ? '，空出整列' : '';
+    setMoveFeedback(`${from} ${label}${count > 1 ? ' 起共 ' + count + ' 張' : ''} → ${to}${reason}。`);
     playGoal();
   };
 
@@ -954,7 +968,7 @@ export default function App() {
 
     if (autoMove && !isBotPlaying) {
       const safeMove = getSafeFoundationMoves(gameState);
-      if (safeMove && !selectedPos) {
+      if (safeMove && !selectedPos && !hint) {
         const timer = setTimeout(() => {
           handleMove(safeMove.source, safeMove.dest);
         }, 150);
@@ -980,6 +994,7 @@ export default function App() {
   }, [
     gameState,
     selectedPos,
+    hint,
     autoMove,
     hasWon,
     hasLost,
@@ -1020,9 +1035,9 @@ export default function App() {
           setIsStatsOpen(false);
           return;
         }
-        if (selectedPos) {
+        if (selectedPos || hint) {
           setSelectedPos(null);
-          setMoveFeedback('');
+          clearHint();
           return;
         }
       }
@@ -1046,7 +1061,7 @@ export default function App() {
       // 1 to 8: Tableau columns
       if (e.key >= '1' && e.key <= '8') {
         e.preventDefault();
-        setMoveFeedback('');
+        clearHint();
         const colIdx = parseInt(e.key, 10) - 1;
         const col = gameState.tableaus[colIdx];
 
@@ -1104,7 +1119,7 @@ export default function App() {
       const fcMap: Record<string, number> = { q: 0, w: 1, e: 2, r: 3 };
       if (keyLower in fcMap) {
         e.preventDefault();
-        setMoveFeedback('');
+        clearHint();
         const fcIdx = fcMap[keyLower]!;
         if (isFreeCellLocked(fcIdx)) {
           playError();
@@ -1186,6 +1201,7 @@ export default function App() {
   }, [
     gameState,
     selectedPos,
+    hint,
     inputLocked,
     isKeyboardHelpOpen,
     isRulesOpen,
@@ -1276,7 +1292,7 @@ export default function App() {
             onClick={() => setIsSpacePracticeOpen(true)}>
             <BookOpen size={16} />留一格練習
           </button>
-          <button type="button" className="fc-control" onClick={showHint} disabled={inputLocked} aria-keyshortcuts="H">
+          <button type="button" className="fc-control" onClick={showHint} aria-pressed={Boolean(hint)} disabled={inputLocked} aria-keyshortcuts="H">
             <Lightbulb size={16} />提示<kbd aria-hidden="true">H</kbd>
           </button>
           <button type="button" className="fc-control" onClick={undo} disabled={inputLocked || !gameState.history.length} aria-keyshortcuts="Z U">

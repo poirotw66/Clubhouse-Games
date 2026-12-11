@@ -46,6 +46,34 @@ test.describe('Cyber-Neon-Rush taste polish', () => {
     await expect(page.getByLabel('動態計分板')).toBeVisible();
   });
 
+  test('first-run instructions wait for the player and touch pause keeps distance', async ({ page, isMobile }) => {
+    test.skip(!isMobile);
+    test.setTimeout(60000);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto('./Games/Cyber-Neon-Rush/');
+    await page.getByRole('button', { name: '開始疾馳' }).tap();
+    const distance = page.locator('.score-cell').filter({ hasText: '距離' }).locator('.score-value');
+    const tip = page.getByRole('button', { name: '知道了' });
+    await expect(tip).toBeVisible();
+    await expect(page.locator('canvas').first()).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(distance).toHaveText('0');
+    await tip.tap();
+    await expect(distance).not.toHaveText('0');
+    const pause = page.getByRole('button', { name: '暫停疾馳' });
+    await expect(pause).toBeInViewport({ ratio: 1 });
+    await pause.tap();
+    const resume = page.getByRole('button', { name: '繼續疾馳' });
+    await expect(resume).toBeVisible();
+    const stopped = await distance.textContent();
+    await page.waitForTimeout(400);
+    await expect(distance).toHaveText(stopped);
+    await resume.tap();
+    await expect(distance).not.toHaveText(stopped);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect(resume).toBeVisible();
+  });
+
   test('garage and howto panels open from the start poster', async ({ page }) => {
     await page.goto('./Games/Cyber-Neon-Rush/');
     await page.getByRole('button', { name: '操作教學' }).click();

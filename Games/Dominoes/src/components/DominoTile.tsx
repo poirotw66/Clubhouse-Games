@@ -307,7 +307,10 @@ export function DominoTile({
       disabled={onClick ? disabled : undefined}
       aria-pressed={onClick ? highlight : undefined}
       className={`${rootClass} ${vertical ? 'flex-col' : 'flex-row'}`}
-      style={surfaceStyle}
+      style={{
+        ...surfaceStyle,
+        ...(playable && !highlight && !hint ? { borderColor: '#e6a525' } : {}),
+      }}
       onClick={onClick}
       aria-label={spinner ? `轉軸 ${left}-${right}` : `${left}-${right}`}
     >

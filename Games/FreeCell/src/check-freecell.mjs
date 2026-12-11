@@ -1150,3 +1150,16 @@ for (const { state, sourceColumn, targetColumn } of [spaceLesson, spaceAssessmen
 }
 
 console.log('check-freecell: ok');
+
+{
+  // A legal parking move must not outrank unblocking the ace in column two.
+  const state = emptyState({
+    tableaus: [[card('clubs', 9), card('hearts', 8)], [card('clubs', 1), card('diamonds', 6)],
+      [card('spades', 7)], [], [], [], [], []],
+  });
+  const hint = getHintMove(state);
+  assert.deepEqual(hint.source, { zone: 'tableau', index: 1, cardIndex: 1 });
+  assert.deepEqual(hint.dest, { zone: 'tableau', index: 2 });
+  const after = executeMove(state, hint.source, hint.dest);
+  assert.equal(getHintMove(after).dest.zone, 'foundation');
+}

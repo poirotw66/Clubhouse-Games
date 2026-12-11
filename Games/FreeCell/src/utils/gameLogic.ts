@@ -233,16 +233,24 @@ export function getHintMove(state: GameState): { source: Position, dest: Positio
 
         if (dest.zone === 'foundation') score = 100;
         else if (dest.zone === 'tableau') {
-           if (source.zone === 'freeCell') score = 50; // Freeing up a cell is good
-           else {
-             // Moving from tableau to tableau
-             if (source.cardIndex! > 0) score = 20; // Exposing a hidden card
-             else if (source.cardIndex === 0) score = 10; // Freeing a column
-             else score = 5;
-           }
-        }
-        else if (dest.zone === 'freeCell') {
-           score = 1;
+          const fillsEmpty = state.tableaus[dest.index].length === 0;
+          if (source.zone === 'freeCell') {
+            score = fillsEmpty ? 12 : 50;
+          } else {
+            const col = state.tableaus[source.index];
+            const index = source.cardIndex!;
+            const exposed = col[index - 1];
+            const opensFoundation = exposed && exposed.rank === state.foundations[exposed.suit] + 1;
+            // Avoid peeling a sorted run onto an empty lane and suggesting the
+            // exact reverse next turn. Prefer making a buried card accessible.
+            if (opensFoundation) score = 60;
+            else if (index === 0) score = 40;
+            else if (isValidSequence(col.slice(index - 1))) score = 1;
+            else score = fillsEmpty ? 10 : 20;
+          }
+        } else if (dest.zone === 'freeCell') {
+          const exposed = state.tableaus[source.index][source.cardIndex! - 1];
+          score = exposed && exposed.rank === state.foundations[exposed.suit] + 1 ? 45 : 2;
         }
 
         validMoves.push({ source, dest, score });

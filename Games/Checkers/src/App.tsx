@@ -1153,38 +1153,6 @@ export default function App() {
         </div>
       </header>
 
-      <button
-        ref={practiceButton}
-        type="button"
-        onClick={() => {
-          restorePracticeFocus.current = true;
-          setPracticeOpen(true);
-        }}
-        className="w-full max-w-[480px] min-h-[44px] mb-2 px-3 rounded-xl border border-amber-400/55 bg-amber-600/25 text-amber-50 text-sm font-semibold hover:bg-amber-600/40 touch-manipulation"
-      >
-        戰術練習・跳吃與反擊
-      </button>
-
-      {/* Ruleset */}
-      <div className="w-full max-w-[480px] flex gap-2 mb-2" role="group" aria-label="規則變體">
-        {RULESET_IDS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => changeRuleset(id)}
-            aria-pressed={ruleset === id}
-            className={`flex-1 px-3 py-2 min-h-[44px] rounded-xl border text-xs touch-manipulation transition-colors ${
-              ruleset === id
-                ? 'border-amber-400 bg-amber-600/30 text-amber-50'
-                : 'border-stone-600 bg-stone-900/50 text-stone-300'
-            }`}
-          >
-            <span className="font-semibold block">{RULESETS[id].label}</span>
-            <span className="text-stone-400">{RULESETS[id].blurb}</span>
-          </button>
-        ))}
-      </div>
-
       {/* Score */}
       <div className="w-full max-w-[480px] flex items-stretch justify-between gap-2 mb-2 px-1">
         <div
@@ -1268,15 +1236,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Mobile Tactical Bar */}
-      <MobileTacticalBar
-        tactics={tactics}
-        is3D={is3D}
-        onToggle3D={() => setIs3D((v) => !v)}
-        showThreatLens={showThreatLens}
-        onToggleThreatLens={() => setShowThreatLens((v) => !v)}
-      />
-
       {/* 3D Isometric Luxury Hardwood Board */}
       <Board3D
         board={state.board}
@@ -1306,6 +1265,47 @@ export default function App() {
         onCellFocus={(r, c) => setFocusedSquare([r, c])}
         boardRef={boardShellRef}
       />
+
+      {/* Mobile Tactical Bar */}
+      <MobileTacticalBar
+        tactics={tactics}
+        is3D={is3D}
+        onToggle3D={() => setIs3D((v) => !v)}
+        showThreatLens={showThreatLens}
+        onToggleThreatLens={() => setShowThreatLens((v) => !v)}
+      />
+
+      <button
+        ref={practiceButton}
+        type="button"
+        onClick={() => {
+          restorePracticeFocus.current = true;
+          setPracticeOpen(true);
+        }}
+        className="w-full max-w-[480px] min-h-[44px] mb-2 px-3 rounded-xl border border-amber-400/55 bg-amber-600/25 text-amber-50 text-sm font-semibold hover:bg-amber-600/40 touch-manipulation"
+      >
+        戰術練習・跳吃與反擊
+      </button>
+
+      {/* Ruleset */}
+      <div className="w-full max-w-[480px] flex gap-2 mb-2" role="group" aria-label="規則變體">
+        {RULESET_IDS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => changeRuleset(id)}
+            aria-pressed={ruleset === id}
+            className={`flex-1 px-3 py-2 min-h-[44px] rounded-xl border text-xs touch-manipulation transition-colors ${
+              ruleset === id
+                ? 'border-amber-400 bg-amber-600/30 text-amber-50'
+                : 'border-stone-600 bg-stone-900/50 text-stone-300'
+            }`}
+          >
+            <span className="font-semibold block">{RULESETS[id].label}</span>
+            <span className="text-stone-400">{RULESETS[id].blurb}</span>
+          </button>
+        ))}
+      </div>
 
       {/* Settings */}
       <div className="w-full max-w-[480px] mt-4">

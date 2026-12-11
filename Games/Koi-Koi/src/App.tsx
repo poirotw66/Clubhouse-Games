@@ -1160,7 +1160,7 @@ export default function App() {
         <main className="w-full max-w-[1600px] flex flex-col gap-3 flex-1" inert={isDecisionPhase}>
           {/* Mobile / Compact Tactical Brief Bar (< xl) */}
           {tacticalRadar && (
-            <div className="xl:hidden w-full flex justify-center">
+            <div className="max-sm:order-last xl:hidden w-full flex justify-center">
               <TacticalMobileBrief
                 radar={tacticalRadar}
                 opponent={opponent}
@@ -1184,7 +1184,7 @@ export default function App() {
             )}
 
             {/* Center Table Column */}
-            <div className="flex-1 max-w-5xl flex flex-col gap-3 min-w-0">
+            <div className="flex-1 max-w-5xl flex flex-col gap-2 sm:gap-3 min-w-0">
               {/* Opponent */}
               <div className="wafu-panel kk-seat-frame">
                 <div className="kk-seat kk-seat--bot">

@@ -30,6 +30,7 @@ test.describe('Astra Borderland (Dust Riot)', () => {
 
   test('menu shows daily mutation and meta shop', async ({ page, isMobile }) => {
     await bootMenu(page, isMobile);
+    if (isMobile) await expect(page.locator('#start')).toBeInViewport({ ratio: 1 });
     await expect(page.locator('[data-mode="daily"]')).toBeVisible();
     await expect(page.locator('#openMeta')).toBeVisible();
     await expect(page.locator('#scrapDisplay')).toContainText('廢鐵');
@@ -38,6 +39,11 @@ test.describe('Astra Borderland (Dust Riot)', () => {
     await expect(page.locator('#dailyCard')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('#dailyCard')).toContainText('今日突變');
     await expect(page.locator('#dailyCard')).toContainText('禁用');
+    await expect(page.locator('[data-mode="daily"]')).toHaveAttribute('aria-pressed', 'true');
+    if (isMobile) {
+      await expect(page.locator('.launch-summary')).toContainText('每日突變');
+      await expect(page.locator('#start')).toBeInViewport({ ratio: 1 });
+    }
 
     const banned = await page.evaluate(() => window.__dustRiotTest.getDaily().bannedWeapon);
     await expect(page.locator(`[data-weapon="${banned}"]`)).toBeDisabled();

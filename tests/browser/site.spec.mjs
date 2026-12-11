@@ -340,7 +340,11 @@ test('dominoes: default target is single under more modes', async ({ page, isMob
   await page.addInitScript(() => {
     localStorage.setItem('clubhouse-dominoes-howto-seen', '1');
   });
+  if (isMobile) await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('./Games/Dominoes/');
+  if (isMobile) {
+    await expect(page.locator('.dm-hand button').last()).toBeInViewport({ ratio: 1 });
+  }
   await expect(page.getByText('目前：單局', { exact: false })).toBeVisible();
   await activate(page.getByText('更多賽制', { exact: true }), isMobile);
   await expect(page.getByRole('group', { name: '比賽目標分' })).toBeVisible();
@@ -467,6 +471,10 @@ test('pick-red: seeded hard deal, capture mid-game, and undo', async ({ page, is
   await activate(page.getByText('更多賽制', { exact: true }), isMobile);
   await activate(page.getByRole('button', { name: /打四圈/ }), isMobile);
   await page.getByPlaceholder('例如 64aa2bl7').fill('pw1');
+  await expect(page.locator('#pr-launch')).toContainText('困難');
+  await expect(page.locator('#pr-launch')).toContainText('種子 pw1');
+  await activate(page.getByRole('link', { name: '回到開局設定' }), isMobile);
+  await expect(page.getByRole('button', { name: '開始系列賽' })).toBeInViewport({ ratio: 1 });
   await activate(page.getByRole('button', { name: '開始系列賽', exact: true }), isMobile);
 
   await expect(page.getByRole('region', { name: '系列賽計分板' })).toBeVisible();
@@ -505,12 +513,17 @@ test('pick-red: default lobby is single without series scoreboard', async ({ pag
   test.skip(!includesGame('Pick-Red'), 'selective CI');
   test.setTimeout(30_000);
   await page.goto('./Games/Pick-Red/');
-  await expect(page.getByRole('button', { name: '開始單局', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '開始單局', exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: '開始系列賽', exact: true })).toHaveCount(0);
   await page.getByPlaceholder('例如 64aa2bl7').fill('pw1');
   await activate(page.getByRole('button', { name: '開始單局', exact: true }), isMobile);
   await expect(page.getByRole('region', { name: '系列賽計分板' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: '你的手牌' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '紅♦Q，10 分', exact: true })).toBeVisible();
+  await page.reload();
+  const resume = page.getByRole('button', { name: '繼續未完成的對局' });
+  await expect(resume).toBeInViewport({ ratio: 1 });
+  await activate(resume, isMobile);
   await expect(page.getByRole('button', { name: '紅♦Q，10 分', exact: true })).toBeVisible();
 });
 
@@ -750,6 +763,10 @@ test('checkers: variants, two-player opening, undo, and new game', async ({ page
   await page.goto('./Games/Checkers/');
   await expect(page.getByRole('heading', { name: '西洋跳棋', exact: true })).toBeVisible();
 
+  if (isMobile) {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await expect(page.locator('.ck-board-stage')).toBeInViewport({ ratio: 1 });
+  }
   // International 10×10 uses A–J labels and 20 pieces per side.
   await activate(page.getByRole('button', { name: /國際式 10×10/ }), isMobile);
   await expect(page.getByRole('button', { name: 'black man at A3', exact: true })).toBeVisible();
@@ -965,9 +982,17 @@ test('freecell: scoring HUD, seeded deal, daily, stats, hint, redeal', async ({ 
   await expect(page.locator('#freecell-seed')).toHaveValue('11982');
 
   await activate(page.getByRole('button', { name: '提示' }), isMobile);
-  // Hint paints a sky ring on the suggested source/dest; redeal must clear it.
+  await expect(page.locator('.fc-board-status')).toContainText(/♠|♣|♦|♥/);
+  await expect(page.locator('.fc-board-status')).toContainText('→');
+  const hintButton = page.getByRole('button', { name: '提示' });
+  await expect(hintButton).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(hintButton).toHaveAttribute('aria-pressed', 'false');
+  await activate(hintButton, isMobile);
+  await expect(page.locator('.fc-board-status')).toContainText('→');
   await activate(page.getByRole('button', { name: '重新發同局' }), isMobile);
   await expect(page.locator('#freecell-seed')).toHaveValue('11982');
+  await expect(page.locator('.fc-board-status')).not.toContainText('→');
 
   await activate(page.locator('#freecell-daily'), isMobile);
   await expect(page.getByText(/今日挑戰/)).toBeVisible();
@@ -1006,6 +1031,7 @@ test('klondike: scoring modes, seeded deal, daily toggle, hint, redeal', async (
   await expect(page.locator('#klondike-seed')).toHaveValue('11982');
 
   await activate(page.getByRole('button', { name: '提示' }), isMobile);
+  await expect(page.locator('.kl-board [role="status"]')).toContainText(/→|翻開牌庫|回收廢牌/);
   await activate(page.getByRole('button', { name: '重新發同局', exact: true }), isMobile);
   await expect(page.locator('#klondike-seed')).toHaveValue('11982');
 
@@ -1443,6 +1469,7 @@ test('roguelike-snake: builds, Ironsnake warning, daily streak, and run HUD', as
   test.skip(!includesGame('Roguelike-Snake'), 'selective CI');
   await page.goto('./Games/Roguelike-Snake/');
   await expect(page.getByRole('heading', { name: '蛇窟迴廊' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '開始探索' })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('heading', { name: '起始身分' })).toBeVisible();
   await expect(page.getByRole('button', { name: /青鱗幼蛇/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /未解鎖/ }).first()).toBeDisabled();

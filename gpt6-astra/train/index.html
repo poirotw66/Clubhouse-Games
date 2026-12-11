@@ -194,16 +194,30 @@ h3 { font-size:13px; letter-spacing:1px; margin:0 0 12px; }
   .legend { display:none; }
 }
 @media(max-width:720px) {
-  header { height:auto; flex-wrap:wrap; row-gap:8px; }
-  .layout { flex-direction:column; height:calc(100dvh - auto); height:calc(100dvh - 110px); }
+  header { height:68px; padding:8px; gap:8px; }
+  .brand { min-width:0; white-space:nowrap; }
+  .brand small { display:none; }
+  .stats { gap:12px; touch-action:pan-x; }
+  .stat { flex:none; white-space:nowrap; }
+  #pause { padding:8px 10px; min-width:48px; }
+  .layout { flex-direction:column; height:calc(100dvh - 68px); }
+  .overlay { position:fixed; }
+  .dialog, aside { touch-action:pan-y; }
   aside {
     width:100%; border-left:0; border-top:1px solid var(--line);
     max-height:34%; padding:10px 12px;
     display:grid; grid-template-columns:1fr 1fr; gap:8px;
   }
   aside .card { margin:0; }
-  aside .card:nth-child(n+4) { display:none; }
-  .dialog { padding:22px; }
+  aside .card:nth-child(5) { grid-column:1 / -1; }
+  #autoFireman { width:22px; height:22px; }
+  .dialog { padding:22px; scroll-padding-bottom:74px; }
+  .dialog .departures {
+    position:sticky; bottom:-22px; z-index:1; flex-wrap:nowrap; gap:6px;
+    margin:12px -12px -22px; padding:10px 0 14px;
+    background:#1b342e; border-top:1px solid var(--line);
+  }
+  .departures button { flex:1; padding:8px 2px; font-size:13px; }
 }
 </style>
 </head>
@@ -523,6 +537,7 @@ function start({ players=selectedPlayers, mode=selectedMode, daily=useDaily, see
   touch.hold.interact=touch.hold.build=false;
   $("overlay").classList.add("hidden");
   $("pause").textContent="暫停";
+  $("pause").disabled=false;
   const modText=applied.labels.length
     ? `修飾：${applied.labels.join("、")}`
     : "";
@@ -832,6 +847,7 @@ function gameOver(reason) {
 
 function showDialog(html) {
   $("dialog").innerHTML=html;
+  $("pause").disabled=state!=="paused";
   $("overlay").classList.remove("hidden");
 }
 
@@ -839,7 +855,7 @@ function modeButtonsHtml() {
   return DIFFICULTY_ORDER.map(id=>{
     const d=DIFFICULTIES[id];
     const best=stats.bestByMode[id]||0;
-    return `<button type="button" class="mode ${id===selectedMode?"active":""}" data-mode="${id}">
+    return `<button type="button" class="mode ${id===selectedMode?"active":""}" data-mode="${id}" aria-pressed="${id===selectedMode}">
       <b>${d.label}</b> · 最佳 ${best} m
       <small>${d.blurb}</small>
     </button>`;
@@ -852,6 +868,7 @@ function bindModeButtons() {
       selectedMode=btn.getAttribute("data-mode");
       // Keep the picked mode while redrawing the dialog highlight.
       menu({ preserveMode:true });
+      $("dialog").querySelector(".mode.active")?.focus({preventScroll:true});
     };
   });
 }
@@ -890,7 +907,7 @@ function menu({ preserveMode=false }={}) {
     </div>
     <p>一次只能搬一種物品，最多 6 份。觸控可切換 P1／P2；單人可開自動司爐。
     <br><span style="color:#a9bcaa">P／Esc 暫停 · 升級上限 Lv.${MAX_LEVEL+1}</span></p>
-    <div class="actions">
+    <div class="actions departures">
       <button type="button" id="solo">單人出發</button>
       <button type="button" id="duo" class="secondary">雙人合作</button>
       <button type="button" id="daily" class="ghost">今日路線</button>
