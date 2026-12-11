@@ -108,6 +108,8 @@ test('instant-flash: haptics off skips miss vibrate', async ({ page, isMobile })
 test('switchpoint-run: juice settings persist under clubhouse:juice', async ({ page }) => {
   test.skip(!includesGame('Switchpoint-Run'), 'selective CI');
   await page.goto('./Games/Switchpoint-Run/');
+  await page.getByRole('button', { name: '進入調度指揮中心' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /岔道疾走/ })).toBeVisible();
   await expect(page.locator('[data-juice-settings="1"]')).toBeVisible();
 

@@ -6,6 +6,43 @@
 /** @typedef {'perfect' | 'good' | 'block' | 'miss'} ContactGrade */
 
 export const IMPACT_Z = 4;
+export const DIVE_COST = 30;
+
+/** Pick one incoming shuttle per swing. A ball past the racket must not steal the next swing. */
+export function swingTarget(shuttles) {
+  let target = null;
+  let eta = Infinity;
+  for (const shuttle of shuttles) {
+    if (shuttle.userData.returning || shuttle.userData.scored) continue;
+    const time = etaToImpact(shuttle.position, shuttle.userData.velocity);
+    if (time === null || time >= eta) continue;
+    if (time === 0 && target) continue;
+    if (time > 0 || !target) {
+      target = shuttle;
+      eta = time === 0 ? Infinity : time;
+    }
+  }
+  return target;
+}
+
+// Positive means the racket peaks before the shuttle reaches the impact plane.
+export function estimatedOffsetMs(eta, duration) {
+  return Number.isFinite(eta) ? Math.round((eta - duration * 0.45) * 1000) : null;
+}
+
+export function timingLabel(offset) {
+  if (offset === null) return '未揮拍';
+  if (offset === 0) return '正好';
+  return `${offset > 0 ? '早' : '晚'} ${Math.abs(offset)}ms`;
+}
+
+export function missCue(offset, duration) {
+  if (offset === null) return '對準落點後揮拍';
+  const peakMs = Math.round(duration * 0.45 * 1000);
+  if (offset > duration * 1000 - peakMs) return '早了，等球靠近再揮';
+  if (offset <= -peakMs) return '晚了，提早揮拍';
+  return '讓拍面對準落點';
+}
 export const WINDOW_PERFECT_MS = 100;
 export const WINDOW_GOOD_MS = 260;
 export const DEFENSIVE_LIFT_GOOD_WINDOW_BONUS = 40;

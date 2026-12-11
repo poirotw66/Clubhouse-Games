@@ -20,6 +20,10 @@ test('double-threat practice hides solutions until a win and continues on a diff
 
   await playColumn(1);
   await expect(result).toContainText('試著讓第一手同時留下兩個');
+  await result.getByText('看剛才的棋局').click();
+  await expect(result.getByRole('table', { name: '落子前的棋面' })).toBeVisible();
+  await expect(result).toContainText('你選了第 1 欄');
+  await expect(review).toHaveCount(0);
   await result.getByRole('button', { name: /再試一次/ }).click();
   await playColumn(4);
   await expect(cell(5, 0).locator('.c4-token-yellow')).toBeVisible();
@@ -32,6 +36,12 @@ test('double-threat practice hides solutions until a win and continues on a diff
   await expect(review.getByRole('cell', { name: '紅子，第一手', exact: true })).toHaveCount(1);
   await expect(review.getByRole('cell', { name: '空格，可立即連四', exact: true })).toHaveCount(2);
   await expect(result).not.toContainText('第 0 欄');
+  await result.getByRole('button', { name: '擋第 1 欄' }).click();
+  await expect(result).toContainText('紅方仍能在第 5 欄連四');
+  await expect(review.getByRole('cell', { name: '黃子，防守' })).toHaveCount(1);
+  await result.getByRole('button', { name: '擋第 5 欄' }).click();
+  await expect(result).toContainText('紅方仍能在第 1 欄連四');
+  await expect(review.getByRole('cell', { name: '空格，可立即連四' })).toHaveCount(1);
   expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key))?.['p04-fork-2'], storageKey)).toBeUndefined();
 
   await result.getByRole('button', { name: /換盤練習/ }).focus();

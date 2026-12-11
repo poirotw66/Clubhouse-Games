@@ -25,6 +25,8 @@ function activate(locator, isMobile) {
 test('puyo-puyo: juice settings persist under clubhouse:juice', async ({ page }) => {
   test.skip(!includesGame('Puyo-Puyo'), 'selective CI');
   await page.goto('./Games/Puyo-Puyo/');
+  const menu = page.locator('#mobile-settings');
+  if (await menu.isVisible()) await menu.click();
   await expect(page.getByRole('heading', { name: /魔法氣泡/ })).toBeVisible();
   const settings = page.locator('[data-juice-settings="1"]');
   await expect(settings).toBeVisible();
@@ -50,8 +52,11 @@ test('puyo-puyo: move taps vibrate; mission win shakes field', async ({ page, is
     };
   });
   await page.goto('./Games/Puyo-Puyo/');
+  const menu = page.locator('#mobile-settings');
+  if (await menu.isVisible()) await menu.click();
   await page.locator('#match-mode').selectOption('mission');
   await page.locator('#mission-select').selectOption('m1-two');
+  if (await menu.isVisible()) await menu.click();
   await expect(page.locator('#quest-panel')).toBeVisible();
 
   // Sideways move → tap haptic, then restore spawn column for the mission drop.
@@ -102,11 +107,29 @@ test('puyo-puyo: juice respects reduced-motion and haptics off', async ({ page, 
     };
   });
   await page.goto('./Games/Puyo-Puyo/');
+  const menu = page.locator('#mobile-settings');
+  if (await menu.isVisible()) await menu.click();
   await page.locator('#match-mode').selectOption('mission');
+  if (await menu.isVisible()) await menu.click();
   await activate(page.getByRole('button', { name: '顯示落點提示', exact: true }), isMobile);
   await page.keyboard.press(' ');
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-juice-shake="1"]')).toHaveCount(0);
   const vibrateCount = await page.evaluate(() => window.__vibrateCalls.length);
   expect(vibrateCount).toBe(0);
+});
+
+test('puyo-puyo: mobile field and drop button share the opening viewport', async ({ page, isMobile }) => {
+  test.skip(!isMobile || !includesGame('Puyo-Puyo'));
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('./Games/Puyo-Puyo/');
+  for (const id of ['p1-field', 'touch-drop', 'touch-hint']) {
+    await expect(page.locator('#' + id)).toBeInViewport({ ratio: 1 });
+  }
+  await page.locator('#mobile-settings').tap();
+  await expect(page.locator('#match-settings')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#match-settings')).toBeHidden();
+  await page.locator('#touch-drop').tap();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
 });

@@ -85,7 +85,7 @@ export function PuzzleBoard({
 }: Props): ReactElement {
   const boardRef = useRef<HTMLDivElement>(null);
   const pointerStart = useRef<{ x: number; y: number; index: number | null } | null>(null);
-  const reduced = useRef(false);
+  const [reduced, setReduced] = useState(prefersReducedMotion);
 
   // Spark burst particles for tile lock
   const [particles, setParticles] = useState<SparkParticle[]>([]);
@@ -93,14 +93,22 @@ export function PuzzleBoard({
   const [snappedTiles, setSnappedTiles] = useState<Set<number>>(new Set());
 
   useEffect(() => {
-    reduced.current = prefersReducedMotion();
+    if (typeof window.matchMedia !== 'function') return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReduced(motion.matches);
+    motion.addEventListener('change', update);
+    return () => motion.removeEventListener('change', update);
   }, []);
 
   // Detect newly in-place tiles to trigger lock particle burst & gear snap animation
   useEffect(() => {
     const prev = prevBoardRef.current;
     prevBoardRef.current = board;
-    if (reduced.current || !showInPlace) return;
+    if (reduced || !showInPlace || prev.length !== board.length) {
+      setSnappedTiles(new Set());
+      setParticles([]);
+      return;
+    }
 
     const newlyLocked: { tile: number; index: number }[] = [];
     for (let i = 0; i < board.length; i++) {
@@ -140,16 +148,18 @@ export function PuzzleBoard({
       }
 
       setSnappedTiles(newSnapped);
-      setParticles((curr) => [...curr, ...newParticles]);
+      setParticles(newParticles);
 
       const clearTimer = window.setTimeout(() => {
         setSnappedTiles(new Set());
-        setParticles((curr) => curr.filter((p) => !newParticles.includes(p)));
+        setParticles([]);
       }, 500);
 
       return () => window.clearTimeout(clearTimer);
     }
-  }, [board, showInPlace, size, theme]);
+    setSnappedTiles(new Set());
+    setParticles([]);
+  }, [board, showInPlace, size, theme, reduced]);
 
   const trySlideTile = useCallback(
     (tileIndex: number) => {
@@ -178,12 +188,13 @@ export function PuzzleBoard({
   );
 
   const onPointerDown = (index: number, e: ReactPointerEvent) => {
-    if (disabled || board[index] === OBSTACLE_TILE) return;
+    if (!e.isPrimary || e.button !== 0 || disabled || board[index] === OBSTACLE_TILE) return;
     pointerStart.current = { x: e.clientX, y: e.clientY, index };
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
   };
 
   const onPointerUp = (e: ReactPointerEvent) => {
+    if (!e.isPrimary) return;
     const start = pointerStart.current;
     pointerStart.current = null;
     if (!start || disabled) return;
@@ -202,7 +213,7 @@ export function PuzzleBoard({
   };
 
   const gap = size >= 5 ? 4 : 7;
-  const duration = reduced.current ? '0ms' : `${SLIDE_MS}ms`;
+  const duration = reduced ? '0ms' : `${SLIDE_MS}ms`;
   const cell = `calc((100% - ${(size - 1) * gap}px) / ${size})`;
   const eIdx = emptyIndex(board);
   const eRow = Math.floor(eIdx / size);
@@ -227,14 +238,14 @@ export function PuzzleBoard({
       ref={boardRef}
       className={`relative w-[min(92vw,440px)] aspect-square rounded-2xl p-2.5 touch-none select-none transition-all ${themeClass}`}
       onPointerDown={(ev) => {
-        if (disabled) return;
+        if (disabled || !ev.isPrimary || ev.button !== 0) return;
         if (pointerStart.current == null) {
           pointerStart.current = { x: ev.clientX, y: ev.clientY, index: null };
         }
       }}
       onPointerUp={onPointerUp}
-      onPointerCancel={() => {
-        pointerStart.current = null;
+      onPointerCancel={(ev) => {
+        if (ev.isPrimary) pointerStart.current = null;
       }}
       role="grid"
       aria-label={`${size} 乘 ${size} 推盤`}

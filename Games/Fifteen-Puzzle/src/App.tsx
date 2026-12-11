@@ -574,65 +574,26 @@ export default function App() {
     const cfg = dailyConfig(today);
     return (
       <Shell modal={showLore && <OriginLoreModal dossier={FIFTEEN_PUZZLE_LORE} onClose={() => setShowLore(false)} />}>
-        <div className="text-center">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold uppercase tracking-wider mb-2">
-            <span>⚙️ 奢華典藏機械推盤</span>
-            <span>•</span>
-            <span>{THEME_CONFIGS[theme].name}</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-wide text-white drop-shadow-md">
-            數字推盤
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 text-center max-w-md mt-1">
-            立體機械雕刻・曼哈頓熱力光暈・滑動衝刺波與即時時速儀表
-          </p>
-          <div className="mt-3 flex justify-center">
-            <button
-              type="button"
-              onClick={() => setShowLore(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-bold transition-all shadow-md touch-manipulation min-h-[44px]"
-              aria-label="由來與決策心法"
-            >
-              <span>📜</span>
-              <span>由來與決策心法</span>
-            </button>
-          </div>
-        </div>
+        <header className="w-full max-w-md text-center">
+          <h1 className="text-3xl font-bold text-white">數字推盤</h1>
+          <p className="mt-2 text-sm text-slate-300">滑動空格旁的方塊，{style === 'picture' ? '還原完整圖片。' : '將數字依序排好。'}</p>
+        </header>
 
-        <button type="button" className="fp-lesson-entry" onClick={() => setScreen('lesson')}>
-          <BookOpen size={21} aria-hidden="true" />
-          <span><strong>一列最後兩塊</strong><small>用三個短盤面練習排好一列</small></span>
-          <ArrowRight size={18} aria-hidden="true" />
-        </button>
+        <div className="w-full max-w-md text-center">
+          <button
+            type="button"
+            className="w-full min-h-[54px] text-lg px-5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 font-bold text-white shadow-lg touch-manipulation transition-all"
+            onClick={() => startClassicOrSprint('classic')}
+          >
+            經典模式
+          </button>
+          <p className="mt-2 text-sm text-teal-100" aria-live="polite" data-fp-summary>
+            {sizeLabel(size)} · {TIER_OPTIONS.find(t => t.id === tier)?.label} · {variant === 'stone' ? '釘死石柱' : '標準'} · {style === 'picture' ? '名畫' : '數字'}
+          </p>
+        </div>
 
         {/* Board & Theme Settings */}
         <section className="w-full max-w-md flex flex-col gap-3 p-4 rounded-2xl bg-slate-900/80 border border-slate-700/60 shadow-xl">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-            <h2 className="text-xs uppercase tracking-wider text-slate-400 font-bold">
-              工坊工藝材質
-            </h2>
-            <span className="text-[11px] text-amber-300/90 font-mono">
-              {THEME_CONFIGS[theme].desc}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="材質主題">
-            {THEME_CYCLE.map((tid) => (
-              <button
-                key={tid}
-                type="button"
-                onClick={() => handleSetTheme(tid)}
-                className={`min-h-[44px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold touch-manipulation transition-all ${
-                  theme === tid
-                    ? 'border-amber-400 bg-amber-500/25 text-amber-100 shadow-[0_0_12px_rgba(245,158,11,0.3)]'
-                    : 'border-slate-700 bg-slate-800/80 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {THEME_CONFIGS[tid].name}
-              </button>
-            ))}
-          </div>
-
           <h2 className="text-xs uppercase tracking-wider text-slate-400 font-bold mt-1">
             盤面大小與打亂難度
           </h2>
@@ -641,6 +602,7 @@ export default function App() {
               <button
                 key={s}
                 type="button"
+                aria-pressed={size === s}
                 onClick={() => setSize(s)}
                 className={chipClass(size === s, 'emerald')}
               >
@@ -653,6 +615,7 @@ export default function App() {
               <button
                 key={id}
                 type="button"
+                aria-pressed={tier === id}
                 onClick={() => setTier(id)}
                 className={chipClass(tier === id, 'sky')}
               >
@@ -700,15 +663,14 @@ export default function App() {
           </div>
         </section>
 
+        <button type="button" className="fp-lesson-entry" onClick={() => setScreen('lesson')}>
+          <BookOpen size={21} aria-hidden="true" />
+          <span><strong>一列最後兩塊</strong><small>用三個短盤面練習排好一列</small></span>
+          <ArrowRight size={18} aria-hidden="true" />
+        </button>
+
         {/* Play Modes */}
         <div className="flex flex-col gap-2.5 w-full max-w-sm">
-          <button
-            type="button"
-            className="w-full min-h-[46px] px-5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 font-bold text-white shadow-lg touch-manipulation transition-all"
-            onClick={() => startClassicOrSprint('classic')}
-          >
-            經典模式
-          </button>
           <button
             type="button"
             className={secondaryBtn}
@@ -730,6 +692,47 @@ export default function App() {
               進度 {campaign.clearedCount}/{CAMPAIGN_STAGES.length}
             </span>
           </button>
+        </div>
+
+        <details className="w-full max-w-md rounded-xl border border-slate-700 bg-slate-900/80 px-4">
+          <summary className="cursor-pointer py-4 text-sm">盤面材質 · {THEME_CONFIGS[theme].name}</summary>
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h2 className="text-xs uppercase tracking-wider text-slate-400 font-bold">
+              材質
+            </h2>
+            <span className="text-[11px] text-amber-300/90 font-mono">
+              {THEME_CONFIGS[theme].desc}
+            </span>
+          </div>
+
+          <div className="my-3 flex flex-wrap justify-center gap-2" role="group" aria-label="材質主題">
+            {THEME_CYCLE.map((tid) => (
+              <button
+                key={tid}
+                type="button"
+                onClick={() => handleSetTheme(tid)}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold touch-manipulation transition-all ${
+                  theme === tid
+                    ? 'border-amber-400 bg-amber-500/25 text-amber-100 shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                    : 'border-slate-700 bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {THEME_CONFIGS[tid].name}
+              </button>
+            ))}
+          </div>
+
+        </details>
+        <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => setShowLore(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-bold transition-all shadow-md touch-manipulation min-h-[44px]"
+              aria-label="由來與決策心法"
+            >
+              <span>📜</span>
+              <span>由來與決策心法</span>
+            </button>
         </div>
 
         {(bestMoves != null || bestSprint != null || maxSps > 0) && (
