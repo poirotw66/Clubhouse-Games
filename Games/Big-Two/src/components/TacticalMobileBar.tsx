@@ -6,17 +6,34 @@ import { TacticalRadarPanel } from './TacticalRadarPanel';
 import { OpponentDossierPanel } from './OpponentDossierPanel';
 
 interface Props {
+  drawerOpen: boolean;
+  setDrawerOpen: (open: boolean) => void;
   radar: TacticalRadar;
   match: MatchState | null;
   seatLabel: (seat: number) => string;
 }
 
 export function TacticalMobileBar({
+  drawerOpen,
+  setDrawerOpen,
   radar,
   match,
   seatLabel,
 }: Props): React.ReactElement {
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  React.useEffect(() => {
+    if (!drawerOpen) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const close = () => setDrawerOpen(false);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKey);
+    desktop.addEventListener('change', close);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      desktop.removeEventListener('change', close);
+    };
+  }, [drawerOpen, setDrawerOpen]);
   const [activeTab, setActiveTab] = useState<'radar' | 'dossier'>('radar');
 
   const {

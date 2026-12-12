@@ -8,6 +8,7 @@ import { ClayChipButton } from './ClayChip';
 
 export interface TableActionDockProps {
   gameState: GameState;
+  resolving: boolean;
   tableMode: 'career' | 'daily' | 'tournament';
   table: TableTier;
   stats: BlackjackStats;
@@ -50,6 +51,7 @@ const HINT_RING = 'ring-2 ring-[#e4c680] ring-offset-2 ring-offset-[#22150d]';
 
 export const TableActionDock: React.FC<TableActionDockProps> = ({
   gameState,
+  resolving,
   tableMode,
   table,
   stats,
@@ -88,7 +90,7 @@ export const TableActionDock: React.FC<TableActionDockProps> = ({
   onFinishSpecialBankrupt,
 }) => {
   return (
-    <div className="w-full max-w-xl bj-walnut-surface rounded-2xl px-2.5 py-2 sm:px-4 sm:py-3 z-20 shrink-0">
+    <fieldset disabled={resolving} aria-busy={resolving} className="min-w-0 w-full max-w-xl bj-walnut-surface rounded-2xl px-2.5 py-2 sm:px-4 sm:py-3 z-20 shrink-0">
       {isBankrupt ? (
         <div className="flex flex-col items-center gap-2.5 py-1.5">
           <p className="text-[#e2857f] font-bold tracking-widest text-sm">籌碼不足（破產）</p>
@@ -424,6 +426,6 @@ export const TableActionDock: React.FC<TableActionDockProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </fieldset>
   );
 };

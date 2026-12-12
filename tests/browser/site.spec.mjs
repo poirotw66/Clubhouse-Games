@@ -767,6 +767,8 @@ test('big-two: seeded opener plays ♣3, then undo after the table updates', asy
   await page.addInitScript(() => {
     localStorage.setItem('clubhouse-big-two-howto-seen', '1');
   });
+  // Hold the CPU reply until we have observed the transient opening card.
+  await page.clock.install({ time: new Date('2026-01-10T00:00:00Z') });
   await page.goto('./Games/Big-Two/');
   // Default lobby is single; open「更多賽制」and pick fixed hands for this series check.
   await activate(page.getByText('更多賽制', { exact: true }), isMobile);
@@ -778,16 +780,74 @@ test('big-two: seeded opener plays ♣3, then undo after the table updates', asy
   const club3 = hand.getByRole('button', { name: '♣3', exact: true });
   await expect(club3).toBeVisible();
   await activate(club3, isMobile);
+  const resume = page.getByRole('button', { name: '繼續未完的對局' });
+  await page.reload();
+  await activate(resume, isMobile);
+  await expect(club3).toHaveAttribute('aria-pressed', 'true');
+  await page.clock.pauseAt(new Date('2026-01-10T00:01:00Z'));
   await activate(page.getByRole('button', { name: '出牌', exact: true }), isMobile);
 
   const table = page.getByRole('region', { name: '檯面' });
   await expect(table.getByRole('img', { name: '♣3' })).toBeVisible({ timeout: 5_000 });
   await expect(hand.getByRole('button', { name: '♣3', exact: true })).toHaveCount(0);
 
+  await page.clock.resume();
   const undo = page.getByRole('button', { name: '復原', exact: true });
   await expect(undo).toBeEnabled({ timeout: 15_000 });
+  const tableCards = () => table.getByRole('img').evaluateAll(cards => cards.map(c => c.getAttribute('aria-label')));
+  const before = await tableCards();
+  await activate(page.getByRole('button', { name: '回到主選單' }), isMobile);
+  await activate(resume, isMobile);
+  await expect(undo).toBeEnabled();
+  expect(await tableCards()).toEqual(before);
+  await expect(club3).toHaveCount(0);
   await activate(undo, isMobile);
   await expect(hand.getByRole('button', { name: '♣3', exact: true })).toBeVisible();
+});
+
+test('big-two: finish a series hand and resume the next deal without replaying the score', async ({ page, isMobile }) => {
+  test.skip(!includesGame('Big-Two'), 'selective CI');
+  test.setTimeout(90000);
+  await page.addInitScript(() => localStorage.setItem('clubhouse-big-two-howto-seen', '1'));
+  const start = new Date('2026-01-10T00:00:00Z');
+  await page.clock.install({ time: start });
+  await page.goto('./Games/Big-Two/');
+  const press = locator => activate(locator, isMobile);
+  const button = name => page.getByRole('button', { name, exact: true });
+  await press(page.getByText('更多賽制', { exact: true }));
+  await press(page.getByRole('button', { name: /打固定局數/ }));
+  await page.getByPlaceholder(/例如/).fill('abc');
+  await press(button('開始系列賽'));
+  await page.clock.pauseAt(new Date(+start + 60000));
+  const result = page.getByRole('dialog').filter({ has: button('下一局') });
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('big-two:match:v1')));
+  for (let step = 0; step < 208; step++) {
+    if (await result.isVisible()) break;
+    if (await button('提示').isEnabled()) {
+      await press(button('提示'));
+      await press(await button('出牌').isEnabled() ? button('出牌') : button('Pass'));
+      if (step === 0) {
+        await press(button(isMobile ? '戰情情報' : '牌型規則'));
+        const frozen = await saved();
+        await page.clock.fastForward(4000);
+        expect(await saved()).toEqual(frozen);
+        await page.keyboard.press('Escape');
+      }
+    } else await page.clock.fastForward(800);
+  }
+  await expect(result).toBeVisible();
+  const settled = await saved();
+  expect(settled.history).toHaveLength(1);
+  expect(settled.phase).toBe('handOver');
+  await page.clock.resume();
+  await page.reload();
+  await press(button('繼續未完的對局'));
+  await expect(page.getByRole('region', { name: '你的手牌' })).toBeVisible();
+  const next = await saved();
+  expect(next.phase).toBe('playing');
+  expect(next.handIndex).toBe(1);
+  expect(next.history).toEqual(settled.history);
+  expect(next.balances).toEqual(settled.balances);
 });
 
 test('big-two: default lobby is single without series scoreboard', async ({ page, isMobile }) => {
@@ -817,16 +877,20 @@ test('big-two: juice settings and play vibrate stub', async ({ page, isMobile })
       return true;
     };
   });
+  // Hold the CPU reply until we have observed the transient opening card.
+  await page.clock.install({ time: new Date('2026-01-10T00:00:00Z') });
   await page.goto('./Games/Big-Two/');
   await expect(page.locator('[data-juice-settings="1"]')).toBeVisible();
   await page.getByPlaceholder(/例如/).fill('abc');
   await activate(page.getByRole('button', { name: '開始單局', exact: true }), isMobile);
   const hand = page.getByRole('region', { name: '你的手牌' });
   await activate(hand.getByRole('button', { name: '♣3', exact: true }), isMobile);
+  await page.clock.pauseAt(new Date('2026-01-10T00:01:00Z'));
   await activate(page.getByRole('button', { name: '出牌', exact: true }), isMobile);
   await expect(page.getByRole('region', { name: '檯面' }).getByRole('img', { name: '♣3' })).toBeVisible({
     timeout: 5_000,
   });
+  await page.clock.resume();
   await expect(page.locator('[data-bt-felt="1"]')).toBeVisible();
   const vibrateCount = await page.evaluate(() => window.__vibrateCalls.length);
   expect(vibrateCount).toBeGreaterThan(0);
@@ -845,15 +909,19 @@ test('big-two: juice respects reduced-motion and haptics off', async ({ page, is
       return true;
     };
   });
+  // Hold the CPU reply until we have observed the transient opening card.
+  await page.clock.install({ time: new Date('2026-01-10T00:00:00Z') });
   await page.goto('./Games/Big-Two/');
   await page.getByPlaceholder(/例如/).fill('abc');
   await activate(page.getByRole('button', { name: '開始單局', exact: true }), isMobile);
   const hand = page.getByRole('region', { name: '你的手牌' });
   await activate(hand.getByRole('button', { name: '♣3', exact: true }), isMobile);
+  await page.clock.pauseAt(new Date('2026-01-10T00:01:00Z'));
   await activate(page.getByRole('button', { name: '出牌', exact: true }), isMobile);
   await expect(page.getByRole('region', { name: '檯面' }).getByRole('img', { name: '♣3' })).toBeVisible({
     timeout: 5_000,
   });
+  await page.clock.resume();
   await expect(page.locator('[data-bt-felt="1"]')).not.toHaveAttribute('data-juice-shake', '1');
   const vibrateCount = await page.evaluate(() => window.__vibrateCalls.length);
   expect(vibrateCount).toBe(0);

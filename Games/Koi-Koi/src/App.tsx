@@ -1,3 +1,4 @@
+import { useTurnDelay } from './hooks/useTurnDelay';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { ArrowRight, BookOpen, Volume2, VolumeX, HelpCircle, Lightbulb, Scale, Undo2, Sliders } from 'lucide-react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
@@ -149,7 +150,9 @@ export default function App() {
   const decisionHeadingRef = useRef<HTMLHeadingElement>(null);
   const lockRef = useRef(false);
   const statsRecordedRef = useRef(false);
-  const actionGenRef = useRef(0);
+  const { schedule, cancel: cancelTurn, paused } = useTurnDelay(
+    showRules || showCodex || showPractice || showFirstRun,
+  );
   const difficultyRef = useRef(difficulty);
   difficultyRef.current = difficulty;
   const winScoreRef = useRef(winScore);
@@ -169,19 +172,6 @@ export default function App() {
   const opponentAvatarUrl = getCharacterImageUrl(opponent);
   const clearCelebration = useCallback(() => setCelebration(null), []);
 
-  /** Cancel in-flight turn animations when undoing or starting a new deal. */
-  const bumpActionGen = useCallback(() => {
-    actionGenRef.current += 1;
-  }, []);
-
-  const schedule = useCallback((fn: () => void, ms: number) => {
-    const gen = actionGenRef.current;
-    return window.setTimeout(() => {
-      if (actionGenRef.current !== gen) return;
-      fn();
-    }, ms);
-  }, []);
-
   const pushHistory = useCallback((snapshot: GameState) => {
     setHistory(prev => [...prev, structuredClone(snapshot)]);
   }, []);
@@ -198,6 +188,8 @@ export default function App() {
   const onSetupScreen = state.phase === 'idle';
   const canOpenPractice = onSetupScreen || state.phase === 'player_turn_hand';
   const isDecisionPhase = state.phase === 'player_koi_koi';
+  const pendingCard = state.phase === 'player_turn_hand_match' ? state.selectedHandCard
+    : state.phase === 'player_turn_draw_match' ? state.drawnCard : null;
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [onSetupScreen]);
@@ -249,7 +241,7 @@ export default function App() {
   const startGame = (isNextRound = false, resetMatch = false) => {
     if (lockRef.current) return;
     lockRef.current = true;
-    bumpActionGen();
+    cancelTurn();
     setHint(null);
     clearHistory();
     setCursorIndex(0);
@@ -276,7 +268,7 @@ export default function App() {
   };
 
   const handleReturnToMenu = useCallback(() => {
-    bumpActionGen();
+    cancelTurn();
     lockRef.current = false;
     statsRecordedRef.current = false;
     setHint(null);
@@ -296,7 +288,7 @@ export default function App() {
       winner: null,
       message: '歡迎來到花牌 (Koi-Koi)！點擊開始遊戲。',
     });
-  }, [bumpActionGen, clearHistory]);
+  }, [cancelTurn, clearHistory]);
 
   const endTurn = (nextPlayer: 'player' | 'bot') => {
     setHint(null);
@@ -401,7 +393,7 @@ export default function App() {
             koiKoiCount: { ...newState.koiKoiCount, bot: newState.koiKoiCount.bot + 1 },
             message: `${foe}組成了役 (${totalPoints} 分)：「${catchphrasesRef.current.koiKoi}」`,
           });
-          schedule(() => endTurn('player'), 2000);
+          schedule(() => endTurn('player'), 1400);
         } else {
           const { finalPoints, isSevenMonDoubled, isKoiKoiDoubled } = calculateFinalRoundPoints(
             totalPoints,
@@ -457,13 +449,16 @@ export default function App() {
 
     const matches = getMatchingCards(drawnCard, currentState.field);
     
-    let nextState = { ...currentState, deck, drawnCard };
+    const nextState: GameState = {
+      ...currentState, deck, drawnCard,
+      phase: player === 'player' ? 'player_turn_draw' : 'bot_turn',
+    };
 
     if (matches.length === 0) {
       nextState.field = [...nextState.field, drawnCard];
       nextState.message = `${player === 'player' ? '你' : '對手'}翻開了 ${drawnCard.name}，沒有配對。`;
       setState(nextState);
-      schedule(() => handleYakuCheck(player, nextState), 1500);
+      schedule(() => handleYakuCheck(player, nextState), 1000);
     } else if (matches.length === 1) {
       playSfx('match');
       nextState.field = nextState.field.filter(c => c.id !== matches[0].id);
@@ -475,12 +470,13 @@ export default function App() {
       }
       nextState.message = `${player === 'player' ? '你' : '對手'}翻開了 ${drawnCard.name} 並配對成功！`;
       setState(nextState);
-      schedule(() => handleYakuCheck(player, nextState), 1500);
+      schedule(() => handleYakuCheck(player, nextState), 1000);
     } else if (matches.length === 2) {
       if (player === 'player') {
+        setCursorMatchIndex(0);
         nextState.phase = 'player_turn_draw_match';
         nextState.matchingFieldCards = matches;
-        nextState.message = `翻開了 ${drawnCard.name}，場上有兩張可配對，請選擇一張。`;
+        nextState.message = `翻開了 ${drawnCard.month} 月「${drawnCard.name}」。請選一張同月場牌。`;
         setState(nextState);
       } else {
         const bestMatch = pickBotFieldMatch(
@@ -495,7 +491,7 @@ export default function App() {
         nextState.botCaptured = [...nextState.botCaptured, drawnCard, bestMatch];
         nextState.message = `對手翻開了 ${drawnCard.name} 並配對成功！`;
         setState(nextState);
-        schedule(() => handleYakuCheck('bot', nextState), 1500);
+        schedule(() => handleYakuCheck('bot', nextState), 1000);
       }
     } else if (matches.length === 3) {
       playSfx('match');
@@ -508,7 +504,7 @@ export default function App() {
       }
       nextState.message = `${player === 'player' ? '你' : '對手'}翻開了 ${drawnCard.name} 並收走了場上三張！`;
       setState(nextState);
-      schedule(() => handleYakuCheck(player, nextState), 1500);
+      schedule(() => handleYakuCheck(player, nextState), 1000);
     }
   };
 
@@ -518,6 +514,7 @@ export default function App() {
     pushHistory(state);
     setHint(null);
 
+    setCursorMatchIndex(0);
     const matches = getMatchingCards(card, state.field);
     const newHand = state.playerHand.filter(c => c.id !== card.id);
 
@@ -555,7 +552,7 @@ export default function App() {
         selectedHandCard: card,
         matchingFieldCards: matches,
         phase: 'player_turn_hand_match',
-        message: '場上有兩張可配對，請選擇一張。',
+        message: `打出 ${card.month} 月「${card.name}」。請選一張同月場牌。`,
       }));
     } else if (matches.length === 3) {
       playSfx('match');
@@ -607,6 +604,7 @@ export default function App() {
         field: state.field.filter(c => c.id !== card.id),
         playerCaptured: [...state.playerCaptured, state.drawnCard, card],
         drawnCard: null,
+        phase: 'player_turn_draw' as Phase,
         matchingFieldCards: [],
         message: '配對成功！檢查役...',
       };
@@ -616,16 +614,17 @@ export default function App() {
   };
 
   const handleKoiKoi = () => {
-    if (lockRef.current) return;
+    if (lockRef.current || state.phase !== 'player_koi_koi' || state.playerHand.length === 0) return;
     lockRef.current = true;
     playSfx('koikoi');
     setHint(null);
     setState(s => ({
       ...s,
+      phase: 'bot_turn',
+      drawnCard: null,
       koiKoiCount: { ...s.koiKoiCount, player: s.koiKoiCount.player + 1 },
       message: '你喊了 Koi-Koi！遊戲繼續。',
     }));
-    schedule(() => endTurn('bot'), 1500);
   };
 
   const handleAgari = () => {
@@ -696,13 +695,7 @@ export default function App() {
   // Bot Logic
   useEffect(() => {
     if (state.phase === 'bot_turn') {
-      const playBotTurn = async () => {
-        const gen = actionGenRef.current;
-        const stillCurrent = await new Promise<boolean>(resolve => {
-          window.setTimeout(() => resolve(actionGenRef.current === gen), 1500);
-        });
-        if (!stillCurrent) return;
-
+      schedule(() => {
         const choice = pickBotHandPlay(
           state.botHand,
           state.field,
@@ -739,12 +732,10 @@ export default function App() {
 
         setState(nextState);
 
-        schedule(() => executeDrawPhase(nextState, 'bot'), 1500);
-      };
-
-      playBotTurn();
+        schedule(() => executeDrawPhase(nextState, 'bot'), 900);
+      }, 950);
     }
-  }, [state.phase]);
+  }, [state.phase, schedule]);
 
   const canHint =
     state.phase === 'player_turn_hand' ||
@@ -760,10 +751,12 @@ export default function App() {
 
   const handleUndo = () => {
     if (!canUndo || history.length === 0) return;
-    bumpActionGen();
+    cancelTurn();
     lockRef.current = false;
     const prev = history[history.length - 1];
     setHistory(h => h.slice(0, -1));
+    setCelebration(null);
+    setCursorMatchIndex(0);
     setHint(null);
     setState(prev);
   };
@@ -858,7 +851,7 @@ export default function App() {
         else if (showCodex) setShowCodex(false);
         return;
       }
-      if (showRules || showCodex || showFirstRun) return;
+      if (paused) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
@@ -920,7 +913,11 @@ export default function App() {
         }
       } else if (key >= '1' && key <= '8') {
         const num = parseInt(key, 10) - 1;
-        if (curState.phase === 'player_turn_hand' && num < curState.playerHand.length) {
+        if ((curState.phase === 'player_turn_hand_match' || curState.phase === 'player_turn_draw_match') &&
+          curState.matchingFieldCards[num]) {
+          e.preventDefault();
+          doFieldClick(curState.matchingFieldCards[num]);
+        } else if (curState.phase === 'player_turn_hand' && num < curState.playerHand.length) {
           e.preventDefault();
           setCursorIndex(num);
           playMove();
@@ -967,7 +964,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showRules, showCodex, showFirstRun, showPractice]);
+  }, [showRules, showCodex, showPractice, paused]);
 
   return (
     <div
@@ -1237,15 +1234,18 @@ export default function App() {
                   <span>場牌 {state.field.length} 張</span>
                   <span>山札 {state.deck.length} 張</span>
                 </div>
-                <p role="status" className="kk-table-status">{state.message}</p>
+                <div role="status" className="kk-table-status flex items-center justify-center gap-3">
+                  {pendingCard && <CardComponent card={pendingCard} className="kk-playing-card--thumb" />}
+                  <span>{state.message}</span>
+                </div>
 
                 <AnimatePresence>
-                  {state.drawnCard && (
+                  {state.drawnCard && state.phase !== 'player_turn_draw_match' && (
                     <motion.div
                       initial={{ opacity: 0, y: -50, scale: 0.5 }}
                       animate={{ opacity: 1, y: 0, scale: 1.15 }}
                       exit={{ opacity: 0, scale: 0.5 }}
-                      className="absolute z-10 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
+                      className="pointer-events-none absolute z-10 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
                     >
                       <p className="text-center mb-2 font-display text-sm font-bold text-gold drop-shadow-md">山札</p>
                       <CardComponent card={state.drawnCard} className="shadow-2xl ring-2 ring-gold" />
@@ -1264,6 +1264,7 @@ export default function App() {
                         key={c.id}
                         card={c}
                         onClick={isMatchCard ? () => handleFieldCardClick(c) : undefined}
+                        hotkeyIndex={isMatchCard ? matchIdx + 1 : undefined}
                         highlighted={isMatchCard}
                         selected={isCursorMatch}
                         hint={hint?.fieldCardId === c.id}
@@ -1387,8 +1388,9 @@ export default function App() {
               {decisionSettlement.multiplier > 1 ? ` · 結算 × ${decisionSettlement.multiplier}` : ''}
             </p>
 
-            {/* Strategic advice card right in Koi-Koi modal */}
-            {tacticalRadar && (
+            {state.playerHand.length === 0 ? (
+              <p className="mb-5 text-cream">這是你的最後一張手牌，已無下一次出手機會。請結算本局。</p>
+            ) : tacticalRadar && (
               <div className="mb-5 p-3 rounded-xl border border-gold/30 bg-black/40 text-left text-sm">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-gold font-semibold flex items-center gap-1">
@@ -1415,7 +1417,7 @@ export default function App() {
                   S
                 </kbd>
               </button>
-              <button
+              {state.playerHand.length > 0 && <button
                 onClick={handleKoiKoi}
                 className="wafu-btn-gold px-6 py-3 rounded-xl flex items-center justify-center gap-2"
               >
@@ -1423,7 +1425,7 @@ export default function App() {
                 <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-black/20 border border-black/30 font-mono font-bold text-indigo-deep">
                   K
                 </kbd>
-              </button>
+              </button>}
             </div>
             {canUndo && (
               <button

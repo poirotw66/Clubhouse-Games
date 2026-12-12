@@ -24,6 +24,8 @@ import {
   applyRoundToMatch,
   advanceMatchRound,
   playTile,
+  placeTile,
+  scoreOpenEnds,
   drawTiles,
   pass,
   getChainEnds,
@@ -183,7 +185,7 @@ export default function App() {
     return createMatchState(matchTarget, 2);
   });
   const [state, setState] = useState<DominoesState>(() =>
-    createInitialState(saved?.ruleVariant ?? 'fives', {
+    createInitialState(ruleVariant, {
       playerCount: saved?.playerCount ?? 2,
     }),
   );
@@ -256,7 +258,15 @@ export default function App() {
 
   const isPartners = gameMode === 'partners';
   const isDaily = gameMode === 'daily';
-  const humanSeat: SeatId = 0;
+  const humanSeat: SeatId = gameMode === 'two' ? state.currentPlayer : 0;
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [hidden, setHidden] = useState(() => document.hidden);
+  useEffect(() => {
+    const sync = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, []);
+  const paused = screen !== 'play' || hidden || showPractice || showRules || showFirstRun || showShortcuts || drawerOpen;
 
   const currentHand = state.hands[state.currentPlayer] ?? [];
   const playable = getPlayableTiles(currentHand, state.board);
@@ -298,7 +308,7 @@ export default function App() {
   const effectiveDifficulty: Difficulty = isDaily ? 'hard' : difficulty;
 
   useEffect(() => {
-    if (showPractice || !isBotTurn || botScheduled.current) return;
+    if (paused || !isBotTurn || botScheduled.current) return;
     botScheduled.current = true;
     const seat = state.currentPlayer;
     const timer = setTimeout(() => {
@@ -353,7 +363,7 @@ export default function App() {
       botScheduled.current = false;
     };
   }, [
-    showPractice,
+    paused,
     isBotTurn,
     state,
     effectiveDifficulty,
@@ -400,10 +410,13 @@ export default function App() {
     if (!match.matchOver || matchRecordedRef.current) return;
     matchRecordedRef.current = true;
     clearMatch();
-    haptic('win');
-    particles('confetti', { el: boardShellRef.current, strength: 1.1 });
-    shake(boardShellRef.current, 0.95);
+    if (match.matchWinner === null) return;
     const humanWon = match.matchWinner === 0;
+    if (humanWon || gameMode === 'two') {
+      haptic('win');
+      particles('confetti', { el: boardShellRef.current, strength: 1.1 });
+      shake(boardShellRef.current, 0.95);
+    }
     if (gameMode === 'bot' || gameMode === 'partners' || gameMode === 'daily') {
       if (humanWon) playWin();
       else playLose();
@@ -523,6 +536,8 @@ export default function App() {
     const prev = history[history.length - 1];
     setHistory((h) => h.slice(0, -1));
     setState(prev);
+    setLastPlacedId(null);
+    setScoreFlash(null);
     setSelectedTileId(null);
     setHintMove(null);
     botScheduled.current = false;
@@ -532,12 +547,12 @@ export default function App() {
     if (!humanCanAct || !canPlayAny) return;
     const oppSeats = state.hands
       .map((_, i) => i as SeatId)
-      .filter((s) => teamOf(s, state.playerCount) !== 0);
-    const partner = state.playerCount === 4 ? partnerOf(0) : null;
+      .filter((s) => teamOf(s, state.playerCount) !== teamOf(humanSeat, state.playerCount));
+    const partner = state.playerCount === 4 ? partnerOf(humanSeat) : null;
     let oppHandSize = 0;
     for (const s of oppSeats) oppHandSize += state.hands[s].length;
     const move = pickBotMove(
-      state.hands[0],
+      state.hands[humanSeat],
       state.board,
       oppHandSize,
       'hard',
@@ -557,7 +572,7 @@ export default function App() {
       setHintMove(move);
       setSelectedTileId(move.tileId);
     }
-  }, [humanCanAct, canPlayAny, state, isPartners]);
+  }, [humanCanAct, canPlayAny, state, isPartners, humanSeat]);
 
   const startFreshMatch = useCallback(
     (opts?: {
@@ -697,7 +712,7 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (showPractice) return;
+      if (screen !== 'play' || hidden || drawerOpen || showPractice || showFirstRun || roundBanner || match.matchOver) return;
       // One physical press performs one action; browser shortcuts keep their native behavior.
       if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
       const shortcutTarget = e.target instanceof HTMLElement ? e.target : null;
@@ -870,6 +885,9 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    screen,
+    hidden,
+    drawerOpen,
     showShortcuts,
     showRules,
     showPractice,
@@ -899,9 +917,11 @@ export default function App() {
   useEffect(() => {
     const isRoundOverlay = roundBanner && state.phase === 'roundOver' && !match.matchOver;
     const isMatchOverlay = match.matchOver;
-    if (showPractice || (!isRoundOverlay && !isMatchOverlay)) return;
+    if (paused || (!isRoundOverlay && !isMatchOverlay)) return;
 
     const handleOverlayKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+      if ((e.key === ' ' || e.key === 'Enter') && (e.target as HTMLElement)?.closest('button, a')) return;
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement
@@ -917,9 +937,9 @@ export default function App() {
         }
       }
     };
-    window.addEventListener('keydown', handleOverlayKey);
-    return () => window.removeEventListener('keydown', handleOverlayKey);
-  }, [roundBanner, state.phase, match.matchOver, handleNextRound, startFreshMatch, showPractice]);
+    window.addEventListener('keydown', handleOverlayKey, true);
+    return () => window.removeEventListener('keydown', handleOverlayKey, true);
+  }, [roundBanner, state.phase, match.matchOver, handleNextRound, startFreshMatch, paused]);
 
   const roundTeams = useMemo(
     () => teamHandScores(state.handScores, state.playerCount),
@@ -949,31 +969,31 @@ export default function App() {
       ? 'border-sky-400 bg-sky-500/20 text-sky-200'
       : 'border-slate-500 bg-slate-800/50 text-slate-400';
 
+  const chosenTile = humanCanAct ? currentHand.find(t => t.id === selectedTileId) : undefined;
   const endButton = (end: EndId, label: string) => {
     if (!playableEndIds.includes(end)) return null;
     const pip = getEndPip(state.board, end);
     if (pip === null) return null;
-    const endCountItem = ruleVariant === 'fives' ? openCounts.find((c) => c.end === end) : null;
+    const preview = chosenTile ? placeTile(state.board, chosenTile, end, ruleVariant) : null;
+    const points = preview && ruleVariant === 'fives' ? scoreOpenEnds(preview) : 0;
+    const suggested = hintMove?.tileId === selectedTileId && hintMove?.end === end;
+    const detail = preview && ruleVariant === 'fives'
+      ? `合計 ${sumOpenEnds(preview)}${points ? `，得 ${points} 分` : '，不得分'}`
+      : '';
     return (
       <button
         type="button"
         key={end}
         onClick={() => handlePlayAt(end)}
-        disabled={
-          state.phase !== 'playing' ||
-          selectedTileId === null ||
-          !humanCanAct ||
-          !isValidEnd(selectedTileId, end)
-        }
-        className={`flex items-center gap-1.5 justify-center flex-1 min-h-11 rounded-lg border enabled:border-amber-300 enabled:bg-amber-300 enabled:text-slate-950 enabled:font-bold disabled:opacity-85 disabled:cursor-not-allowed hover:border-amber-500 hover:bg-slate-700/50 hover:text-amber-400 transition-colors touch-manipulation relative ${endHintClass(end)}`}
-        title={`出在${label}${endCountItem ? `（當前計 ${endCountItem.value} 點）` : ''}`}
-        aria-label={`出在${label}（${pip}）`}
+        disabled={!preview}
+        className={`flex flex-col items-center justify-center flex-1 min-h-11 rounded-lg border enabled:border-amber-300 enabled:bg-amber-300 enabled:text-slate-950 enabled:font-bold disabled:opacity-85 disabled:cursor-not-allowed hover:border-amber-500 hover:bg-slate-700/50 hover:text-amber-400 transition-colors touch-manipulation relative ${endHintClass(end)}`}
+        title={`出在${label}端 ${detail}`}
+        aria-label={`出在${label}（${pip}）${suggested ? '，建議' : ''}${detail ? '，' + detail : ''}`}
       >
-        <span className="text-xs">{label}端</span>
-        <span className="text-base sm:text-lg font-bold">{pip}</span>
-        {endCountItem && (
-          <span className="text-[9px] px-1 rounded-full bg-emerald-950/90 text-amber-300 font-extrabold border border-emerald-400/50 leading-tight tabular-nums mt-0.5">
-            {endCountItem.value}點
+        <span className="text-sm">{label}端 {pip}{suggested && ' ★'}</span>
+        {detail && (
+          <span className="text-xs tabular-nums">
+            {points ? `+${points} 分` : `合計 ${sumOpenEnds(preview!)}`}
           </span>
         )}
       </button>
@@ -991,6 +1011,10 @@ export default function App() {
 
   const p1Label = isPartners ? '我方' : seatLabel(0, gameMode);
   const p2Label = isPartners ? '對方' : seatLabel(1, gameMode);
+  const roundWinner = roundTeams[0] === roundTeams[1] ? null : roundTeams[0] > roundTeams[1] ? 0 : 1;
+  const roundSummary = state.roundEndReason === 'domino'
+    ? `${seatLabel(state.winner!, gameMode)}出完手牌`
+    : `${state.winningTeam === 0 ? p1Label : p2Label}取得封局`;
 
   const allowedRules: RuleVariant[] =
     gameMode === 'daily'
@@ -1270,6 +1294,7 @@ export default function App() {
           {/* Left Wing (desktop) */}
           <div className="hidden lg:block shrink-0 sticky top-4">
             <CockpitLeftWing
+              viewerSeat={humanSeat}
               state={state}
               ruleVariant={ruleVariant}
               onSelectPlay={handleCockpitPlay}
@@ -1536,7 +1561,7 @@ export default function App() {
             <span className="ml-2 text-amber-400">
               {canPlayAny
                 ? selectedTileId === null ? '選擇手牌' : '選擇亮起的端點出牌'
-                : ruleVariant === 'block'
+                : ruleVariant === 'block' || state.boneyard.length <= 2
                   ? '無法出牌，請跳過'
                   : '無法出牌，請抽牌'}
             </span>
@@ -1633,6 +1658,7 @@ export default function App() {
               {practiceEntry}
         {/* Mobile Cockpit Drawer Capsule */}
         <MobileCockpitDrawer
+          onOpenChange={setDrawerOpen}
           state={state}
           match={match}
           gameMode={gameMode}
@@ -1811,18 +1837,16 @@ export default function App() {
       {roundBanner && state.phase === 'roundOver' && !match.matchOver && (
         <ResultOverlay
           title={
-            gameMode === 'two'
-              ? `玩家 ${(state.winner as SeatId) + 1} 拿下本局`
-              : state.winningTeam === 0
-                ? '本局獲勝'
-                : '本局落敗'
+            roundWinner === null ? '本局平手'
+              : gameMode === 'two' ? `玩家 ${roundWinner + 1} 拿下本局`
+              : roundWinner === 0 ? '本局獲勝' : '本局落敗'
           }
           subtitle={`${p1Label} ${match.scores[0]} — ${match.scores[1]} ${p2Label}${match.target === 1 ? ' · 單局' : ` · 目標 ${match.target}`}`}
-          badge={state.roundEndReason === 'blocked' ? '阻塞結算' : '出完手牌'}
+          badge={roundSummary}
           variant={
-            gameMode === 'two'
+            gameMode === 'two' || roundWinner === null
               ? 'neutral'
-              : state.winningTeam === 0
+              : roundWinner === 0
                 ? 'win'
                 : 'lose'
           }
@@ -1841,8 +1865,10 @@ export default function App() {
       {match.matchOver && (
         <ResultOverlay
           title={
-            gameMode === 'two'
-              ? `玩家 ${(match.matchWinner as number) + 1} 贏得比賽`
+            match.matchWinner === null
+              ? '本局平手'
+              : gameMode === 'two'
+                ? `玩家 ${match.matchWinner + 1} 贏得比賽`
               : match.matchWinner === 0
                 ? isDaily
                   ? '今日挑戰勝利！'
@@ -1856,9 +1882,9 @@ export default function App() {
               ? `終場 ${match.scores[0]} — ${match.scores[1]}（單局）`
               : `終場 ${match.scores[0]} — ${match.scores[1]}（先達 ${match.target}）`
           }
-          badge={isDaily ? '每日挑戰' : match.target === 1 ? '單局結束' : '比賽結束'}
+          badge={isDaily ? '每日挑戰' : match.target === 1 ? roundSummary : '比賽結束'}
           variant={
-            gameMode === 'two'
+            gameMode === 'two' || match.matchWinner === null
               ? 'neutral'
               : match.matchWinner === 0
                 ? 'win'

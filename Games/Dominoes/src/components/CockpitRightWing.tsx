@@ -35,9 +35,10 @@ export function CockpitRightWing({
   difficulty,
   streak,
 }: CockpitRightWingProps) {
+  const viewerSeat = gameMode === 'two' ? state.currentPlayer : 0;
   const dossiers = useMemo(
-    () => getOpponentDossiers(state, 0, gameMode),
-    [state, gameMode],
+    () => getOpponentDossiers(state, viewerSeat, gameMode),
+    [state, gameMode, viewerSeat],
   );
 
   const [expandedTip, setExpandedTip] = useState<number | null>(null);
@@ -136,7 +137,7 @@ export function CockpitRightWing({
 
               {/* Opponent Holding Probability Analyzer */}
               {(() => {
-                const lackProbs = calculateOpponentLackProbabilities(state, 0, dos.seat);
+                const lackProbs = calculateOpponentLackProbabilities(state, viewerSeat, dos.seat);
                 return (
                   <div className="flex flex-col gap-1 pt-1 border-t border-slate-800/80">
                     <div className="flex items-center justify-between text-[11px] text-slate-300 font-medium">

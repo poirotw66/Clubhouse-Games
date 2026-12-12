@@ -1,3 +1,4 @@
+import { handProgress, replayHand, tableKey, type HandProgress } from './game/progress';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { JuiceSettingsPanel } from '@clubhouse/shared/JuiceSettings';
@@ -149,7 +150,18 @@ export default function App(): React.ReactElement {
   const [ladder, setLadder] = useState<LadderProgress>(EMPTY_LADDER);
   const [dailyProgress, setDailyProgress] = useState(EMPTY_DAILY);
   const [shareCopied, setShareCopied] = useState(false);
-  const [dailyDate] = useState(() => taipeiDateKey());
+  const [hidden, setHidden] = useState(() => document.hidden);
+  const [saveFailed, setSaveFailed] = useState(false);
+  useEffect(() => {
+    const sync = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, []);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const paused = drawerOpen || showPractice || showRulesModal || showLore || hidden || screen !== 'game';
+  const dailyDate = taipeiDateKey();
+  const dailySeed = match?.config.mode === 'daily' ? match.config.seedCode.match(/^b2daily(\d{4})(\d{2})(\d{2})$/) : null;
+  const playedDate = dailySeed ? dailySeed.slice(1).join('-') : dailyDate;
   const handRecorded = useRef(false);
   const matchRecorded = useRef(false);
   const resultSoundPlayed = useRef(false);
@@ -208,23 +220,29 @@ export default function App(): React.ReactElement {
     document.getElementById(screen === 'game' ? 'bt-table-practice' : 'bt-lobby-practice')?.focus();
   }, [showPractice, screen]);
 
-  const beginHand = useCallback((nextMatch: MatchState) => {
-    const dealt = dealHand(nextMatch);
+  const beginHand = useCallback((nextMatch: MatchState, progress?: HandProgress) => {
+    const restored = progress ? replayHand(nextMatch, progress) : null;
+    const dealt = restored?.state ?? dealHand(nextMatch);
     setMatch(nextMatch);
     setState(dealt);
-    setHistory([]);
-    setSelected([]);
-    setCursorIndex(0);
+    setHistory(restored?.history ?? []);
+    setSelected(restored?.selected ?? []);
+    setCursorIndex(Math.max(0, dealt.hands[HUMAN].findIndex(card => restored?.selected.includes(card.id))));
+    setCallout(progress && !restored ? { text: '存檔無法還原，已重發本局', key: Date.now() } : null);
     setHintReason(null);
     setHintPass(false);
     setHintCards([]);
     setReview(null);
     handRecorded.current = false;
     resultSoundPlayed.current = false;
-    prevTableRef.current = null;
-    prevLogLenRef.current = 0;
-    saveMatch(nextMatch);
+    prevTableRef.current = tableKey(dealt);
+    prevLogLenRef.current = dealt.log.length;
   }, []);
+
+  useEffect(() => {
+    if (!state || state.phase !== 'playing' || match?.phase !== 'playing' || screen !== 'game') return;
+    setSaveFailed(!saveMatch(match, handProgress(state, selected)));
+  }, [match, state, selected, screen]);
 
   const startMatch = useCallback(
     (nextConfig: MatchConfig) => {
@@ -272,8 +290,12 @@ export default function App(): React.ReactElement {
   );
 
   const resumeMatch = useCallback(() => {
-    const pending = loadMatch();
-    if (!pending || pending.phase === 'matchOver') return;
+    const saved = loadMatch();
+    if (!saved) {
+      setResumeAvailable(false);
+      return;
+    }
+    const { progress, ...pending } = saved;
     matchRecorded.current = false;
     setConfig(pending.config);
     setScreen('game');
@@ -285,12 +307,12 @@ export default function App(): React.ReactElement {
       beginHand(advanced);
       return;
     }
-    beginHand(pending);
+    beginHand(pending, progress);
   }, [beginHand]);
 
   // CPU seats act on a delay so the table is readable.
   useEffect(() => {
-    if (showPractice || !state || state.phase !== 'playing' || state.turn === HUMAN) return;
+    if (paused || !state || state.phase !== 'playing' || state.turn === HUMAN) return;
     const timer = setTimeout(() => {
       setState((current) => {
         if (!current || current.phase !== 'playing' || current.turn === HUMAN) return current;
@@ -299,7 +321,7 @@ export default function App(): React.ReactElement {
       });
     }, CPU_DELAY);
     return () => clearTimeout(timer);
-  }, [state, showPractice]);
+  }, [state, paused]);
 
   // Presentation juice + callouts whenever the table play changes (rules untouched).
   useEffect(() => {
@@ -307,7 +329,7 @@ export default function App(): React.ReactElement {
       prevTableRef.current = null;
       return;
     }
-    const key = `${state.tableOwner}:${state.table.cards.map((c) => c.id).join(',')}`;
+    const key = tableKey(state);
     if (key === prevTableRef.current) return;
     prevTableRef.current = key;
     playCard();
@@ -388,7 +410,8 @@ export default function App(): React.ReactElement {
     const delta = handDeltas(result)[HUMAN] ?? 0;
     const nextMatch = applyHandResult(match, result, state.seedCode, state);
     setMatch(nextMatch);
-    saveMatch(nextMatch);
+    if (nextMatch.phase === 'matchOver') clearSavedMatch();
+    else setSaveFailed(!saveMatch(nextMatch));
     setReview(buildHandReview(state, result));
 
     setStats((prev) => {
@@ -402,13 +425,12 @@ export default function App(): React.ReactElement {
           nextMatch.balances[HUMAN],
           nextMatch.config,
         );
-        clearSavedMatch();
 
         if (nextMatch.config.mode === 'daily') {
           setDailyProgress((dailyPrev) => {
             const updated = recordDailyResult(
               dailyPrev,
-              dailyDate,
+              playedDate,
               nextMatch.balances[HUMAN],
               true,
             );
@@ -437,7 +459,7 @@ export default function App(): React.ReactElement {
       saveStats(next);
       return next;
     });
-  }, [result, state, match, dailyDate]);
+  }, [result, state, match, playedDate]);
 
   const myTurn = state?.phase === 'playing' && state.turn === HUMAN;
 
@@ -500,6 +522,9 @@ export default function App(): React.ReactElement {
     if (!canUndo) return;
     const prev = history[history.length - 1];
     setHistory((h) => h.slice(0, -1));
+    prevTableRef.current = tableKey(prev);
+    prevLogLenRef.current = prev.log.length;
+    setCallout(null);
     setState(prev);
     setSelected([]);
     setHintReason(null);
@@ -545,19 +570,19 @@ export default function App(): React.ReactElement {
   }, [match, beginHand, startMatch, startDaily, startLadder]);
 
   const handleDailyShare = useCallback(async () => {
-    const today = todayDailyRecord(dailyProgress.records, dailyDate);
+    const today = todayDailyRecord(dailyProgress.records, playedDate);
     const chips = match?.balances[HUMAN] ?? today?.bestChips ?? 0;
     const text = buildDailyShareText({
-      date: dailyDate,
-      seedCode: dailyMatchConfig(dailyDate).seedCode,
+      date: playedDate,
+      seedCode: dailyMatchConfig(playedDate).seedCode,
       chips,
       bestChips: today?.bestChips ?? chips,
-      streak: computeDailyStreak(dailyProgress.records, dailyDate),
+      streak: computeDailyStreak(dailyProgress.records, playedDate),
       completed: Boolean(today?.completed) || match?.phase === 'matchOver',
     });
     const ok = await copyText(text);
     setShareCopied(ok);
-  }, [dailyProgress, dailyDate, match]);
+  }, [dailyProgress, playedDate, match]);
 
   const seatLabel = useCallback(
     (seat: number): string => {
@@ -587,7 +612,7 @@ export default function App(): React.ReactElement {
   }, [state?.hands]);
 
   useEffect(() => {
-    if (showPractice || screen !== 'game' || !state || state.phase !== 'playing' || state.turn !== HUMAN || showRulesModal || showLore) {
+    if (paused || !state || state.phase !== 'playing' || state.turn !== HUMAN) {
       return;
     }
 
@@ -655,7 +680,7 @@ export default function App(): React.ReactElement {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [screen, state, playable, canUndo, cursorIndex, showPractice, showRulesModal, showLore, toggle, submit, doPass, showHint, handleUndo]);
+  }, [paused, state, playable, canUndo, cursorIndex, toggle, submit, doPass, showHint, handleUndo]);
 
   if (showPractice) {
     return (
@@ -710,7 +735,10 @@ export default function App(): React.ReactElement {
     : null;
 
   const returnToSetup = () => {
-    clearSavedMatch();
+    setDrawerOpen(false);
+    setShowRulesModal(false);
+    setShowLore(false);
+    setResumeAvailable(Boolean(loadMatch()));
     setScreen('setup');
     setMatch(null);
     setState(null);
@@ -720,6 +748,7 @@ export default function App(): React.ReactElement {
   return (
     <div className="min-h-screen flex flex-col items-center px-3 pb-8 pt-14 sm:pt-4">
       <BackToMenu onBackToTitle={returnToSetup} />
+      {saveFailed && <p role="alert" className="text-sm text-amber-200">無法儲存進度，離開牌桌後可能無法續局。</p>}
 
       <div className="w-full max-w-7xl flex flex-col lg:flex-row items-center lg:items-start justify-center gap-4">
         {/* Left Wing: Tactical Radar Panel (hidden on mobile, sticky on lg+) */}
@@ -774,6 +803,8 @@ export default function App(): React.ReactElement {
           {state && radar && (
             <div className="lg:hidden">
               <TacticalMobileBar
+                drawerOpen={drawerOpen}
+                setDrawerOpen={setDrawerOpen}
                 radar={radar}
                 match={match}
                 seatLabel={seatLabel}
@@ -972,13 +1003,7 @@ export default function App(): React.ReactElement {
           match={match}
           matchOver={match.phase === 'matchOver'}
           onContinue={continueAfterReview}
-          onSetup={() => {
-            clearSavedMatch();
-            setScreen('setup');
-            setMatch(null);
-            setState(null);
-            setReview(null);
-          }}
+          onSetup={returnToSetup}
           shareLabel={
             match.config.mode === 'daily'
               ? shareCopied

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   Difficulty,
   DominoesState,
@@ -18,6 +18,7 @@ import {
 
 interface MobileCockpitDrawerProps {
   state: DominoesState;
+  onOpenChange: (open: boolean) => void;
   match: MatchState;
   gameMode: GameMode;
   difficulty: Difficulty;
@@ -37,6 +38,7 @@ type MobileTab = 'radar' | 'dossier';
 
 export function MobileCockpitDrawer({
   state,
+  onOpenChange,
   match,
   gameMode,
   difficulty,
@@ -53,6 +55,23 @@ export function MobileCockpitDrawer({
 }: MobileCockpitDrawerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<MobileTab>('radar');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    onOpenChange(true);
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const close = () => setIsOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    desktop.addEventListener('change', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      desktop.removeEventListener('change', close);
+      window.removeEventListener('keydown', onKey);
+      onOpenChange(false);
+    };
+  }, [isOpen, onOpenChange]);
 
   const openDrawer = (tab: MobileTab) => {
     setActiveTab(tab);
@@ -140,6 +159,7 @@ export function MobileCockpitDrawer({
             <div className="overflow-y-auto py-3">
               {activeTab === 'radar' ? (
                 <CockpitLeftWing
+                  viewerSeat={gameMode === 'two' ? state.currentPlayer : 0}
                   state={state}
                   ruleVariant={ruleVariant}
                   onSelectPlay={handleSelectPlayInDrawer}

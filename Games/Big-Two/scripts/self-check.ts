@@ -1,3 +1,4 @@
+import { handProgress, replayHand } from '../src/game/progress.js';
 import * as assert from 'node:assert/strict';
 import {
   LOWEST_CARD_ID,
@@ -1726,7 +1727,39 @@ function expectEndgamePractice() {
   assert.equal(reviewEndgame(alternate, thirdPair).decision.seat, 1);
 }
 
+function expectHandProgress(): void {
+  for (const seedCode of seeds(12)) {
+    const match = createMatch({
+      mode: 'hands', hands: 4, target: 100, difficulty: 'normal', rules: rules(), seedCode,
+    });
+    let state = dealHand(match);
+    const history: GameState[] = [];
+    const initial = handProgress(state, []);
+    const first = state.hands[state.turn][0].id;
+    assert.equal(replayHand(match, { ...initial, moves: [null] }), null);
+    assert.equal(replayHand(match, { ...initial, moves: [[first, first]] }), null);
+    assert.equal(replayHand(match, { ...initial, moves: [['missing']] }), null);
+    assert.equal(replayHand(match, { ...initial, seed: 'invalid' }), null);
+    while (state.phase === 'playing') {
+      assert.ok(state.log.length < 208);
+      const selected = state.turn === HUMAN ? state.hands[HUMAN].slice(0, 3).map(c => c.id) : [];
+      const stored = JSON.parse(JSON.stringify(handProgress(state, selected)));
+      const restored = replayHand(match, stored);
+      assert.ok(restored);
+      assert.deepEqual(restored.state, state);
+      assert.deepEqual(restored.selected, selected);
+      assert.equal(restored.history.length, history.length);
+      assert.deepEqual(restored.history.at(-1), history.at(-1));
+      if (state.turn === HUMAN) history.push(state);
+      const move = chooseMove(state);
+      state = move ? play(state, move.cards) : pass(state);
+    }
+    assert.equal(replayHand(match, handProgress(state, [])), null);
+  }
+}
+
 const CHECKS: [string, () => void][] = [
+  ['replay every play and pass with undo across 12 hands', expectHandProgress],
   ['card order (2 is highest)', expectCardOrder],
   ['play detection', expectPlayDetection],
   ['five-card type order', expectFiveCardTypeOrder],
