@@ -17,7 +17,7 @@ import type { ArchiveEntry } from '../game/storage';
 
 interface Props {
   initialSeed: string;
-  hasSave: boolean;
+  saveLabel: string | null;
   archive: ArchiveEntry[];
   challengeProgress: ChallengeProgress;
   records: PersonalRecords;
@@ -30,7 +30,7 @@ interface Props {
 
 export function TitleScreen({
   initialSeed,
-  hasSave,
+  saveLabel,
   archive,
   challengeProgress,
   records,
@@ -85,6 +85,17 @@ export function TitleScreen({
           贏球要花錢，而錢來自贏球。董事會的耐心是有限的。
         </p>
       </header>
+      {saveLabel && (
+        <section className="dy-card p-4 text-center">
+          <p className="mb-2 break-words text-sm text-emerald-100">{saveLabel}</p>
+          <TouchButton
+            label="繼續上次的任期"
+            ariaLabel="繼續上次的任期"
+            onClick={onContinue}
+            className="w-full rounded-xl bg-emerald-300 px-4 text-base font-bold text-slate-950"
+          />
+        </section>
+      )}
 
       <section className="dy-card p-4">
         <label className="block text-xs font-semibold tracking-wider text-slate-400" htmlFor="seed-input">
@@ -203,14 +214,6 @@ export function TitleScreen({
             ariaLabel="開啟文化源流與玩法圖鑑"
             onClick={onOpenLore}
             className="w-full min-h-[44px] rounded-xl border border-emerald-500/40 bg-emerald-950/60 px-4 text-base font-bold text-emerald-200 touch-manipulation"
-          />
-        )}
-        {hasSave && (
-          <TouchButton
-            label="繼續上次的任期"
-            ariaLabel="繼續上次的任期"
-            onClick={onContinue}
-            className="w-full rounded-xl border border-slate-600 bg-slate-800 px-4 text-base font-bold text-slate-100"
           />
         )}
       </div>

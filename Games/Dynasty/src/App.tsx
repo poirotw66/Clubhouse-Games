@@ -17,7 +17,6 @@ import type { PersonalRecords } from './game/records';
 import { normalizeSeedCode, randomSeedCode } from './game/rng';
 import {
   clearGame,
-  loadActiveChallengeId,
   loadArchive,
   loadChallengeProgress,
   loadGame,
@@ -50,6 +49,16 @@ function seedFromUrl(): string {
   }
 }
 
+function updateSeedUrl(seed: string) {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('seed', seed);
+    window.history.replaceState({}, '', url.toString());
+  } catch {
+    // Play remains available without URL updates.
+  }
+}
+
 export default function App(): React.ReactElement {
   const [screen, setScreen] = useState<Screen>('title');
   const [seedCode, setSeedCode] = useState(seedFromUrl);
@@ -66,7 +75,7 @@ export default function App(): React.ReactElement {
   );
   const [records, setRecords] = useState<PersonalRecords>(() => loadRecords());
   const [activeChallengeId, setActiveChallengeId] = useState<string | null>(() =>
-    loadActiveChallengeId(),
+    saved?.challengeId ?? null,
   );
   const [challengeResult, setChallengeResult] = useState<boolean | null>(null);
   const [showFirstRun, setShowFirstRun] = useState(() => !hasSeenFirstRunGuide());
@@ -131,7 +140,7 @@ export default function App(): React.ReactElement {
     saveRecords(nextRecords);
     setRecords(nextRecords);
 
-    const challengeId = loadActiveChallengeId();
+    const challengeId = finished.challengeId;
     const challenge = challengeId ? challengeById(challengeId) : undefined;
     if (challenge) {
       const index = challengeIndexById(challenge.id);
@@ -144,6 +153,7 @@ export default function App(): React.ReactElement {
     }
 
     clearGame();
+    saveActiveChallengeId(null);
     setSaved(null);
   }, []);
 
@@ -180,13 +190,7 @@ export default function App(): React.ReactElement {
 
   const beginFreePlay = useCallback((code: string, gmName: string, teamId: string) => {
     const normalized = normalizeSeedCode(code);
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set('seed', normalized);
-      window.history.replaceState({}, '', url.toString());
-    } catch {
-      // ignore
-    }
+    updateSeedUrl(normalized);
     saveActiveChallengeId(null);
     setActiveChallengeId(null);
     setChallengeResult(null);
@@ -203,13 +207,7 @@ export default function App(): React.ReactElement {
     setActiveChallengeId(challenge.id);
     setChallengeResult(null);
     setSeedCode(challenge.seedCode);
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set('seed', challenge.seedCode);
-      window.history.replaceState({}, '', url.toString());
-    } catch {
-      // ignore
-    }
+    updateSeedUrl(challenge.seedCode);
     setState(
       createGame({
         seedCode: challenge.seedCode,
@@ -257,9 +255,25 @@ export default function App(): React.ReactElement {
     setScreen('play');
   }, [activeChallengeId, backToTitle, state?.gmName]);
 
+  function leavePlay() {
+    if (!state) return;
+    if (state.over) {
+      handleAcknowledge();
+      return;
+    }
+    setSaved(state);
+    setState(null);
+    setSeedCode(randomSeedCode());
+    setScreen('title');
+  }
+
+  function canReplaceSave() {
+    return !saved || window.confirm(`開始新任期會覆蓋 ${saved.gmName} 的 ${saved.year} 年進度。確定開始？`);
+  }
+
   return (
     <>
-      <BackToMenu onBackToTitle={screen !== 'title' ? backToTitle : undefined} />
+      <BackToMenu onBackToTitle={screen === 'play' ? leavePlay : screen === 'summary' ? backToTitle : undefined} />
       {showFirstRun && <FirstRunGuide onClose={() => setShowFirstRun(false)} />}
       {showLore && (
         <OriginLoreModal dossier={DYNASTY_LORE} onClose={() => setShowLore(false)} />
@@ -267,20 +281,21 @@ export default function App(): React.ReactElement {
       {screen === 'title' && (
         <TitleScreen
           initialSeed={seedCode}
-          hasSave={saved !== null}
+          saveLabel={saved ? `${CLUBS.find(c => c.id === saved.teamId)?.name ?? saved.teamId} · ${saved.year} 年 · ${saved.gmName}` : null}
           archive={archive}
           challengeProgress={challengeProgress}
           records={records}
           onShowHowTo={() => setShowFirstRun(true)}
           onOpenLore={() => setShowLore(true)}
-          onStart={beginFreePlay}
-          onStartChallenge={beginChallenge}
+          onStart={(...args) => { if (canReplaceSave()) beginFreePlay(...args); }}
+          onStartChallenge={(...args) => { if (canReplaceSave()) beginChallenge(...args); }}
           onContinue={() => {
             if (!saved) return;
             setState(saved);
-            setHistory([]);
             setSeedCode(saved.seedCode);
-            setActiveChallengeId(loadActiveChallengeId() ?? saved.challengeId);
+            saveActiveChallengeId(saved.challengeId);
+            updateSeedUrl(saved.seedCode);
+            setActiveChallengeId(saved.challengeId);
             setChallengeResult(null);
             setScreen('play');
           }}
@@ -298,6 +313,8 @@ export default function App(): React.ReactElement {
           onOpenLore={() => setShowLore(true)}
           isLoreOpen={showLore}
           onQuit={() => {
+            if (state.over) return handleAcknowledge();
+            if (!window.confirm('放棄任期會刪除目前進度，確定放棄？')) return;
             saveActiveChallengeId(null);
             setActiveChallengeId(null);
             setChallengeResult(null);
