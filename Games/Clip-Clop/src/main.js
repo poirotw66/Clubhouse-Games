@@ -181,6 +181,7 @@ const I18N = {
     mat_reset:'起身重整',
     mob_btn_aero:'破風',
     mob_btn_jump:'跨欄',
+    pause:'暫停', pause_title:'比賽暫停', resume:'繼續騎乘', pause_menu:'回到主選單',
     mob_btn_reset:'重整',
     mob_btn_getup:'起身',
     perfect_hurdle:'★ PERFECT HURDLE 完美跨欄！',
@@ -362,6 +363,7 @@ const I18N = {
     mat_reset:'GET UP',
     mob_btn_aero:'AERO',
     mob_btn_jump:'JUMP',
+    pause:'Pause', pause_title:'Race paused', resume:'Resume', pause_menu:'Main menu',
     mob_btn_reset:'Reset',
     mob_btn_getup:'Get up',
     perfect_hurdle:'★ PERFECT HURDLE!',
@@ -1400,13 +1402,13 @@ function buzz(p){
 const PERF={mode:null,lvl:null,frames:0,secs:0,low:0};
 function perfInit(){   // lazy: `store` is defined further down the module
   PERF.mode=store.get('cc_perf','auto');
-  PERF.lvl=store.get('cc_perf_lvl',0);
+  PERF.lvl=PERF.mode==='hi' ? 0 : PERF.mode==='lo' ? 2 : store.get('cc_perf_lvl',0);
   applyPerfLevel(PERF.lvl);
   refreshPerfBtn();
 }
 function applyPerfLevel(lvl){
   PERF.lvl=lvl;
-  store.set('cc_perf_lvl',lvl);
+  if (PERF.mode === 'auto') store.set('cc_perf_lvl',lvl);
   renderer.setPixelRatio(lvl===0?Math.min(devicePixelRatio,2):1);
   if(lvl<=1){
     sun.castShadow=true;
@@ -1427,7 +1429,9 @@ function perfTick(dt){
     const fps=PERF.frames/PERF.secs;
     PERF.frames=0; PERF.secs=0;
     if(PERF.mode==='auto'&&(G.state==='run'||G.state==='fallen')){
-      if(fps<45)PERF.low++; else PERF.low=0;
+      if(fps < 15) PERF.low = 3;
+      else if(fps < 45) PERF.low++;
+      else PERF.low = 0;
       if(PERF.low>=3&&PERF.lvl<2){
         applyPerfLevel(PERF.lvl+1);
         PERF.low=0;
@@ -1739,7 +1743,42 @@ function resetLegsNeutral(){
   }
 }
 
+const runPause = $('runPause');
+const riding = () => G.state === 'run' || G.state === 'fallen';
+const inspecting = () => cockpit.drawerOpen || document.querySelector('[data-clubhouse-lore-modal="1"]');
+function releaseLegs(){
+  for (const key in held) setHeld(key, false);
+}
+function setRaceControls(active){
+  runPause.close();
+  $('pauseBtn').classList.toggle('hidden', !active);
+  if (active) $('runPreferences').append(ghostBtn, langBtn);
+  else muteBtn.before(ghostBtn, langBtn);
+}
+function pauseRun(){
+  releaseLegs();
+  if (!riding() || runPause.open || inspecting()) return;
+  sfx.crowdStop();
+  runPause.showModal();
+}
+function resumeRun(){
+  runPause.close();
+  $('pauseBtn').blur();
+  releaseLegs();
+  if (riding() && G.countdown <= 0) sfx.crowdStart();
+}
+$('pauseBtn').addEventListener('click', pauseRun);
+$('runResume').addEventListener('click', resumeRun);
+$('runRetry').addEventListener('click', () => startRun(G.practice, G.daily));
+$('runMenu').addEventListener('click', toTitle);
+runPause.addEventListener('cancel', e => {
+  e.preventDefault();
+  resumeRun();
+});
+
 function startRun(practice,daily){
+  setRaceControls(true);
+  sfx.crowdStop();
   sfx.ensure();
   for (const key of HOOF_KEYS) setHeld(key, false);
   G.state='run';
@@ -1799,6 +1838,7 @@ function startRun(practice,daily){
 }
 
 function toTitle(){
+  setRaceControls(false);
   G.state='title';
   const btnToTitle = $('btnToTitle');
   if (btnToTitle) btnToTitle.style.display = 'none';
@@ -1857,6 +1897,7 @@ function tryGetUp(){
 }
 
 function finishRace(){
+  setRaceControls(false);
   G.state='done'; G.doneT=0; G.dnf=false;
   G.finishTime=G.elapsed;
   if(DUEL.on)duelRecord(G.finishTime);
@@ -1876,6 +1917,7 @@ function finishRace(){
   if(!startReplay())G.doneT=0.9;   // no replay (short/DNF) -> result comes sooner
 }
 function timeUp(){
+  setRaceControls(false);
   G.state='done'; G.doneT=0; G.dnf=true;
   G.finishTime=CFG.timeLimit;
   if(DUEL.on)duelRecord(G.finishTime);
@@ -2211,6 +2253,15 @@ function isTextEntryTarget(el){
 }
 addEventListener('keydown',e=>{
   if(document.querySelector('[data-clubhouse-lore-modal="1"]'))return;
+  if (riding() && (e.code === 'KeyB' || e.code === 'Pause')) {
+    if (!e.repeat) runPause.open ? resumeRun() : pauseRun();
+    return;
+  }
+  if (runPause.open) return;
+  if (riding() && cockpit.drawerOpen) {
+    if (e.code === 'Escape') cockpit.setDrawerOpen(false);
+    return;
+  }
   if(isTextEntryTarget(e.target)||isTextEntryTarget(document.activeElement))return;
   if((e.code==='Space'||e.code==='Enter')&&e.target.closest?.('button, summary, a'))return;
   if(e.code==='Space'){
@@ -2248,8 +2299,8 @@ addEventListener('keyup',e=>{
   // Always release: focus can move into a text field while a leg is held.
   setHeld(e.code,false);
 });
-addEventListener('blur',()=>{ for(const k in held)setHeld(k,false); });
-document.addEventListener('visibilitychange',()=>{ if(document.hidden)for(const k in held)setHeld(k,false); });
+addEventListener('blur', pauseRun);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden)pauseRun(); });
 
 for(const c of LEG_CFG){
   const el=$('key-'+c.key);
@@ -3084,7 +3135,13 @@ function updateKeySuggestions() {
 }
 
 const clock = new THREE.Clock();
-function tick(dt, noRender){
+function tick(dt, noRender, frameTime = dt){
+  if (runPause.open || (riding() && inspecting())) {
+    sfx.crowdStop();
+    releaseLegs();
+    return;
+  }
+  if (riding() && G.countdown <= 0 && !sfx.crowd) sfx.crowdStart();
   animT += dt;
   G.frame = (G.frame || 0) + 1;
 
@@ -3164,7 +3221,7 @@ function tick(dt, noRender){
       weatherMod: MOD,
     });
   }
-  perfTick(dt);
+  if (!noRender) perfTick(frameTime);
   syncVisuals(dt);
   if(!noRender){
     const speedKmh = (G.state === 'run' && !G.fallPose) ? Math.max(0, G.vx * 3.6) : 0;
@@ -3176,7 +3233,9 @@ function tick(dt, noRender){
 function loop(){
   requestAnimationFrame(loop);
   if(window.__manual) return;
-  tick(Math.min(clock.getDelta(), 0.05));
+  // Measure actual frame time separately from the capped physics step.
+  const elapsed = Math.min(clock.getDelta(), 0.5);
+  tick(Math.min(elapsed, 0.05), false, elapsed);
 }
 
 addEventListener('resize', () => {

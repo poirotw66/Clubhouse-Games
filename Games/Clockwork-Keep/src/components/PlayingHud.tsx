@@ -410,7 +410,12 @@ export function PlayingHud({
       </div>
 
       {paused && !isOver && (
-        <div className="fixed inset-0 z-20 flex items-center justify-center bg-black/70">
+        <dialog
+          aria-label="已暫停"
+          ref={dialog => { if (dialog && !dialog.open) dialog.showModal(); }}
+          onCancel={event => { event.preventDefault(); togglePause(); }}
+          className="m-auto rounded-2xl bg-transparent text-amber-50 backdrop:bg-black/70"
+        >
           <div className="bg-[#1c1409] border border-amber-900/50 rounded-2xl p-6 text-center">
             <h2 className="text-xl font-bold mb-2">已暫停</h2>
             <p className="text-amber-200/70 text-sm mb-4">按 P 或 Esc 繼續</p>
@@ -418,7 +423,7 @@ export function PlayingHud({
               <button
                 type="button"
                 onClick={togglePause}
-                className="w-full px-6 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 font-bold text-white touch-manipulation cursor-pointer"
+                className="w-full min-h-[44px] px-6 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 font-bold text-white touch-manipulation cursor-pointer"
               >
                 繼續遊戲
               </button>
@@ -428,13 +433,13 @@ export function PlayingHud({
                   togglePause();
                   backToSetup();
                 }}
-                className="w-full px-6 py-2 rounded-xl border border-amber-500/40 bg-black/40 hover:bg-black/60 font-bold text-amber-200 touch-manipulation cursor-pointer"
+                className="w-full min-h-[44px] px-6 py-2 rounded-xl border border-amber-500/40 bg-black/40 hover:bg-black/60 font-bold text-amber-200 touch-manipulation cursor-pointer"
               >
                 回到主選單
               </button>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
 
       {isOver && (

@@ -661,6 +661,21 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
   .key{height:52px}
   .pair-ring{font-size:8px;padding:1px 4px}
 }
+#runPause {
+  margin: auto;
+  width: min(90vw, 320px);
+  padding: 20px;
+  border: 2px solid var(--forest);
+  border-radius: 22px;
+  background: var(--cream-soft);
+  color: var(--forest);
+  text-align: center;
+}
+#runPause::backdrop { background: rgba(9,31,25,.7); }
+#runPause > button { width: 100%; min-height: 44px; margin: 6px 0; }
+#runPreferences { display: flex; justify-content: center; gap: 12px; margin-top: 10px; }
+#runPreferences .chip { min-width: 48px; height: 44px; }
+#pauseBtn { background: var(--forest); color: white; min-width: 44px; }
 </style>
 <link rel="stylesheet" href="./src/paddock.css">
 <link rel="stylesheet" href="./src/stride-coach.css">
@@ -670,6 +685,13 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
   <button type="button" id="btnToTitle" class="back-to-menu" aria-label="回到主選單" style="display:none;cursor:pointer;"><span aria-hidden="true">⌂</span><span class="back-to-menu-label">回到主選單</span></button>
   <a class="back-to-menu" href="../../" aria-label="返回總覽"><span aria-hidden="true">←</span><span class="back-to-menu-label">返回總覽</span></a>
 </nav>
+<dialog id="runPause" aria-labelledby="runPauseTitle">
+  <h2 id="runPauseTitle" data-i18n="pause_title"></h2>
+  <button type="button" id="runResume" class="chip active" data-i18n="resume" autofocus></button>
+  <button type="button" id="runRetry" class="chip" data-i18n="review_retry"></button>
+  <button type="button" id="runMenu" class="chip" data-i18n="pause_menu"></button>
+  <div id="runPreferences"></div>
+</dialog>
 <div id="ui">
   <div id="hud" class="hidden">
     <div class="pill"><span data-i18n="hud_time"></span><b id="hudTime">0.0</b></div>
@@ -720,6 +742,7 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
   <div id="cadenceBanner" class="hidden"><span id="cadenceText">PERFECT TROT!</span><b id="cadenceCombo">x3</b></div>
 
   <div id="corner">
+    <button type="button" class="chip hidden" id="pauseBtn" aria-haspopup="dialog" title="B" data-i18n="pause"></button>
     <button id="telemetryBtn" class="chip chip-telemetry hidden" type="button" aria-expanded="false" aria-label="切換遙測抽屜" data-i18n="telemetry_toggle">遙測</button>
     <button id="loreBtn" class="chip" type="button" title="文化源流與玩法圖鑑" aria-label="文化源流與玩法圖鑑" aria-haspopup="dialog">📜</button>
     <button id="perfBtn" class="chip" title="Performance">⚡</button>

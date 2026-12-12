@@ -94,15 +94,15 @@ const ENEMY_ORDER: EnemyType[] = [
 
 export function EnemyCodexModal({ onClose }: EnemyCodexModalProps): ReactElement {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      className="m-auto w-full max-w-none bg-transparent p-4 backdrop:bg-black/80 backdrop:backdrop-blur-sm"
+      ref={dialog => { if (dialog && !dialog.open) dialog.showModal(); }}
+      onCancel={onClose}
       aria-labelledby="ck-codex-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-[#1c1409] border border-amber-900/60 rounded-2xl p-5 shadow-2xl text-amber-50"
+        className="mx-auto w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-[#1c1409] border border-amber-900/60 rounded-2xl p-5 shadow-2xl text-amber-50"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 mb-4 border-b border-amber-900/50 pb-3">
@@ -195,6 +195,6 @@ export function EnemyCodexModal({ onClose }: EnemyCodexModalProps): ReactElement
           返回戰場
         </button>
       </div>
-    </div>
+    </dialog>
   );
 }

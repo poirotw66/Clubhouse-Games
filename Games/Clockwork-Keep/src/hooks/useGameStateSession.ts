@@ -57,6 +57,7 @@ import { prefersReducedMotion, readStoredNumber, writeStoredNumber } from '../ga
 import type { Cell, GameState } from '../game/types';
 
 export interface GameStateSessionProps {
+  reading: boolean;
   difficulty: Difficulty;
   mapId: MapId;
   endless: boolean;
@@ -69,6 +70,7 @@ export interface GameStateSessionProps {
 }
 
 export function useGameStateSession({
+  reading,
   difficulty,
   mapId,
   endless,
@@ -83,7 +85,24 @@ export function useGameStateSession({
   const stateRef = useRef<GameState | null>(null);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
-  pausedRef.current = paused;
+  pausedRef.current = paused || reading;
+
+  useEffect(() => {
+    if (screen !== 'playing') return;
+    const pauseAway = () => {
+      const current = stateRef.current;
+      if (!current || current.phase === 'won' || current.phase === 'lost') return;
+      pausedRef.current = true;
+      setPaused(true);
+    };
+    const visibility = () => { if (document.hidden) pauseAway(); };
+    window.addEventListener('blur', pauseAway);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      window.removeEventListener('blur', pauseAway);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [screen]);
 
   const [gameSpeed, setGameSpeed] = useState<1 | 2 | 3>(1);
   const speedRef = useRef<1 | 2 | 3>(1);
@@ -254,7 +273,8 @@ export function useGameStateSession({
   }, [setScreen]);
 
   const togglePause = useCallback(() => {
-    if (screen !== 'playing') return;
+    const current = stateRef.current;
+    if (screen !== 'playing' || !current || current.phase === 'won' || current.phase === 'lost') return;
     setPaused((p) => {
       const next = !p;
       pausedRef.current = next;

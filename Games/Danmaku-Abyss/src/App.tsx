@@ -187,6 +187,7 @@ export default function App(): React.ReactElement {
     accRef.current = 0;
     lastRef.current = performance.now();
     setPaused(false);
+    setShowLoadout(false);
     setScreen('playing');
   }, []);
 
@@ -307,8 +308,11 @@ export default function App(): React.ReactElement {
     return { dx, dy, focus, bomb, special };
   }, []);
 
+  const suspended = paused || showLore || showLoadout;
   useEffect(() => {
-    if (!paused) return;
+    if (!suspended) return;
+    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
     keysRef.current.clear();
     pointerRef.current = null;
     anchorPosRef.current = null;
@@ -317,12 +321,13 @@ export default function App(): React.ReactElement {
     specialRef.current = false;
     touchFocusRef.current = false;
     setTouchFocusActive(false);
-  }, [paused]);
+  }, [suspended]);
 
   // Leaving the game is a pause, never an invitation to spend a life offscreen.
   useEffect(() => {
     if (screen !== 'playing') return;
     const pauseAway = () => {
+      if (stateRef.current?.phase !== 'playing') return;
       keysRef.current.clear();
       pointerRef.current = null;
       bombRef.current = false;
@@ -343,6 +348,11 @@ export default function App(): React.ReactElement {
   useEffect(() => {
     if (screen !== 'playing') return;
     const down = (e: KeyboardEvent): void => {
+      if (showLore) return;
+      if (showLoadout) {
+        if (e.code === 'Escape') setShowLoadout(false);
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (target?.closest('button') && (e.code === 'Space' || e.code === 'Enter')) return;
       if (e.metaKey || e.ctrlKey || e.altKey || target?.isContentEditable ||
@@ -380,13 +390,13 @@ export default function App(): React.ReactElement {
           }
         }
       }
-      if (showLore) return;
+      if (s?.phase !== 'playing') return;
       if (e.code === 'KeyP' || e.code === 'Escape') {
         e.preventDefault();
         if (!e.repeat) setPaused((p) => !p);
         return;
       }
-      if (paused) return;
+      if (paused || e.repeat) return;
       if (e.code === 'KeyZ') {
         e.preventDefault();
         if (!e.repeat) bombRef.current = true;
@@ -411,7 +421,7 @@ export default function App(): React.ReactElement {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, [screen, paused, showLore]);
+  }, [screen, paused, showLore, showLoadout]);
 
   // ── Fixed-timestep loop ────────────────────────────────────────────────────
 
@@ -430,7 +440,7 @@ export default function App(): React.ReactElement {
       // Presentation timers always tick so shake decays during pause / hit-stop.
       if (!reduceMotion) tickJuice(juiceRef.current, dtReal);
 
-      if (paused || showLore || s.phase !== 'playing') return;
+      if (suspended || s.phase !== 'playing') return;
 
       // Hit-stop freezes the simulation briefly without freezing the canvas.
       if (!reduceMotion && juiceRef.current.hitStop > 0) return;
@@ -461,7 +471,7 @@ export default function App(): React.ReactElement {
     };
     rafRef.current = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [screen, paused, showLore, readInput, reduceMotion]);
+  }, [screen, suspended, readInput, reduceMotion]);
 
   // Record free-play / daily / mode-pack progress once a run ends.
   useEffect(() => {
@@ -590,7 +600,7 @@ export default function App(): React.ReactElement {
   const holdTimer = useRef<number | null>(null);
   const onPointerDown = useCallback(
     (e: React.PointerEvent) => {
-      if (paused) return;
+      if (suspended || stateRef.current?.phase !== 'playing') return;
       const p = toField(e.clientX, e.clientY);
       activePointersRef.current.set(e.pointerId, { x: p.x, y: p.y });
       // Right-click or multi-touch (two or more fingers) enters focus mode immediately
@@ -617,7 +627,7 @@ export default function App(): React.ReactElement {
         }, 220);
       }
     },
-    [toField, paused],
+    [toField, suspended],
   );
   const onPointerMove = useCallback(
     (e: React.PointerEvent) => {
@@ -997,6 +1007,12 @@ export default function App(): React.ReactElement {
   return (
     <div className="da-play">
       <BackToMenu onBackToTitle={() => setScreen('menu')} />
+      {s?.phase === 'playing' && !suspended && (
+        <button type="button" title="暫停 (P / Esc)" onClick={() => setPaused(true)}
+          className="fixed top-3 right-3 z-30 min-h-[44px] rounded-xl border border-cyan-400/50 bg-slate-950 px-4 text-sm font-bold text-cyan-100 touch-manipulation">
+          暫停
+        </button>
+      )}
       {showLore && (
         <OriginLoreModal dossier={DANMAKU_ABYSS_LORE} onClose={() => setShowLore(false)} />
       )}
@@ -1098,11 +1114,11 @@ export default function App(): React.ReactElement {
           <GameCanvas
             stateRef={stateRef}
             juiceRef={juiceRef}
-            paused={paused}
+            paused={suspended}
             reduceMotion={reduceMotion}
           />
 
-          {paused && (
+          {paused && !ended && (
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="da-pause">
                 <p>暫停</p>
@@ -1178,7 +1194,7 @@ export default function App(): React.ReactElement {
       {/* Mobile Active Upgrades Sheet */}
       {showLoadout && s && (
         <div
-          className="da-dialog-scrim fixed inset-0 z-50 flex items-center justify-center p-4 lg:hidden"
+          className="da-dialog-scrim fixed inset-0 z-50 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-label="本局強化裝備庫"
@@ -1230,7 +1246,9 @@ export default function App(): React.ReactElement {
         <button
           type="button"
           aria-label="集中（低速移動）"
-          onPointerDown={() => {
+          disabled={suspended || s?.phase !== 'playing'}
+          onPointerDown={event => {
+            event.currentTarget.setPointerCapture(event.pointerId);
             touchFocusRef.current = true;
             setTouchFocusActive(true);
           }}
@@ -1252,7 +1270,7 @@ export default function App(): React.ReactElement {
           onPointerDown={() => {
             specialRef.current = true;
           }}
-          disabled={!s || s.specialCd > 0}
+          disabled={suspended || s?.phase !== 'playing' || s.specialCd > 0}
           className="da-touch"
         >
           {activeCraft.special.name} X
@@ -1263,7 +1281,7 @@ export default function App(): React.ReactElement {
           onPointerDown={() => {
             bombRef.current = true;
           }}
-          disabled={!s || s.bombs <= 0}
+          disabled={suspended || s?.phase !== 'playing' || s.bombs <= 0}
           className="da-touch da-touch--bomb"
         >
           靈擊 Z

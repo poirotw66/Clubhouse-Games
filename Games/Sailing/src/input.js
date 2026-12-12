@@ -2,6 +2,8 @@
 
 export function createInput(root) {
   const keys = new Set();
+  const presses = new Set();
+  const actions = new Set(['KeyR', 'KeyH', 'Slash', 'Space', 'KeyT', 'KeyC', 'KeyF']);
   let lookYaw = 0;
   let dragging = false;
   let lastX = 0;
@@ -17,6 +19,7 @@ export function createInput(root) {
     if (down && typeof document.querySelector === 'function' && document.querySelector('[data-clubhouse-lore-modal="1"]')) return;
     if (down && e.code === 'Space' && e.target?.closest?.('button')) return;
     if (e.repeat && down) return;
+    if (down && actions.has(e.code)) presses.add(e.code);
     keys[down ? 'add' : 'delete'](e.code);
     if (STEER.has(e.code)) {
       e.preventDefault();
@@ -25,7 +28,6 @@ export function createInput(root) {
 
   window.addEventListener('keydown', (e) => onKey(e, true));
   window.addEventListener('keyup', (e) => onKey(e, false));
-  window.addEventListener('blur', () => keys.clear());
 
   const canvas = root.querySelector('#gl');
   const startDrag = (x) => {
@@ -80,6 +82,8 @@ export function createInput(root) {
   // A released finger/key may never deliver its up event after switching apps.
   const releaseControls = () => {
     keys.clear();
+    presses.clear();
+    tackRequested = false;
     dragging = false;
     for (const key of Object.keys(held)) held[key] = false;
     root.querySelectorAll('.holding').forEach((el) => el.classList.remove('holding'));
@@ -153,6 +157,7 @@ export function createInput(root) {
   tackBtn?.addEventListener('lostpointercapture', () => flashTack(false));
 
   return {
+    releaseControls,
     get autoTrim() {
       return lockTrim || autoTrim;
     },
@@ -192,9 +197,7 @@ export function createInput(root) {
       );
     },
     consumePress(code) {
-      if (!keys.has(code)) return false;
-      keys.delete(code);
-      return true;
+      return presses.delete(code);
     },
     isPressed(code) {
       return keys.has(code);
@@ -224,15 +227,12 @@ export function createInput(root) {
 
       const holdCourse = this.holdingCourse;
 
-      if (keys.has('Space')) {
-        keys.delete('Space');
-        requestTack();
-      }
+      if (presses.delete('Space')) requestTack();
 
-      if (keys.has('KeyT') || keys.has('KeyC') || keys.has('KeyF')) {
-        keys.delete('KeyT');
-        keys.delete('KeyC');
-        keys.delete('KeyF');
+      if (presses.has('KeyT') || presses.has('KeyC') || presses.has('KeyF')) {
+        presses.delete('KeyT');
+        presses.delete('KeyC');
+        presses.delete('KeyF');
         toggleAuto();
       }
 

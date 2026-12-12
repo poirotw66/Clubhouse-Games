@@ -180,8 +180,6 @@ export default function App() {
   });
   const itemQueuedRef = useRef(false);
   const pausedRef = useRef(false);
-  const showLoreRef = useRef(false);
-  showLoreRef.current = showLore;
   const lapFlashRef = useRef(0);
   const lapNoteRef = useRef('');
   const ghostRecorderRef = useRef(new GhostRecorder());
@@ -194,7 +192,25 @@ export default function App() {
   const difficultyRef = useRef(difficulty);
   const tiresRef = useRef<TireTelemetry>(INITIAL_TIRES);
 
-  pausedRef.current = paused || showLore || result !== null || cupOverlay !== null;
+  const suspended = paused || showLore || showMobileDossier || result !== null || cupOverlay !== null;
+  pausedRef.current = suspended;
+
+  const releaseControls = useCallback(() => {
+    keysRef.current.clear();
+    setActiveKeys(new Set());
+    for (const key of Object.keys(touchRef.current) as ControlKey[]) touchRef.current[key] = false;
+    itemQueuedRef.current = false;
+  }, []);
+
+  useEffect(() => {
+    if (suspended) {
+      releaseControls();
+      stopEngine();
+      updateDriftScreech(false, 0);
+    } else if (screen === 'race' && !loading) {
+      startEngine();
+    }
+  }, [suspended, screen, loading, releaseControls]);
   cupSessionRef.current = cupSession;
   progressRef.current = progress;
   raceOptionsRef.current = raceOptions;
@@ -211,6 +227,7 @@ export default function App() {
   }, [screen]);
 
   const handleHold = useCallback((key: ControlKey, down: boolean) => {
+    if (down && pausedRef.current) return;
     touchRef.current[key] = down;
     if (key === 'item' && down) itemQueuedRef.current = true;
   }, []);
@@ -218,8 +235,17 @@ export default function App() {
   useEffect(() => {
     if (screen !== 'race') return;
     const down = (e: KeyboardEvent) => {
-      if (showLoreRef.current) return;
+      if (showLore || result || cupOverlay || e.repeat) return;
       const k = e.key.toLowerCase();
+      if (showMobileDossier) {
+        if (k === 'escape') setShowMobileDossier(false);
+        return;
+      }
+      if (k === 'p' || k === 'escape') {
+        setPaused(p => !p);
+        return;
+      }
+      if (pausedRef.current || loading) return;
       if ((k === ' ' || k === 'enter') && e.target instanceof Element && e.target.closest('button, a')) return;
       if (
         ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'shift'].includes(k) ||
@@ -230,7 +256,6 @@ export default function App() {
       if ((k === ' ' || k === 'e' || k === 'enter') && !keysRef.current.has(k)) {
         itemQueuedRef.current = true;
       }
-      if (!e.repeat && (k === 'p' || k === 'escape')) setPaused((p) => !p);
       if (k === 'm' && !e.repeat) {
         setMutedState((m) => {
           setMuted(!m);
@@ -245,10 +270,8 @@ export default function App() {
       setActiveKeys(new Set(keysRef.current));
     };
     const blur = () => {
-      keysRef.current.clear();
-      setActiveKeys(new Set());
-      for (const key of Object.keys(touchRef.current) as ControlKey[]) touchRef.current[key] = false;
-      itemQueuedRef.current = false;
+      releaseControls();
+      if (!pausedRef.current) setPaused(true);
     };
     const visibility = () => { if (document.hidden) blur(); };
 
@@ -261,10 +284,9 @@ export default function App() {
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', blur);
       document.removeEventListener('visibilitychange', visibility);
-      keysRef.current.clear();
-      setActiveKeys(new Set());
+      releaseControls();
     };
-  }, [screen]);
+  }, [screen, showLore, result, cupOverlay, showMobileDossier, loading, releaseControls]);
 
   // --- Race loop ------------------------------------------------------------
   useEffect(() => {
@@ -301,7 +323,6 @@ export default function App() {
     let ghostRecording = false;
     let bestGhostCandidate: GhostLap | null = null;
 
-    startEngine();
     setMuted(isMuted());
 
     let raf = 0;
@@ -323,7 +344,8 @@ export default function App() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
 
-      if (!pausedRef.current) {
+      if (pausedRef.current) return;
+      {
         const keys = keysRef.current;
         const touch = touchRef.current;
         const left = keys.has('arrowleft') || keys.has('a') || touch.left;
@@ -591,8 +613,6 @@ export default function App() {
         });
         const mini = minimapRef.current;
         if (mini) drawMinimap(mini.getContext('2d')!, state, mini.width);
-      } else {
-        updateDriftScreech(false, 0);
       }
     };
 

@@ -32,7 +32,9 @@ export default function App(): ReactElement {
   const [showLore, setShowLore] = useState(false);
   const [showMissions, setShowMissions] = useState(false);
 
+  const reading = showFirstRun || showCodex || showHotkeys || showLore || showMissions;
   const session = useGameStateSession({
+    reading,
     difficulty,
     mapId,
     endless,
@@ -46,6 +48,8 @@ export default function App(): ReactElement {
 
   useGameHotkeys({
     screen: practice ? 'practice' : screen,
+    reading,
+    paused: session.paused,
     stateRef: session.stateRef,
     togglePause: session.togglePause,
     toggleSpeed: session.toggleSpeed,
@@ -104,7 +108,7 @@ export default function App(): ReactElement {
           setSelectedTowerId={session.setSelectedTowerId}
           shakeClass={session.shakeClass}
           message={session.message}
-          paused={session.paused}
+          paused={session.paused && !reading}
           gameSpeed={session.gameSpeed}
           bossAlertActive={session.bossAlertActive}
           activeMission={activeMission}

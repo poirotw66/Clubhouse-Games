@@ -85,6 +85,9 @@ async function matchViaHint(page, isMobile) {
 async function forceMiss(page, isMobile) {
   for (let attempt = 0; attempt < 8; attempt++) {
     await waitBoardUnlocked(page);
+    // A previous flash may outlive the lock. Only score the next pair.
+    await expect(page.locator('.animate-score-pop')).toHaveCount(0);
+    await page.evaluate(() => { window.__sawGridShake = false; });
     const down = page.locator(
       '[data-mm-grid="1"] .mm-card:not(.is-matched)[aria-label$="，背面牌"]',
     );
@@ -257,6 +260,8 @@ test('memory-match: flip tap, match sparkle, miss soft-shake, clear confetti', a
   await expect(page.locator('[data-mm-grid="1"] .mm-card.is-matched')).toHaveCount(12, {
     timeout: 10_000,
   });
+  await expect(page.getByText('輔助提示（不計紀錄）', {exact:true})).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('clubhouse-memory-match-best'))).toBeNull();
   // Clear-board shake is short; MutationObserver may be the only reliable catch.
   await expect
     .poll(async () => page.evaluate(() => window.__sawGridShake === true))

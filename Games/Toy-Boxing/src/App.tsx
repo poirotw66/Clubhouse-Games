@@ -320,6 +320,8 @@ export default function ToyBoxing() {
   const [careerStats, setCareerStats] = useState<CareerStats>(() => loadStats());
   const [difficulty, setDifficulty] = useState<Difficulty>(() => loadStats().lastDifficulty);
   const [showFirstRun, setShowFirstRun] = useState(() => !hasSeenFirstRunGuide());
+  const [paused, setPaused] = useState(false);
+  const pauseDialog = useRef<HTMLDialogElement>(null);
   const [showLore, setShowLore] = useState(false);
   const showLoreRef = useRef(false);
   showLoreRef.current = showLore;
@@ -401,6 +403,10 @@ export default function ToyBoxing() {
   const [counterWindowActive, setCounterWindowActive] = useState(false);
   const [activeKeySet, setActiveKeySet] = useState<Set<string>>(new Set());
 
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
+  const koRemaining = useRef(0);
+  const taps = useRef(new Set<string>());
   const keysPressed = useRef<Set<string>>(new Set());
   const gameStateRef = useRef(gameState);
   const countdownRef = useRef(countdown);
@@ -413,20 +419,49 @@ export default function ToyBoxing() {
     countdownRef.current = countdown;
   }, [countdown]);
 
+  const pressControl = (code: string) => {
+    if (pausedRef.current || showLoreRef.current) return;
+    if (['KeyJ', 'KeyK', 'KeyL', 'KeyW', 'KeyI'].includes(code)) {
+      if (countdownRef.current !== null) return;
+      taps.current.add(code);
+    }
+    keysPressed.current.add(code);
+    setActiveKeySet(new Set(keysPressed.current));
+  };
+
+  useEffect(() => {
+    if (paused) pauseDialog.current?.showModal();
+    else pauseDialog.current?.close();
+    if (paused || showLore || gameState !== 'playing') {
+      keysPressed.current.clear();
+      taps.current.clear();
+      setActiveKeySet(new Set());
+      engineRef.current.player.bufferedKey = null;
+      engineRef.current.player.bufferTimer = 0;
+    }
+  }, [paused, showLore, gameState]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (showLoreRef.current || gameStateRef.current === 'menu') return;
+      if (showLoreRef.current || gameStateRef.current !== 'playing') return;
+      if (e.code === 'KeyP' || e.code === 'Escape') {
+        e.preventDefault();
+        if (!e.repeat) setPaused(value => !value);
+        return;
+      }
+      if (pausedRef.current || e.repeat || (e.code === 'Space' && e.target instanceof Element && e.target.closest('button'))) return;
       if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
       }
-      keysPressed.current.add(e.code);
-      setActiveKeySet(new Set(keysPressed.current));
+      pressControl(e.code);
     };
     const handleKeyUp = (e: KeyboardEvent) => {
       keysPressed.current.delete(e.code);
       setActiveKeySet(new Set(keysPressed.current));
     };
     const releaseControls = () => {
+      if (gameStateRef.current === 'playing' && !showLoreRef.current) setPaused(true);
+      taps.current.clear();
       keysPressed.current.clear();
       setActiveKeySet(new Set());
     };
@@ -482,7 +517,11 @@ export default function ToyBoxing() {
       const rawDt = Math.min((time - lastTime) / 1000, 0.1);
       lastTime = time;
 
-      if (gameStateRef.current === 'playing' && countdownRef.current === null && !showLoreRef.current) {
+      if (pausedRef.current || showLoreRef.current) {
+        animationFrameId = requestAnimationFrame(update);
+        return;
+      }
+      if (gameStateRef.current === 'playing' && countdownRef.current === null) {
         const eng = engineRef.current;
 
         if (eng.hitStop > 0) {
@@ -498,10 +537,13 @@ export default function ToyBoxing() {
         }
 
         const deltaTime = rawDt * eng.timeScale;
-        eng.timeLeft -= deltaTime;
-        if (eng.timeLeft <= 0) {
-          eng.timeLeft = 0;
+        if (eng.isKO) koRemaining.current -= rawDt;
+        else eng.timeLeft = Math.max(0, eng.timeLeft - deltaTime);
+        if (eng.isKO ? koRemaining.current <= 0 : eng.timeLeft <= 0) {
+          syncUi(true);
           handleRoundEnd();
+          animationFrameId = requestAnimationFrame(update);
+          return;
         }
 
         if (eng.screenShake > 0) eng.screenShake -= deltaTime * 5;
@@ -512,7 +554,10 @@ export default function ToyBoxing() {
           );
         }
 
+        for (const code of taps.current) keysPressed.current.add(code);
         eng.player = updateBoxerLogic(eng.player, eng.cpu, keysPressed.current, deltaTime);
+        for (const code of taps.current) keysPressed.current.delete(code);
+        taps.current.clear();
         eng.cpu = updateCpuLogic(
           eng.cpu,
           eng.player,
@@ -767,20 +812,20 @@ export default function ToyBoxing() {
   };
 
   useEffect(() => {
-    if (countdown === null) return;
+    if (paused || showLore || gameState !== 'playing' || countdown === null) return;
     if (countdown <= 0) {
       const timer = setTimeout(() => setCountdown(null), 1000);
       return () => clearTimeout(timer);
     }
     const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
     return () => clearTimeout(timer);
-  }, [countdown]);
+  }, [countdown, paused, showLore, gameState]);
 
   useEffect(() => {
-    if (!fightTip || gameState !== 'playing' || countdown !== null) return;
+    if (paused || showLore || !fightTip || gameState !== 'playing' || countdown !== null) return;
     const timer = setTimeout(() => setFightTip(null), 4200);
     return () => clearTimeout(timer);
-  }, [fightTip, gameState, countdown]);
+  }, [fightTip, gameState, countdown, paused, showLore]);
 
   const beginAttack = (
     boxer: Boxer,
@@ -1472,9 +1517,7 @@ export default function ToyBoxing() {
       });
     }
 
-    setTimeout(() => {
-      handleRoundEnd();
-    }, 3500);
+    koRemaining.current = 3.5 - HIT_STOP_KO;
   };
 
   const render = (dt = 1 / 60) => {
@@ -1650,7 +1693,18 @@ export default function ToyBoxing() {
 
   return (
     <div data-menu={gameState === 'menu'} className="boxing-shell min-h-screen bg-neutral-950 text-white font-sans selection:bg-blue-500/30 overflow-x-hidden">
-      <BackToMenu onBackToTitle={gameState !== 'menu' ? () => { setFightTip(null); setGameState('menu'); } : undefined} />
+      <dialog ref={pauseDialog} aria-labelledby="boxing-pause" onCancel={() => setPaused(false)}
+        className="m-auto w-72 rounded-2xl border border-white/20 bg-slate-900 p-6 text-center text-white backdrop:bg-black/75">
+        <h2 id="boxing-pause" className="mb-4 text-xl font-black">比賽暫停</h2>
+        <button className="mb-2 w-full rounded-xl bg-amber-300 py-3 font-bold text-black" onClick={() => setPaused(false)}>繼續比賽</button>
+        <button className="w-full rounded-xl bg-slate-700 py-3" onClick={() => {
+          setPaused(false);
+          setFightTip(null);
+          setCountdown(null);
+          setGameState('menu');
+        }}>返回選單</button>
+      </dialog>
+      <BackToMenu onBackToTitle={gameState !== 'menu' ? () => { setPaused(false); setCountdown(null); setFightTip(null); setGameState('menu'); } : undefined} />
       {practiceOpen && <ReadingRing characterId={playerCharId} onClose={() => setPracticeOpen(false)} />}
       {showFirstRun && <FirstRunGuide onClose={() => setShowFirstRun(false)} />}
       {showLore && (
@@ -1727,13 +1781,17 @@ export default function ToyBoxing() {
           <button
             type="button"
             onClick={() => setShowLore(true)}
-            className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-950/60 px-3 py-1.5 text-xs font-bold text-rose-200 transition hover:bg-rose-900/60 touch-manipulation"
+            className="mt-2 inline-flex min-w-[44px] justify-center min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-950/60 px-3 py-1.5 text-xs font-bold text-rose-200 transition hover:bg-rose-900/60 touch-manipulation"
             aria-label="文化源流與玩法圖鑑"
             title="文化源流與玩法圖鑑"
           >
             <span>📜</span>
-            <span>文化與玩法圖鑑</span>
+            <span className="hidden sm:inline">文化與玩法圖鑑</span>
           </button>
+          {gameState === 'playing' && (
+            <button type="button" className="mt-2 min-h-[44px] min-w-[44px] rounded-xl bg-amber-300 px-3 text-sm font-bold text-black"
+              onClick={() => setPaused(true)} title="暫停 (P / Esc)">暫停</button>
+          )}
         </div>
 
         <div className="flex items-center gap-3 sm:gap-4 text-right min-w-0 flex-1 md:justify-end">
@@ -2130,10 +2188,7 @@ export default function ToyBoxing() {
                 className="boxing-pad"
                 label="←"
                 ariaLabel="向左"
-                onPress={() => {
-                  keysPressed.current.add('KeyA');
-                  setActiveKeySet(new Set(keysPressed.current));
-                }}
+                onPress={() => pressControl('KeyA')}
                 onRelease={() => {
                   keysPressed.current.delete('KeyA');
                   setActiveKeySet(new Set(keysPressed.current));
@@ -2143,10 +2198,7 @@ export default function ToyBoxing() {
                 className="boxing-pad"
                 label="→"
                 ariaLabel="向右"
-                onPress={() => {
-                  keysPressed.current.add('KeyD');
-                  setActiveKeySet(new Set(keysPressed.current));
-                }}
+                onPress={() => pressControl('KeyD')}
                 onRelease={() => {
                   keysPressed.current.delete('KeyD');
                   setActiveKeySet(new Set(keysPressed.current));
@@ -2156,10 +2208,7 @@ export default function ToyBoxing() {
                 className="boxing-pad"
                 label="下段"
                 ariaLabel="下段（按住）"
-                onPress={() => {
-                  keysPressed.current.add('ArrowDown');
-                  setActiveKeySet(new Set(keysPressed.current));
-                }}
+                onPress={() => pressControl('ArrowDown')}
                 onRelease={() => {
                   keysPressed.current.delete('ArrowDown');
                   setActiveKeySet(new Set(keysPressed.current));
@@ -2172,10 +2221,7 @@ export default function ToyBoxing() {
                 className="boxing-pad"
                 label="刺拳"
                 ariaLabel="刺拳"
-                onPress={() => {
-                  keysPressed.current.add('KeyJ');
-                  setActiveKeySet(new Set(keysPressed.current));
-                }}
+                onPress={() => pressControl('KeyJ')}
                 onRelease={() => {
                   keysPressed.current.delete('KeyJ');
                   setActiveKeySet(new Set(keysPressed.current));
@@ -2185,10 +2231,7 @@ export default function ToyBoxing() {
                 className="boxing-pad"
                 label="勾拳"
                 ariaLabel="勾拳"
-                onPress={() => {
-                  keysPressed.current.add('KeyK');
-                  setActiveKeySet(new Set(keysPressed.current));
-                }}
+                onPress={() => pressControl('KeyK')}
                 onRelease={() => {
                   keysPressed.current.delete('KeyK');
                   setActiveKeySet(new Set(keysPressed.current));
@@ -2198,10 +2241,7 @@ export default function ToyBoxing() {
                 className="boxing-pad"
                 label="格擋"
                 ariaLabel="格擋（依段）"
-                onPress={() => {
-                  keysPressed.current.add('KeyS');
-                  setActiveKeySet(new Set(keysPressed.current));
-                }}
+                onPress={() => pressControl('KeyS')}
                 onRelease={() => {
                   keysPressed.current.delete('KeyS');
                   setActiveKeySet(new Set(keysPressed.current));
@@ -2211,10 +2251,7 @@ export default function ToyBoxing() {
                 className="boxing-pad"
                 label="閃避"
                 ariaLabel="閃避"
-                onPress={() => {
-                  keysPressed.current.add('KeyW');
-                  setActiveKeySet(new Set(keysPressed.current));
-                }}
+                onPress={() => pressControl('KeyW')}
                 onRelease={() => {
                   keysPressed.current.delete('KeyW');
                   setActiveKeySet(new Set(keysPressed.current));
@@ -2224,10 +2261,7 @@ export default function ToyBoxing() {
                 className="boxing-pad"
                 label="撥招"
                 ariaLabel="撥招（須對段）"
-                onPress={() => {
-                  keysPressed.current.add('KeyI');
-                  setActiveKeySet(new Set(keysPressed.current));
-                }}
+                onPress={() => pressControl('KeyI')}
                 onRelease={() => {
                   keysPressed.current.delete('KeyI');
                   setActiveKeySet(new Set(keysPressed.current));
@@ -2237,10 +2271,7 @@ export default function ToyBoxing() {
                 className="boxing-pad"
                 label="招牌"
                 ariaLabel="招牌拳"
-                onPress={() => {
-                  keysPressed.current.add('KeyL');
-                  setActiveKeySet(new Set(keysPressed.current));
-                }}
+                onPress={() => pressControl('KeyL')}
                 onRelease={() => {
                   keysPressed.current.delete('KeyL');
                   setActiveKeySet(new Set(keysPressed.current));
