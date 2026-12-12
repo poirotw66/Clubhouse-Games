@@ -134,7 +134,7 @@ function formatClock(seconds: number): string {
 function readBestScore(): number {
   try {
     const n = Number(localStorage.getItem(BEST_KEY) ?? 0);
-    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    return Number.isFinite(n) && n > 0 ? n : 0;
   } catch {
     return 0;
   }
@@ -153,6 +153,7 @@ export default function App(): React.ReactElement {
   const [screen, setScreen] = useState<Screen>('menu');
   const [paused, setPaused] = useState(false);
   const [best, setBest] = useState(0);
+  const [newRecord, setNewRecord] = useState(false);
   const [bestCascade, setBestCascade] = useState(0);
   const [modeProgress, setModeProgress] = useState<ModeProgress>(() => loadModeProgress());
   const [meta, setMeta] = useState<MetaProgress>(() => loadMetaProgress());
@@ -256,6 +257,11 @@ export default function App(): React.ReactElement {
     activeModeIdRef.current = modeId;
     activeDailyRef.current = daily;
     modeResultAppliedRef.current = null;
+    setNewRecord(false);
+    dropRequestRef.current = false;
+    isPointerAimingRef.current = false;
+    activePointerIdRef.current = null;
+    teeterSlowRef.current = 0;
     stateRef.current = state;
     setHud(state);
     feverRef.current = INITIAL_FEVER_STATE;
@@ -340,6 +346,7 @@ export default function App(): React.ReactElement {
   useEffect(() => {
     if (screen !== 'playing') return;
     const pauseAway = () => {
+      if (stateRef.current?.phase !== 'playing') return;
       dropRequestRef.current = false;
       isPointerAimingRef.current = false;
       activePointerIdRef.current = null;
@@ -367,6 +374,7 @@ export default function App(): React.ReactElement {
       setSpecial(next);
     };
     const down = (e: KeyboardEvent): void => {
+      if (stateRef.current?.phase !== 'playing') return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('button') && (e.code === 'Space' || e.code === 'Enter')) return;
       if (e.metaKey || e.ctrlKey || e.altKey || target?.isContentEditable ||
@@ -441,7 +449,7 @@ export default function App(): React.ReactElement {
       while (accRef.current >= FIXED_DT && budget-- > 0) {
         accRef.current -= FIXED_DT;
         const wantedDrop = dropRequestRef.current;
-        const isFiendActive = fiendPushRef.current && (stateRef.current?.creditsRemaining ?? 0) >= 20;
+        const isFiendActive = fiendPushRef.current && next.creditsRemaining >= 20;
         const input: PlayerInput = {
           dropX: chuteXRef.current,
           drop: wantedDrop,
@@ -505,12 +513,12 @@ export default function App(): React.ReactElement {
         if (ev.timingBonuses > 0) {
           audio.playBonus();
           feverRef.current = addFeverCharge(feverRef.current, 10 * chargeMult);
-          setBanner({ text: `完美時機 +${ev.timingBonuses}`, key: next.tick + 0.25 });
+          setBanner({ text: `完美時機 ${ev.timingBonuses} 枚`, key: next.tick + 0.25 });
         }
         if (ev.shook) audio.playShake();
         if (ev.rejectedDrop) audio.playReject();
 
-        if (anyTeetering) {
+        if (next.coins.some((coin) => coin.teeterSince >= 0)) {
           feverRef.current = addFeverCharge(feverRef.current, 0.15 * chargeMult);
         }
 
@@ -570,6 +578,7 @@ export default function App(): React.ReactElement {
     // Free-play global best (never written by modes / other keys).
     if (!hud.modeId && !hud.config.isDaily) {
       if (hud.score > best) {
+        setNewRecord(true);
         setBest(hud.score);
         try {
           localStorage.setItem(BEST_KEY, String(hud.score));
@@ -587,52 +596,42 @@ export default function App(): React.ReactElement {
       }
     }
 
+    let clears = modeProgress.clearedCount;
     if (hud.modeId) {
       const index = modeIndexOf(hud.modeId);
       if (index >= 0) {
-        setModeProgress((prev) => {
-          const next = applyModeResult(prev, index, hud);
-          saveModeProgress(next);
-          return next;
-        });
+        setNewRecord(hud.score > (modeProgress.bestScore[hud.modeId] ?? 0));
+        const next = applyModeResult(modeProgress, index, hud);
+        clears = next.clearedCount;
+        setModeProgress(next);
+        saveModeProgress(next);
       }
     }
 
     if (hud.config.isDaily && activeDailyRef.current) {
+      // A run that crosses Taipei midnight still belongs to its original seed.
       const challenge = activeDailyRef.current;
-      setDailyProgress((prev) => {
-        const next = recordDailyAttempt(prev, challenge, hud);
-        saveDailyProgress(next);
-        return next;
-      });
+      const prior = dailyProgress.records.find((r) => r.dateKey === challenge.dateKey);
+      setNewRecord(hud.score > (prior?.bestScore ?? 0));
+      const next = recordDailyAttempt(dailyProgress, challenge, hud);
+      setDailyProgress(next);
+      saveDailyProgress(next);
     }
 
-    setMeta((prev) => {
-      const clears = modeProgress.clearedCount;
-      const { meta: baseNext, earned, newlyUnlocked } = applyRunToMeta(prev, hud, clears);
-      const feverBonus = Math.floor(feverRef.current.feverCascades * 3);
-      const next: MetaProgress =
-        feverBonus > 0
-          ? {
-              ...baseNext,
-              tokens: baseNext.tokens + feverBonus,
-              lifetimeTokens: baseNext.lifetimeTokens + feverBonus,
-            }
-          : baseNext;
-      saveMetaProgress(next);
-      const bits = [
-        feverBonus > 0
-          ? `+${earned + feverBonus} 潮幣（含狂熱 +${feverBonus}）`
-          : `+${earned} 潮幣`,
-      ];
-      if (newlyUnlocked.length > 0) {
-        bits.push(`解鎖 ${newlyUnlocked.slice(0, 3).join('、')}`);
-        audio.playUnlock();
-      }
-      setEarnToast(bits.join('・'));
-      return next;
-    });
-  }, [hud, best, bestCascade, modeProgress.clearedCount]);
+    // Apply this run's clears and all Fever awards before evaluating unlocks.
+    const feverCascades = feverRef.current.feverCascades;
+    const { meta: next, earned, newlyUnlocked } = applyRunToMeta(meta, hud, clears, feverCascades);
+    setMeta(next);
+    saveMetaProgress(next);
+    const bits = [feverCascades > 0
+      ? `+${earned} 潮幣（含狂熱 +${feverCascades * 3}）`
+      : `+${earned} 潮幣`];
+    if (newlyUnlocked.length > 0) {
+      bits.push(`解鎖 ${newlyUnlocked.slice(0, 3).join('、')}`);
+      audio.playUnlock();
+    }
+    setEarnToast(bits.join('・'));
+  }, [hud, best, bestCascade, modeProgress, dailyProgress, meta]);
 
   const toShelfX = useCallback((clientX: number): number => {
     const el = surfaceRef.current;
@@ -662,7 +661,7 @@ export default function App(): React.ReactElement {
 
   const onPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (paused) return;
+      if (paused || e.button !== 0 || isPointerAimingRef.current || stateRef.current?.phase !== 'playing') return;
       isPointerAimingRef.current = true;
       activePointerIdRef.current = e.pointerId;
       try {
@@ -690,7 +689,7 @@ export default function App(): React.ReactElement {
       } catch {
         /* ignore */
       }
-      if (paused) return;
+      if (paused || stateRef.current?.phase !== 'playing') return;
       chuteXRef.current = toShelfX(e.clientX);
       dropRequestRef.current = true;
     },
@@ -1070,9 +1069,6 @@ export default function App(): React.ReactElement {
   const isDaily = Boolean(s?.config.isDaily && activeDaily);
   const modeCleared = s && activeMode ? evaluateModeGoal(activeMode, s) : false;
   const dailyCleared = s && activeDaily && isDaily ? evaluateDailyClear(activeDaily, s) : false;
-  const freePlayBestBeat = s && !s.modeId && !s.config.isDaily && s.score > best;
-  const modeBestPrev = activeMode ? modeProgress.bestScore[activeMode.id] ?? 0 : 0;
-  const modeBestBeat = s && activeMode && s.score > modeBestPrev;
   const physics = s?.config.physics;
   const currentPusherTick = s ? (s.pusherTick ?? s.tick) : 0;
   const pusherWave = s && physics ? triangleWave(currentPusherTick, physics.pusherPeriodTicks) : 0;
@@ -1097,7 +1093,7 @@ export default function App(): React.ReactElement {
 
   return (
     <div className="cc-play h-screen w-screen flex flex-col">
-      <BackToMenu onBackToTitle={() => setScreen('menu')} />
+      {!ended && <BackToMenu onBackToTitle={() => setScreen('menu')} />}
 
       <div className="cc-hud shrink-0 px-3 pt-14 pb-2 flex items-center justify-between text-xs sm:text-sm text-amber-50 flex-wrap gap-1">
         <div className="flex gap-2 flex-wrap">
@@ -1218,10 +1214,6 @@ export default function App(): React.ReactElement {
         <div className="shrink-0 px-3 pb-1 text-[11px] text-amber-200/80">
           目標：{activeMode ? activeMode.goalLabel : activeDaily?.goalLabel}
         </div>
-      )}
-
-      {earnToast && ended && (
-        <div className="shrink-0 px-3 pb-1 text-center text-xs text-emerald-200">{earnToast}</div>
       )}
 
       {s && !ended && physics && (
@@ -1689,6 +1681,8 @@ export default function App(): React.ReactElement {
 
       {ended && s && (
         <ResultOverlay
+          compactStats
+          hubHref="../../"
           title={
             activeMode
               ? modeCleared
@@ -1724,11 +1718,11 @@ export default function App(): React.ReactElement {
                   ? 'win'
                   : 'neutral'
           }
-          badge={freePlayBestBeat || modeBestBeat ? '新紀錄' : undefined}
+          badge={newRecord ? '新紀錄' : undefined}
           stats={[
             ...(tableDef ? [{ label: '台面', value: tableDef.name }] : []),
             ...(activeMode ? [{ label: '模式', value: activeMode.name }] : []),
-            ...(isDaily ? [{ label: '每日', value: today }] : []),
+            ...(isDaily && activeDaily ? [{ label: '每日', value: activeDaily.dateKey }] : []),
             { label: '分數', value: s.score.toLocaleString('zh-Hant') },
             { label: '回收幣數', value: s.coinsRecovered },
             { label: '彩池爆開', value: `${s.jackpotBursts} 次 / +${Math.round(s.potAwarded)}` },
@@ -1744,7 +1738,9 @@ export default function App(): React.ReactElement {
           onPrimary={retryCurrent}
           secondaryLabel="回到主選單"
           onSecondary={() => setScreen('menu')}
-        />
+        >
+          {earnToast && <p className="relative z-10 mb-2 text-sm font-semibold text-emerald-200">{earnToast}</p>}
+        </ResultOverlay>
       )}
       {showLore && (
         <OriginLoreModal dossier={COIN_CASCADE_LORE} onClose={() => setShowLore(false)} />

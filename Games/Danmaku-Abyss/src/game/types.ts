@@ -66,6 +66,8 @@ export interface PlayerInput {
   /** -1..1 each; the engine normalises diagonals. */
   dx: number;
   dy: number;
+  /** Distance left to the steering pointer. Keyboard movement is unbounded. */
+  targetDistance?: number;
   focus: boolean;
   bomb: boolean;
   /** Craft special (edge-triggered, like bomb). */
@@ -112,6 +114,7 @@ export interface RunState {
 
   grazeCount: number;
   grazeMult: number;
+  peakGrazeMult: number;
   score: number;
   captures: number;
 

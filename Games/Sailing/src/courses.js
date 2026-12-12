@@ -66,9 +66,9 @@ export const COURSES = [
     gates: [
       { id: 0, name: '起航門', kind: 'gate', x: 0, z: 40, facing: Math.PI, halfWidth: 16, isStart: true },
       { id: 1, name: '檢查點 1', kind: 'gate', x: -55, z: 5, facing: -Math.PI * 0.7, halfWidth: 16 },
-      { id: 2, name: '檢查點 2', kind: 'gate', x: -35, z: -70, facing: -Math.PI * 0.2, halfWidth: 16 },
+      { id: 2, name: '檢查點 2', kind: 'gate', x: -35, z: -70, facing: D(165), halfWidth: 16 },
       { id: 3, name: '檢查點 3', kind: 'gate', x: 40, z: -95, facing: Math.PI * 0.35, halfWidth: 16 },
-      { id: 4, name: '檢查點 4', kind: 'gate', x: 70, z: -25, facing: Math.PI * 0.75, halfWidth: 16 },
+      { id: 4, name: '檢查點 4', kind: 'gate', x: 70, z: -25, facing: D(23), halfWidth: 16 },
       { id: 5, name: '終點門', kind: 'gate', x: 0, z: 40, facing: 0, halfWidth: 16, isFinish: true },
     ],
   },

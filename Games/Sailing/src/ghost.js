@@ -82,9 +82,10 @@ export function createGhostRecorder() {
       acc = 0;
     },
     /** @param {number} dt @param {number} raceTime @param {object} boat */
-    push(dt, raceTime, boat) {
+    push(dt, raceTime, boat, force = false) {
       acc += dt;
-      if (acc < 1 / SAMPLE_HZ && samples.length > 0) return;
+      if (!force && acc < 1 / SAMPLE_HZ && samples.length > 0) return;
+      if (samples.at(-1)?.t === raceTime) return;
       acc = 0;
       samples.push({
         t: raceTime,
@@ -139,7 +140,7 @@ export function createGhostPlayback(tape) {
         heading,
         trim: a.trim + (b.trim - a.trim) * u,
         side: u < 0.5 ? a.side : b.side,
-        done: t >= tape.time,
+        done: t >= samples.at(-1).t,
       };
     },
   };

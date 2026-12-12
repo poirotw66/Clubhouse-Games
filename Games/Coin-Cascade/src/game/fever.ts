@@ -16,7 +16,7 @@ export interface FeverState {
   readonly remainingSec: number;
   /** Current active score and token multiplier. */
   readonly multiplier: number;
-  /** Number of cascades completed during this Fever window. */
+  /** Number of cascades completed across all Fever windows in this run. */
   readonly feverCascades: number;
   /** Highest combo reached in this run. */
   readonly maxCombo: number;
@@ -109,7 +109,6 @@ export function activateFever(state: FeverState): FeverState {
     active: true,
     remainingSec: FEVER_DURATION_SEC,
     multiplier: FEVER_MULTIPLIER,
-    feverCascades: 0,
   };
 }
 

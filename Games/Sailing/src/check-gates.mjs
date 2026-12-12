@@ -34,6 +34,28 @@ const hit = marks.tryClear(boat);
 assert(hit && hit.index === 0, 'expected start gate clear');
 assert(marks.nextIndex === 1, 'should advance to checkpoint 1');
 
+// The line from the previous mark must meet the entry side, not the exit.
+for (const route of listCourses()) {
+  for (const [i, gate] of route.gates.entries()) {
+    if (markKind(gate) !== 'gate') continue;
+    const previous = route.gates[i - 1] ?? route.start;
+    assert(gateLocal(previous, gate).along < 0, route.name + ' backwards gate: ' + gate.name);
+  }
+}
+
+// Lateral drift in one physics tick should not turn a hit into a miss, or vice versa.
+{
+  const gate = { x: 0, z: 0, halfWidth: 10, facing: 0 };
+  const tracker = createMarkTracker([gate]);
+  tracker.reset({ x: 9.6, z: -0.1 });
+  assert(tracker.tryClear({ x: 10.6, z: 0.4 }), 'crossed inside before drifting wide');
+  tracker.reset({ x: 10.6, z: -0.1 });
+  assert(!tracker.tryClear({ x: 9.6, z: 0.4 }), 'crossed outside before drifting inside');
+  assert(!tracker.tryClear({ x: 0, z: -1 }), 'reverse crossing must not count');
+  assert(tracker.tryClear({ x: 0, z: 0.1 })?.perfect, 'corrected crossing counts once');
+  assert(!tracker.tryClear({ x: 0, z: 0.7 }), 'staying beyond the line never scores twice');
+}
+
 // Harbor opens downwind so beginners aren't fighting the wind on GO.
 {
   const twa = startTrueWindAngle(course);

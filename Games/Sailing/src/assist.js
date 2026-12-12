@@ -14,7 +14,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const BEAT_TWA = (60 * Math.PI) / 180;
 // Arcade easy: point closer to the mark so the zig-zag actually closes.
 const ARCADE_BEAT_TWA = (48 * Math.PI) / 180;
-const ARCADE_APPROACH = 80; // metres: abandon the beat and aim at the gate
+const ARCADE_APPROACH = 8; // coast the final metres through the opening
 
 // How far the mark must swing across the wind before the recommendation
 // switches tack. Without this the arrow flip-flops when the mark is dead
@@ -65,15 +65,6 @@ export function createAssist() {
         const hyst = arcade ? beatAngle * 0.18 : TACK_HYSTERESIS;
         if (want !== tack && Math.abs(off) > hyst) tack = want;
         heading = wrap(wind.from + beatAngle * tack);
-        if (arcade) {
-          // Lean toward the mark so each leg actually closes distance.
-          heading = wrap(heading + 0.45 * wrap(bearing - heading));
-          const twa = wrap(heading - wind.from);
-          const minTwa = (26 * Math.PI) / 180;
-          if (Math.abs(twa) < minTwa) {
-            heading = wrap(wind.from + minTwa * (Math.sign(twa) || tack));
-          }
-        }
       }
 
       return {

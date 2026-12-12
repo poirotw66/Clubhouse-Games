@@ -167,6 +167,7 @@
     resultP2ChainLabel: document.getElementById('result-p2-chain-label'),
     resultP2Chain: document.getElementById('result-p2-chain'),
     resultCareer: document.getElementById('result-career'),
+    resultNext: document.getElementById('result-next'),
     pauseButton: document.getElementById('btn-pause'),
     pauseLabel: document.getElementById('btn-pause-label'),
     muteButton: document.getElementById('btn-mute'),
@@ -187,6 +188,7 @@
   var UNDO_LIMIT = 40;
   var HINT_MS = 3800;
   var undoStack = [];
+  var turnStart = null;
   var hintCells = null;
   var hintUntil = 0;
 
@@ -395,30 +397,27 @@
   }
 
   function pushUndoSnapshot() {
-    if (!isUndoAllowed()) return;
-    undoStack.push({
-      p1: clonePlayerState(players[0].state),
-      p2: clonePlayerState(players[1].state),
-    });
+    if (!turnStart) return;
+    undoStack.push(turnStart);
+    turnStart = null;
     if (undoStack.length > UNDO_LIMIT) undoStack.shift();
     refreshAssistButtons();
   }
 
   function undoLast() {
     if (!isUndoAllowed() || match.over || undoStack.length === 0) return false;
-    var snap = undoStack.pop();
-    players[0].state = snap.p1;
-    players[1].state = snap.p2;
-    das[0].direction = 0;
-    das[0].timer = 0;
-    das[1].direction = 0;
-    das[1].timer = 0;
+    releaseInputs();
+    turnStart = undoStack.pop();
+    players[0].state = clonePlayerState(turnStart.p1);
+    match.movesLeft = turnStart.movesLeft;
     clearHint();
     players.forEach(function (player) {
       hidePopup(player);
       updateStats(player);
     });
     updateMatchStatus();
+    if (match.quest) updateQuestHud();
+    maybeAutoQuestHint();
     refreshAssistButtons();
     A.playMove();
     return true;
@@ -844,19 +843,16 @@
     match.difficulty = currentDifficulty();
     match.elapsedMs = 0;
     match.lastChainPulse = 0;
-    das[0].direction = 0;
-    das[0].timer = 0;
-    das[1].direction = 0;
-    das[1].timer = 0;
+    releaseInputs();
     undoStack = [];
+    turnStart = null;
     clearHint();
     ui.pauseLabel.textContent = '暫停';
     ui.overlay.hidden = true;
     if (ui.p1Card) ui.p1Card.classList.remove('is-victorious', 'is-defeated');
     if (ui.playerCardP2) ui.playerCardP2.classList.remove('is-victorious', 'is-defeated');
     match.mode = selectedMode();
-    refreshMissionSelect();
-
+    ui.resultNext.hidden = true;
     var quest = currentQuestDef();
     match.quest = quest;
     match.movesLeft = quest ? quest.moveLimit : 0;
@@ -960,6 +956,10 @@
       return;
     }
 
+    // Undo returns to spawn, before any fall points or lock delay. The clock keeps running.
+    if (player === players[0] && isUndoAllowed()) {
+      turnStart = { p1: clonePlayerState(state), movesLeft: match.movesLeft };
+    }
     if (player.isCpu) planCpu(player);
     if (player === players[0]) maybeAutoQuestHint();
   }
@@ -997,6 +997,13 @@
       stars = M.rateStars(match.quest, movesUsed);
       career = L.recordMissionClear(career, match.quest.id, chain, stars);
       refreshMissionSelect();
+      ui.missionSelect.value = match.quest.id;
+      const index = M.MISSION_LADDER.findIndex(function (mission) { return mission.id === match.quest.id; });
+      const next = M.MISSION_LADDER[index + 1];
+      if (next && M.isMissionUnlocked(next.id, career.missionClears)) {
+        ui.resultNext.value = next.id;
+        ui.resultNext.hidden = false;
+      }
       refreshThemeSelect();
     }
     if (match.mode === 'daily' && match.quest && D) {
@@ -1052,6 +1059,7 @@
       ? match.movesLeft + ' 手 / ' + Math.max(0, Math.ceil(match.timeLeftMs / 1000)) + ' 秒'
       : String(match.movesLeft);
     ui.overlay.hidden = false;
+    document.getElementById('result-restart').focus();
     updateMatchStatus();
     refreshAssistButtons();
     if (players[0] && players[0].state) updateTacticalTelemetry(players[0].state);
@@ -1118,6 +1126,7 @@
     ui.resultP2Score.textContent = String(players[1].state.score);
     ui.resultP2Chain.textContent = String(players[1].state.maxChain);
     ui.overlay.hidden = false;
+    document.getElementById('result-restart').focus();
     updateMatchStatus();
     refreshAssistButtons();
     if (players[0] && players[0].state) updateTacticalTelemetry(players[0].state);
@@ -1427,6 +1436,7 @@
 
   function togglePause() {
     if (match.over) return;
+    releaseInputs();
     match.paused = !match.paused;
     ui.pauseLabel.textContent = match.paused ? '繼續' : '暫停';
     players.forEach(updateStats);
@@ -1649,6 +1659,7 @@
   compactScreen.addEventListener('change', closeSettings);
   settingsToggle.addEventListener('click', function () {
     if (settingsOpen()) return closeSettings();
+    releaseInputs();
     settingsToggle.setAttribute('aria-expanded', 'true');
     settingsToggle.textContent = '收起設定';
   });
@@ -1660,7 +1671,7 @@
   });
 
   function update(dt) {
-    if (settingsOpen()) return;
+    if (settingsOpen() || handbookOpen()) return;
     if (match.over || match.paused) {
       refreshAssistButtons();
       if (players[0] && players[0].state) updateTacticalTelemetry(players[0].state);
@@ -1862,14 +1873,16 @@
   }
 
   document.addEventListener('keydown', function (event) {
-    if (settingsOpen()) return;
+    if (settingsOpen() || handbookOpen()) return;
     if (document.querySelector('[data-clubhouse-lore-modal="1"]')) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.defaultPrevented) return;
     var target = event.target;
     if (target && target.closest && target.closest('input, textarea, select, [contenteditable="true"]')) return;
     if (event.key === ' ' && target && target.closest && target.closest('button, a, [role="button"]')) return;
     var key = event.key;
-    if (HANDLED_KEYS[key]) event.preventDefault();
+    if (!HANDLED_KEYS[key]) return;
+    event.preventDefault();
+    if (event.repeat || ((match.paused || match.over) && !/^[pr]$/i.test(key))) return;
     if (keysDown[key] && key !== 'ArrowDown' && key !== 's' && key !== 'S') return;
     keysDown[key] = true;
     updateKeyHudVisual(key, true);
@@ -1905,7 +1918,7 @@
   });
 
   // Release both players' held inputs before pausing an unattended match.
-  function pauseOnLeave() {
+  function releaseInputs() {
     Object.keys(keysDown).forEach(function (key) {
       keysDown[key] = false;
       updateKeyHudVisual(key, false);
@@ -1914,7 +1927,13 @@
     players.forEach(function (player) {
       if (player.state) player.state.softDrop = false;
     });
+    document.querySelectorAll('.arcade-key.active-pressed').forEach(function (btn) {
+      btn.classList.remove('active-pressed');
+    });
+  }
+  function pauseOnLeave() {
     if (!match.over && !match.paused) togglePause();
+    else releaseInputs();
   }
   global.addEventListener('blur', pauseOnLeave);
   document.addEventListener('visibilitychange', function () {
@@ -1926,7 +1945,7 @@
     if (!button) return;
     button.addEventListener('pointerdown', function (event) {
       event.preventDefault();
-      onPress();
+      if (!match.paused && !match.over && !settingsOpen() && !handbookOpen()) onPress();
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (name) {
       button.addEventListener(name, function () {
@@ -2258,9 +2277,14 @@
     });
   }
 
+  function handbookOpen() {
+    return tactical.strategyModal && !tactical.strategyModal.hidden;
+  }
+
   function closeHandbook() {
     if (tactical.strategyModal) {
       tactical.strategyModal.hidden = true;
+      tactical.btnOpenHandbook.focus();
     }
   }
 
@@ -2272,6 +2296,7 @@
   document.querySelectorAll('.arcade-key').forEach(function (btn) {
     btn.addEventListener('pointerdown', function (event) {
       event.preventDefault();
+      if (match.paused || match.over || settingsOpen() || handbookOpen()) return;
       var key = btn.getAttribute('data-key');
       btn.classList.add('active-pressed');
       if (key === 'ArrowLeft') startDas(0, -1);
@@ -2296,7 +2321,9 @@
   if (tactical.btnOpenHandbook) {
     tactical.btnOpenHandbook.addEventListener('click', function () {
       if (tactical.strategyModal) {
+        releaseInputs();
         tactical.strategyModal.hidden = false;
+        tactical.btnHandbookClose.focus();
         renderStrategyDetail(tactical.modalStrategyDetailPane, activeStrategyId);
         renderDamageTable(tactical.modalDamageTableBody, 0);
       }
@@ -2343,8 +2370,11 @@
   ui.pauseButton.addEventListener('click', togglePause);
   ui.muteButton.addEventListener('click', toggleMute);
   if (ui.undoButton) ui.undoButton.addEventListener('click', undoLast);
-  if (ui.hintButton) ui.hintButton.addEventListener('click', showHint);
-  if (ui.questHintBtn) ui.questHintBtn.addEventListener('click', showHint);
+  function hintAndFocus() {
+    if (showHint()) players[0].field.focus({ preventScroll: true });
+  }
+  if (ui.hintButton) ui.hintButton.addEventListener('click', hintAndFocus);
+  if (ui.questHintBtn) ui.questHintBtn.addEventListener('click', hintAndFocus);
   if (ui.questSkipBtn) {
     ui.questSkipBtn.addEventListener('click', function () {
       if (match.mode !== 'tutorial') return;
@@ -2362,9 +2392,16 @@
   document.getElementById('btn-restart').addEventListener('click', closeSettings);
   document.getElementById('btn-restart').addEventListener('click', resetMatch);
   document.getElementById('result-restart').addEventListener('click', advanceTutorialOrReset);
-  document.getElementById('result-to-title')?.addEventListener('click', function () {
-    ui.resultOverlay.hidden = true;
+  ui.resultNext.addEventListener('click', function () {
+    ui.missionSelect.value = ui.resultNext.value;
     resetMatch();
+  });
+  document.getElementById('result-to-title').addEventListener('click', function () {
+    resetMatch();
+    togglePause();
+    if (compactScreen.matches && !settingsOpen()) settingsToggle.click();
+    ui.modeSelect.focus();
+    ui.modeSelect.scrollIntoView({ block: 'center' });
   });
   ui.colorSelect.addEventListener('change', resetMatch);
   ui.difficultySelect.addEventListener('change', function () {

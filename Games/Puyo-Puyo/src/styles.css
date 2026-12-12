@@ -828,11 +828,15 @@ body.solo-mode .player-card-p1 {
   -webkit-backdrop-filter: blur(4px);
 }
 
+#result-next[hidden],
 .result-overlay[hidden] {
   display: none;
 }
 
 .result-card {
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   width: 100%;
   max-width: 360px;
   padding: 26px 24px;

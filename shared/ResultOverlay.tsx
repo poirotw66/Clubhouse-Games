@@ -33,6 +33,8 @@ interface ResultOverlayProps {
   variant?: 'win' | 'lose' | 'neutral';
   /** Optional; auto-detected from badge/title when omitted (紀錄 / 破紀錄 …). */
   emphasis?: ResultOverlayEmphasis;
+  /** Optional in-dialog action, e.g. copying a daily result, after replay and menu. */
+  extraAction?: React.ReactNode;
   /** Optional third action link to Clubhouse hub. */
   hubHref?: string;
   hubLabel?: string;
@@ -113,6 +115,7 @@ export function ResultOverlay({
   onSecondary,
   variant = 'neutral',
   emphasis: emphasisProp,
+  extraAction,
   hubHref,
   hubLabel = '返回總覽',
 }: ResultOverlayProps): React.ReactElement {
@@ -194,6 +197,7 @@ export function ResultOverlay({
                 {secondaryLabel}
               </button>
             )}
+            {extraAction}
             {hubHref && (
               <a
                 href={hubHref}

@@ -234,7 +234,7 @@ function markKind(gate) {
  */
 export function createMarkTracker(gates) {
   let nextIndex = 0;
-  let prevAlong = null;
+  let previous = null;
   let roundAngle = null;
   let wound = 0;
   let touched = false;
@@ -263,14 +263,14 @@ export function createMarkTracker(gates) {
       nextIndex = 0;
       const g = gates[0];
       if (!g) {
-        prevAlong = null;
+        previous = null;
         return;
       }
       if (markKind(g) === 'round') {
-        prevAlong = null;
+        previous = null;
         resetRoundState(boat, g);
       } else {
-        prevAlong = gateLocal(boat, g).along;
+        previous = gateLocal(boat, g);
         roundAngle = null;
         wound = 0;
         touched = false;
@@ -293,16 +293,16 @@ export function createMarkTracker(gates) {
 
   function tryClearGate(boat, gate) {
     const local = gateLocal(boat, gate);
-    if (prevAlong === null) {
-      prevAlong = local.along;
-      return null;
-    }
+    const from = previous;
+    previous = local;
+    if (!from || from.along >= 0 || local.along < 0) return null;
+
+    // Judge the actual line crossing, not the following sample past the posts.
+    const fraction = -from.along / (local.along - from.along);
+    const across = from.across + (local.across - from.across) * fraction;
     const half = gate.halfWidth ?? 16;
-    const within = Math.abs(local.across) <= half * 1.05;
-    const crossed = prevAlong < 0.4 && local.along >= 0.4 && within;
-    const accuracy = half > 0 ? Math.abs(local.across) / half : 1;
-    prevAlong = local.along;
-    if (!crossed) return null;
+    const accuracy = Math.abs(across) / half;
+    if (accuracy > 1) return null;
 
     const cleared = gate;
     const index = nextIndex;
@@ -350,10 +350,10 @@ export function createMarkTracker(gates) {
     if (nextIndex >= gates.length) return;
     const g = gates[nextIndex];
     if (markKind(g) === 'round') {
-      prevAlong = null;
+      previous = null;
       resetRoundState(boat, g);
     } else {
-      prevAlong = gateLocal(boat, g).along;
+      previous = gateLocal(boat, g);
       roundAngle = null;
       wound = 0;
       touched = false;
@@ -361,7 +361,7 @@ export function createMarkTracker(gates) {
   }
 }
 
-function buildPosts(course) {
+function buildPosts(course, next) {
   const posts = [];
   for (const gate of course.gates) {
     if (gate.isFinish && markKind(gate) === 'gate') continue;
@@ -369,7 +369,7 @@ function buildPosts(course) {
       posts.push({ gateId: gate.id, x: gate.x, z: gate.z, solo: true });
       continue;
     }
-    const p = gatePosts(gate);
+    const p = gatePosts(gate.isStart && next?.isFinish ? next : gate);
     posts.push({ gateId: gate.id, x: p.left.x, z: p.left.z, solo: false });
     posts.push({ gateId: gate.id, x: p.right.x, z: p.right.z, solo: false });
   }
@@ -438,12 +438,19 @@ export function createMarks(gl, solid, course) {
       }));
     },
 
+    refreshPosts() {
+      posts = buildPosts(active, tracker.nextGate);
+    },
+
     reset(boat) {
       tracker.reset(boat);
+      this.refreshPosts();
     },
 
     tryClear(boat) {
-      return tracker.tryClear(boat);
+      const cleared = tracker.tryClear(boat);
+      if (cleared && tracker.nextGate?.isFinish) this.refreshPosts();
+      return cleared;
     },
 
     /** Fresh tracker for a rival sharing this course geometry. */
@@ -480,7 +487,7 @@ export function createMarks(gl, solid, course) {
 
       const gate = tracker.nextGate;
       if (gate && markKind(gate) === 'gate') {
-        const vis = gate.isFinish ? active.gates[0] : gate;
+        const vis = gate;
         const s = sampleWater(vis.x, vis.z, time, waveAmp);
         const t = mat4.fromTranslation(mat4.create(), [vis.x, s.y, vis.z]);
         const ry = mat4.fromRotationY(mat4.create(), vis.facing);

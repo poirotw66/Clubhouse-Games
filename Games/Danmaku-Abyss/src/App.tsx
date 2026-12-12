@@ -31,7 +31,7 @@ import {
   saveProgress,
   type ProgressSave,
 } from './game/crafts';
-import { activeConditions, createRun, step, takeUpgrade } from './game/engine';
+import { activeConditions, computeSteering, createRun, step, takeUpgrade } from './game/engine';
 import {
   emptyJuice,
   observeJuice,
@@ -116,6 +116,7 @@ export default function App(): React.ReactElement {
   const [screen, setScreen] = useState<Screen>('menu');
   const [paused, setPaused] = useState(false);
   const [best, setBest] = useState(0);
+  const [beatBest, setBeatBest] = useState(false);
   const [progress, setProgress] = useState<ProgressSave>(() => loadProgress());
   const [modeProgress, setModeProgress] = useState<ModeProgress>(() => loadModeProgress());
   const [showModes, setShowModes] = useState(false);
@@ -177,6 +178,7 @@ export default function App(): React.ReactElement {
     freePlayResultAppliedRef.current = null;
     dailyResultAppliedRef.current = null;
     setShareCopied(false);
+    setBeatBest(false);
     keysRef.current.clear();
     bombRef.current = false;
     specialRef.current = false;
@@ -280,6 +282,7 @@ export default function App(): React.ReactElement {
     const keys = keysRef.current;
     let dx = 0;
     let dy = 0;
+    let targetDistance: number | undefined;
     if (keys.has('ArrowLeft') || keys.has('KeyA')) dx -= 1;
     if (keys.has('ArrowRight') || keys.has('KeyD')) dx += 1;
     if (keys.has('ArrowUp') || keys.has('KeyW')) dy -= 1;
@@ -291,13 +294,7 @@ export default function App(): React.ReactElement {
       // Steer toward the finger rather than snapping to it: teleporting the
       // ship under the thumb makes the tiny hitbox impossible to place, which
       // is the one thing this game cannot afford to get wrong.
-      const ddx = p.x - s.px;
-      const ddy = p.y - s.py;
-      const d = Math.hypot(ddx, ddy);
-      if (d > 1.5) {
-        dx = ddx / d;
-        dy = ddy / d;
-      }
+      ({ dx, dy, targetDistance } = computeSteering(s.px, s.py, p.x, p.y));
       focus = focus || p.focus || (activePointersRef.current.size >= 2);
     }
 
@@ -305,12 +302,14 @@ export default function App(): React.ReactElement {
     bombRef.current = false;
     const special = specialRef.current;
     specialRef.current = false;
-    return { dx, dy, focus, bomb, special };
+    return { dx, dy, targetDistance, focus, bomb, special };
   }, []);
 
+  const holdTimer = useRef<number | null>(null);
   const suspended = paused || showLore || showLoadout;
+  const acceptingInput = !suspended && screen === 'playing' && hud?.phase === 'playing';
   useEffect(() => {
-    if (!suspended) return;
+    if (acceptingInput) return;
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
     holdTimer.current = null;
     keysRef.current.clear();
@@ -321,7 +320,7 @@ export default function App(): React.ReactElement {
     specialRef.current = false;
     touchFocusRef.current = false;
     setTouchFocusActive(false);
-  }, [suspended]);
+  }, [acceptingInput]);
 
   // Leaving the game is a pause, never an invitation to spend a life offscreen.
   useEffect(() => {
@@ -348,7 +347,7 @@ export default function App(): React.ReactElement {
   useEffect(() => {
     if (screen !== 'playing') return;
     const down = (e: KeyboardEvent): void => {
-      if (showLore) return;
+      if (e.defaultPrevented || e.isComposing || showLore) return;
       if (showLoadout) {
         if (e.code === 'Escape') setShowLoadout(false);
         return;
@@ -361,6 +360,7 @@ export default function App(): React.ReactElement {
       // Sakurai Rapid Retry (gameplay-ux-009): Space/Enter/R to immediately restart when run ended
       const s = stateRef.current;
       if (s && (s.phase === 'lost' || s.phase === 'won')) {
+        if (e.repeat) return;
         if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyR') {
           e.preventDefault();
           retryCurrent();
@@ -415,13 +415,15 @@ export default function App(): React.ReactElement {
     const up = (e: KeyboardEvent): void => {
       keysRef.current.delete(e.code);
     };
-    window.addEventListener('keydown', down);
+    // The result dialog traps bubbling keys. Keep R available while a button has focus.
+    const capture = hud?.phase === 'lost' || hud?.phase === 'won';
+    window.addEventListener('keydown', down, capture);
     window.addEventListener('keyup', up);
     return () => {
-      window.removeEventListener('keydown', down);
+      window.removeEventListener('keydown', down, capture);
       window.removeEventListener('keyup', up);
     };
-  }, [screen, paused, showLore, showLoadout]);
+  }, [screen, paused, showLore, showLoadout, hud?.phase, retryCurrent, pick]);
 
   // ── Fixed-timestep loop ────────────────────────────────────────────────────
 
@@ -483,8 +485,10 @@ export default function App(): React.ReactElement {
       if (dailyResultAppliedRef.current === resultKey) return;
       dailyResultAppliedRef.current = resultKey;
 
+      const previous = loadDailyBest();
+      setBeatBest(hud.score > (previous.date === date ? previous.bestScore : 0));
       const merged = mergeDailyBest(
-        loadDailyBest(),
+        previous,
         date,
         hud.score,
         hud.stage,
@@ -509,6 +513,7 @@ export default function App(): React.ReactElement {
       if (freePlayResultAppliedRef.current === resultKey) return;
       freePlayResultAppliedRef.current = resultKey;
 
+      setBeatBest(hud.score > best);
       if (hud.score > best) {
         setBest(hud.score);
         localStorage.setItem(BEST_KEY, String(hud.score));
@@ -527,6 +532,7 @@ export default function App(): React.ReactElement {
 
     const index = modeIndexOf(hud.modeId);
     if (index < 0) return;
+    setBeatBest(hud.score > (modeProgress.bestScore[hud.modeId] ?? 0));
     const mode = modeById(hud.modeId);
     const goalMet = mode ? evaluateModeGoal(mode, hud) : false;
     setModeProgress((prev) => {
@@ -539,7 +545,7 @@ export default function App(): React.ReactElement {
       saveProgress(next);
       return next;
     });
-  }, [hud, best]);
+  }, [hud, best, modeProgress]);
 
   // Shared suite SFX when the ResultOverlay appears (once per ended run).
   const endSfxSeed = useRef<string | null>(null);
@@ -597,20 +603,19 @@ export default function App(): React.ReactElement {
     };
   }, []);
 
-  const holdTimer = useRef<number | null>(null);
+
   const onPointerDown = useCallback(
     (e: React.PointerEvent) => {
       if (suspended || stateRef.current?.phase !== 'playing') return;
       const p = toField(e.clientX, e.clientY);
       activePointersRef.current.set(e.pointerId, { x: p.x, y: p.y });
-      // Right-click or multi-touch (two or more fingers) enters focus mode immediately
-      const isRightClick = e.button === 2;
-      const isMultiTouch = activePointersRef.current.size >= 2;
-      const initialFocus = isRightClick || isMultiTouch;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      // Extra fingers only engage focus. The oldest contact owns steering.
+      if (activePointersRef.current.size > 1) return;
+      const initialFocus = e.button === 2;
 
       pointerRef.current = { active: true, x: p.x, y: p.y, focus: initialFocus };
       anchorPosRef.current = { x: p.x, y: p.y };
-      (e.target as Element).setPointerCapture?.(e.pointerId);
 
       if (holdTimer.current !== null) {
         window.clearTimeout(holdTimer.current);
@@ -631,17 +636,15 @@ export default function App(): React.ReactElement {
   );
   const onPointerMove = useCallback(
     (e: React.PointerEvent) => {
-      if (!pointerRef.current?.active) return;
+      if (!pointerRef.current?.active || !activePointersRef.current.has(e.pointerId)) return;
       const p = toField(e.clientX, e.clientY);
       activePointersRef.current.set(e.pointerId, { x: p.x, y: p.y });
+      if (activePointersRef.current.keys().next().value !== e.pointerId) return;
       pointerRef.current.x = p.x;
       pointerRef.current.y = p.y;
 
       const isMultiTouch = activePointersRef.current.size >= 2;
-      if (isMultiTouch) {
-        pointerRef.current.focus = true;
-        return;
-      }
+      if (isMultiTouch || (e.buttons & 2) !== 0) return;
 
       // Velocity/displacement gating: if the player is actively sweeping/dragging,
       // prevent or release focus mode so fast sweeping stays at FAST_SPEED = 260.
@@ -685,7 +688,7 @@ export default function App(): React.ReactElement {
       if (remaining) {
         pointerRef.current.x = remaining.x;
         pointerRef.current.y = remaining.y;
-        pointerRef.current.focus = false;
+        anchorPosRef.current = remaining;
       }
     }
   }, []);
@@ -978,15 +981,6 @@ export default function App(): React.ReactElement {
   const isDailyRun = runKindRef.current === 'daily';
   const activeMode = s?.modeId ? modeById(s.modeId) : undefined;
   const modeCleared = s && activeMode ? evaluateModeGoal(activeMode, s) : false;
-  const freePlayBestBeat = s && !s.modeId && !isDailyRun && s.score > best;
-  const dailyBestBeat =
-    s &&
-    isDailyRun &&
-    dailyBest.date === dailyDateRef.current &&
-    s.score >= dailyBest.bestScore &&
-    dailyBest.attempts > 0;
-  const modeBestPrev = activeMode ? modeProgress.bestScore[activeMode.id] ?? 0 : 0;
-  const modeBestBeat = s && activeMode && s.score > modeBestPrev;
   const activeCraft = craftById(s?.craftId ?? selectedCraft.id);
   // Only the conditions this run's picks actually key off are worth showing.
   const watched = new Set(
@@ -1006,7 +1000,7 @@ export default function App(): React.ReactElement {
 
   return (
     <div className="da-play">
-      <BackToMenu onBackToTitle={() => setScreen('menu')} />
+      {!ended && <BackToMenu onBackToTitle={() => setScreen('menu')} />}
       {s?.phase === 'playing' && !suspended && (
         <button type="button" title="暫停 (P / Esc)" onClick={() => setPaused(true)}
           className="fixed top-3 right-3 z-30 min-h-[44px] rounded-xl border border-cyan-400/50 bg-slate-950 px-4 text-sm font-bold text-cyan-100 touch-manipulation">
@@ -1289,8 +1283,9 @@ export default function App(): React.ReactElement {
       </div>
 
       {ended && s && (
-        <>
           <ResultOverlay
+            compactStats
+            hubHref="../../"
             title={
               s.phase === 'won'
                 ? activeMode
@@ -1318,7 +1313,7 @@ export default function App(): React.ReactElement {
                     : `倒在第 ${s.stage} 階段。`
             }
             variant={s.phase === 'won' && (!activeMode || modeCleared) ? 'win' : 'lose'}
-            badge={freePlayBestBeat || modeBestBeat || dailyBestBeat ? '新紀錄' : undefined}
+            badge={beatBest ? '新紀錄' : undefined}
             stats={[
               ...(isDailyRun ? [{ label: '模式', value: '每日挑戰' }] : []),
               ...(activeMode ? [{ label: '模式', value: activeMode.name }] : []),
@@ -1327,7 +1322,7 @@ export default function App(): React.ReactElement {
               { label: '到達階段', value: `${Math.min(s.stage, STAGE_COUNT)} / ${s.config.endStage}` },
               { label: 'Capture', value: String(s.captures) },
               { label: '擦彈', value: String(s.grazeCount) },
-              { label: '最高倍率', value: `×${s.grazeMult.toFixed(2)}` },
+              { label: '最高倍率', value: `×${s.peakGrazeMult.toFixed(2)}` },
               { label: '種子碼', value: s.seedCode },
               ...(isDailyRun && dailyBest.date === dailyDateRef.current
                 ? [
@@ -1342,21 +1337,18 @@ export default function App(): React.ReactElement {
             onPrimary={retryCurrent}
             secondaryLabel="回到主選單"
             onSecondary={() => setScreen('menu')}
-          />
-          {isDailyRun && (
-            <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
+            extraAction={isDailyRun && (
               <button
                 type="button"
                 onClick={() => {
                   void shareDailyResult();
                 }}
-                className="da-share pointer-events-auto"
+                className="da-share"
               >
                 {shareCopied ? '已複製分享文案' : '複製今日分享文案'}
               </button>
-            </div>
-          )}
-        </>
+            )}
+          />
       )}
     </div>
   );
