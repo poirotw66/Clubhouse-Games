@@ -72,16 +72,16 @@ export function Hud({ hud, seedLabel, onOpenLore }: HudProps) {
             {hud.ironsnake && <span className="text-rose-300"> · 鐵蛇</span>}
             {hud.daily && <span className="text-emerald-300"> · 每日</span>}
           </span>
-          <span className="text-xs text-slate-400">{hud.layoutName}</span>
+          <span className="hidden lg:inline text-xs text-slate-400">{hud.layoutName}</span>
           <span className="text-xs text-emerald-300/80">{hud.buildName}</span>
-          <span className={`text-[10px] px-1.5 py-0.5 rounded border ${riskBadge.color}`}>
+          <span className={`hidden lg:inline text-[10px] px-1.5 py-0.5 rounded border ${riskBadge.color}`}>
             {riskBadge.text}
           </span>
           {onOpenLore && (
             <button
               type="button"
               onClick={onOpenLore}
-              className="px-2 py-0.5 rounded-lg border border-emerald-500/40 bg-emerald-950/60 hover:bg-emerald-900 text-[11px] font-bold text-emerald-200 inline-flex items-center gap-1 touch-manipulation min-h-[36px]"
+              className="hidden lg:inline-flex px-2 py-0.5 rounded-lg border border-emerald-500/40 bg-emerald-950/60 hover:bg-emerald-900 text-[11px] font-bold text-emerald-200 items-center gap-1 touch-manipulation min-h-[36px]"
               aria-label="地牢由來與聖物圖鑑"
               title="地牢由來與聖物圖鑑"
             >
@@ -91,7 +91,7 @@ export function Hud({ hud, seedLabel, onOpenLore }: HudProps) {
           )}
         </div>
         <div className="flex items-center gap-3 text-sm">
-          <span className="flex items-center gap-1">
+          <span aria-label={`生命 ${hud.hp}/${hud.maxHp}`} className="flex items-center gap-1">
             {Array.from({ length: hud.maxHp }, (_, i) => (
               <Heart
                 key={i}
@@ -106,7 +106,7 @@ export function Hud({ hud, seedLabel, onOpenLore }: HudProps) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="hidden lg:flex flex-wrap items-center gap-2">
         <div className="flex-1 min-w-[160px] rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2">
           <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
             <span className="flex items-center gap-1">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { haptic, shake } from '@clubhouse/shared/juice';
 import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
@@ -16,7 +16,7 @@ import {
   playWin,
 } from '@clubhouse/shared/synthAudio';
 import { TouchButton, touchControlsWrapClass } from '@clubhouse/shared/TouchButton';
-import { Copy, Home, Pause, Play, RefreshCw, Trophy, X } from 'lucide-react';
+import { Copy, Pause, Play, RefreshCw, Trophy, X } from 'lucide-react';
 import { Arena, type ArenaHandle } from './components/Arena';
 import { CockpitLeftWing } from './components/CockpitLeftWing';
 import { CockpitRightWing } from './components/CockpitRightWing';
@@ -33,7 +33,7 @@ import {
   challengeIndexById,
 } from './game/challenges';
 import type { ChallengeProgress, SeedChallenge } from './game/challenges';
-import { MAX_FLOOR } from './game/config';
+import { DASH_COST, MAX_FLOOR } from './game/config';
 import {
   buildDailyShareText,
   computeDailyStreak,
@@ -106,7 +106,7 @@ function snapshot(state: GameState): HudSnapshot {
     bossHp: state.boss?.hp ?? 0,
     bossMaxHp: state.boss?.maxHp ?? 0,
     exitOpen: state.exit !== null,
-    dashReady: state.time >= state.dashReadyAt,
+    dashReady: state.time >= state.dashReadyAt && (state.energy >= DASH_COST || state.relics.includes('blood')),
     pulseReady: state.time >= state.pulseReadyAt && state.energy >= PULSE_COST,
     endless: state.endless,
     ironsnake: state.ironsnake,
@@ -189,14 +189,53 @@ export default function App() {
   const [shareCopied, setShareCopied] = useState(false);
   const [mobileDossierOpen, setMobileDossierOpen] = useState(false);
   const [showLore, setShowLore] = useState(false);
+  const [ready, setReady] = useState(true);
+  const [confirm, setConfirm] = useState<'restart' | 'leave' | null>(null);
+  const confirmRef = useRef<HTMLDialogElement>(null);
+  const dossierRef = useRef<HTMLDialogElement>(null);
+  const reading = showLore || mobileDossierOpen || !!confirm;
+  const readyRef = useRef(true);
+
+  useLayoutEffect(() => {
+    if (!mobileDossierOpen) return;
+    const dialog = dossierRef.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [mobileDossierOpen]);
+
+  useLayoutEffect(() => {
+    if (!confirm) return;
+    const dialog = confirmRef.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [confirm]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [screen]);
 
-  useEffect(() => {
-    pausedRef.current = paused;
-  }, [paused]);
+  useLayoutEffect(() => {
+    readyRef.current = ready;
+    pausedRef.current = paused || reading;
+    if (paused || reading) {
+      swipeRef.current = null;
+      lastTapRef.current = null;
+      if (stateRef.current) stateRef.current.pendingDirs.length = 0;
+    }
+  }, [paused, reading, ready]);
+
+  const steer = useCallback((state: GameState, dir: Dir) => {
+    if (pausedRef.current || state.phase !== 'playing') return;
+    queueDir(state, dir);
+    // Ignore a reversal into the starting body until the player picks a valid direction.
+    if (readyRef.current && (dir === state.dir || state.pendingDirs.length)) setReady(false);
+  }, []);
+
+  const boost = useCallback((state: GameState) => {
+    if (pausedRef.current || state.phase !== 'playing') return;
+    setReady(false);
+    dash(state);
+  }, []);
 
   const settleChallenge = useCallback((state: GameState) => {
     if (challengeSettledRef.current) return;
@@ -275,6 +314,12 @@ export default function App() {
       setChallengeCleared(null);
       setSeedLabel(input.trim() || String(seed));
       setHud(snapshot(state));
+      swipeRef.current = null;
+      lastTapRef.current = null;
+      setConfirm(null);
+      setMobileDossierOpen(false);
+      setShowLore(false);
+      setReady(true);
       setPaused(false);
       setShareCopied(false);
       setFlash(
@@ -447,7 +492,7 @@ export default function App() {
       const state = stateRef.current;
       if (!state) return;
 
-      if (!pausedRef.current && state.phase === 'playing') {
+      if (!pausedRef.current && !readyRef.current && state.phase === 'playing') {
         accumulator += delta;
         let steps = 0;
         while (accumulator >= state.moveInterval && steps < 4) {
@@ -486,7 +531,9 @@ export default function App() {
   const retryRun = useCallback(() => {
     if (activeChallenge) startRun(activeChallenge.seedInput, activeChallenge.id);
     else {
-      startRun(stateRef.current?.seedInput || '', null, {
+      const previous = stateRef.current;
+      if (!previous) return;
+      startRun(previous.seedInput || String(previous.seed), null, {
         ironsnake: runOptsRef.current.ironsnake,
         daily: runOptsRef.current.daily,
       });
@@ -497,6 +544,7 @@ export default function App() {
     if (screen !== 'run') return;
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (reading || event.defaultPrevented) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest('button') && (event.code === 'Space' || event.code === 'Enter')) return;
       if (event.metaKey || event.ctrlKey || event.altKey || target?.isContentEditable ||
@@ -523,17 +571,17 @@ export default function App() {
 
       if (KEY_TO_DIR[key]) {
         event.preventDefault();
-        if (!pausedRef.current) queueDir(state, KEY_TO_DIR[key]);
+        if (!event.repeat) steer(state, KEY_TO_DIR[key]);
         return;
       }
       if (key === ' ' || event.code === 'Space') {
         event.preventDefault();
-        if (!pausedRef.current) dash(state);
+        if (!event.repeat) boost(state);
         return;
       }
       if (key === 'e') {
         event.preventDefault();
-        if (!pausedRef.current) venomPulse(state);
+        if (!event.repeat && !pausedRef.current && !readyRef.current) venomPulse(state);
         return;
       }
       if (key === 'p' || key === 'escape') {
@@ -545,13 +593,16 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, retryRun]);
+  }, [screen, retryRun, reading, steer, boost]);
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.isPrimary || event.button !== 0 || pausedRef.current) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
     swipeRef.current = { x: event.clientX, y: event.clientY, time: performance.now() };
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.isPrimary) return;
     const start = swipeRef.current;
     const state = stateRef.current;
     swipeRef.current = null;
@@ -570,20 +621,23 @@ export default function App() {
         Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 30
       ) {
         lastTapRef.current = null;
-        dash(state);
+        boost(state);
       } else {
         lastTapRef.current = { x: event.clientX, y: event.clientY, time: now };
       }
       return;
     }
-    if (Math.abs(dx) > Math.abs(dy)) queueDir(state, dx > 0 ? 'right' : 'left');
-    else queueDir(state, dy > 0 ? 'down' : 'up');
+    lastTapRef.current = null;
+    if (Math.abs(dx) > Math.abs(dy)) steer(state, dx > 0 ? 'right' : 'left');
+    else steer(state, dy > 0 ? 'down' : 'up');
   };
 
   const withState = (action: (state: GameState) => void) => () => {
     const state = stateRef.current;
     if (state && !(pausedRef.current && state.phase === 'playing')) action(state);
   };
+
+  const pulse = withState((s) => { if (!ready) venomPulse(s); });
 
   const handleChoose = (id: RelicId) => {
     const state = stateRef.current;
@@ -594,6 +648,9 @@ export default function App() {
 
 
   const returnToTitle = () => {
+    setConfirm(null);
+    setShowLore(false);
+    setMobileDossierOpen(false);
     stateRef.current = null;
     setHud(null);
     setActiveChallenge(null);
@@ -601,6 +658,12 @@ export default function App() {
     setChallengeProgress(loadChallengeProgress());
     setMeta(loadMeta());
     setScreen('title');
+  };
+
+  const leave = () => {
+    const phase = stateRef.current?.phase;
+    if ((phase === 'playing' && !ready) || phase === 'relic') setConfirm('leave');
+    else returnToTitle();
   };
 
   const copyDailyShare = async (cleared: boolean) => {
@@ -670,7 +733,21 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col items-center p-3 pt-14 sm:pt-4">
-      <BackToMenu onBackToTitle={returnToTitle} />
+      <BackToMenu onBackToTitle={leave} />
+      {confirm && (
+        <dialog ref={confirmRef} aria-label="確認結束探索" onCancel={() => setConfirm(null)}
+          className="m-auto rounded-2xl border border-cyan-800 bg-slate-950 p-5 text-slate-100 backdrop:bg-black/80">
+          <p className="font-bold">{confirm === 'restart' ? '重開這次探索？' : '離開這次探索？'}</p>
+          <p className="my-3 text-sm">第 {hud.floor} 層 · {hud.score} 分。本局進度將不會保留。</p>
+          <div className="flex gap-2">
+            <button className="min-h-11 flex-1 rounded-lg bg-slate-700" onClick={() => setConfirm(null)}>取消</button>
+            <button className="min-h-11 flex-1 rounded-lg bg-cyan-800"
+              onClick={confirm === 'restart' ? retryRun : returnToTitle}>
+              {confirm === 'restart' ? '確定重開' : '確定離開'}
+            </button>
+          </div>
+        </dialog>
+      )}
 
       {/* Low-Health Tension (Sakurai gameplay-core-002 Stress & Release) */}
       {isLowHealth && (
@@ -695,12 +772,12 @@ export default function App() {
             riskLevel={hud.riskLevel}
             reachableTiles={hud.reachableTiles}
             clearance={hud.clearance}
-            dashReady={hud.dashReady}
-            pulseReady={hud.pulseReady}
+            dashReady={!paused && hud.dashReady}
+            pulseReady={!ready && !paused && hud.pulseReady}
             energy={hud.energy}
             maxEnergy={hud.maxEnergy}
-            onDash={withState(dash)}
-            onPulse={withState(venomPulse)}
+            onDash={withState(boost)}
+            onPulse={pulse}
           />
         </div>
 
@@ -709,32 +786,27 @@ export default function App() {
           <header className="w-full flex items-center justify-between gap-2 mb-2">
             <h1 className="text-lg font-bold tracking-tight">
               蛇窟迴廊
-              <span className="ml-2 text-xs font-normal text-slate-400">Roguelike Snake</span>
+              <span className="hidden sm:inline ml-2 text-xs font-normal text-slate-400">Roguelike Snake</span>
             </h1>
             <div className="flex items-center gap-1.5 text-xs">
               <button
                 type="button"
                 onClick={() => setPaused((value) => !value)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 hover:bg-slate-700"
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 hover:bg-slate-700"
               >
                 {paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
                 {paused ? '繼續' : '暫停'}
               </button>
               <button
                 type="button"
-                onClick={retryRun}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 hover:bg-slate-700"
+                onClick={() => ready ? retryRun() : setConfirm('restart')}
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 hover:bg-slate-700"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                新的一局
+                重開
               </button>
-              <button
-                type="button"
-                onClick={returnToTitle}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2 py-1 hover:bg-slate-700"
-              >
-                <Home className="w-3.5 h-3.5" />
-              </button>
+              <button type="button" onClick={() => setShowLore(true)}
+                className="lg:hidden min-h-11 rounded-lg border border-slate-600 bg-slate-800 px-2">圖鑑</button>
             </div>
           </header>
 
@@ -755,34 +827,32 @@ export default function App() {
           {/* Mobile Top Tactical Ticker */}
           <div className="w-full mb-2 lg:hidden">
             <TacticalTicker
-              floor={hud.floor}
-              layoutName={hud.layoutName}
+              score={hud.score}
+              energy={hud.energy}
               riskLevel={hud.riskLevel}
-              reachableTiles={hud.reachableTiles}
-              objective={
-                hud.bossMaxHp > 0
-                  ? `首領 ${hud.bossHp}/${hud.bossMaxHp}`
-                  : hud.exitOpen
-                    ? '出口開啟'
-                    : `${Math.min(hud.eaten, hud.quota)}/${hud.quota}`
-              }
-              pulseReady={hud.pulseReady}
-              onPulse={withState(venomPulse)}
+              objective={hud.bossMaxHp > 0 ? `首領 ${hud.bossHp}/${hud.bossMaxHp}` :
+                hud.exitOpen ? '出口開啟' : `果實 ${Math.min(hud.eaten, hud.quota)}/${hud.quota}`}
               onOpenDossier={() => setMobileDossierOpen(true)}
-              endless={hud.endless}
-              ironsnake={hud.ironsnake}
-              daily={hud.daily}
             />
           </div>
 
           <Hud hud={hud} seedLabel={seedLabel} onOpenLore={() => setShowLore(true)} />
 
           <div
+            data-seed={seedLabel}
             className={`relative mt-3 w-full ${floorPulse ? 'snake-floor-pulse' : ''}`}
             onPointerDown={handlePointerDown}
             onPointerUp={handlePointerUp}
+            onPointerCancel={() => { swipeRef.current = null; lastTapRef.current = null; }}
           >
             <Arena ref={arenaRef} />
+            {ready && !paused && hud.phase === 'playing' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-[12%] flex justify-center">
+                <p className="rounded-xl border border-teal-400/60 bg-slate-950/95 px-4 py-2 text-sm font-bold text-teal-100">
+                  滑動或按 ↑ → ↓ 出發
+                </p>
+              </div>
+            )}
             {flash && (
               <ScoreFlash
                 text={flash.text}
@@ -808,8 +878,7 @@ export default function App() {
                       type="button"
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={() => {
-                        setPaused(false);
-                        returnToTitle();
+                        leave();
                       }}
                       className="rounded-xl border border-slate-700 bg-slate-800/80 px-6 py-3 text-base font-bold text-slate-300 hover:bg-slate-700 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-400"
                     >
@@ -826,25 +895,25 @@ export default function App() {
             currentDir={hud.currentDir}
             energy={hud.energy}
             maxEnergy={hud.maxEnergy}
-            dashReady={hud.dashReady}
-            pulseReady={hud.pulseReady}
-            onDash={withState(dash)}
-            onPulse={withState(venomPulse)}
+            dashReady={!paused && hud.dashReady}
+            pulseReady={!ready && !paused && hud.pulseReady}
+            onDash={withState(boost)}
+            onPulse={pulse}
           />
 
           {/* Mobile touch controls */}
           <div className={touchControlsWrapClass}>
             <div className="flex w-full justify-center">
-              <TouchButton label="↑" ariaLabel="向上" onClick={withState((s) => queueDir(s, 'up'))} />
+              <TouchButton label="↑" ariaLabel="向上" onClick={withState((s) => steer(s, 'up'))} />
             </div>
             <div className="flex w-full justify-center gap-2">
-              <TouchButton label="←" ariaLabel="向左" onClick={withState((s) => queueDir(s, 'left'))} />
-              <TouchButton label="衝刺" ariaLabel="衝刺" accent onClick={withState((s) => dash(s))} />
-              <TouchButton label="脈衝" ariaLabel="猛毒脈衝" onClick={withState((s) => venomPulse(s))} />
-              <TouchButton label="→" ariaLabel="向右" onClick={withState((s) => queueDir(s, 'right'))} />
+              <TouchButton label="←" ariaLabel="向左" onClick={withState((s) => steer(s, 'left'))} />
+              <TouchButton label="衝刺" ariaLabel="衝刺" disabled={paused || !hud.dashReady} accent onClick={withState(boost)} />
+              <TouchButton label="脈衝" ariaLabel="猛毒脈衝" disabled={ready || paused || !hud.pulseReady} onClick={pulse} />
+              <TouchButton label="→" ariaLabel="向右" onClick={withState((s) => steer(s, 'right'))} />
             </div>
             <div className="flex w-full justify-center">
-              <TouchButton label="↓" ariaLabel="向下" onClick={withState((s) => queueDir(s, 'down'))} />
+              <TouchButton label="↓" ariaLabel="向下" onClick={withState((s) => steer(s, 'down'))} />
             </div>
           </div>
 
@@ -882,23 +951,26 @@ export default function App() {
 
       {/* Mobile Dossier & Telemetry Modal */}
       {mobileDossierOpen && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm lg:hidden"
-          role="dialog"
-          aria-modal="true"
+        <dialog
+          ref={dossierRef}
+          onCancel={() => setMobileDossierOpen(false)}
+          className="m-auto w-[min(28rem,92vw)] rounded-2xl bg-slate-900 text-slate-100 backdrop:bg-black/80"
+          aria-label="戰術生體情報儀"
         >
           <div className="relative w-full max-w-md max-h-[85vh] overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2 mb-3">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-800 pb-2 mb-3 bg-slate-900">
               <h3 className="font-bold text-slate-100 text-sm">戰術生體情報儀</h3>
               <button
                 type="button"
                 onClick={() => setMobileDossierOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                aria-label="關閉情報"
+                className="min-w-11 min-h-11 flex items-center justify-center rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <div className="space-y-4">
+              <p className="text-xs text-slate-300 break-all">{hud.layoutName} · 種子 {seedLabel} · 長度 {hud.length}</p>
               <CockpitLeftWing
                 length={hud.length}
                 growth={hud.growth}
@@ -909,12 +981,21 @@ export default function App() {
                 riskLevel={hud.riskLevel}
                 reachableTiles={hud.reachableTiles}
                 clearance={hud.clearance}
-                dashReady={hud.dashReady}
-                pulseReady={hud.pulseReady}
+                dashReady={!paused && hud.dashReady}
+                pulseReady={!ready && !paused && hud.pulseReady}
                 energy={hud.energy}
                 maxEnergy={hud.maxEnergy}
-                onDash={withState(dash)}
-                onPulse={withState(venomPulse)}
+                onDash={() => {
+                  if (!state || paused) return;
+                  setMobileDossierOpen(false);
+                  setReady(false);
+                  dash(state);
+                }}
+                onPulse={() => {
+                  if (!state || paused || ready) return;
+                  setMobileDossierOpen(false);
+                  venomPulse(state);
+                }}
               />
               <CockpitRightWing
                 floor={hud.floor}
@@ -930,7 +1011,7 @@ export default function App() {
               />
             </div>
           </div>
-        </div>
+        </dialog>
       )}
 
       {hud.phase === 'relic' && state && (
@@ -985,7 +1066,7 @@ export default function App() {
             { label: '擊殺', value: hud.kills },
             { label: '遺物', value: hud.relics.length },
           ]}
-          primaryLabel={activeChallenge ? '再挑戰一次' : '再玩一局'}
+          primaryLabel={activeChallenge ? '再挑戰一次' : '原地圖再試'}
           onPrimary={retryRun}
           secondaryLabel={
             hud.daily

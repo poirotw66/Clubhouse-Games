@@ -373,3 +373,50 @@ test('Instant-Flash freezes health during drawer and blur, clears hold and resta
     await expect.poll(() => actor.evaluate(el => el.naturalWidth)).toBeGreaterThan(0);
   }
 });
+
+test('roguelike-snake waits for direction, stops under overlays and replays the seed', async ({page,isMobile}) => {
+  test.skip(!includes('Roguelike-Snake'), 'selective CI');
+  const press = name => {
+    const b = page.getByRole('button',{name,exact:true});
+    return isMobile ? b.tap() : b.click();
+  };
+  await page.goto('./Games/Roguelike-Snake/');
+  await press('開始探索');
+  const ready = page.getByText(/滑動或按.*出發/);
+  const arena = page.locator('[data-seed]');
+  const seed = await arena.getAttribute('data-seed');
+  await expect(ready).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  if (isMobile) {
+    for (const name of ['向上','向左','向右','向下','衝刺','猛毒脈衝']) {
+      await expect(page.getByRole('button',{name,exact:true})).toBeInViewport({ratio:1});
+    }
+  }
+  await page.waitForTimeout(7000);
+  await expect(ready).toBeVisible();
+  await expect(page.getByLabel('生命 3/3')).toBeVisible();
+  const start = async () => isMobile ? press('向右') : page.keyboard.press('ArrowRight');
+  await start();
+  await expect(ready).toBeHidden();
+  await press(isMobile ? '情報' : '地牢由來與聖物圖鑑');
+  await page.keyboard.press('p');
+  await page.waitForTimeout(7000);
+  await expect(page.getByLabel('生命 3/3')).toBeVisible();
+  if (isMobile) await press('關閉情報');
+  else await page.keyboard.press('Escape');
+  await press('重開');
+  await press('取消');
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  await press('繼續遊戲');
+  await press('回到主選單');
+  await press('取消');
+  await expect(page.getByRole('button',{name:'原地圖再試'})).toBeVisible({timeout:20000});
+  await press('原地圖再試');
+  await expect(ready).toBeVisible();
+  await expect(arena).toHaveAttribute('data-seed',seed);
+  await start();
+  await press('重開');
+  await press('確定重開');
+  await expect(ready).toBeVisible();
+  await expect(arena).toHaveAttribute('data-seed',seed);
+});

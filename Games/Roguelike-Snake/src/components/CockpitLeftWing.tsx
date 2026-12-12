@@ -214,6 +214,7 @@ export function CockpitLeftWing({
         <div className="grid grid-cols-2 gap-2 text-xs">
           <button
             type="button"
+            disabled={!dashReady}
             onClick={onDash}
             className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all ${
               dashReady
@@ -227,6 +228,7 @@ export function CockpitLeftWing({
 
           <button
             type="button"
+            disabled={!pulseReady}
             onClick={onPulse}
             className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all ${
               pulseReady
