@@ -547,12 +547,93 @@ test('pick-red: seeded hard deal, capture mid-game, and undo', async ({ page, is
   await activate(queen, isMobile);
   await expect(hand.getByRole('button')).toHaveCount(11);
 
-  // After the pile flip and one CPU turn, undo should restore the capture.
+  // Wait for both halves of the CPU turn before comparing the restored table.
   const undo = page.getByRole('button', { name: '復原', exact: true });
   await expect(undo).toBeEnabled({ timeout: 15_000 });
+  const cards = region => page.getByRole('region', { name: region, exact: true })
+    .locator('[role="img"], button').evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label')));
+  const table = await cards('桌面');
+  const remaining = await cards('你的手牌');
+  expect(table.length).toBeGreaterThan(0);
+  await page.reload();
+  const resume = page.getByRole('button', { name: '繼續未完成的對局' });
+  await activate(resume, isMobile);
+  await expect(hand.getByRole('button')).toHaveCount(11);
+  expect(await cards('桌面')).toEqual(table);
+  expect(await cards('你的手牌')).toEqual(remaining);
+  await activate(page.getByRole('button', { name: '回到主選單' }), isMobile);
+  await activate(resume, isMobile);
+  await expect(undo).toBeEnabled();
   await activate(undo, isMobile);
   await expect(hand.getByRole('button', { name: '紅♦Q，10 分', exact: true })).toBeVisible();
   await expect(hand.getByRole('button')).toHaveCount(12);
+});
+
+test('pick-red: resume a four-seat flip choice and settle exactly once', async ({ page, isMobile }) => {
+  test.skip(!includesGame('Pick-Red'), 'selective CI');
+  test.setTimeout(105_000);
+  if (isMobile) await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('./Games/Pick-Red/');
+  const press = locator => activate(locator, isMobile);
+  const button = name => page.getByRole('button', { name });
+  await press(button(/困難/));
+  await press(button(/^4 人/));
+  await page.getByPlaceholder('例如 64aa2bl7').fill('play28');
+  await press(button('開始單局'));
+  const hand = page.getByRole('region', { name: '你的手牌' }).getByRole('button');
+  const targets = page.getByRole('region', { name: '桌面', exact: true }).getByRole('button');
+  const resume = button('繼續未完成的對局');
+  const labels = () => targets.evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label')));
+  await expect(hand).toHaveCount(6);
+  if (isMobile) {
+    await expect(hand.last()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('region', { name: '桌面', exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  await press(hand.first());
+  await expect(hand.first()).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await press(resume);
+  await expect(hand.first()).toHaveAttribute('aria-pressed', 'true');
+  await press(hand.first());
+  await expect(targets).toHaveCount(2);
+  const choices = await labels();
+  await press(button('由來與規則圖鑑'));
+  await page.keyboard.press('1');
+  await page.waitForTimeout(1100);
+  await page.keyboard.press('Escape');
+  expect(await labels()).toEqual(choices);
+  await page.reload();
+  await press(resume);
+  await expect(targets).toHaveCount(2);
+  expect(await labels()).toEqual(choices);
+  await press(targets.last());
+  if (isMobile) {
+    await press(button(/對手戰情/));
+    const saved = () => page.evaluate(() => localStorage.getItem('pick-red:match:v1'));
+    const paused = await saved();
+    await page.waitForTimeout(1600);
+    expect(await saved()).toEqual(paused);
+    await page.keyboard.press('Escape');
+  }
+
+  const result = page.getByRole('dialog').filter({ has: button('再打一局') });
+  for (let i = 0; i < 11; i++) {
+    await expect(hand.or(targets).or(result).first()).toBeVisible({ timeout: 12_000 });
+    if (await result.isVisible()) break;
+    if (await hand.count()) await press(hand.first());
+    if (await targets.count()) await press(targets.first());
+    else await press(hand.first());
+  }
+  await expect(result).toBeVisible({ timeout: 12_000 });
+  await expect(result.getByRole('button', { name: '再打一局' })).toBeVisible();
+  await press(result.getByRole('button', { name: '設定' }));
+  await expect(resume).toHaveCount(0);
+  await page.reload();
+  await expect(button('開始單局')).toBeVisible();
+  await expect(resume).toHaveCount(0);
+  const stats = await page.evaluate(() => JSON.parse(localStorage.getItem('pick-red:stats:v1')));
+  expect(stats.wins + stats.draws + stats.losses).toBe(1);
+  expect(stats.formats.single.played).toBe(1);
 });
 
 test('pick-red: single mode starts without series scoreboard', async ({ page, isMobile }) => {

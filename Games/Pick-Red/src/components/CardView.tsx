@@ -147,8 +147,8 @@ export function CardView({
 
       {/* Resonance Link tag for hand cards that match a table prize */}
       {resonance && !selected && !target && size === 'md' && (
-        <span className="absolute -top-2 z-10 px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[8px] font-black border border-amber-200 shadow-md animate-pulse whitespace-nowrap pointer-events-none">
-          ✨可合十
+        <span className="absolute -top-1.5 z-10 px-1 rounded-full bg-amber-300 text-slate-950 text-[9px] leading-3 font-black border border-amber-200 shadow-md animate-pulse whitespace-nowrap pointer-events-none">
+          {card.rank >= 10 ? '同點可撿' : '可合十'}
         </span>
       )}
     </>
@@ -168,6 +168,7 @@ export function CardView({
       className={className}
       onClick={onClick}
       aria-label={label ?? name}
+      aria-pressed={target ? undefined : Boolean(selected)}
       style={{ backgroundImage }}
     >
       {content}

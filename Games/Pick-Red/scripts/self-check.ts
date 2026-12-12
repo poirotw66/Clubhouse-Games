@@ -1,3 +1,4 @@
+import { handProgress, replayHand } from '../src/game/progress.js';
 import * as assert from 'node:assert/strict';
 import {
   BLACK_ACE_POINTS,
@@ -1963,7 +1964,54 @@ function expectStrategicDiscardAndHardAiSafeCounting(): void {
   );
 }
 
+function expectHandProgress(): void {
+  const phases = new Set<string>();
+  let discarded = false;
+  for (const count of [2, 3, 4] as const) {
+    for (const seedCode of seeds(8)) {
+      const match = createMatch({
+        ...defaultMatchConfig('hard', { ...rules(count), allowStrategicDiscard: true }),
+        seedCode,
+      });
+      let state = dealHand(match);
+      const history: GameState[] = [];
+      while (state.phase !== 'over') {
+        phases.add(state.phase);
+        const human = state.turn === HUMAN;
+        const selected = human && state.phase === 'play' ? state.hands[HUMAN][0] : null;
+        const save = handProgress(state, selected);
+        const restored = replayHand(match, JSON.parse(JSON.stringify(save)));
+        assert.ok(restored);
+        assert.deepEqual(restored.state, state);
+        assert.deepEqual(restored.selected, selected);
+        assert.equal(restored.history.length, history.length);
+        assert.deepEqual(restored.history.at(-1), history.at(-1));
+        if (state.phase === 'play') {
+          if (human) history.push(state);
+          const card = state.hands[state.turn][0];
+          const skip = !discarded && capturableBy(card, state.table).length > 0;
+          if (skip) discarded = true;
+          state = playCard(state, card.id, skip);
+        } else if (state.phase === 'flip') {
+          state = flip(state);
+        } else {
+          if (human && state.phase === 'pick_flip') history.push(state);
+          state = choosePick(state, capturableBy(state.pending!, state.table).at(-1)!.id);
+        }
+      }
+      assert.equal(replayHand(match, handProgress(state, null)), null);
+      const empty = handProgress(dealHand(match), null);
+      assert.equal(replayHand(match, { ...empty, seed: 'wrong' }), null);
+      assert.equal(replayHand(match, { ...empty, actions: [['not-in-hand', null]] }), null);
+      assert.equal(replayHand(match, { ...empty, pending: 'bad' }), null);
+    }
+  }
+  assert.ok(discarded);
+  assert.deepEqual(phases, new Set(['play', 'flip', 'pick_play', 'pick_flip']));
+}
+
 const CHECKS: [string, () => void][] = [
+  ['resume every decision and undo across 24 complete hands', expectHandProgress],
   ['matching rule', expectMatchingRule],
   ['scoring table (210, red 9 = 10)', expectScoringTable],
   ['deals balance at 2/3/4 players', expectDealBalances],

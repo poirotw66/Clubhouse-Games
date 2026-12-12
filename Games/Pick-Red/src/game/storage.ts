@@ -1,3 +1,4 @@
+import type { HandProgress } from './progress';
 import { applyFrontierResult } from '@clubhouse/shared/opponentLadder';
 import { formatKeyFor, isSeriesMode } from './match';
 import { opponentCount } from './opponents';
@@ -291,12 +292,13 @@ export function rememberSetup(stats: Stats, config: MatchConfig): Stats {
   };
 }
 
-export function saveMatch(match: MatchState): void {
+export function saveMatch(match: MatchState, progress?: HandProgress): boolean {
   // Single hands are short; still persist mid-hand so a refresh can resume.
   try {
-    localStorage.setItem(MATCH_KEY, JSON.stringify(match));
+    localStorage.setItem(MATCH_KEY, JSON.stringify({ ...match, progress }));
+    return true;
   } catch {
-    /* ignore */
+    return false;
   }
 }
 
@@ -308,7 +310,7 @@ export function clearSavedMatch(): void {
   }
 }
 
-export function loadMatch(): MatchState | null {
+export function loadMatch(): (MatchState & { progress?: HandProgress }) | null {
   try {
     const raw = localStorage.getItem(MATCH_KEY);
     if (!raw) return null;
@@ -317,7 +319,12 @@ export function loadMatch(): MatchState | null {
     const players = parsed.config.rules?.players;
     if (![2, 3, 4].includes(players)) return null;
     if (parsed.balances.length !== players) return null;
-    if (!MODES.has(parsed.config.mode)) return null;
+    if (!MODES.has(parsed.config.mode) || !DIFFICULTIES.has(parsed.config.difficulty)) return null;
+    if (typeof parsed.config.seedCode !== 'string' || !parsed.config.seedCode) return null;
+    if (!parsed.balances.every(Number.isFinite) || !Array.isArray(parsed.history)) return null;
+    if (parsed.phase !== 'playing' && parsed.phase !== 'handOver') return null;
+    if (!Number.isSafeInteger(parsed.handIndex) || parsed.handIndex < 0 ||
+        parsed.history.length !== parsed.handIndex) return null;
     return parsed;
   } catch {
     return null;
