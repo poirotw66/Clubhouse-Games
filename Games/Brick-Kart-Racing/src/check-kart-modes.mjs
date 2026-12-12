@@ -243,6 +243,9 @@ assert(rivalForChar('blue').id === 'brawler', 'blue is brawler');
   const idle = calculateRpmAndGear(0, false, false);
   assert(idle.rpm < 1200 && idle.gear === '1檔', 'idle rpm');
 
+  const reverse = calculateRpmAndGear(-80, false, false);
+  assert(reverse.gear === '倒車 R' && reverse.rpm > idle.rpm, 'reverse gear and rpm');
+
   const boost = calculateRpmAndGear(350, true, false);
   assert(boost.rpm >= 8400 && boost.gear.includes('BOOST'), 'boost rpm');
 

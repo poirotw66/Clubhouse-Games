@@ -242,7 +242,8 @@ export function calculateContinuousGhostDelta(
   playerProgress: number,
 ): number {
   const n = line.points.length;
-  const lapProgress = ((playerProgress % n) + n) % n;
+  // The grid starts behind the line. Negative progress is not a nearly complete lap.
+  const lapProgress = Math.max(0, playerProgress) % n;
   const ghostTime = ghostTimeAtProgress(ghost, line, lapProgress);
   return playerLapElapsed - ghostTime;
 }

@@ -72,6 +72,7 @@ import { createFx, triggerHit, triggerPickup, triggerSwitch } from '../src/game/
 import { MODIFIERS } from '../src/game/modifiers.js';
 import {
   boltsFromRun,
+  settleRun,
   defaultMeta,
   parseMetaJson,
 } from '../src/game/progress.js';
@@ -896,8 +897,25 @@ function pilotChallengeRun(
   assert.equal(hostile.daily.date, '', 'invalid daily date rejected');
   assert.ok(!hostile.equippedModifiers.includes('fake' as never));
 
-  const bolts = boltsFromRun(createRun('BOLTS01'), 'free', 0);
+  const bolts = boltsFromRun(createRun('BOLTS01'), 'free');
   assert.ok(bolts >= 1, 'a fresh run still awards at least 1 bolt when settled');
+  const equipped = createRun('BOLTS01', 0, undefined, {
+    runnerId: 'standard', themeId: 'tunnel', modifierIds: ['glass-buffer', 'score-fever'],
+  });
+  for (let id = 1; id <= 24; id++) {
+    const normal = placeJunction(42, id, id * 1000);
+    const suppressed = placeJunction(42, id, id * 1000, 0, true);
+    assert.deepEqual(suppressed.branches.map(b => b.reward),
+      normal.branches.map(b => b.reward === 'supply' ? 'none' : b.reward));
+  }
+  equipped.distance = 120;
+  for (const mode of ['free', 'daily', 'challenge'] as const) {
+    const estimate = boltsFromRun(equipped, mode);
+    assert.equal(estimate, mode === 'challenge' ? 1 : 16);
+    const reward = settleRun(defaultMeta(), {state: equipped, mode, dailyDate: '20260101'});
+    assert.equal(reward.boltsEarned, estimate);
+    assert.equal(reward.meta.bolts, estimate);
+  }
   ok('meta parse validates fields; garbage and hostile payloads fall back safely');
 }
 

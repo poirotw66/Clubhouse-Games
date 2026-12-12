@@ -1,5 +1,5 @@
-import {WORLD_SIZE} from '../engine/constants';
-import type {Vec2} from '../engine/spline';
+import {WORLD_SIZE} from '../engine/constants.ts';
+import type {Vec2} from '../engine/spline.ts';
 
 export interface TrackTheme {
   /** Ground outside the road. */

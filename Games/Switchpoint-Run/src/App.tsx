@@ -40,7 +40,6 @@ import {
   type RunChallenge,
 } from './game/challenges';
 import { FIXED_DT, PLAYER_Y, laneCenterX } from './game/constants';
-import { todayKey } from './game/daily';
 import { createRun, finalScore, step } from './game/engine';
 import {
   createFx,
@@ -52,7 +51,7 @@ import {
   triggerSwitch,
   type FxState,
 } from './game/juice';
-import { MODIFIERS, type ModifierId } from './game/modifiers';
+import type { ModifierId } from './game/modifiers';
 import {
   boltsFromRun,
   buyRunner,
@@ -73,6 +72,21 @@ import type { PlayerInput, RunConfig, RunState } from './game/types';
 import { FirstRunGuide, hasSeenFirstRunGuide } from './components/FirstRunGuide';
 
 type Screen = 'menu' | 'playing' | 'pursuit';
+
+const obstacleHints = {
+  hurdle: '低欄 ↑ 跳躍',
+  beam: '鋼樑 ↓ 鏟滑',
+  wall: '路障 ↔ 換軌',
+  closed: '封閉 ↔ 換軌',
+};
+
+function upcomingAction(s: RunState): string {
+  if (!s.activeBranch) {
+    return s.pendingJunction.branches.some(b => b.lane === s.lane) ? '' : obstacleHints.closed;
+  }
+  const next = s.activeBranch.obstacles.find(o => !o.resolved && o.lane === s.lane);
+  return next && next.absDistance - s.distance <= 300 ? obstacleHints[next.kind] : '';
+}
 
 function formatTime(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -114,7 +128,13 @@ export default function App(): React.ReactElement {
 
   const stateRef = useRef<RunState | null>(null);
   const fxRef = useRef<FxState>(createFx());
-  const laneStepRef = useRef<-1 | 0 | 1>(0);
+  // Two taps can cross all three tracks, even if both arrive in one frame.
+  const laneQueue = useRef<(-1 | 1)[]>([]);
+  const requestLane = useCallback((direction: -1 | 1) => {
+    const queue = laneQueue.current;
+    if (queue.length < 2) queue.push(direction);
+    else queue[1] = direction;
+  }, []);
   const jumpRef = useRef(false);
   const slideRef = useRef(false);
   const rafRef = useRef(0);
@@ -170,26 +190,11 @@ export default function App(): React.ReactElement {
     (state: RunState, mode: RunMode, date: string) => {
       if (settledRef.current) return;
       settledRef.current = true;
-      const modBonus = mode === 'challenge'
-        ? 0
-        : state.config.modifierIds.reduce((sum, id) => {
-            const m = MODIFIERS.find((x) => x.id === id);
-            return sum + (m?.boltBonus ?? 0);
-          }, 0);
-      // Equip cost is paid at settle when modifiers with equipCost were active.
-      let equipCost = 0;
-      if (mode !== 'challenge') {
-        for (const id of state.config.modifierIds) {
-          const m = MODIFIERS.find((x) => x.id === id);
-          if (m) equipCost += m.equipCost;
-        }
-      }
       setMeta((prev) => {
         const result = settleRun(prev, {
           state,
           mode,
           dailyDate: mode === 'daily' ? date : undefined,
-          modifierBoltBonus: modBonus - equipCost,
         });
         setLastBolts(result.boltsEarned);
         setLastNewBest(result.newFreeBest || result.newDailyBest);
@@ -224,6 +229,11 @@ export default function App(): React.ReactElement {
       const code =
         (challenge?.seedCode ?? seedCode ?? seedInput).trim().toUpperCase() || randomSeedCode();
       const s = createRun(code, 0, undefined, buildConfig(Boolean(challenge)));
+      laneQueue.current.length = 0;
+      jumpRef.current = false;
+      slideRef.current = false;
+      touchStart.current = null;
+      setActiveKeys({ left: false, right: false, up: false, down: false });
       stateRef.current = s;
       fxRef.current = createFx();
       juiceSnap.current = null;
@@ -272,9 +282,8 @@ export default function App(): React.ReactElement {
     startRun(status.seedCode, null, 'daily', status.date);
   }, [meta, startRun]);
 
-  const readInput = useCallback((): PlayerInput => {
-    const laneStep = laneStepRef.current;
-    laneStepRef.current = 0;
+  const readInput = useCallback((s: RunState): PlayerInput => {
+    const laneStep = s.laneChangeCooldown <= FIXED_DT ? laneQueue.current.shift() ?? 0 : 0;
     const jump = jumpRef.current;
     jumpRef.current = false;
     const slide = slideRef.current;
@@ -300,7 +309,7 @@ export default function App(): React.ReactElement {
     if (!suspended) return;
     touchStart.current = null;
     setActiveKeys({ left: false, right: false, up: false, down: false });
-    laneStepRef.current = 0;
+    laneQueue.current.length = 0;
     jumpRef.current = false;
     slideRef.current = false;
   }, [suspended]);
@@ -310,7 +319,7 @@ export default function App(): React.ReactElement {
     if (screen !== 'playing') return;
     const pauseAway = () => {
       if (stateRef.current?.phase !== 'playing') return;
-      laneStepRef.current = 0;
+      laneQueue.current.length = 0;
       jumpRef.current = false;
       slideRef.current = false;
       setActiveKeys({ left: false, right: false, up: false, down: false });
@@ -359,11 +368,11 @@ export default function App(): React.ReactElement {
       if (e.repeat) return;
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         e.preventDefault();
-        laneStepRef.current = -1;
+        requestLane(-1);
         setActiveKeys((k) => ({ ...k, left: true }));
       } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
         e.preventDefault();
-        laneStepRef.current = 1;
+        requestLane(1);
         setActiveKeys((k) => ({ ...k, right: true }));
       } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
         e.preventDefault();
@@ -386,13 +395,20 @@ export default function App(): React.ReactElement {
         setActiveKeys((k) => ({ ...k, down: false }));
       }
     };
+    // The result dialog contains key events. Only the retry shortcut needs capture.
+    const captureRetry = (event: KeyboardEvent) => {
+      if (event.code === 'KeyR' && !event.defaultPrevented && !event.isComposing &&
+          (event.target as HTMLElement | null)?.closest?.('[role="dialog"]')) down(event);
+    };
+    window.addEventListener('keydown', captureRetry, true);
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => {
+      window.removeEventListener('keydown', captureRetry, true);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, [screen, paused, showLore, showMobileDrawer, showGuide]);
+  }, [screen, paused, showLore, showMobileDrawer, showGuide, requestLane]);
 
   const touchStart = useRef<{ id: number; x: number; y: number } | null>(null);
   const touchHandled = useRef(false);
@@ -411,7 +427,7 @@ export default function App(): React.ReactElement {
     const dy = e.clientY - start.y;
     const THRESH = 28;
     if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > THRESH) {
-      laneStepRef.current = dx > 0 ? 1 : -1;
+      requestLane(dx > 0 ? 1 : -1);
       touchHandled.current = true;
       touchStart.current = null;
     } else if (Math.abs(dy) > THRESH) {
@@ -420,7 +436,7 @@ export default function App(): React.ReactElement {
       touchHandled.current = true;
       touchStart.current = null;
     }
-  }, [suspended]);
+  }, [suspended, requestLane]);
 
   const onPointerUp = useCallback((e: React.PointerEvent) => {
     const start = touchStart.current;
@@ -431,12 +447,12 @@ export default function App(): React.ReactElement {
     const dy = e.clientY - start.y;
     const THRESH = 28;
     if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > THRESH) {
-      laneStepRef.current = dx > 0 ? 1 : -1;
+      requestLane(dx > 0 ? 1 : -1);
     } else if (Math.abs(dy) > THRESH) {
       if (dy < 0) jumpRef.current = true;
       else slideRef.current = true;
     }
-  }, [suspended]);
+  }, [suspended, requestLane]);
 
   // Juice: compare snapshots after HUD updates.
   const applyJuice = useCallback((prev: typeof juiceSnap.current, next: RunState) => {
@@ -465,7 +481,7 @@ export default function App(): React.ReactElement {
       playError();
       haptic('impact');
       addLog(
-        `障礙擦撞制動！速度衰減至 ${Math.round(next.playerSpeed)} km/h`,
+        `撞擊減速・${next.lastHit ? obstacleHints[next.lastHit.kind] : '留意前方障礙'}`,
         'hazard',
         next.elapsed,
       );
@@ -555,7 +571,7 @@ export default function App(): React.ReactElement {
       while (accRef.current >= FIXED_DT && budget-- > 0) {
         accRef.current -= FIXED_DT;
         const before = next;
-        next = step(next, readInput(), FIXED_DT);
+        next = step(next, readInput(next), FIXED_DT);
         applyJuice(
           {
             hits: before.hitsTotal,
@@ -1155,7 +1171,7 @@ export default function App(): React.ReactElement {
         isEmergency ? 'sr-alarm-border' : ''
       }${fxRef.current.shake > 4 ? ' sr-shake-hard' : fxRef.current.shake > 1.5 ? ' sr-shake' : ''}`}
     >
-      <BackToMenu onBackToTitle={() => setScreen('menu')} />
+      {!ended && <BackToMenu onBackToTitle={() => setScreen('menu')} />}
       {s?.phase === 'playing' && !suspended && !challengeWon && (
         <button type="button" title="暫停 (P / Esc)" onClick={() => setPaused(true)}
           className="fixed top-3 right-3 z-30 min-h-[44px] rounded-xl border border-cyan-400/50 bg-slate-950 px-4 text-sm font-bold text-cyan-100 touch-manipulation">
@@ -1209,7 +1225,10 @@ export default function App(): React.ReactElement {
       {/* Top Buffer Indicator Bar */}
       <div className="shrink-0 px-3 pb-1.5 bg-slate-950/70">
         <div className="mb-0.5 flex justify-between text-[10px] text-slate-400">
-          <span className="font-semibold">後方列車追越緩衝</span>
+          <span className="font-semibold">列車間隔</span>
+          {s && <span className="text-xs font-bold text-amber-200">
+            第 {s.lane + 1} 股道 {upcomingAction(s)}
+          </span>}
           <span className={bufferTone}>{Math.round(bufferPct)}%</span>
         </div>
         <div className="sr-buffer">
@@ -1253,9 +1272,7 @@ export default function App(): React.ReactElement {
 
           {/* Virtual On-Screen Controls for Mobile */}
           {!suspended && !ended && <MobileControlsOverlay
-            onLaneStep={(step) => {
-              laneStepRef.current = step;
-            }}
+            onLaneStep={requestLane}
             onJump={() => {
               jumpRef.current = true;
             }}
@@ -1325,6 +1342,8 @@ export default function App(): React.ReactElement {
 
       {ended && s && challengeWon && activeChallenge && (
         <ResultOverlay
+          compactStats
+          hubHref="../../"
           title="挑戰成功"
           subtitle={`${activeChallenge.name}・${activeChallenge.goalLabel}`}
           variant="win"
@@ -1353,6 +1372,8 @@ export default function App(): React.ReactElement {
 
       {ended && s && !challengeWon && (
         <ResultOverlay
+          compactStats
+          hubHref="../../"
           title={
             activeChallenge
               ? '挑戰未過'
@@ -1360,13 +1381,14 @@ export default function App(): React.ReactElement {
                 ? '今日挑戰結束'
                 : '被列車追上'
           }
-          subtitle={
+          subtitle={[
             activeChallenge
               ? `${activeChallenge.name}・目標 ${activeChallenge.goalLabel}`
               : runMode === 'daily'
-                ? `今日種子 ${s.seedCode}・${todayKey()}`
-                : `跑了 ${Math.round(s.distance)} 距離，選了 ${s.branchesCleared} 次岔道。`
-          }
+                ? `今日種子 ${s.seedCode}・${dailyDate}`
+                : `跑了 ${Math.round(s.distance)}m，通過 ${s.branchesCleared} 條支線。`,
+            s.lastHit && `上次撞擊 ${Math.round(s.lastHit.distance)}m・${obstacleHints[s.lastHit.kind]}`,
+          ].filter(Boolean).join(' ')}
           variant="lose"
           badge={lastNewBest ? '新紀錄' : undefined}
           stats={[

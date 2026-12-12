@@ -1,5 +1,5 @@
-import {CHARACTERS, DIFFICULTIES, type DifficultyId} from '../data/characters';
-import {rivalForChar, type RivalStyle} from '../data/rivals';
+import {CHARACTERS, DIFFICULTIES, type DifficultyId} from '../data/characters.ts';
+import {rivalForChar, type RivalStyle} from '../data/rivals.ts';
 import {
   BOUNDARY_BARRIER_LATERAL,
   BOUNDARY_SHOULDER_LATERAL,
@@ -11,24 +11,24 @@ import {
   RACER_COUNT,
   SURFACE_BOOST,
   SURFACE_GRASS,
-} from './constants';
-import {poseAt, type GhostLap, type GhostSample} from './ghost';
+} from './constants.ts';
+import {poseAt, type GhostLap, type GhostSample} from './ghost.ts';
 import {
   bestLapKey,
   DEFAULT_RACE_OPTIONS,
   migrateBestTimesMap,
   type RaceMode,
   type RaceOptions,
-} from './raceOptions';
+} from './raceOptions.ts';
 import {
   calculateDraftAccelMult,
   calculateDraftTopSpeed,
   findSlipstreamTarget,
   SLIP_ACCEL_MULT,
   SLIP_SPEED_MULT,
-} from './slipstream';
-import {indexDelta, lateralOffset, nearestIndex, pointAt} from './spline';
-import {getTrackAssets, surfaceAt, type TrackAssets} from './trackAssets';
+} from './slipstream.ts';
+import {indexDelta, lateralOffset, nearestIndex, pointAt} from './spline.ts';
+import {getTrackAssets, surfaceAt, type TrackAssets} from './trackAssets.ts';
 
 export type {RaceMode, RaceOptions};
 export {bestLapKey, DEFAULT_RACE_OPTIONS, migrateBestTimesMap};
@@ -184,7 +184,7 @@ export {
   MAX_LATERAL,
 };
 
-import {DRIFT_LEVELS, driftFill, driftLevel} from './drift';
+import {DRIFT_LEVELS, driftFill, driftLevel} from './drift.ts';
 export {DRIFT_LEVELS, driftFill, driftLevel};
 
 function wrapAngle(a: number): number {
@@ -492,7 +492,10 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
   if (input.useItem) useItem(state, r);
 
   // --- Steering -------------------------------------------------------------
-  const speedFactor = Math.min(1, Math.abs(r.speed) / 70);
+  // Allow a powered turn away from the verge even when the nose is against a wall.
+  const onShoulder = Math.abs(lateralOffset(line, r.lastIdx, r.x, r.y)) > BOUNDARY_SHOULDER_LATERAL;
+  const minTurn = onShoulder && (input.throttle || input.brake) ? 0.5 : 0;
+  const speedFactor = Math.max(minTurn, Math.min(1, Math.abs(r.speed) / 70));
   const agility = (TURN_RATE * c.grip) / (0.72 + 0.28 * c.weight);
 
   if (r.spinTime <= 0) {
@@ -620,7 +623,8 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
   // Soft outer-shoulder scrub: progressive speed penalty when driving outside the normal track bounds
   if (absLat > BOUNDARY_SHOULDER_LATERAL) {
     const excess = absLat - BOUNDARY_SHOULDER_LATERAL;
-    vf = Math.max(0, vf - (260 + excess * 3.5) * dt);
+    // Drag must preserve reverse and allow acceleration from a standstill.
+    vf *= Math.exp(-(1 + excess / 30) * dt);
     vl *= Math.exp(-7.0 * dt);
     r.speed = vf;
     r.vx = fx * vf + rx * vl;
@@ -629,23 +633,18 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
 
   // Boundary curbs & soft barrier bounce before emergency teleport
   if (absLat >= BOUNDARY_BARRIER_LATERAL) {
-    // Cushion and clamp kart position to barrier boundary
-    const clamped = pointAt(line, idx, side * BOUNDARY_BARRIER_LATERAL);
-    r.x = clamped.x;
-    r.y = clamped.y;
-
-    // Moving outward against the barrier?
-    const movingOutward = vl * side > 0;
-    if (movingOutward) {
-      // Elastic bounce back toward track centerline
-      vl = -vl * 0.45;
-      vf = Math.max(0, vf * 0.75);
-      r.speed = vf;
-      r.vx = fx * vf + rx * vl;
-      r.vy = fy * vf + ry * vl;
-      if (r.isPlayer) {
-        state.events.push('heavy-bump');
-      }
+    // Project onto the track normal, not the kart's local sideways axis.
+    const normal = line.normals[idx];
+    const over = lateral - side * BOUNDARY_BARRIER_LATERAL;
+    r.x -= normal.x * over;
+    r.y -= normal.y * over;
+    const outward = r.vx * normal.x + r.vy * normal.y;
+    if (outward * side > 0) {
+      // Retain 75% along the wall and bounce 45% of the outward speed inward.
+      r.vx = 0.75 * r.vx - 1.2 * outward * normal.x;
+      r.vy = 0.75 * r.vy - 1.2 * outward * normal.y;
+      r.speed = r.vx * fx + r.vy * fy;
+      if (r.isPlayer && Math.abs(outward) > 20) state.events.push('heavy-bump');
     }
   }
 
@@ -914,7 +913,7 @@ export function stepRace(state: RaceState, playerInput: RaceInput, dt: number): 
   updatePlaces(state);
 
   if (state.ghostLap) {
-    state.ghostPose = poseAt(state.ghostLap, state.time);
+    state.ghostPose = poseAt(state.ghostLap, state.time - state.racers[state.playerIndex].lapStart);
   }
 
   for (let i = state.particles.length - 1; i >= 0; i--) {

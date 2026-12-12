@@ -22,6 +22,8 @@ interface ResultOverlayProps {
   subtitle?: string;
   badge?: string;
   stats?: ResultStat[];
+  /** Two columns for short labels and numeric results on long scorecards. */
+  compactStats?: boolean;
   children?: React.ReactNode;
   primaryLabel?: string;
   onPrimary: () => void;
@@ -103,6 +105,7 @@ export function ResultOverlay({
   subtitle,
   badge,
   stats = [],
+  compactStats = false,
   children,
   primaryLabel = '再玩一局',
   onPrimary,
@@ -136,6 +139,7 @@ export function ResultOverlay({
       aria-modal="true"
       aria-label={title}
       data-result-overlay="1"
+      data-compact-stats={compactStats || undefined}
       data-variant={variant}
       data-emphasis={emphasis}
     >

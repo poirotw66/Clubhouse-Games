@@ -381,7 +381,7 @@ export default function App() {
 
         const player = state.racers[state.playerIndex];
 
-        if (ghostRecording && !player.finished) {
+        if (ghostRecording) {
           ghostRecorderRef.current.sample(
             state.time,
             player.x,
@@ -407,9 +407,12 @@ export default function App() {
             } else {
               lapNoteRef.current = '';
             }
+          }
 
-            // Capture best-lap ghost slice in time trial.
-            if (opts.mode === 'timeTrial' && lastLap > 0) {
+          // The final crossing emits player-finish instead of lap.
+          if (opts.mode === 'timeTrial' && (ev === 'lap' || ev === 'player-finish')) {
+            const lastLap = player.lapTimes.at(-1) ?? 0;
+            if (lastLap > 0) {
               const lapEnd = state.time;
               const lapStart = raceLapStartRef.current;
               const samples = ghostRecorderRef.current.sliceLap(lapStart, lapEnd);
@@ -427,7 +430,12 @@ export default function App() {
                   bestGhostCandidate = candidate;
                 }
               }
-              raceLapStartRef.current = state.time;
+              // The sample cap is per lap. Long first laps must not starve later ones.
+              if (!player.finished) {
+                ghostRecorderRef.current.begin();
+                ghostRecorderRef.current.sample(state.time, player.x, player.y, player.angle, 0);
+                raceLapStartRef.current = state.time;
+              }
             }
           }
           if (
@@ -870,8 +878,8 @@ export default function App() {
           {!loading && !result && !cupOverlay && !paused && (
             <>
               <div className="kart-race-tools" role="group" aria-label="比賽控制">
-                <div className="kart-speed"><strong>{Math.max(0, Math.round(hud.speed))}</strong> km/h
-                  <span aria-hidden="true"><i style={{width: Math.min(100, Math.max(0, hud.speed / 5)) + '%',
+                <div className="kart-speed"><strong>{Math.round(hud.speed)}</strong> km/h
+                  <span aria-hidden="true"><i style={{width: Math.min(100, Math.abs(hud.speed) / 5) + '%',
                     background: hud.boosting ? '#ffaf45' : hud.slipstream > 0.2 ? '#66cfff' : '#5bdfb4'}} /></span>
                 </div>
                 <button type="button" onClick={() => setPaused(true)}>暫停</button>

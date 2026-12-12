@@ -92,7 +92,7 @@ export function TelemetryLeftWing({
             <span className="text-[10px] font-bold tracking-wider text-slate-400">時速 SPEED</span>
             <div className="flex items-baseline gap-1">
               <span className="font-mono text-3xl font-black text-white">
-                {Math.max(0, Math.round(speed))}
+                {Math.round(speed)}
               </span>
               <span className="text-xs font-bold text-slate-400">km/h</span>
             </div>

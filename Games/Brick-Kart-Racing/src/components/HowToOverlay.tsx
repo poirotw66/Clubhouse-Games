@@ -49,7 +49,7 @@ export function HowToOverlay({itemsEnabled, onClose}: Props) {
         <ul className="mt-5 space-y-2.5 text-sm text-slate-200">
           <li className="rounded-xl border border-white/5 bg-slate-800/80 px-3 py-2">
             <p className="font-bold text-amber-300">轉向與油門</p>
-            <p className="mt-0.5 text-xs text-slate-400">方向鍵、WASD 或觸控鍵。放開油門會自然減速。</p>
+            <p className="mt-0.5 text-xs text-slate-400">方向鍵、WASD 或觸控鍵。撞牆時放開油門，按住煞車（↓ 或 S）倒車，再轉向回賽道。</p>
           </li>
           <li className="rounded-xl border border-white/5 bg-slate-800/80 px-3 py-2">
             <p className="font-bold text-amber-300">飄移小噴</p>

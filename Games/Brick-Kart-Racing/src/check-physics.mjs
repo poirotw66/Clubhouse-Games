@@ -1,4 +1,6 @@
 // Unit tests for Mode-7 projection, slipstream aerodynamics, and ghost trace serialization.
+import {createRace, stepRace} from './engine/race.ts';
+import {TRACKS, trackControlPoints} from './data/tracks.ts';
 import {
   groundStartRow,
   projectPoint,
@@ -590,6 +592,9 @@ console.log('Testing Continuous ghostDelta calculation...');
     samples: ghostSamples,
   };
 
+  assertClose(calculateContinuousGhostDelta(ghostLap, line, 0, -3), 0, 0.01,
+    'grid position before the line must not grant a lap of ghost advantage');
+
   // Player at halfway point (n/2) with elapsed time 4.0s (ghost took 5.0s)
   const halfIdx = Math.floor(n / 2);
   const deltaAhead = calculateContinuousGhostDelta(ghostLap, line, 4.0, halfIdx);
@@ -651,67 +656,54 @@ console.log('Testing Boundary curbs, shoulder scrub and barrier bounce...');
   assert(BOUNDARY_BARRIER_LATERAL === 280, 'boundary barrier starts at 280');
   assert(EMERGENCY_RESPAWN_LATERAL === 360, 'emergency respawn at 360');
 
-  // Simulation of shoulder and barrier physics from stepRacer
-  function applyBoundaryPhysics(lateral, vf, vl, dt = 0.016) {
-    const absLat = Math.abs(lateral);
-    const side = Math.sign(lateral) || 1;
-    let bumped = false;
-    let respawned = false;
-    let clampedLateral = lateral;
-
-    // Soft outer-shoulder scrub
-    if (absLat > BOUNDARY_SHOULDER_LATERAL) {
-      const excess = absLat - BOUNDARY_SHOULDER_LATERAL;
-      vf = Math.max(0, vf - (260 + excess * 3.5) * dt);
-      vl *= Math.exp(-7.0 * dt);
+  // Exercise the real driver and lap logic without requiring a DOM to paint the surface.
+  const centerline = buildCenterline(trackControlPoints(TRACKS[0]), 720);
+  const start = 701;
+  const t = centerline.tangents[start];
+  const assets = {
+    centerline,
+    grid: [{...pointAt(centerline, start, -34), angle: Math.atan2(t.y, t.x)}],
+    itemSpots: [],
+    maskWidth: 1024,
+    surface: new Uint8Array(1024 * 1024),
+  };
+  const race = () => createRace('brick-park', 'red', 'normal', {mode: 'timeTrial'}, {assets});
+  function drive(state, frames, steer = 0, brake = false) {
+    for (let i = 0; i < frames; i++) {
+      stepRace(state, {throttle: !brake, brake, steer, drift: false, useItem: false}, 1 / 60);
     }
-
-    // Barrier clamping & elastic bounce
-    if (absLat >= BOUNDARY_BARRIER_LATERAL) {
-      clampedLateral = side * BOUNDARY_BARRIER_LATERAL;
-      const movingOutward = vl * side > 0;
-      if (movingOutward) {
-        vl = -vl * 0.45;
-        vf = Math.max(0, vf * 0.75);
-        bumped = true;
-      }
+  }
+  for (const reverse of [false, true]) {
+    const state = race();
+    const player = state.racers[0];
+    const offset = () => lateralOffset(centerline, player.lastIdx, player.x, player.y);
+    drive(state, 600);
+    assertClose(offset(), BOUNDARY_BARRIER_LATERAL, 1, 'straight drive reaches the barrier');
+    assert(state.events.includes('heavy-bump'), 'a forward impact registers a collision');
+    const heading = player.angle;
+    drive(state, 90, reverse ? 0 : -1, reverse);
+    if (reverse) {
+      assert(player.speed < -50 && offset() < 220, 'reverse leaves the barrier');
+    } else {
+      assert(player.angle < heading - 1 && offset() < 275, 'steering with throttle escapes a wall');
     }
-
-    // Emergency respawn
-    if (absLat > EMERGENCY_RESPAWN_LATERAL) {
-      clampedLateral = 0;
-      vf = 0;
-      vl = 0;
-      respawned = true;
-    }
-
-    return {clampedLateral, vf, vl, bumped, respawned};
+    const beyond = pointAt(centerline, player.lastIdx, EMERGENCY_RESPAWN_LATERAL + 20);
+    Object.assign(player, beyond);
+    drive(state, 1);
+    assert(state.events.includes('respawn') && player.speed === 0, 'emergency respawn stops the kart');
   }
 
-  // 1. Within road (lateral 150): normal driving, no scrub or clamp
-  const road = applyBoundaryPhysics(150, 300, 0);
-  assertClose(road.vf, 300, 1e-4, 'no speed penalty on normal track');
-  assertClose(road.clampedLateral, 150, 1e-4, 'no position clamping');
-
-  // 2. On shoulder (lateral 250): speed scrub active
-  const shoulder = applyBoundaryPhysics(250, 300, 50);
-  assert(shoulder.vf < 300, 'speed scrubbed on outer shoulder');
-  assert(shoulder.vl < 50, 'lateral velocity damped on shoulder');
-  assert(!shoulder.bumped, 'no barrier bump on shoulder');
-
-  // 3. Contacting barrier (lateral 290, moving outward): clamped & elastic bounce
-  const barrier = applyBoundaryPhysics(290, 300, 60);
-  assertClose(barrier.clampedLateral, 280, 1e-4, 'clamped to barrier at 280');
-  assert(barrier.vl < 0, 'lateral velocity reversed inward');
-  assertClose(barrier.vl, -60 * Math.exp(-7.0 * 0.016) * 0.45, 0.1, 'lateral velocity damped and reversed by bounce factor');
-  assert(barrier.vf < 300, 'forward speed cushioned by 0.75 bounce factor');
-  assert(barrier.bumped, 'emits barrier bump event');
-
-  // 4. Past emergency threshold (lateral 380): reset to centerline
-  const emergency = applyBoundaryPhysics(380, 200, 50);
-  assert(emergency.respawned, 'triggers emergency respawn');
-  assertClose(emergency.clampedLateral, 0, 1e-4, 'reset to centerline');
-  assertClose(emergency.vf, 0, 1e-4, 'speed reset to 0');
+  assets.surface.fill(1);
+  const state = race();
+  const player = state.racers[0];
+  for (let frame = 0; frame < 3600 && !player.finished; frame++) {
+    const aim = pointAt(centerline, player.lastIdx + 24, 0);
+    const turn = Math.sin(Math.atan2(aim.y - player.y, aim.x - player.x) - player.angle);
+    drive(state, 1, Math.abs(turn) > 0.045 ? Math.sign(turn) : 0);
+  }
+  assert(state.phase === 'finished' && player.lapTimes.length === 3, 'three complete laps finish the trial');
+  assert(state.events.filter(e => e === 'player-finish').length === 1, 'one finish per trial');
+  assertClose(player.lapTimes.reduce((total, lap) => total + lap, 0), player.finishTime);
 }
 
 console.log('check-physics: ok');

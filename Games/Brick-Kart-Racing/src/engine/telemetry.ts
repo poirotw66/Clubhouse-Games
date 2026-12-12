@@ -171,6 +171,7 @@ export function calculateRpmAndGear(
     return {rpm: Math.round(driftRev), gear: 'DRIFT 🌀'};
   }
 
+  if (speed <= -0.5) return {rpm: Math.round(950 + Math.abs(speed) * 30), gear: '倒車 R'};
   const s = Math.max(0, speed);
   if (s < 15) return {rpm: Math.round(950 + s * 30), gear: '1檔'};
   if (s < 85) return {rpm: Math.round(2600 + (s / 85) * 3800), gear: '1檔'};

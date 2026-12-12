@@ -58,7 +58,7 @@ for (let day = 1; day <= 31; day++) {
   assert.ok(Math.abs(info.slope) <= 0.28);
   assert.ok(['day', 'dusk', 'rain'].includes(info.weather));
 }
-assert.deepEqual(MOD, { drag: 1, fric: 1, slope: 0, aeroActive: false });
+assert.deepEqual(MOD, { drag: 1, fric: 1, slope: 0 });
 
 // Physics tiers & diagonal trot balance test (BAL2 = 30 vs BAL2 = 6)
 {
@@ -92,20 +92,34 @@ assert.deepEqual(MOD, { drag: 1, fric: 1, slope: 0, aeroActive: false });
   assert.ok(rollArcade < 0.2, `Arcade roll should stay well bounded, got ${rollArcade}`);
 }
 
-// Aerodynamic drag reduction with MOD.aeroActive
+// Aerodynamic drag reduction belongs only to the rider who requested it.
 {
   const stateA = makeHorseState(), legsA = makeLegStates();
   stateA.vx = 8.0;
-  MOD.aeroActive = false;
   simHorse(stateA, legsA, idle, CFG.STEP);
 
   const stateB = makeHorseState(), legsB = makeLegStates();
   stateB.vx = 8.0;
-  MOD.aeroActive = true;
-  simHorse(stateB, legsB, idle, CFG.STEP);
+  simHorse(stateB, legsB, idle, CFG.STEP, true);
 
   assert.ok(stateB.vx > stateA.vx, `Aero active should experience less drag: ${stateB.vx} vs ${stateA.vx}`);
-  MOD.aeroActive = false;
+  const opponent = makeHorseState();
+  opponent.vx = 8;
+  step(opponent, makeLegStates());
+  assert.equal(opponent.vx, stateA.vx, 'an opponent riding on the same track keeps standard drag');
+}
+
+// Daily grip affects the resistance of grounded hooves at the same initial speed.
+{
+  const coast = (fric) => {
+    MOD.fric = fric;
+    const horse = makeHorseState();
+    horse.vx = 3;
+    step(horse, makeLegStates());
+    return horse.vx;
+  };
+  assert.ok(coast(0.85) > coast(1.15), 'slick ground slows a sliding horse less than grippy ground');
+  MOD.fric = 1;
 }
 
 console.log('check-physics: ok (rest, gait, falls, recovery, daily modifiers, tiers BAL2 30 vs 6, aero drag)');

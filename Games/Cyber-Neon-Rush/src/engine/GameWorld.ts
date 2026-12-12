@@ -130,7 +130,7 @@ export interface GameWorld {
   getResult(): RunResult | null;
   onHud(cb: (hud: HudSnapshot) => void): void;
   onGameOver(cb: (result: RunResult) => void): void;
-  step?(dt: number): void;
+  step(dt: number): void;
 }
 
 export function createGameWorld(config: RunConfig): GameWorld {
@@ -650,6 +650,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
     });
   }
 
+  const obstacleRear = -1.05;
   function updateObstacles(dt: number): void {
     for (const obs of obstacles) {
       if (!obs.alive) continue;
@@ -658,7 +659,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
         obs.mesh.position.y = 0.15 + Math.sin(performance.now() * 0.004 + obs.z) * 0.12;
       }
       const dz = obs.z - z;
-      if (dz < 1.25 && dz > -1.05) {
+      if (dz < 1.25 && dz > obstacleRear) {
         const carX = trackOffset(z) + laneBody.x;
         const obsX = trackOffset(obs.z) + laneToX(obs.lane);
         if (Math.abs(carX - obsX) < 1.15 && hitsObstacle(obs)) {
@@ -671,7 +672,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
           obs.scored = true;
         }
       }
-      if (!obs.scored && dz < -0.5) {
+      if (!obs.scored && dz <= obstacleRear) {
         obs.scored = true;
         const lateral = Math.abs(laneBody.x - laneToX(obs.lane));
         // Active lane-switching velocity or same-lane obstacle jump/dash clearance
@@ -851,6 +852,43 @@ export function createGameWorld(config: RunConfig): GameWorld {
     }
   }
 
+  // At maximum boost a 50ms frame travels nearly 5m, enough to skip
+  // both a 2.3m obstacle and a 1.9m pickup window. Sample at most 1/60s apart.
+  function advanceRun(rawDt: number): void {
+    const steps = Math.ceil(rawDt * 60);
+    if (steps <= 0) return;
+    const slice = rawDt / steps;
+    for (let i = 0; i < steps && phase === 'running'; i++) {
+      if (hitstopT > 0) {
+        hitstopT = Math.max(0, hitstopT - slice);
+        continue;
+      }
+      const dt = slowmoT > 0 ? slice * SLOWMO_SCALE : slice;
+      if (boostT > 0) boostT = Math.max(0, boostT - slice);
+      tickPowers(slice);
+      const feverBonus = isFever(score.combo) ? 4 : 0;
+      const dashBonus = dashT > 0 ? DASH_SPEED_BONUS : 0;
+      speed = Math.min(
+        maxSpeed + (boostT > 0 ? 8 : 0) + dashBonus * 0.35,
+        baseSpeed +
+          z * SPEED_RAMP_PER_METER +
+          (boostT > 0 ? BOOST_SPEED : 0) +
+          feverBonus +
+          nearMissSpeed +
+          dashBonus,
+      );
+      const step = speed * dt;
+      z += step;
+      addDistanceScore(score, step);
+      tickScoreTimers(score, slice);
+      updateCar(dt);
+      updateObstacles(dt);
+      if (phase !== 'running') break;
+      updatePickups(dt);
+      spawnObstacles();
+    }
+  }
+
   function tick(): void {
     raf = requestAnimationFrame(tick);
     try {
@@ -865,28 +903,8 @@ export function createGameWorld(config: RunConfig): GameWorld {
       }
       const dt = slowmoT > 0 ? rawDt * SLOWMO_SCALE : rawDt;
       if (phase === 'running') {
-        if (boostT > 0) boostT = Math.max(0, boostT - rawDt);
-        tickPowers(rawDt);
-        const feverBonus = isFever(score.combo) ? 4 : 0;
-        const dashBonus = dashT > 0 ? DASH_SPEED_BONUS : 0;
-        speed = Math.min(
-          maxSpeed + (boostT > 0 ? 8 : 0) + dashBonus * 0.35,
-          baseSpeed +
-            z * SPEED_RAMP_PER_METER +
-            (boostT > 0 ? BOOST_SPEED : 0) +
-            feverBonus +
-            nearMissSpeed +
-            dashBonus,
-        );
-        const step = speed * dt;
-        z += step;
-        addDistanceScore(score, step);
-        tickScoreTimers(score, rawDt);
-        updateCar(dt);
-        updateObstacles(dt);
-        updatePickups(dt);
+        advanceRun(rawDt);
         updateTrails(rawDt);
-        spawnObstacles();
         rebuildRoad();
         rebuildCity();
         if (shake > 0) shake = Math.max(0, shake - rawDt * 1.1);
@@ -982,31 +1000,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
       }
     },
     step(dt: number) {
-      if (phase !== 'running') return;
-      if (hitstopT > 0) {
-        hitstopT = Math.max(0, hitstopT - dt);
-        return;
-      }
-      if (boostT > 0) boostT = Math.max(0, boostT - dt);
-      tickPowers(dt);
-      const feverBonus = isFever(score.combo) ? 4 : 0;
-      const dashBonus = dashT > 0 ? DASH_SPEED_BONUS : 0;
-      speed = Math.min(
-        maxSpeed + (boostT > 0 ? 8 : 0) + dashBonus * 0.35,
-        baseSpeed +
-          z * SPEED_RAMP_PER_METER +
-          (boostT > 0 ? BOOST_SPEED : 0) +
-          feverBonus +
-          nearMissSpeed +
-          dashBonus,
-      );
-      const stepDist = speed * dt;
-      z += stepDist;
-      addDistanceScore(score, stepDist);
-      tickScoreTimers(score, dt);
-      updateCar(dt);
-      updateObstacles(dt);
-      updatePickups(dt);
+      if (Number.isFinite(dt) && dt > 0) advanceRun(dt);
     },
     getHud() {
       return toHud(score, speed, boostT, hudExtras());

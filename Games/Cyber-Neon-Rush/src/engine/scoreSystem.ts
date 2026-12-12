@@ -197,14 +197,17 @@ export function persistBests(
     if (!storage) return false;
     const bests = loadBests();
     const prev = bests[difficulty];
-    if (score > prev.score) {
+    // Compare the whole points displayed and saved, including on tied runs.
+    const points = Math.floor(score);
+    const meters = Math.floor(distance);
+    if (points > prev.score) {
       bests[difficulty] = {
-        score: Math.floor(score),
-        distance: Math.max(prev.distance, Math.floor(distance)),
+        score: points,
+        distance: Math.max(prev.distance, meters),
       };
       isNewBest = true;
-    } else if (distance > prev.distance) {
-      bests[difficulty] = { ...prev, distance: Math.floor(distance) };
+    } else if (meters > prev.distance) {
+      bests[difficulty] = { ...prev, distance: meters };
     }
     storage.setItem(BESTS_KEY, JSON.stringify(bests));
   } catch {
