@@ -156,15 +156,9 @@
   #startBtn { pointer-events: auto; cursor: pointer; border: 0; border-radius: 999px; background: #fff; color: #111;
     font: 600 14px var(--sans); height: 36px; padding: 0 22px; }
   #startBest { margin: 12px 0 0; font: 400 14px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
-  #achBox { margin: 0 0 12px; }
-  #achCount { margin: 0 0 8px; font: 500 12px var(--sans); color: var(--muted); }
-  #achRow { display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: center; }
-  .achPill { font: 500 12px var(--sans); color: var(--faint); background: transparent; border: 0; padding: 0; }
-  .achPill.on { color: var(--text); }
-  #dailyBtn, #ghostBtn, #boardBtn { pointer-events: auto; cursor: pointer; margin: 0 4px 4px; padding: 0 8px; height: 32px;
+  #ghostBtn, #boardBtn { pointer-events: auto; cursor: pointer; margin: 0 4px 4px; padding: 0 8px; height: 32px;
     border: 0; border-radius: 0; background: transparent; color: var(--muted); font: 600 14px var(--sans); }
-  #dailyBtn.on, #ghostBtn.on { color: var(--text); }
-  #dailyInfo { margin: 0 0 12px; font: 400 13px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+  #ghostBtn.on { color: var(--text); }
 
   #resultWrap { position: fixed; inset: 0; z-index: 9; display: flex; align-items: flex-end;
     justify-content: center; pointer-events: auto; background: rgba(12, 13, 15, .55); }
@@ -659,12 +653,6 @@
   <button type="button" class="wf-cam-pill" data-cam="1" aria-pressed="false" title="側向精準轉播 (按 C 切換)">
     <span class="wf-cam-ico" aria-hidden="true">📐</span><span class="wf-cam-txt" data-role="label">側向轉播</span><span class="wf-cam-short" data-role="short">轉播</span>
   </button>
-  <button type="button" class="wf-cam-pill" data-cam="2" aria-pressed="false" title="車尾極速追隨 (按 C 切換)">
-    <span class="wf-cam-ico" aria-hidden="true">🏎️</span><span class="wf-cam-txt" data-role="label">車尾追隨</span><span class="wf-cam-short" data-role="short">車尾</span>
-  </button>
-  <button type="button" class="wf-cam-pill" data-cam="3" aria-pressed="false" title="第一人稱座艙 (按 C 切換)">
-    <span class="wf-cam-ico" aria-hidden="true">👁️</span><span class="wf-cam-txt" data-role="label">駕駛座艙</span><span class="wf-cam-short" data-role="short">座艙</span>
-  </button>
 </div>
 <div id="viewToast" class="wf-view-toast" role="status" aria-live="polite"></div>
 <div id="stage"></div>
@@ -695,7 +683,6 @@
         <button id="telemetryBtn" type="button" aria-pressed="false">儀表</button>
         <button id="camBtn" type="button" title="切換 3D 視角 (C)">📹 視角</button>
         <button id="qualityBtn" type="button" aria-label="切換畫質">畫質</button>
-        <button id="ufoBtn" type="button" title="召喚飛碟彩蛋 (U)">🛸 彩蛋</button>
         <button id="loreBtn3d" type="button" aria-haspopup="dialog" aria-label="文化源流與玩法圖鑑">📜 圖鑑</button>
         <button id="langbtn"></button>
         <button id="apibtn" type="button"></button>
@@ -806,11 +793,7 @@
         <span class="wf-key-cap">C</span>
         <span class="wf-key-desc" id="lblKeyCam">視角</span>
       </div>
-      <div class="wf-key-item" data-code="KeyU">
-        <span class="wf-key-cap">U</span>
-        <span class="wf-key-desc" id="lblKeyUfo">飛碟</span>
       </div>
-    </div>
 
     <!-- Right Wing Radar & Stunts -->
     <aside class="wf-cockpit-wing wf-wing-right">
@@ -936,12 +919,6 @@
     <li><b id="s4a"></b><span id="s4b"></span></li>
   </ol>
   <p class="hintbox" id="startHint"></p>
-  <div id="achBox">
-    <p id="achCount"></p>
-    <div id="achRow"></div>
-  </div>
-  <button id="dailyBtn" type="button"></button>
-  <p id="dailyInfo" hidden></p>
   <button id="ghostBtn" type="button"></button>
   <button id="boardBtn" type="button"></button>
   <button id="startBtn"></button>
@@ -1051,7 +1028,6 @@ const STR = {
     suckOn: '◉ 吸附中',
     mLaunch: '起飛！單鍵翻滾、雙鍵減速', mPeel: '剝離墜落！', mStall: '失速了！滑回地面再衝一次', mNoAir: '空氣用盡！', mGrip: '沒按住吸附會剝離！', mSlip: 'SLIP',
     mLand: (s, l) => `著地！SOFT ${s}/30 · LEVEL ${l}/20`,
-    mAch: (names) => `成就解鎖：${names}`,
     win: '著地成功!!', lose: '克拉希…',
     rFall: '從牆上剝離了。反翹段要一直按住吸附。', rWall: '撞上牆壁了。',
     rHard: (kmh) => `落地速度 ${kmh} km/h——要更早用雙鍵減速。`, rTilt: (deg) => `以傾斜 ${deg}° 的姿態觸地了。`,
@@ -1073,11 +1049,7 @@ const STR = {
     hintRoll: '單鍵翻滾！', hintBrake: '雙鍵減速！',
     ach_land: '初著地', ach_roll1: '初翻滾', ach_roll2: '兩圈', ach_roll3: '三圈',
     ach_soft30: '滿柔軟', ach_legend: '傳說', ach_far100: '百米', ach_eco: '省氣王',
-    achJoin: '、', achTitle: '成就',
     timeLine: (s, rec) => `完賽 ${s} s${rec ? ' · 最快' : ''}`,
-    daily: '每日挑戰', dailyOn: 'ON', dailyOff: 'OFF',
-    dailyMu: '低抓地日', dailyDrag: '強風日', dailyGrav: '重錘日', dailySuck: '弱磁日', dailyMotor: '老引擎日',
-    dailyBest: '今日最佳',
     ghostBtn: '幽靈', ghostOn: 'ON', ghostOff: 'OFF', ghostSaved: '幽靈已更新！',
     // online leaderboard (keys ported verbatim from the 2D build)
     tabOnline: '世界排行', tabLocal: '本機紀錄', onlineMark: '世界排行',
@@ -1130,22 +1102,14 @@ const STR = {
     keyRollR: '右滾',
     keyReset: '重飛',
     keyCam: '視角',
-    keyUfo: '飛碟',
     camBtn: '視角 C',
     qualityBtn: '畫質', qualityHigh: '高', qualityMedium: '中', qualityLow: '低',
-    ufoBtn: '🛸 彩蛋',
     camMode0: '動態追焦',
     camMode0Short: '追焦',
     camMode0Title: '動態特技追焦 (按 C 切換)',
     camMode1: '側向轉播',
     camMode1Short: '轉播',
     camMode1Title: '側向精準轉播 (按 C 切換)',
-    camMode2: '車尾追隨',
-    camMode2Short: '車尾',
-    camMode2Title: '車尾極速追隨 (按 C 切換)',
-    camMode3: '駕駛座艙',
-    camMode3Short: '座艙',
-    camMode3Title: '第一人稱座艙 (按 C 切換)',
     camToast: (n) => `📹 3D 特技視角：${n}`,
   },
   en: {
@@ -1161,7 +1125,6 @@ const STR = {
     suckOn: '◉ STICKING',
     mLaunch: 'Airborne! ←/→ to roll, both to brake', mPeel: 'Peeled off!', mStall: 'Stalled! Slide back down and retry', mNoAir: 'Out of air!', mGrip: 'Hold Stick or you peel off!', mSlip: 'SLIP',
     mLand: (s, l) => `Landed! SOFT ${s}/30 · LEVEL ${l}/20`,
-    mAch: (names) => `Achievement: ${names}`,
     win: 'NAILED IT!!', lose: 'CRASHED…',
     rFall: 'You peeled off the wall. Keep holding Stick on the overhang.', rWall: 'You hit the wall.',
     rHard: (kmh) => `You hit the ground at ${kmh} km/h. Brake earlier with both thrusters.`, rTilt: (deg) => `You touched down tilted ${deg}°.`,
@@ -1183,11 +1146,7 @@ const STR = {
     hintRoll: 'One key to roll!', hintBrake: 'Both keys to brake!',
     ach_land: 'First Land', ach_roll1: 'First Flip', ach_roll2: 'Double', ach_roll3: 'Triple',
     ach_soft30: 'Butter', ach_legend: 'Legend', ach_far100: '100m+', ach_eco: 'Eco',
-    achJoin: ', ', achTitle: 'ACHIEVEMENTS',
     timeLine: (s, rec) => `Time ${s} s${rec ? ' · best' : ''}`,
-    daily: 'DAILY', dailyOn: 'ON', dailyOff: 'OFF',
-    dailyMu: 'Low-Grip Day', dailyDrag: 'Crosswind Day', dailyGrav: 'Heavy Day', dailySuck: 'Weak Magnet Day', dailyMotor: 'Old Engine Day',
-    dailyBest: "Today's Best",
     ghostBtn: 'GHOST', ghostOn: 'ON', ghostOff: 'OFF', ghostSaved: 'Ghost updated!',
     // online leaderboard (keys ported verbatim from the 2D build)
     tabOnline: 'WORLD', tabLocal: 'LOCAL', onlineMark: 'WORLD',
@@ -1240,22 +1199,14 @@ const STR = {
     keyRollR: 'ROLL R',
     keyReset: 'RETRY',
     keyCam: 'CAM',
-    keyUfo: 'UFO',
     camBtn: '📹 CAM',
     qualityBtn: 'GRAPHICS', qualityHigh: 'HIGH', qualityMedium: 'MED', qualityLow: 'LOW',
-    ufoBtn: '🛸 EGG',
     camMode0: 'Dynamic Action',
     camMode0Short: 'Action',
     camMode0Title: 'Dynamic Action Cam (Press C)',
     camMode1: 'Side Broadcast',
     camMode1Short: 'Side',
     camMode1Title: 'Side Broadcast 2.5D (Press C)',
-    camMode2: 'Rear Chase',
-    camMode2Short: 'Chase',
-    camMode2Title: 'Rear Chase Cam (Press C)',
-    camMode3: 'Cockpit FPV',
-    camMode3Short: 'Cockpit',
-    camMode3Title: 'FPV Cockpit (Press C)',
     camToast: (n) => `📹 3D Stunt Cam: ${n}`,
   },
 };
@@ -1280,7 +1231,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 // Pure physics is loaded independently so it can be tested without WebGL.
-const { TAU, BASE, CAR, ROAD_W, TRACK_DEF, track, trackAt, bodyPose, localToWorld, closestOnTrack, rollsCount, createSim, scoreOf, tsin, tcos, tatan, atan2p, COURSES, AERIAL_RINGS, TARGET_PAD } = window.WallFlipSimulation;
+const { TAU, BASE, CAR, ROAD_W, courseIndex, TRACK_DEF, track, trackAt, bodyPose, localToWorld, closestOnTrack, rollsCount, createSim, scoreOf, tsin, tcos, tatan, atan2p, COURSES, AERIAL_RINGS, TARGET_PAD } = window.WallFlipSimulation;
 const A = track.pts;
 
 // ============================================================
@@ -1380,6 +1331,10 @@ const scenery = window.WallFlipScenes;
 let cityRig;
 const railMaterials = [];
 const skyMaps = new Map();
+window.addEventListener('wallflip-art-ready', e => {
+  const map = skyMaps.get(e.detail);
+  if (map) map.needsUpdate = true;
+});
 const landscapes = new Map();
 const stadium = new THREE.Group();
 scene.add(stadium);
@@ -1790,7 +1745,7 @@ const gantries = [];
   scene.add(portal);
 }
 
-// Mid-air aerial bonus rings
+// Mid-air aerial guide rings
 const aerialRings3D = [];
 {
   const rings = AERIAL_RINGS || [
@@ -1827,118 +1782,6 @@ const holoTargetPad = createHoloTargetPad(
   ROAD_W,
 );
 const targetPadGroup = holoTargetPad.group;
-
-// 2 aerial stunt camera drones
-const drones = [];
-{
-  const bodyGeo = new THREE.SphereGeometry(0.45, 16, 12);
-  const ringGeo = new THREE.TorusGeometry(0.7, 0.035, 8, 24);
-  const droneMat = new THREE.MeshStandardMaterial({ color: 0x22262e, metalness: 0.9, roughness: 0.2 });
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0x6ff0d0 });
-  const recMat = new THREE.MeshBasicMaterial({ color: 0xff2244 });
-
-  for (let i = 0; i < 2; i++) {
-    const dg = new THREE.Group();
-    const db = new THREE.Mesh(bodyGeo, droneMat);
-    const ring1 = new THREE.Mesh(ringGeo, ringMat);
-    ring1.rotation.x = Math.PI / 2;
-    const recLed = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), recMat);
-    recLed.position.set(0.42, 0, 0);
-    dg.add(db, ring1, recLed);
-
-    const spot = new THREE.SpotLight(0x6fead0, 1.6, 32, Math.PI / 6, 0.5);
-    spot.position.set(0, -0.2, 0);
-    dg.add(spot);
-    const target = new THREE.Object3D();
-    target.position.set(0, -10, 0);
-    dg.add(target);
-    spot.target = target;
-
-    dg.position.set(i === 0 ? 12 : -40, i === 0 ? 25 : 14, i === 0 ? 10 : -8);
-    scene.add(dg);
-    drones.push({ group: dg, ring: ring1, recLed, spot, target, id: i });
-  }
-}
-
-// Lucky Cyber Cat Mascot atop observation tower
-const cyberCat = (() => {
-  const g = new THREE.Group();
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.85, roughness: 0.18 });
-  const visorMat = new THREE.MeshBasicMaterial({ color: 0x6ff0d0 });
-  const bellMat = new THREE.MeshBasicMaterial({ color: 0xff3355 });
-
-  const catBody = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 1.1, 12), goldMat);
-  catBody.position.y = 0.55;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 14), goldMat);
-  head.position.y = 1.45;
-  const earGeo = new THREE.ConeGeometry(0.2, 0.35, 4);
-  const earL = new THREE.Mesh(earGeo, goldMat); earL.position.set(-0.3, 1.95, 0); earL.rotation.z = 0.25;
-  const earR = new THREE.Mesh(earGeo, goldMat); earR.position.set(0.3, 1.95, 0); earR.rotation.z = -0.25;
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.14, 0.2), visorMat);
-  visor.position.set(0, 1.48, 0.48);
-  const bell = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), bellMat);
-  bell.position.set(0, 1.05, 0.52);
-
-  const pawPivot = new THREE.Group();
-  pawPivot.position.set(0.48, 0.95, 0.2);
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.6, 8).translate(0, 0.25, 0), goldMat);
-  arm.rotation.z = -Math.PI / 4;
-  pawPivot.add(arm);
-
-  g.add(catBody, head, earL, earR, visor, bell, pawPivot);
-  g.scale.setScalar(1.3);
-  g.position.set(20.5, 24.2, -ROAD_W / 2 - 2.5);
-  scene.add(g);
-  return { group: g, pawPivot, celebrating: 0 };
-})();
-
-// dynamic shooting stars across the night sky
-const shootingStars = [];
-{
-  const starGeo = new THREE.BufferGeometry();
-  starGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -20, -5, 0], 3));
-  for (let i = 0; i < 3; i++) {
-    const starMat = new THREE.LineBasicMaterial({
-      color: 0x6fead0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, fog: false
-    });
-    const line = new THREE.Line(starGeo, starMat);
-    scene.add(line);
-    shootingStars.push({ line, life: 0, delay: rand(2, 6), vx: 0, vy: 0 });
-  }
-}
-
-// UFO easter egg (port of the original F: follows the car at z = -90, swoops on easter egg trigger)
-const ufo = (() => {
-  const g = new THREE.Group();
-  const disc = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 12),
-    new THREE.MeshStandardMaterial({ color: 10134445, metalness: .9, roughness: .25 }));
-  disc.scale.set(7, 1.3, 7);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(2.6, 24, 12, 0, TAU, 0, Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 7336144, emissive: 3123344, transparent: true, opacity: .8 }));
-  dome.position.y = .8;
-  g.add(disc, dome);
-  const lights = [];
-  for (let i = 0; i < 12; i++) {
-    const a = i / 12 * TAU;
-    const b = new THREE.Mesh(new THREE.SphereGeometry(.35, 8, 6), new THREE.MeshBasicMaterial({ color: 16777215 }));
-    b.position.set(Math.cos(a) * 6.2, -.2, Math.sin(a) * 6.2);
-    g.add(b);
-    lights.push(b);
-  }
-  // Volumetric tractor abduction beam
-  const beamGeo = new THREE.ConeGeometry(14, 55, 32, 1, true).rotateX(Math.PI).translate(0, -27.5, 0);
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: 0x38ef7d, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide, depthWrite: false, fog: false,
-  });
-  const beam = new THREE.Mesh(beamGeo, beamMat);
-  g.add(beam);
-
-  g.scale.setScalar(1.2);
-  g.traverse(o => { if (o.material) o.material.fog = false; });
-  scene.add(g);
-  return { group: g, lights, beam, activeT: 0 };
-})();
 
 // ---------- the car ----------
 const carRoot = new THREE.Group(); // original tt
@@ -2068,7 +1911,10 @@ ghostCar.visible=false;scene.add(ghostCar);
 
 const garage = window.WallFlipGarage.mount({language: () => lang, onChange: () => changeVehicle()});
 let runTuning;
-function vehicleRecordKey(base) { return window.WallFlipGarage.recordKey(base, garage.active.id); }
+function vehicleRecordKey(base) {
+  const courseKey = courseIndex ? base + '.course.' + courseIndex : base;
+  return window.WallFlipGarage.recordKey(courseKey, garage.active.id);
+}
 function showVehicleShell() {
   document.body.dataset.vehicle = garage.active.id;
   for (const [id, shell] of Object.entries(vehicleShells)) shell.visible = id === garage.active.id;
@@ -2088,7 +1934,7 @@ function changeVehicle() {
   ghostSession = []; ghostRec = []; ghostPlay = [];
   loadGhost();
   ghostCar.visible = false;
-  updateBestLabels(); updateDailyUI();
+  updateBestLabels();
   window.wallFlipLaunchScreen?.update(lang);
 }
 showVehicleShell();
@@ -2168,7 +2014,7 @@ const el = {
   s1a: $('s1a'), s1b: $('s1b'), s2a: $('s2a'), s2b: $('s2b'), s3a: $('s3a'), s3b: $('s3b'), s4a: $('s4a'), s4b: $('s4b'),
   lblAir: $('lblAir'), lblSpeed: $('lblSpeed'), lblHeight: $('lblHeight'), lblDist: $('lblDist'), lblRolls: $('lblRolls'),
   lblRowRolls: $('lblRowRolls'), unitRolls: $('unitRolls'), lblRowSoft: $('lblRowSoft'), lblRowLevel: $('lblRowLevel'), unitPts: $('unitPts'),
-  achRow: $('achRow'), achCount: $('achCount'), achMsg: $('achMsg'), dailyBtn: $('dailyBtn'), dailyInfo: $('dailyInfo'),
+  achMsg: $('achMsg'),
   ghostBtn: $('ghostBtn'),
   speedWarp: $('speedWarp'), stuntCockpit: $('stuntCockpit'), flightDirector: $('stuntCockpit'),
   tagLeftWing: $('tagLeftWing'), lblLeftWing: $('lblLeftWing'),
@@ -2198,8 +2044,8 @@ const el = {
   lblM3Title: $('lblM3Title'), lblM3Desc: $('lblM3Desc'),
   lblKeyDrive: $('lblKeyDrive'), lblKeyRollL: $('lblKeyRollL'),
   lblKeySuck: $('lblKeySuck'), lblKeyRollR: $('lblKeyRollR'), lblKeyReset: $('lblKeyReset'),
-  camBtn: $('camBtn'), ufoBtn: $('ufoBtn'),
-  lblKeyCam: $('lblKeyCam'), lblKeyUfo: $('lblKeyUfo'),
+  camBtn: $('camBtn'),
+  lblKeyCam: $('lblKeyCam'),
   stuntBanner: $('stuntBanner'), stuntStars: $('stuntStars'), stuntText: $('stuntText'),
 };
 
@@ -2240,10 +2086,8 @@ function updateAllText() {
   if (el.lblKeyRollR) el.lblKeyRollR.textContent = t('keyRollR');
   if (el.lblKeyReset) el.lblKeyReset.textContent = t('keyReset');
   if (el.lblKeyCam) el.lblKeyCam.textContent = t('keyCam');
-  if (el.lblKeyUfo) el.lblKeyUfo.textContent = t('keyUfo');
   if (el.camBtn) el.camBtn.textContent = t('camBtn');
   if (el.qualityBtn) el.qualityBtn.textContent = `${t('qualityBtn')} ${t('quality' + quality[0].toUpperCase() + quality.slice(1))}`;
-  if (el.ufoBtn) el.ufoBtn.textContent = t('ufoBtn');
   el.mutebtn.title = t('muteTitle');
   el.mutebtn.textContent = muted ? t('muteOff') : t('muteOn');
   el.langbtn.textContent = t('langBtn');
@@ -2287,10 +2131,7 @@ function updateAllText() {
     const lbl = padBtnEls[act] && padBtnEls[act].querySelector('span');
     if (lbl) lbl.textContent = t(key);
   }
-  updateAchUI();
-  updateDailyUI();
   updateGhostUI();
-  if (achMsgNames) el.achMsg.textContent = t('mAch', achMsgNames.join(t('achJoin')));
   updateBestLabels();
   updateCamSelectorUI();
   window.wallFlipLaunchScreen?.update(lang);
@@ -2370,7 +2211,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') { if (!e.repeat) toggleMute(); e.preventDefault(); return; }
   if (e.code === 'KeyR') { if (!e.repeat && screen !== 'start') { ensureAudio(); resetRun(); } e.preventDefault(); return; }
   if (e.code === 'KeyC') { if (!e.repeat) { ensureAudio(); cycleCameraMode(); } e.preventDefault(); return; }
-  if (e.code === 'KeyU') { if (!e.repeat) { ensureAudio(); triggerUfoEasterEgg(); } e.preventDefault(); return; }
   if (e.code === 'KeyL') { // ranking overlay toggle (start / result screens)
     e.preventDefault();
     if (e.repeat) return;
@@ -2575,12 +2415,6 @@ const sfx = {
     beep(p, .18, 'triangle', .2, p * 1.5);
     beep(p * 2, .25, 'sine', .07, p * 3, .03);
   },
-  ufoArp: () => {
-    if (!AC || muted) return;
-    try {
-      [587, 880, 1174, 1760, 2349].forEach((f, i) => beep(f, 0.22, 'sine', 0.12, f * 1.05, i * 0.08));
-    } catch {}
-  },
   warp88: () => {
     if (!AC || muted) return;
     try {
@@ -2588,36 +2422,31 @@ const sfx = {
       noiseBurst(.1,.025,2400);
     } catch {}
   },
-  catCoin: () => {
-    if (!AC || muted) return;
-    try {
-      [1046, 1318, 1567, 2093].forEach((f, i) => beep(f, 0.18, 'triangle', 0.14, 0, i * 0.07));
-    } catch {}
-  },
   crash: () => { noiseBurst(.7, .5, 300); beep(70, .5, 'sawtooth', .28, 30); noiseBurst(.3, .3, 2400, .05); },
   best: () => [660, 880, 1100].forEach((f, i) => beep(f, .15, 'triangle', .14, 0, i * .09)),
 };
 function audioFrame() {
   if (!AC) return;
+  const quiet = muted || screen !== null;
   const st = sim.state, now = AC.currentTime;
   const spd = st.mode === 'road' ? Math.abs(st.v) : Math.hypot(st.vx, st.vy, st.vz);
   try {
     const driveOn = !!(st.drive && st.mode === 'road' && game.playing);
-    if (prevDriveOn && !driveOn && spd > 18 && !muted) sfx.exhaustPop();
+    if (prevDriveOn && !driveOn && spd > 18 && !quiet) sfx.exhaustPop();
     prevDriveOn = driveOn;
 
     const fr = 42 + spd * 2.4 + (st.drive && st.mode === 'road' ? 16 : 0);
     aEngine.o1.frequency.value = fr;
     aEngine.o2.frequency.value = fr / 2;
     if (aEngine.lf) aEngine.lf.frequency.setTargetAtTime(420 + clamp(spd * 18, 0, 950), now, .05);
-    const em = muted ? 0 : st.mode === 'road' ? (st.drive ? .11 : .045) : st.mode === 'crash' ? 0 : .012;
+    const em = quiet ? 0 : st.mode === 'road' ? (st.drive ? .11 : .045) : st.mode === 'crash' ? 0 : .012;
     aEngine.g.gain.setTargetAtTime(em, now, .05);
 
     if (aTurbo) {
       const turboFreq = 260 + clamp(spd * 21, 0, 920) + (driveOn ? 110 : 0);
       aTurbo.osc.frequency.setTargetAtTime(turboFreq, now, .06);
       aTurbo.bp.frequency.setTargetAtTime(turboFreq * 1.4, now, .06);
-      const tVol = muted || st.mode === 'crash' ? 0 : clamp((spd - 8) / 36, 0, 1) * (driveOn ? .048 : .016);
+      const tVol = quiet || st.mode === 'crash' ? 0 : clamp((spd - 8) / 36, 0, 1) * (driveOn ? .048 : .016);
       aTurbo.g.gain.setTargetAtTime(tVol, now, .07);
     }
 
@@ -2626,33 +2455,32 @@ function audioFrame() {
       const magPitch = 105 + clamp(st.th || 0, 0, 3) * 32;
       aMag.m1.frequency.setTargetAtTime(magPitch, now, .04);
       aMag.m2.frequency.setTargetAtTime(magPitch * 1.5, now, .04);
-      aMag.g.gain.setTargetAtTime(muted ? 0 : (onCurveSuck ? .068 : st.suck ? .026 : 0), now, .04);
+      aMag.g.gain.setTargetAtTime(quiet ? 0 : (onCurveSuck ? .068 : st.suck ? .026 : 0), now, .04);
     }
 
     const jetActive = !!(game.playing && (st.left || st.right) && st.air > 0 && (st.mode === 'air' || st.mode === 'road'));
-    if (jetActive && !prevJetOn && !muted) sfx.jetPulse(!!(st.left && st.right));
+    if (jetActive && !prevJetOn && !quiet) sfx.jetPulse(!!(st.left && st.right));
     prevJetOn = jetActive;
 
-    aWind.gain.setTargetAtTime(muted ? 0 : clamp((spd - 15) / 75, 0, 1) * .14, now, .08);
-    aSqueal.gain.setTargetAtTime(muted ? 0 : (st.slip && game.playing ? .11 : 0), now, .04);
-    aJet.gain.setTargetAtTime(muted ? 0 : (jetActive ? .13 : 0), now, .035);
-    if (aJetHiss) aJetHiss.gain.setTargetAtTime(muted ? 0 : (jetActive ? (st.left && st.right ? .09 : .055) : 0), now, .035);
-    aSuck.gain.setTargetAtTime(muted ? 0 : (st.suck ? .08 : 0), now, .05);
+    aWind.gain.setTargetAtTime(quiet ? 0 : clamp((spd - 15) / 75, 0, 1) * .14, now, .08);
+    aSqueal.gain.setTargetAtTime(quiet ? 0 : (st.slip && game.playing ? .11 : 0), now, .04);
+    aJet.gain.setTargetAtTime(quiet ? 0 : (jetActive ? .13 : 0), now, .035);
+    if (aJetHiss) aJetHiss.gain.setTargetAtTime(quiet ? 0 : (jetActive ? (st.left && st.right ? .09 : .055) : 0), now, .035);
+    aSuck.gain.setTargetAtTime(quiet ? 0 : (st.suck ? .08 : 0), now, .05);
   } catch {}
 }
 
 // ---------- game state ----------
-const DELAYS = { landed: 1.8, crash: 2.2 }; // original Fn
+const DELAYS = { landed: .88, crash: .62 }; // original Fn
 const TIME_SCALE = 1;                        // original Un
 const DEMO = new URLSearchParams(location.search).has('demo');
 let sim = null, startX = 0, screen = 'start', launchX = 0, newBest = false, retryT = 0, slipWordAt = -9;
-let lastRainbowPopAt = -9;
-let cameraMode = 0; // 0: Dynamic Action, 1: Side Broadcast, 2: Rear Chase, 3: Cockpit FPV
-const CAM_MODE_NAMES = ['動態特技追焦', '側向精準轉播', '車尾極速追隨', '第一人稱座艙'];
-const CAM_MODE_NAMES_EN = ['Dynamic Action', 'Side Broadcast', 'Rear Chase', 'Cockpit FPV'];
+let cameraMode = 0;
+const CAM_MODE_NAMES = ['追焦', '側視'];
+const CAM_MODE_NAMES_EN = ['Tracking', 'Side'];
 try {
   const savedCam = parseInt(localStorage.getItem('wallflip3.camMode'), 10);
-  if (!isNaN(savedCam) && savedCam >= 0 && savedCam <= 3) cameraMode = savedCam;
+  if (!isNaN(savedCam) && savedCam >= 0 && savedCam <= 1) cameraMode = savedCam;
 } catch {}
 
 function setQuality(level) {
@@ -2686,13 +2514,13 @@ function updateCamSelectorUI() {
     p.setAttribute('title', t(`camMode${m}Title`));
   });
   if (el.camBtn) {
-    const shortNames = lang === 'en' ? ['📹 ACTION', '📐 SIDE', '🏎️ CHASE', '👁️ COCKPIT'] : ['📹 追焦', '📐 轉播', '🏎️ 車尾', '👁️ 座艙'];
+    const shortNames = lang === 'en' ? CAM_MODE_NAMES_EN : CAM_MODE_NAMES;
     el.camBtn.textContent = shortNames[cameraMode] || t('camBtn');
   }
 }
 
 function setCameraMode(idx) {
-  cameraMode = ((idx % 4) + 4) % 4;
+  cameraMode = idx === 1 ? 1 : 0;
   try { localStorage.setItem('wallflip3.camMode', cameraMode); } catch {}
   updateCamSelectorUI();
   const name = (lang === 'en' ? CAM_MODE_NAMES_EN : CAM_MODE_NAMES)[cameraMode];
@@ -2712,16 +2540,7 @@ document.querySelectorAll('.wf-cam-pill').forEach(btn => {
     btn.blur();
   });
 });
-function triggerUfoEasterEgg() {
-  ensureAudio();
-  if (ufo.activeT <= 0) {
-    popAt(sim.state.x, sim.state.y + 3, sim.state.z, '🛸 外星特技巡航！[UFO FLYBY]', '#38ef7d', true);
-    sfx.ufoArp();
-  }
-  ufo.activeT = 7.0;
-}
 if (el.camBtn) el.camBtn.addEventListener('click', e => { e.stopPropagation(); ensureAudio(); sfx.click(); cycleCameraMode(); el.camBtn.blur(); });
-if (el.ufoBtn) el.ufoBtn.addEventListener('click', e => { e.stopPropagation(); ensureAudio(); triggerUfoEasterEgg(); el.ufoBtn.blur(); });
 let best = 0;
 try { best = +localStorage.getItem(vehicleRecordKey('wallflip3.best')) || 0; } catch {}
 const game = { playing: false, endAt: Infinity, shake: 0, wheel: 0, rolls: 0, score: null, acc: 0, squash: 0, squashV: 0 };
@@ -2780,7 +2599,7 @@ function makeSimHooks() {
         found.torus.material.color.setHex(0x6ff0d0);
         found.torus.material.opacity = 0.35;
       }
-      popAt(sim.state.x, sim.state.y + 1.8, sim.state.z, `+${ring.pts} RING!`, '#ffd166', true);
+      popAt(sim.state.x, sim.state.y + 1.8, sim.state.z, `◎ ${count}`, '#ffd166', true);
       burstStuntGold(sim.state.x, sim.state.y + 0.8, sim.state.z, 30);
       sfx.chime(count);
       sfx.stuntWhoosh(game.comboMult || 1);
@@ -2820,18 +2639,15 @@ function resetRun() {
   touchdownRing.reset();
   debris.length = 0; debrisMesh.count = 0;
   bodyMat.color.copy(bodyColor0);
-  body.scale.set(1, 1, 1);
+  body.position.y = body.rotation.z = game.lastSpeed = 0;
   el.pops.replaceChildren();
   inputLog.length = 0; inputLogFrames = 0; inputLogLast = -1;  // fresh input log per run
   lastSubmit = null;
-  // archive a normal run as the same-session ghost; a daily run uses different
-  // physics, so it must not replace the line the player is trying to beat
-  if (ghostRec.length && !ghostRecDaily) ghostSession = ghostRec;
+  if (ghostRec.length) ghostSession = ghostRec;
   ghostRec = [];
   ghostFrame = 0;
   ghostPlay = ghostSavedFrames.length ? ghostSavedFrames : ghostSession;
   ghostPlayStep = ghostSavedFrames.length ? ghostSavedStep : 1;
-  ghostRecDaily = dailyOn;
   closeBoard(); closeApiPanel(); closeNamePanel();
   screen = null;
   el.start.hidden = true;
@@ -2915,68 +2731,7 @@ function updateBestLabels() {
   el.startBest.textContent = `${t('bestLabel')} ${best}`;
 }
 
-// ---------- achievements / run timer / share / haptics / daily (P4) ----------
-const ACH = [
-  { id: 'land' }, { id: 'roll1' }, { id: 'roll2' }, { id: 'roll3' },
-  { id: 'soft30' }, { id: 'legend' }, { id: 'far100' }, { id: 'eco' },
-];
-let achUnlocked = new Set();
-try { achUnlocked = new Set(JSON.parse(localStorage.getItem('wallflip3.ach') || '[]')); } catch (e) {}
-function achTest(id, s) {
-  switch (id) {
-    case 'land': return true;
-    case 'roll1': return s.rolls >= 1;
-    case 'roll2': return s.rolls >= 2;
-    case 'roll3': return s.rolls >= 3;
-    case 'soft30': return s.soft >= 30;
-    case 'legend': return s.total >= 140;
-    case 'far100': return s.dist >= 100;
-    case 'eco': return s.air >= 60;
-  }
-  return false;
-}
-function unlockAchievements() {
-  const st = sim.state, sc = game.score;
-  if (!sc || !st.land) return;
-  // sim state + score at touchdown
-  const stats = {
-    rolls: st.land.rolls, soft: Math.round(sc.soft), total: sc.total,
-    dist: Math.abs(st.x - launchX), air: st.air,
-  };
-  const gained = [];
-  for (const a of ACH) {
-    if (achUnlocked.has(a.id)) continue;
-    if (achTest(a.id, stats)) {
-      achUnlocked.add(a.id);
-      gained.push(t('ach_' + a.id));
-      popAt(st.x + rand(-1.5, 1.5), st.y + rand(2.5, 4), st.z, t('ach_' + a.id), '#ffffff');
-    }
-  }
-  if (gained.length) {
-    try { localStorage.setItem('wallflip3.ach', JSON.stringify([...achUnlocked])); } catch (e) {}
-    showAchMsg(gained);
-    updateAchUI();
-  }
-}
-let achMsgNames = null, achMsgTimer = 0;
-function showAchMsg(names) {
-  achMsgNames = names;
-  el.achMsg.textContent = t('mAch', names.join(t('achJoin')));
-  el.achMsg.style.color = ''; // reset any color left by showNetMsg
-  el.achMsg.hidden = false;
-  clearTimeout(achMsgTimer);
-  achMsgTimer = setTimeout(() => { el.achMsg.hidden = true; achMsgNames = null; }, 2600);
-}
-function updateAchUI() {
-  el.achRow.replaceChildren();
-  for (const a of ACH) {
-    const pill = document.createElement('span');
-    pill.className = 'achPill' + (achUnlocked.has(a.id) ? ' on' : '');
-    pill.textContent = t('ach_' + a.id);
-    el.achRow.appendChild(pill);
-  }
-  el.achCount.textContent = `${t('achTitle')} ${achUnlocked.size}/${ACH.length}`;
-}
+// ---------- run timer / share / haptics ----------
 function vib(pattern) {
   try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
 }
@@ -3010,71 +2765,11 @@ el.shareBtn.addEventListener('click', e => {
   copyResult();
   el.shareBtn.blur();
 });
-// daily challenge: one deterministic modifier per local date, applied as a
-// patched clone of BASE passed to createSim (base constants stay untouched)
-function todayStr() {
-  const d = new Date(), p = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-function hashStr(s) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return h >>> 0;
-}
-const DAILY_MODS = [
-  { key: 'dailyMu', patch: c => { c.MU *= .75; } },
-  { key: 'dailyDrag', patch: c => { c.DRAG *= 1.8; } },
-  { key: 'dailyGrav', patch: c => { c.G0 *= 1.1; } },
-  { key: 'dailySuck', patch: c => { c.SUCK *= .75; } },
-  { key: 'dailyMotor', patch: c => { c.MOTOR_A *= .85; c.MOTOR_P *= .85; } },
-];
-const dailyMod = () => DAILY_MODS[hashStr(todayStr()) % DAILY_MODS.length];
-let dailyOn = false;
-try { dailyOn = localStorage.getItem('wallflip3.daily') === '1'; } catch (e) {}
-function dailyDateValid() {
-  try { return localStorage.getItem('wallflip3.dailyDate') === todayStr(); } catch (e) { return false; }
-}
-if (!dailyDateValid()) dailyOn = false; // stored date is not today: toggle resets OFF
-function setDaily(on) {
-  dailyOn = on;
-  try {
-    localStorage.setItem('wallflip3.daily', on ? '1' : '0');
-    localStorage.setItem('wallflip3.dailyDate', on ? todayStr() : '');
-  } catch (e) {}
-  updateDailyUI();
-}
 function runConsts() {
   const c = window.WallFlipGarage.tune(BASE, garage.active.id);
-  if (dailyOn && dailyDateValid()) dailyMod().patch(c);
+  c.wind = COURSES[courseIndex].wind;
   return c;
 }
-function dailyBestToday() {
-  try {
-    if (localStorage.getItem(vehicleRecordKey('wallflip3.dailyBestDate')) === todayStr())
-      return +localStorage.getItem(vehicleRecordKey('wallflip3.dailyBest')) || 0;
-  } catch (e) {}
-  return 0;
-}
-function updateDailyBest(total) {
-  if (total > dailyBestToday()) {
-    try {
-      localStorage.setItem(vehicleRecordKey('wallflip3.dailyBest'), String(total));
-      localStorage.setItem(vehicleRecordKey('wallflip3.dailyBestDate'), todayStr());
-    } catch (e) {}
-  }
-}
-function updateDailyUI() {
-  el.dailyBtn.textContent = `${t('daily')}${lang === 'tc' ? '：' : ': '}${dailyOn ? t('dailyOn') : t('dailyOff')}`;
-  el.dailyBtn.classList.toggle('on', dailyOn);
-  el.dailyInfo.hidden = !dailyOn;
-  if (dailyOn) el.dailyInfo.textContent = `${t(dailyMod().key)} · ${t('dailyBest')} ${dailyBestToday()}`;
-}
-el.dailyBtn.addEventListener('click', e => {
-  e.stopPropagation(); // keep the start-screen click (start) from firing
-  sfx.click();
-  setDaily(!dailyOn);
-  el.dailyBtn.blur();
-});
 
 // ---------- online leaderboard (rank API client, ported from the 2D build) ----------
 // Base URL is configured at runtime (gear buttons) and persisted in localStorage
@@ -3095,7 +2790,7 @@ function getLeaderboardConfig() {
   return null;
 }
 function apiBase() {
-  if (garage.active.id !== 'roadster') return '';
+  if (garage.active.id !== 'roadster' || courseIndex) return '';
   try {
     const s = (localStorage.getItem('wallflip3.api') || '').trim();
     if (/^https?:\/\//i.test(s)) return s.replace(/\/+$/, '');
@@ -3169,11 +2864,9 @@ function submitScore(name) {
 // top-center status line for submit / API-save feedback (shared #achMsg node)
 let netMsgTimer = 0;
 function showNetMsg(text, bad) {
-  achMsgNames = null;
   el.achMsg.textContent = text;
   el.achMsg.style.color = bad ? 'var(--negative)' : 'var(--text)';
   el.achMsg.hidden = false;
-  clearTimeout(achMsgTimer);
   clearTimeout(netMsgTimer);
   netMsgTimer = setTimeout(() => { el.achMsg.hidden = true; }, 2600);
 }
@@ -3401,7 +3094,6 @@ let ghostOn = true, ghostBest = 0;
 let ghostSavedFrames = [], ghostSavedStep = 1;
 let ghostSession = [];                // previous run's recording (same-session ghost fallback)
 let ghostRec = [];                    // current run recording (120 Hz)
-let ghostRecDaily = false;            // the recording in ghostRec was a daily-challenge run
 let ghostFrame = 0;                   // physics substeps since run start (playback clock)
 let ghostPlay = [], ghostPlayStep = 1;// trajectory replayed in the current run
 try { ghostOn = localStorage.getItem('wallflip3.ghostOn') !== '0'; } catch (e) {}
@@ -3555,34 +3247,27 @@ function burstStuntGold(x, y, z, count = 45) {
 function landFx(ev, st) {
   game.score = scoreOf(st.land);
   // touchdown feedback: body squash spring + firm landing camera jolt
-  game.squashV = clamp(st.land.fall / 6, 0, 1.2);
+  game.squashV = clamp(.48 + st.land.fall * .45, .48, 2.7);
   game.shake = Math.max(game.shake, clamp(st.land.fall / 9, 0.28, 0.65));
   // run timer: s.time accumulates from the fresh sim created at resetRun
   game.runTime = st.time;
-  if (!DEMO) { // demo runs never touch records / achievements / daily best
+  if (!DEMO) {
     let bestTime = 0;
     try { bestTime = +localStorage.getItem(vehicleRecordKey('wallflip3.bestTime')) || 0; } catch (e) {}
     game.newTimeRec = !bestTime || game.runTime < bestTime;
     if (game.newTimeRec) { try { localStorage.setItem(vehicleRecordKey('wallflip3.bestTime'), game.runTime.toFixed(2)); } catch (e) {} }
-    if (dailyOn && dailyDateValid()) updateDailyBest(game.score.total);
-    unlockAchievements();
   }
   vib(game.score.total >= 95 ? [20, 30, 20] : 25);
   popAt(ev.x, 3, st.z, pick(t('popLand')), 'hsl(150 70% 45%)');
   const q = (game.score.soft + game.score.level) / 50;
   sfx.land(q);
   sfx.tireTouchdown(q);
-  sfx.fanfare();
+  if (q > .8) sfx.fanfare();
   touchdownFx(ev.x, 0.1, st.z, q);
   touchdownRing.trigger(ev.x, st.z, !!(st.land && (st.land.targetZone || st.land.sweetSpot)));
   if (st.land && st.land.targetZone) {
-    popAt(ev.x, 4.6, st.z, st.land.sweetSpot ? '★ SWEET SPOT! +40' : 'TARGET PAD! +20', '#ffd166', true);
+    popAt(ev.x, 4.6, st.z, st.land.sweetSpot ? '★ SWEET SPOT!' : 'TARGET PAD!', '#ffd166', true);
     burstStuntGold(ev.x, 1.0, st.z, st.land.sweetSpot ? 50 : 30);
-  }
-  if (game.score.soft >= 25 && cyberCat) {
-    cyberCat.celebrating = 4.0;
-    popAt(ev.x, 3.8, st.z, '🐾 [LUCKY CAT] 招財金貓為你狂賀！大吉大利', '#ffd700', true);
-    sfx.catCoin();
   }
 }
 let stuntBannerTimer = null;
@@ -3664,7 +3349,7 @@ function showResult(settle=true) {
         sfx.best();
       }
       if (sc.total > 0) boardAddLocal();
-      if (ghostOn && !dailyOn && sc.total > ghostBest) saveGhost();
+      if (ghostOn && sc.total > ghostBest) saveGhost();
     }
     let rank = RANKS[RANKS.length - 1];
     for (const r of RANKS) if (sc.total >= r[0]) { rank = r; break; }
@@ -3697,6 +3382,7 @@ function showResult(settle=true) {
   updateBestLabels();
   flightCoach.finish({win:!!win,reason:st.crash,rolls:st.land?.rolls || 0,soft:Math.round(game.score?.soft || 0),level:Math.round(game.score?.level || 0),air:st.air}, !DEMO);
   screen = 'result';
+  game.reviewStarted = performance.now();
   if (el.stuntCockpit) el.stuntCockpit.hidden = true;
   if (el.manualModal) el.manualModal.hidden = true;
   el.resultWrap.hidden = false;
@@ -3730,11 +3416,16 @@ function updateCar(dt, tm) {
     shadowPosition.copy(carRoot.position);shadowRotation.copy(carRoot.quaternion);shadowVehicle=garage.active.id;
   }
   carRoot.updateMatrixWorld();
-  // touchdown squash spring (visual, same response as the 2D build)
-  game.squashV += -game.squash * 90 * dt - game.squashV * 9 * dt;
-  game.squash += game.squashV * dt;
-  const sq = clamp(game.squash, -.4, .4);
-  body.scale.set(1 + sq * .3, 1 - sq, 1 + sq * .3);
+  // Damped suspension compresses the chassis, leaving the wheels on the road.
+  for (let left = dt; left > 0; left -= BASE.STEP) {
+    const h = Math.min(left, BASE.STEP);
+    game.squashV -= (game.squash * 150 + game.squashV * 13) * h;
+    game.squash += game.squashV * h;
+  }
+  const accel = st.mode === 'road' && dt > 0 ? (st.v - game.lastSpeed) / dt : 0;
+  game.lastSpeed = st.v;
+  body.rotation.z += (clamp(accel * .001, -.025, .03) - body.rotation.z) * (1 - Math.exp(-9 * dt));
+  body.position.y = -clamp(game.squash, -.04, .15);
   if (st.mode === 'road') game.wheel = -st.u / CAR.WHEEL_R;
   else if (st.mode === 'landed') game.wheel -= Math.abs(st.vx) * dt / CAR.WHEEL_R;
   else game.wheel -= dt * 18;
@@ -3903,70 +3594,7 @@ function updateCar(dt, tm) {
     }
   }
 
-  // Rainbow Hyperdrive Mode Easter Egg (hold A + D + S in air)
-  const isRainbowHyperdrive = st.mode === 'air' && st.left && st.right && st.suck;
-  if (isRainbowHyperdrive) {
-    if (tm - lastRainbowPopAt > 3.0) {
-      lastRainbowPopAt = tm;
-      popAt(st.x, st.y + 2.0, st.z, '🌈 RAINBOW HYPERDRIVE 超光速推進！', 'hsl(' + ((tm * 180) % 360) + ' 100% 60%)', true);
-    }
-    for (const side of ['left', 'right']) {
-      for (const flame of jets[side]) {
-        flame.material.color.setHSL((tm * 2.5 + (side === 'left' ? 0 : 0.5)) % 1, 1, 0.6);
-        flame.scale.set(1.4, 3.8, 1.4);
-      }
-    }
-    fx.spawn({
-      x: st.x + rand(-1, 1), y: st.y + rand(-0.5, 0.5), z: st.z + rand(-1, 1),
-      vx: rand(-2, 2), vy: rand(-2, 2), vz: rand(-2, 2),
-      drag: 3, life: rand(0.3, 0.6), size: rand(0.6, 1.2), grow: 2,
-      color: rainbowColor.setHSL((tm * 3) % 1, 1, 0.6).getHex(), end: 0xffffff,
-    });
-  }
-
-  // UFO easter egg (fog disabled on its materials; keep it inside the far plane so it is visible)
-  const ufoActive = ufo.activeT > 0;
-  if (ufo.activeT > 0) ufo.activeT -= dt;
-  const targetUfoY = ufoActive ? 32 + Math.sin(tm * 2) * 2 : 55 + Math.sin(tm * 1.3) * 2;
-  const targetUfoZ = ufoActive ? -36 : -90;
-  ufo.group.position.x += (st.x + (ufoActive ? 0 : Math.sin(tm * .35) * 55) - ufo.group.position.x) * Math.min(1, dt * 3);
-  ufo.group.position.y += (targetUfoY - ufo.group.position.y) * Math.min(1, dt * 2.5);
-  ufo.group.position.z += (targetUfoZ - ufo.group.position.z) * Math.min(1, dt * 2.5);
-  ufo.group.rotation.y += dt * (ufoActive ? 2.8 : 0.8);
-  const targetBeamOp = ufoActive ? 0.35 + Math.sin(tm * 12) * 0.12 : 0;
-  ufo.beam.material.opacity += (targetBeamOp - ufo.beam.material.opacity) * Math.min(1, dt * 6);
-  ufo.lights.forEach((m, i) => m.material.color.setHSL((tm * (ufoActive ? 2.5 : .6) + i / 12) % 1, 1, (Math.floor(tm * (ufoActive ? 12 : 4)) + i) % 2 ? .8 : .3));
-  if (ufoActive && Math.random() < 0.4) {
-    fx.spawn({
-      x: ufo.group.position.x + rand(-6, 6),
-      y: ufo.group.position.y - rand(2, 28),
-      z: ufo.group.position.z + rand(-6, 6),
-      vx: rand(-1, 1), vy: rand(2, 5), vz: rand(-1, 1),
-      drag: 1, life: rand(0.4, 0.9), size: rand(0.6, 1.2), grow: 1.5,
-      color: 0x38ef7d, end: 0x00f2fe,
-    });
-  }
-
-  // Drones tracking & scanning
-  if (drones && drones.length) {
-    const d0 = drones[0];
-    const a0 = tm * 0.75;
-    d0.group.position.set(track.top.x + Math.cos(a0) * 8, track.top.y + 4 + Math.sin(a0 * 1.5) * 2, Math.sin(a0) * 9);
-    d0.ring.rotation.z += dt * 16;
-    d0.target.position.set(track.top.x, track.top.y - 2, 0);
-    d0.recLed.visible = Math.sin(tm * 6) > 0;
-
-    const d1 = drones[1];
-    d1.group.position.x += (st.x + 8 - d1.group.position.x) * Math.min(1, dt * 2.5);
-    d1.group.position.y += (Math.max(6, st.y + 5) - d1.group.position.y) * Math.min(1, dt * 2.5);
-    d1.group.position.z += (ROAD_W / 2 + 5 - d1.group.position.z) * Math.min(1, dt * 2.5);
-    d1.ring.rotation.z += dt * 18;
-    d1.target.position.copy(carRoot.position);
-    d1.recLed.visible = Math.sin(tm * 8) > 0;
-  }
-
   // Gantries sequential chevron pulsing
-  for (const drone of drones) drone.group.visible = scenery.id === 'city';
   if (gantries && gantries.length) {
     const pulseIdx = Math.floor(tm * 8) % 4;
     for (const g of gantries) {
@@ -3980,45 +3608,6 @@ function updateCar(dt, tm) {
     }
   }
 
-  // Cyber Cat waving paw
-  if (cyberCat) {
-    if (cyberCat.celebrating > 0) {
-      cyberCat.celebrating -= dt;
-      cyberCat.pawPivot.rotation.z = Math.sin(tm * 20) * 0.65;
-      if (Math.random() < 0.35) {
-        fx.spawn({
-          x: cyberCat.group.position.x + rand(-1, 1),
-          y: cyberCat.group.position.y + 2 + rand(0, 1),
-          z: cyberCat.group.position.z + rand(-1, 1),
-          vx: rand(-3, 3), vy: rand(4, 8), vz: rand(-3, 3),
-          drag: 1.2, life: rand(0.6, 1.2), size: rand(0.8, 1.5), grow: 1.2,
-          color: 0xffd700, end: 0xff4488,
-        });
-      }
-    } else {
-      cyberCat.pawPivot.rotation.z = Math.sin(tm * 3.5) * 0.35;
-    }
-  }
-
-  // Dynamic shooting stars across the night sky
-  for (const ss of shootingStars) {
-    if (ss.life > 0) {
-      ss.life -= dt;
-      ss.line.position.x += ss.vx * dt;
-      ss.line.position.y += ss.vy * dt;
-      ss.line.material.opacity = Math.max(0, ss.life * 1.5);
-    } else {
-      ss.delay -= dt;
-      if (ss.delay <= 0) {
-        ss.delay = rand(4, 9);
-        ss.life = rand(0.5, 0.9);
-        ss.line.position.set(camera.position.x + rand(-60, 60), camera.position.y + rand(35, 75), rand(-80, -140));
-        ss.vx = rand(80, 160);
-        ss.vy = rand(-30, -60);
-        ss.line.material.color.setHSL(rand(0.45, 0.58), 1, 0.7);
-      }
-    }
-  }
 }
 
 // ---------- fit camera (exact port of kn) ----------
@@ -4029,10 +3618,6 @@ const frameCorners=[];
 for(const x of [-2.6,2.6])for(const y of [-.8,.8])for(const z of [-1.2,1.2])frameCorners.push(new THREE.Vector3(x,y,z));
 const fitPts=frameCorners.map(()=>new THREE.Vector3());
 const proj2 = new THREE.Vector3(), center = new THREE.Vector3();
-const rearCamPos = new THREE.Vector3(), rearLookAt = new THREE.Vector3();
-const hoodPos = new THREE.Vector3(), forwardPos = new THREE.Vector3();
-const carUp = new THREE.Vector3(), stabilizedUp = new THREE.Vector3(0, 1, 0);
-const rainbowColor = new THREE.Color();
 function camFits(dist) {
   camera.position.copy(camState.look).addScaledVector(camDir, dist);
   camera.lookAt(camState.look);
@@ -4065,15 +3650,12 @@ function updateCamera(dt, tm = 0) {
   }
   if (cameraMode === 1) {
     // Mode 1: Side Broadcast 2.5D Cam (orthogonal side stunt broadcast)
-    const targetLead = st.mode === 'road' ? 1.4 : clamp(st.vx * 0.06, -3.5, 2.2);
-    const targetX = st.x + targetLead;
-    const targetY = Math.max(1.2, st.y + 0.6);
-    const k = camState.init ? Math.min(1, dt * 5.0) : 1;
-    camState.look.x += (targetX - camState.look.x) * k;
-    camState.look.y += (targetY - camState.look.y) * k;
-    camState.look.z = 0;
-
-    const sideDist = ROAD_W / 2 + 18.5;
+    const lead = st.mode === 'road' ? Math.cos(st.th) * 1.4 : clamp(st.vx * .06, -3.5, 2.2);
+    center.set(lead * Math.min(1, camera.aspect), .6, 0);
+    camState.offset.lerp(center, camState.init ? 1 - Math.exp(-6 * dt) : 1);
+    camState.look.copy(carRoot.position).add(camState.offset);
+    camState.look.y = Math.max(1.2, camState.look.y);
+    const sideDist = Math.max(ROAD_W / 2 + 18.5, 12 / camera.aspect);
     camera.position.set(camState.look.x, Math.max(1.6, camState.look.y + 0.45), sideDist);
     camera.lookAt(camState.look.x, camState.look.y, 0);
     camera.up.set(0, 1, 0);
@@ -4081,48 +3663,6 @@ function updateCamera(dt, tm = 0) {
     camState.init = true;
     return;
   }
-  if (cameraMode === 2) {
-    // Mode 2: Rear Chase Cam (over-the-shoulder track follower)
-    const k = camState.init ? Math.min(1, dt * 5.5) : 1;
-    const targetCamPos = rearCamPos, targetLookAt = rearLookAt;
-    if (st.mode === 'road') {
-      // Heading +X towards the curved wall
-      targetCamPos.set(st.x - 9.0, Math.max(1.5, st.y + 2.3), (st.z || 0) * 0.4);
-      targetLookAt.set(st.x + 16.0, Math.max(1.0, st.y + 1.6), 0);
-    } else {
-      // In air / runway landing: heading -X down the long runway
-      targetCamPos.set(st.x + 10.5, Math.max(1.8, st.y + 2.8), (st.z || 0) * 0.4);
-      targetLookAt.set(st.x - 22.0, Math.max(0.6, st.y - 0.6), 0);
-    }
-    if (!camState.rearPos) camState.rearPos = targetCamPos.clone();
-    camState.rearPos.lerp(targetCamPos, k);
-    camState.look.lerp(targetLookAt, k);
-
-    camera.position.copy(camState.rearPos);
-    camera.lookAt(camState.look);
-    camera.up.set(0, 1, 0);
-    camera.updateMatrixWorld();
-    camState.init = true;
-    return;
-  }
-  if (cameraMode === 3) {
-    // Mode 3: FPV Cockpit Cam with Horizon Gyro Stabilization
-    hoodPos.set(1.18, 0.46, 0).applyMatrix4(body.matrixWorld);
-    forwardPos.set(25, 0.25, 0).applyMatrix4(body.matrixWorld);
-    camera.position.copy(hoodPos);
-    camera.lookAt(forwardPos);
-
-    // Gyro horizon stabilization: damp vertical 360-degree flip inversion
-    carUp.set(0, 1, 0).applyQuaternion(carRoot.quaternion);
-
-    // 22% roll tilt for authentic stunt feeling, 78% upright horizon stability
-    stabilizedUp.set(0, 1, 0).lerp(carUp, 0.22).normalize();
-    camera.up.copy(stabilizedUp);
-    camera.updateMatrixWorld();
-    camState.init = true;
-    return;
-  }
-
   // Mode 0: Dynamic Stunt Action Cam (Default, 3/4 heroic chase with dynamic framing)
   camera.up.set(0, 1, 0);
 
@@ -4428,7 +3968,10 @@ updateAllText();
 if (DEMO) resetRun();
 let last = 0,lastPaint=0,smoothRenderMs=0;
 renderer.setAnimationLoop(now => {
-  if (document.hidden || (screen === 'start' && !preview.needsPaint())) {
+  // Let the landing camera settle, then reuse the frame while reading results.
+  // Demo runs still need the simulation clock for their automatic restart.
+  const settled = screen === 'result' && !DEMO && now - game.reviewStarted > 850;
+  if (document.hidden || ((screen === 'start' || settled) && !preview.needsPaint())) {
     last = now;
     return;
   }
@@ -4487,7 +4030,12 @@ renderer.setAnimationLoop(now => {
 });
 
 const launchScreen = window.WallFlipLaunch.mount({
-  host: el.start, mode: '3d', club: stuntClub, garage, onStart: () => { ensureAudio(); startPress(); },
+  host: el.start, mode: '3d',
+  onCourse: delta => {
+    const url = new URL(location.href);
+    url.searchParams.set('course', (courseIndex + delta + COURSES.length) % COURSES.length);
+    location.replace(url);
+  }, club: stuntClub, garage, onStart: () => { ensureAudio(); startPress(); },
   onLanguage: () => { setLang(lang === 'tc' ? 'en' : 'tc'); updateAllText(); },
 });
 launchScreen.update(lang);

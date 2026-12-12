@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import test from 'node:test';
 const sandbox = {};
 vm.runInNewContext(fs.readFileSync(new URL('../flight-coach.js', import.meta.url), 'utf8'), sandbox);
-const { analyse, advance, tiltOf, limits, targetLimits } = sandbox.WallFlipFlight;
+const { analyse, tiltOf, limits, targetLimits } = sandbox.WallFlipFlight;
 
 test('road orientation follows the track instead of the uninitialized airborne roll', () => {
   const {orientation}=sandbox.WallFlipFlight;
@@ -38,20 +38,7 @@ test('landing envelope uses original physical thresholds; no probability or auto
   assert.equal(analyse({...air,air:0}).action,'empty');
   assert.equal(air.vy,-5);assert.equal(air.air,50);
 });
-test('license progress requires successful real outcomes and only one objective per run', () => {
-  const perfect = Object.freeze({win:true,rolls:5,soft:30,level:20,total:999});
-  assert.equal(advance(0,{...perfect,win:false}),0);
-  assert.equal(advance(0,perfect),1, 'A good first run cannot skip objectives');
-  assert.equal(advance(1,{...perfect,rolls:0}),1);
-  assert.equal(advance(1,{...perfect,rolls:1}),2);
-  assert.equal(advance(2,{...perfect,soft:19.99}),2);
-  assert.equal(advance(2,{...perfect,level:14.99}),2);
-  assert.equal(advance(2,{...perfect,soft:20,level:15}),3);
-  assert.equal(advance(3,perfect),3);
-  assert.equal(perfect.total,999, 'The skill loop must not modify original score data');
-});
-
-test('License 03 precision target zone recognizes tilt <= 6.25 deg and descent <= 6 km/h', () => {
+test('Precision target zone recognizes tilt <= 6.25 deg and descent <= 6 km/h', () => {
   assert.ok(targetLimits.tilt < limits.tilt);
   assert.ok(targetLimits.descent < limits.descent);
 
@@ -62,11 +49,11 @@ test('License 03 precision target zone recognizes tilt <= 6.25 deg and descent <
 
   const outsideTilt = analyse({ mode: 'air', vy: -1.5, tilt: 7 * Math.PI / 180, rw: 1.0, air: 50 });
   assert.equal(outsideTilt.aligned, true, 'Still within safe envelope');
-  assert.equal(outsideTilt.targetAligned, false, 'Exceeds License 03 tilt');
+  assert.equal(outsideTilt.targetAligned, false, 'Exceeds precision tilt');
   assert.equal(outsideTilt.targetZone, false);
 
   const outsideDescent = analyse({ mode: 'air', vy: -2.5, tilt: 5 * Math.PI / 180, rw: 1.0, air: 50 });
   assert.equal(outsideDescent.slow, true, 'Still within safe envelope');
-  assert.equal(outsideDescent.targetSlow, false, 'Exceeds License 03 descent');
+  assert.equal(outsideDescent.targetSlow, false, 'Exceeds precision descent');
   assert.equal(outsideDescent.targetZone, false);
 });

@@ -68,22 +68,13 @@ assert.equal(scoreOf({ rolls: 2, fall: 0, tilt: 0 }).total, 150);
 assert.equal(scoreOf({ rolls: 2, fall: BASE.LAND_SPEED, tilt: BASE.LAND_TILT }).total, 100);
 assert.equal(scoreOf({ rolls: 0, fall: 100, tilt: 100 }).total, 0);
 
-// Aerial stunt flags and comboMult cleanly boost scoreOf total without breaking base scoring.
+// The total must always agree with the three visible rows.
 {
-  const plain = scoreOf({ rolls: 1, fall: 0, tilt: 0 });
-  assert.equal(plain.stunt, 0);
-  assert.equal(plain.total, 100);
-
-  const skimmed = scoreOf({ rolls: 1, fall: 0, tilt: 0, hasSkimmed: true, comboMult: 1.9 });
-  assert.equal(skimmed.stunt, Math.round(25 * 1.9));
-  assert.equal(skimmed.total, 100 + Math.round(25 * 1.9));
-
-  const allStunts = scoreOf({
-    rolls: 1, fall: 0, tilt: 0,
-    hasSkimmed: true, hasInverted: true, hasSwitchedDir: true, comboMult: 2.6,
-  });
-  assert.equal(allStunts.stunt, Math.round((25 + 20 + 20) * 2.6));
-  assert.equal(allStunts.total, 100 + allStunts.stunt);
+  const clean = {rolls:1,fall:0,tilt:0};
+  const decorated = scoreOf({...clean, hasSkimmed:true, hasInverted:true, hasSwitchedDir:true,
+    comboMult:2.6, rings:3, ringBonus:120, targetZone:true, sweetSpot:true});
+  assert.deepEqual({...decorated}, {roll:50,soft:30,level:20,total:100});
+  assert.equal(decorated.total,scoreOf(clean).total);
 }
 
 // Simulation stepAir detects skim/invert/switch stunts, updates comboMult, and carries them to state.land.
@@ -108,8 +99,7 @@ assert.equal(scoreOf({ rolls: 0, fall: 100, tilt: 100 }).total, 0);
   sim.step(BASE.STEP, idle);
   assert.equal(sim.state.mode, 'landed');
   const scored = scoreOf(sim.state.land);
-  assert.ok(scored.stunt > 0, 'Aerial stunts yield non-zero stunt bonus in scoreOf');
-  assert.equal(scored.total, Math.round(scored.roll + scored.soft + scored.level + scored.stunt));
+  assert.equal(scored.total,scored.roll + scored.soft + scored.level);
 }
 
 // Landing fall decoupling: gentle vertical descent with residual spin preserves soft landing score.
@@ -213,7 +203,7 @@ assert.equal(two.rollsCount(Math.PI * 2, 0), 1);
     hasSwitchedDir: true,
     comboMult: api2d.car.comboMult,
   });
-  assert.equal(api2d.stats.stuntPts, expected.stunt);
+  assert.equal(api2d.stats.rollPts, expected.roll);
   assert.equal(api2d.stats.total, expected.total);
 }
 
@@ -247,9 +237,7 @@ assert.equal(two.rollsCount(Math.PI * 2, 0), 1);
   assert.equal(sim.state.land.targetZone, true, 'Touchdown inside target pad detected');
   assert.equal(sim.state.land.sweetSpot, true, 'Touchdown inside sweet spot detected');
   const scored = scoreOf(sim.state.land);
-  assert.equal(scored.rings, ring1.pts);
-  assert.equal(scored.target, 40);
-  assert.equal(scored.total, Math.round(scored.roll + scored.soft + scored.level + scored.stunt + scored.rings + scored.target));
+  assert.equal(scored.total,scored.roll + scored.soft + scored.level);
 }
 
 // Course variants: at least 4 courses exist with distinct parameters and wind modifiers.

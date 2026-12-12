@@ -9,7 +9,7 @@ const { normalize, grade, settle } = sandbox.WallFlipClub;
 
 const coachSandbox = {};
 vm.runInNewContext(fs.readFileSync(new URL('../flight-coach.js', import.meta.url), 'utf8'), coachSandbox);
-const { analyse, advance, limits, targetLimits } = coachSandbox.WallFlipFlight;
+const { analyse, limits, targetLimits } = coachSandbox.WallFlipFlight;
 
 test('contracts bank nothing on a crash, regardless of airborne feats', () => {
   for (const id of ['flips', 'precision', 'reserve']) {
@@ -59,7 +59,7 @@ test('stored preferences cannot select unknown contracts or locked liveries', ()
   assert.equal(dirty.bestStreak, 0);
 });
 
-test('License 03 precision landing target zone detects micro-alignment and descent thresholds', () => {
+test('Precision landing target zone detects micro-alignment and descent thresholds', () => {
   assert.equal(targetLimits.tilt, 6.25 * Math.PI / 180);
   assert.ok(Math.abs(targetLimits.descent - 6 / 3.6) < 1e-6);
 
@@ -87,17 +87,9 @@ test('License 03 precision landing target zone detects micro-alignment and desce
   assert.equal(analyse({ mode: 'landed', vy: 0, tilt: 0, rw: 0 }).targetZone, false);
 });
 
-test('License 03 precision criteria strictly requires soft >= 20 and level >= 15 on successful touchdown', () => {
-  // Advance to License 03 requires level 2 completed with soft >= 20 and level >= 15
-  assert.equal(advance(2, { win: true, soft: 20, level: 15 }), 3, 'Exact minimum threshold unlocks License 03');
-  assert.equal(advance(2, { win: true, soft: 25, level: 18 }), 3, 'High quality touchdown unlocks License 03');
-  assert.equal(advance(2, { win: true, soft: 19.9, level: 20 }), 2, 'Soft < 20 fails License 03');
-  assert.equal(advance(2, { win: true, soft: 30, level: 14.9 }), 2, 'Level < 15 fails License 03');
-  assert.equal(advance(2, { win: false, soft: 30, level: 20 }), 2, 'Crash cannot advance License');
-
-  // Passing License 03 guarantees at least Silver medal (threshold 32) in Stunt Club precision contract
+test('Precision medal reflects both landing components', () => {
   const minPrecision = { win: true, soft: 20, level: 15 };
-  assert.ok(grade('precision', minPrecision) >= 2, 'License 03 passing score achieves at least Silver in Stunt Club');
+  assert.ok(grade('precision', minPrecision) >= 2, '35 points achieves at least Silver in Stunt Club');
   const maxPrecision = { win: true, soft: 30, level: 20 };
   assert.equal(grade('precision', maxPrecision), 3, 'Perfect precision touchdown earns Gold (3 medals)');
 });

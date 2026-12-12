@@ -141,7 +141,7 @@ test('2D uses the same vehicle modifiers and every shell can land on both course
     +block('// ---------- physics: attached','// ---------- physics: landed rollout');
   const noop=()=>{};
   for(const vehicle of vehicles) {
-    const cases=[0,1].flatMap(course=>(vehicle.id==='mars' ? ['boost','manual','auto'] : ['boost','manual']).map(profile=>({course,profile})));
+    const cases=[0,1,2,3].flatMap(course=>(vehicle.id==='mars' ? ['boost','manual','auto'] : ['boost','manual']).map(profile=>({course,profile})));
     for(const {course,profile} of cases) {
       // Only audiovisual side effects are stubbed. Track, jets, collisions and scores are actual game code.
       const context={localStorage:{getItem:()=>null},vehicle,
@@ -358,10 +358,10 @@ test('soft touchdown scoring under variable wheel spin with spinDamp = 0.35 prot
   assert.ok(excessiveSpin.land.spin > BASE.LAND_SPIN, 'Spin rate exceeds 2.5 rad/s safety threshold');
 });
 
-test('License 03 precision landing target zone and multi-vehicle approach stability', () => {
+test('Precision landing target zone and multi-vehicle approach stability', () => {
   const coachContext = {};
   vm.runInNewContext(fs.readFileSync(new URL('../flight-coach.js', import.meta.url), 'utf8'), coachContext);
-  const { analyse, advance, targetLimits } = coachContext.WallFlipFlight;
+  const { analyse, targetLimits } = coachContext.WallFlipFlight;
 
   // Precision target limits: tilt <= 6.25 deg, descent <= 6 km/h (1.6667 m/s)
   assert.ok(targetLimits.tilt < 0.11);
@@ -374,11 +374,6 @@ test('License 03 precision landing target zone and multi-vehicle approach stabil
   assert.equal(evaluation.targetAligned, true);
   assert.equal(evaluation.targetSlow, true);
 
-  // Passing License 03 requires soft >= 20 and level >= 15
-  assert.equal(advance(2, { win: true, soft: 20, level: 15 }), 3);
-  assert.equal(advance(2, { win: true, soft: 28, level: 19 }), 3);
-  assert.equal(advance(2, { win: true, soft: 18, level: 19 }), 2);
-
   // Multi-vehicle approach settling: Atlas reaches targetSettled with 1.5 damping
   const atlasSim = createSim({}, tune(BASE, 'atlas'));
   Object.assign(atlasSim.state, {
@@ -390,4 +385,23 @@ test('License 03 precision landing target zone and multi-vehicle approach stabil
   for (let i = 0; i < 48; i++) atlasSim.step(BASE.STEP, idle);
   const atlasEval = analyse({ mode: 'air', vy: atlasSim.state.vy, tilt: atlasSim.state.roll, rw: atlasSim.state.rw, air: atlasSim.state.air });
   assert.ok(atlasEval.targetSettled, 'Atlas rotational damping settles vehicle into precision target window');
+});
+
+test('3D course selection changes the ramp and Mars can land on every course', () => {
+  const heights = new Set();
+  for (const index of [0,1,2,3,99]) {
+    const {createSim, courseIndex, COURSES, track} = vm.runInNewContext(source + '\nWallFlipSimulation;', {
+      window: garageContext, URLSearchParams, location:{search:'?course='+index}
+    });
+    assert.equal(courseIndex, index === 99 ? 0 : index);
+    heights.add(track.pts.at(-1).y);
+    const sim = createSim({}, {...tune(BASE,'mars'), wind:COURSES[courseIndex].wind});
+    const s = sim.state;
+    for (let i=0; i<6000 && !s.land && !s.crash; i++) {
+      const drive = s.mode === 'road';
+      sim.step(BASE.STEP,{...idle,drive,suck:drive && s.u>0});
+    }
+    assert.equal(s.mode,'landed','Mars course '+index+' '+s.crash);
+  }
+  assert.equal(heights.size,4);
 });
