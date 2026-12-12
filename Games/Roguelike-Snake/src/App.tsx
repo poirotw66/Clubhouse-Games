@@ -337,7 +337,7 @@ export default function App() {
 
   const handleTitleStart = useCallback(
     (options: StartOptions) => {
-      startRun(options.seedInput, null, {
+      startRun(options.daily ? todaySeedKey() : options.seedInput, null, {
         ironsnake: options.ironsnake,
         daily: options.daily,
       });
@@ -555,6 +555,7 @@ export default function App() {
 
       // Sakurai Rapid Retry (gameplay-ux-009): On death / ResultOverlay, Space / Enter / KeyR restarts instantly
       if (state.phase === 'dead' || state.phase === 'won') {
+        if (event.repeat || event.isComposing) return;
         if (
           event.code === 'Space' ||
           event.code === 'Enter' ||
@@ -591,9 +592,10 @@ export default function App() {
       }
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, retryRun, reading, steer, boost]);
+    const capture = hud?.phase === 'dead';
+    window.addEventListener('keydown', onKeyDown, capture);
+    return () => window.removeEventListener('keydown', onKeyDown, capture);
+  }, [screen, hud?.phase, retryRun, reading, steer, boost]);
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.isPrimary || event.button !== 0 || pausedRef.current) return;
@@ -669,7 +671,7 @@ export default function App() {
   const copyDailyShare = async (cleared: boolean) => {
     if (!hud || !runOptsRef.current.daily) return;
     const date = seedLabel || todaySeedKey();
-    const streak = computeDailyStreak(meta.dailyRecords, todaySeedKey());
+    const streak = computeDailyStreak(meta.dailyRecords, date);
     const text = buildDailyShareText({
       date,
       cleared,
@@ -730,6 +732,10 @@ export default function App() {
       : hud.daily
         ? `每日挑戰・種子 ${seedLabel || todaySeedKey()}`
         : null;
+
+  const dailyRecord = hud.daily && hud.phase === 'dead'
+    ? meta.dailyRecords.find((r) => r.date === seedLabel)
+    : null;
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col items-center p-3 pt-14 sm:pt-4">
@@ -1057,7 +1063,7 @@ export default function App() {
                 ? `已記入通關・最佳分數可重刷`
                 : `再試一次・${activeChallenge.goalLabel}`
               : hud.daily
-                ? `今日最佳已更新・連勝 ${computeDailyStreak(meta.dailyRecords, todaySeedKey())} 天`
+                ? `${seedLabel} 最佳 ${dailyRecord?.score ?? hud.score} 分・連勝 ${computeDailyStreak(meta.dailyRecords, seedLabel)} 天`
                 : `最佳紀錄：${meta.score} 分 · 第 ${meta.floor} 層`
           }
           stats={[
@@ -1068,18 +1074,17 @@ export default function App() {
           ]}
           primaryLabel={activeChallenge ? '再挑戰一次' : '原地圖再試'}
           onPrimary={retryRun}
-          secondaryLabel={
-            hud.daily
-              ? shareCopied
-                ? '已複製'
-                : '複製分享結果'
-              : '回到主選單'
-          }
-          onSecondary={
-            hud.daily
-              ? () => void copyDailyShare(false)
-              : returnToTitle
-          }
+          secondaryLabel="回到主選單"
+          onSecondary={returnToTitle}
+          extraAction={hud.daily && (
+            <button
+              type="button"
+              className="result-overlay__btn result-overlay__tertiary min-h-[48px] w-full rounded-xl font-bold"
+              onClick={() => void copyDailyShare(false)}
+            >
+              {shareCopied ? '已複製' : '複製分享結果'}
+            </button>
+          )}
         />
       )}
 

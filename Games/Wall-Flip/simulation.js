@@ -405,7 +405,7 @@ function createSim(hooks = {}, consts = null) {
       return;
     }
     s.mode = 'landed'; s.landRoll = q * TAU;
-    s.events.push({ type: 'land', x: s.x, y: 0 });
+    s.events.push({ type: 'land', x: s.x, y: 0, time: s.time });
   };
   // landed rollout (original g)
   const stepLanded = dt => {

@@ -148,7 +148,18 @@ export default function App() {
   const peekTimerRef = useRef<number | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const finishedRef = useRef(false);
-  const todayKey = useMemo(() => dateKey(), []);
+  const [todayKey, setTodayKey] = useState(() => dateKey());
+  useEffect(() => {
+    if (gameState !== 'landing') return;
+    const refresh = () => setTodayKey(dateKey());
+    refresh();
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [gameState]);
   const dailyStreak = useMemo(
     () => computeStreak(dailyRecords, todayKey),
     [dailyRecords, todayKey],
@@ -195,7 +206,10 @@ export default function App() {
     playMove();
     let pack;
     if (mode === 'daily') {
-      pack = dailyTargets(todayKey);
+      // Keep the target seed, record and share text on the same Taipei day.
+      const day = dateKey();
+      setTodayKey(day);
+      pack = dailyTargets(day);
     } else {
       pack = buildTargets(mode, looseRand);
     }
@@ -232,7 +246,7 @@ export default function App() {
       setBlitzLeftMs(BLITZ_DURATION_MS);
     }
     beginShowing();
-  }, [todayKey, beginShowing]);
+  }, [matrixProgress.bonusPeeks, beginShowing]);
 
   const flashTarget = useCallback(() => {
     if (gameState !== 'guessing' || gameMode === 'blitz') return;
@@ -567,6 +581,9 @@ export default function App() {
 
   const totalScore = roundScores.reduce((a, b) => a + b, 0);
   const averageScore = roundScores.length ? Math.round(totalScore / roundScores.length) : 0;
+  const passThreshold = gameMode === 'ascent' ? ASCENT_PASS
+    : gameMode === 'survival' ? survivalParams(currentStep).pass : 0;
+  const missedThreshold = (roundScores[currentStep] ?? 0) < passThreshold;
   const overlayVariant = ascentFailed ? 'lose' : averageScore >= 700 ? 'win' : 'neutral';
   const overlayTitle = ascentFailed
     ? gameMode === 'survival'
@@ -668,10 +685,10 @@ export default function App() {
           backgroundPosition: 'center',
         }}
       />
-      <BackToMenu onBackToTitle={gameState !== 'landing' ? () => {
+      {!showResultOverlay && <BackToMenu onBackToTitle={gameState !== 'landing' ? () => {
         setMobileTab('cockpit');
         setGameState('landing');
-      } : undefined} />
+      } : undefined} />}
 
       {/* Main Cockpit Stage Container */}
       {paused && !showLore && !showModal && (
@@ -1141,7 +1158,9 @@ export default function App() {
                   onPractice={() => setPracticeRound(currentStep)}
                   onContinue={continueAfterFeedback}
                   continueLabel={
-                    currentStep >= totalColors - 1
+                    missedThreshold
+                      ? `未達 ${passThreshold} 分 · 看結果`
+                      : currentStep >= totalColors - 1
                       ? '看結果'
                       : `下一輪（第 ${currentStep + 2} / ${totalColors} 回合）`
                   }
@@ -1285,6 +1304,7 @@ export default function App() {
       {/* Result Overlay */}
       {gameState === 'results' && showResultOverlay && (
         <ResultOverlay
+          hubHref="../../"
           title={overlayTitle}
           subtitle={scoreVerdict(averageScore)}
           badge={isNewBest ? '新紀錄' : gameMode === 'daily' ? '每日' : undefined}
@@ -1303,7 +1323,7 @@ export default function App() {
                 ? [{ label: '最佳生存', value: bests.bestSurvival }]
                 : gameMode === 'blitz'
                   ? [{ label: '最佳閃擊', value: bests.bestBlitz }]
-                  : [{ label: '記憶秒數', value: SHOW_MS_LABELS[showMs] }]),
+                  : [{ label: '記憶秒數', value: `${showDurationMs / 1000} 秒` }]),
           ]}
           primaryLabel={gameMode === 'daily' ? '查看並分享' : '查看色差'}
           onPrimary={() => setShowResultOverlay(false)}

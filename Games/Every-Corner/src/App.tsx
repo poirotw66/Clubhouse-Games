@@ -98,6 +98,7 @@ export default function App(): React.ReactElement {
   const [thisWeek, setThisWeek] = useState(() => loadWeekly(weekKey()));
   const [resumable, setResumable] = useState(() => loadGame());
   const [toastIds, setToastIds] = useState<string[]>([]);
+  const dismissToast = useCallback(() => setToastIds([]), []);
   const [showResult, setShowResult] = useState(false);
   const [muted, setMuted] = useState(isAudioMuted);
   const [strictMode, setStrictMode] = useState<boolean>(() => loadStrictMode());
@@ -106,7 +107,20 @@ export default function App(): React.ReactElement {
 
   const today = dateKey();
   const currentWeek = weekKey();
+  // Menus have no game timer, so refresh their date when left open overnight.
+  const [, refreshDate] = useState(today);
+  useEffect(() => {
+    if (screen === 'play') return;
+    const refresh = () => refreshDate(dateKey());
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [screen]);
   const dailyStats = useMemo(() => summarise(dailyRecords, today), [dailyRecords, today]);
+  const dailyAction = dailyRecords.some((r) => r.date === today) ? '今天已完成，再玩一次' : '開始今日挑戰';
   const startedAt = useRef<number>(0);
   const prevDeadEnd = useRef(false);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -260,8 +274,10 @@ export default function App(): React.ReactElement {
     };
 
     let streak = dailyStats.streak;
-    if (isDaily && puzzle.seedCode === dailySeed(today)) {
-      const updatedDaily = recordDaily({ date: today, elapsedMs, hintsUsed });
+    if (isDaily) {
+      // A board already in progress still belongs to its original day at midnight.
+      const date = puzzle.seedCode.slice(dailySeed('').length);
+      const updatedDaily = recordDaily({ date, elapsedMs, hintsUsed });
       setDailyRecords(updatedDaily);
       streak = summarise(updatedDaily, today).streak;
     }
@@ -354,6 +370,7 @@ export default function App(): React.ReactElement {
         blockedCount: holes,
         waypointMode: useWaypoints,
       });
+      setToastIds([]);
       setPuzzle(built);
       const restored = options.restore?.path ?? [];
       const checked = checkRoute(built, restored);
@@ -471,9 +488,10 @@ export default function App(): React.ReactElement {
 
   // Rapid Retry on result overlay
   useEffect(() => {
-    if (!showResult || (!solved && !gaveUp) || !puzzle) return;
+    if (screen !== 'play' || !showResult || (!solved && !gaveUp) || !puzzle) return;
     const handleOverlayKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.key === ' ' || e.key === 'Enter') && e.target instanceof HTMLElement && e.target.closest('button')) return;
       const target = e.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'r' || e.key === 'R') {
@@ -500,11 +518,11 @@ export default function App(): React.ReactElement {
     };
     window.addEventListener('keydown', handleOverlayKey);
     return () => window.removeEventListener('keydown', handleOverlayKey);
-  }, [showResult, solved, gaveUp, puzzle, isDaily, isWeekly, weeklyDayIndex, blockedCount, activeWaypoints, open]);
+  }, [screen, showResult, solved, gaveUp, puzzle, isDaily, isWeekly, weeklyDayIndex, blockedCount, activeWaypoints, open]);
 
   const modeLabel = (): string => {
     if (!puzzle) return '';
-    if (isDaily) return '今日挑戰';
+    if (isDaily) return puzzle.seedCode === dailySeed(today) ? '今日挑戰' : `每日挑戰 · ${puzzle.seedCode.slice(dailySeed('').length)}`;
     if (isWeekly && weeklyDayIndex !== null) return weeklyDaySpec(weeklyDayIndex).label;
     if (puzzle.variant === 'blocked') return `${DIFFICULTIES[puzzle.difficulty].label}・缺口盤`;
     return DIFFICULTIES[puzzle.difficulty].label;
@@ -542,7 +560,7 @@ export default function App(): React.ReactElement {
             })}
           </ul>
         </div>
-        <AchievementToast ids={toastIds} onDismiss={() => setToastIds([])} />
+        <AchievementToast ids={toastIds} onDismiss={dismissToast} />
         {showLore && (
           <OriginLoreModal dossier={EVERY_CORNER_LORE} onClose={() => setShowLore(false)} />
         )}
@@ -617,7 +635,7 @@ export default function App(): React.ReactElement {
             })}
           </ul>
         </div>
-        <AchievementToast ids={toastIds} onDismiss={() => setToastIds([])} />
+        <AchievementToast ids={toastIds} onDismiss={dismissToast} />
         {showLore && (
           <OriginLoreModal dossier={EVERY_CORNER_LORE} onClose={() => setShowLore(false)} />
         )}
@@ -670,9 +688,9 @@ export default function App(): React.ReactElement {
               )}
             </p>
             <TouchButton
-              label={dailyRecords.some((r) => r.date === today) ? '今天已完成，再玩一次' : '開始今日挑戰'}
-              ariaLabel="開始今日挑戰"
-              onClick={() => open(dailySeed(today), DAILY_DIFFICULTY, { daily: true })}
+              label={dailyAction}
+              ariaLabel={dailyAction}
+              onClick={() => open(dailySeed(dateKey()), DAILY_DIFFICULTY, { daily: true })}
               className="mt-3 w-full rounded-xl bg-violet-500 px-4 text-base font-black text-slate-950"
             />
           </section>
@@ -794,7 +812,7 @@ export default function App(): React.ReactElement {
             <JuiceSettingsPanel compact />
           </section>
         </div>
-        <AchievementToast ids={toastIds} onDismiss={() => setToastIds([])} />
+        <AchievementToast ids={toastIds} onDismiss={dismissToast} />
         {showLore && (
           <OriginLoreModal dossier={EVERY_CORNER_LORE} onClose={() => setShowLore(false)} />
         )}
@@ -806,7 +824,7 @@ export default function App(): React.ReactElement {
 
   return (
     <>
-      <BackToMenu onBackToTitle={() => setScreen('title')} />
+      {!showResult && <BackToMenu onBackToTitle={() => setScreen('title')} />}
       <div className="ec-cockpit-shell min-h-screen flex flex-col justify-start px-2 sm:px-4 pb-12 pt-14 w-full max-w-7xl mx-auto">
         {/* Top Header Row */}
         <header className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-violet-500/20 pb-3">
@@ -1212,6 +1230,7 @@ export default function App(): React.ReactElement {
 
         {gaveUp && showResult && (
           <ResultOverlay
+            hubHref="../../"
             title="這是答案"
             subtitle="沒有計入紀錄。看一遍它怎麼繞過去，下一題會好一點。(Space / Enter / R 鍵立即重試)"
             variant="neutral"
@@ -1242,6 +1261,7 @@ export default function App(): React.ReactElement {
 
         {solved && showResult && (
           <ResultOverlay
+            hubHref="../../"
             title="走透透了！"
             subtitle={
               (isWeekly
@@ -1277,7 +1297,7 @@ export default function App(): React.ReactElement {
           拖曳畫線・往回拖可擦除・方向鍵延伸・Backspace/Z 退一步・R 重畫・H 提示・⚡ 孤島斷路可一鍵倒回安全點
         </p>
       </div>
-      <AchievementToast ids={toastIds} onDismiss={() => setToastIds([])} />
+      <AchievementToast ids={toastIds} onDismiss={dismissToast} />
       {showLore && (
         <OriginLoreModal dossier={EVERY_CORNER_LORE} onClose={() => setShowLore(false)} />
       )}

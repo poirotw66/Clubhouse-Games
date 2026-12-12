@@ -275,6 +275,9 @@ const dailyWin = recordRun(dailyWorse.meta, {
 assert.equal(dailyWin.isDailyBest, true);
 assert.equal(dailyWin.meta.bestDaily.win, true);
 assert.equal(dailyWin.meta.clearsByMode.daily, 1);
+const late = recordRun(dailyWin.meta, { mode: "daily", room: 6, win: false, dateKey: "2026-10-19" });
+assert.equal(late.isDailyBest, false);
+assert.deepEqual(late.meta.bestDaily, dailyWin.meta.bestDaily);
 
 // --- Boss zone patterns differ ---
 const z1 = bossPatterns(1, 1);

@@ -27,7 +27,7 @@ import {
   summarise,
 } from '../src/game/daily.js';
 import { createRng, streamRng } from '../src/game/rng.js';
-import { loadStats, loadStrictMode, saveStats, saveStrictMode } from '../src/game/storage.js';
+import { loadStats, loadStrictMode, recordDaily, recordWeeklyDay, saveStats, saveStrictMode } from '../src/game/storage.js';
 import type { CellId, DifficultyId, Puzzle, Size, WaypointKind } from '../src/game/types.js';
 import {
   WEEKLY_DAYS,
@@ -1183,7 +1183,23 @@ function expectWaypointsAndStrictMode(): void {
   saveStrictMode(false);
 }
 
+function expectCoherentRecords(): void {
+  installMockEnvironment();
+  const date = '2026-06-15';
+  for (const [elapsedMs, hintsUsed, bestTime, bestHints] of [
+    [5000, 2, 5000, 2],
+    [9000, 0, 5000, 2],
+    [5000, 1, 5000, 1],
+    [3000, 3, 3000, 3],
+  ]) {
+    const best = { elapsedMs: bestTime, hintsUsed: bestHints };
+    assert.deepEqual(recordDaily({ date, elapsedMs, hintsUsed }), [{ date, ...best }]);
+    assert.deepEqual(recordWeeklyDay(date, { dayIndex: 0, elapsedMs, hintsUsed }).days, [{ dayIndex: 0, ...best }]);
+  }
+}
+
 const checks: [string, () => void][] = [
+  ['daily and weekly times retain their own hint counts', expectCoherentRecords],
   ['drag routing follows the finger', expectDragRoutingFollowsTheFinger],
   ['backbite preserves the invariant', expectBackbitePreservesInvariant],
   ['backbite actually mixes', expectBackbiteMixes],

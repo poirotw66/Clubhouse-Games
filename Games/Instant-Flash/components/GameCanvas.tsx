@@ -292,36 +292,17 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
   const takePlayerDamage = useCallback(
     (amount: number) => {
       hp.current = Math.max(0, hp.current - amount);
-      if (hp.current <= 0) {
-        if (isPractice) {
-          hp.current = MAX_HP;
-          return;
-        }
-        if (isDuel) {
-          stats.current.duelWon = false;
-          stats.current.enemyHpLeft = enemyHp.current;
-          endRun();
-          return;
-        }
-        if (!isVersus) {
-          endRun();
-        }
-      }
+      if (hp.current <= 0 && isPractice) hp.current = MAX_HP;
     },
-    [endRun, isPractice, isDuel, isVersus],
+    [isPractice],
   );
 
   const damageEnemy = useCallback(
     (amount: number) => {
       if (!isDuel) return;
       enemyHp.current = Math.max(0, enemyHp.current - amount);
-      if (enemyHp.current <= 0) {
-        stats.current.duelWon = true;
-        stats.current.enemyHpLeft = 0;
-        endRun();
-      }
     },
-    [endRun, isDuel],
+    [isDuel],
   );
 
   const triggerHitAnimation = useCallback(() => {
@@ -487,12 +468,16 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
       if (currentEvent.current) {
         noteEventResolved(patternState.current, currentEvent.current);
       }
-      if (hp.current > 0 && !(isDuel && enemyHp.current <= 0)) {
+      // Settle once, after both health changes and the final reaction are recorded.
+      if (hp.current <= 0 || (isDuel && enemyHp.current <= 0)) {
+        endRun();
+      } else {
         scheduleNextAttack();
       }
       void abs;
     },
     [
+      endRun,
       damageEnemy,
       takePlayerDamage,
       triggerHitAnimation,
@@ -859,6 +844,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
               noteEventResolved(patternState.current, currentEvent.current);
             }
             if (hp.current > 0) scheduleNextAttack();
+            else endRun();
           }
         }
       }
@@ -871,6 +857,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     return () => cancelAnimationFrame(raf);
   }, [
     gameActive,
+    endRun,
     scheduleNextAttack,
     takePlayerDamage,
     triggerHitAnimation,

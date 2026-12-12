@@ -495,7 +495,9 @@ const car = {
   comboMult: 1.0, hasSkimmed: false, skimTime: 0, hasInverted: false, invertTime: 0, stallWarn: false,
 };
 const inp = { drive: false, stick: false, left: false, right: false, brake:false };
-const stats = { rolls: 0, rollPts: 0, soft: 0, level: 0, comboMult: 1, hasSkimmed: false, hasInverted: false, hasSwitchedDir: false, total: 0, fall: 0, tilt: 0, dist: 0, reason: '', win: false };
+const emptyStats = { rolls: 0, rollPts: 0, soft: 0, level: 0, comboMult: 1, hasSkimmed: false, hasInverted: false, hasSwitchedDir: false, total: 0, fall: 0, tilt: 0, dist: 0, reason: '', win: false,
+  time: 0, newTimeRecord: false, targetZone: false, sweetSpot: false, rings: 0 };
+const stats = { ...emptyStats };
 let best = 0, rankOn = false, rankHi = -1, boardView = [];
 function bestKey() { return vehicleRecordKey('wallflip2.best.' + (['A', 'B', 'C', 'D'][courseIdx] || ('C' + courseIdx))); }
 function boardKey() { return vehicleRecordKey('wallflip2.board.' + (['A', 'B', 'C', 'D'][courseIdx] || ('C' + courseIdx))); }
@@ -744,16 +746,20 @@ let ghostRec = [];                     // current run recording (120 Hz)
 let ghostFrame = 0;                    // physics substeps since run start (playback clock)
 let ghostPlay = [], ghostPlayStep = 1; // trajectory replayed in the current run
 try { ghostOn = localStorage.getItem('wallflip2.ghostOn') !== '0'; } catch (e) {}
+// Retain the legacy course A key, but never race a different course's ghost.
+function ghostKey(base) {
+  return vehicleRecordKey(courseIdx === 0 ? base : base + '.' + courseIdx);
+}
 function loadGhost() {
   try {
-    const g = JSON.parse(localStorage.getItem(vehicleRecordKey('wallflip2.ghost')) || 'null');
+    const g = JSON.parse(localStorage.getItem(ghostKey('wallflip2.ghost')) || 'null');
     if (g && Array.isArray(g.frames) && g.frames.length) {
       ghostSavedFrames = g.frames;
       ghostSavedStep = g.step === 2 ? 2 : 1;
       ghostBest = +g.best || 0;
     }
   } catch (e) {}
-  try { ghostBest = +localStorage.getItem(vehicleRecordKey('wallflip2.ghostBest')) || ghostBest; } catch (e) {}
+  try { ghostBest = +localStorage.getItem(ghostKey('wallflip2.ghostBest')) || ghostBest; } catch (e) {}
 }
 loadGhost();
 function toggleGhost() {
@@ -771,8 +777,8 @@ function saveGhost() {
       frames = frames.filter((_, i) => (i & 1) === 0);
       json = JSON.stringify({ best: stats.total, step, frames });
     }
-    localStorage.setItem(vehicleRecordKey('wallflip2.ghost'), json);
-    localStorage.setItem(vehicleRecordKey('wallflip2.ghostBest'), String(stats.total));
+    localStorage.setItem(ghostKey('wallflip2.ghost'), json);
+    localStorage.setItem(ghostKey('wallflip2.ghostBest'), String(stats.total));
     ghostBest = stats.total;
     ghostSavedFrames = frames;
     ghostSavedStep = step;
@@ -899,7 +905,7 @@ function keySet(e, down) {
     case 'KeyB': inp.brake = down; return true;
     case 'KeyM': if (down) muted = !muted; return true;
     case 'KeyL': if (down) { ensureAudio(); if (state === ST.READY || state === ST.RESULT) { if (rankOn) closeRank(); else openRank(); } } return true;
-    case 'KeyR': if (down && state !== ST.READY) reset(false); return true;
+    case 'KeyR': if (down && !e.repeat && state !== ST.READY) reset(false); return true;
   }
   return false;
 }
@@ -935,7 +941,7 @@ function setCourse(idx) {
   courseIdx = ((idx % COURSES.length) + COURSES.length) % COURSES.length;
   try { localStorage.setItem('wallflip2.course', String(courseIdx)); } catch (e) {}
   buildCourse(courseIdx);
-  loadBest();
+  refreshVehicleRecords();
   rankHi = -1;
   if (state === ST.READY) { reset(true); camSnapSafe(); }
 }
@@ -1059,7 +1065,7 @@ function reset(ready) {
   rankOn = false; rankHi = -1; onlineHi = -1; lastSubmit = null;
   inputLog.length = 0; inputLogFrames = 0; inputLogLast = -1;  // fresh input log per run
   apiPanel.classList.remove('on'); namePanel.classList.remove('on');
-  stats.win = false; stats.reason = '';
+  Object.assign(stats, emptyStats);
   tailTrail2d.length = 0;
   cam.snap = false; cam.lead = cam.lift = 0;
   if (!ready) flightCoach.begin(!botOn);
@@ -1445,7 +1451,8 @@ function stepCrash(dt) {
   if (state === ST.RUN && stateT > .62) showResult();
 }
 
-function showResult() {
+// Bank the outcome on contact. The rollout only delays the review overlay.
+function settleRun() {
   if (stats.win) {
     if (!botOn) { // bot/demo runs never write best / board / ghost
       if (stats.total > best) {
@@ -1461,6 +1468,9 @@ function showResult() {
     stats.soft = 0; stats.level = 0; stats.rollPts = 0; stats.total = 0;
   }
   flightCoach.finish({...stats, air:car.air}, !botOn);
+}
+
+function showResult() {
   state = ST.RESULT; stateT = 0;
 }
 
@@ -1469,11 +1479,13 @@ function stepPhysics(dt) {
   if (state === ST.RUN) logInputFrame(); // input bitmask log (replay verification)
   // the world keeps simulating behind the result panel (original behavior)
   if (state === ST.RUN || state === ST.RESULT) {
+    const moving = car.mode === 'road' || car.mode === 'air';
     car.time += dt;
     if (car.mode === 'road') stepRoad(dt);
     else if (car.mode === 'air') stepAir(dt);
     else if (car.mode === 'landed') stepLanded(dt);
     else stepCrash(dt);
+    if (moving && (car.mode === 'landed' || car.mode === 'crash')) settleRun();
   }
   // ghost recording: passive 120 Hz pose capture, frame-index synced (no physics effect);
   // stops by itself at the touchdown/crash (rollout and tumble are not recorded)

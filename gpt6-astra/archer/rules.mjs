@@ -635,7 +635,7 @@ export function recordRun(meta, { mode, room, win, dateKey }) {
     const sameDay = next.bestDaily.date === dateKey;
     const betterRoom = farthest > (next.bestDaily.room || 0);
     const betterWin = win && !next.bestDaily.win;
-    if (!sameDay || betterRoom || (farthest === next.bestDaily.room && betterWin)) {
+    if (dateKey > next.bestDaily.date || (sameDay && (betterRoom || (farthest === next.bestDaily.room && betterWin)))) {
       next.bestDaily = { date: dateKey, room: farthest, win: !!win };
       isDailyBest = true;
     }

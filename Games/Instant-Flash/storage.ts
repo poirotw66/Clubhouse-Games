@@ -123,7 +123,7 @@ export function mergeLadder(raw: unknown): LadderProgress {
         rankRaw === 'S' || rankRaw === 'A' || rankRaw === 'B' || rankRaw === 'C'
           ? rankRaw
           : null;
-      const bestMs = Number(v.bestReactionMs);
+      const bestMs = v.bestReactionMs == null ? NaN : Number(v.bestReactionMs);
       opponentBests[id as OpponentId] = {
         bestReactionMs: Number.isFinite(bestMs) ? bestMs : null,
         rank,
@@ -142,8 +142,9 @@ export function mergeLadder(raw: unknown): LadderProgress {
       dailyRecords.push({
         date: r.date,
         won: Boolean(r.won),
-        bestReactionMs: Number(r.bestReactionMs) || 0,
-        rank: typeof r.rank === 'string' ? r.rank : 'C',
+        bestReactionMs: typeof r.bestReactionMs === 'number' && r.bestReactionMs >= 0
+          ? r.bestReactionMs : null,
+        rank: r.rank === 'S' || r.rank === 'A' || r.rank === 'B' ? r.rank : 'C',
       });
     }
   }
@@ -208,7 +209,15 @@ export function applyDailyResult(
   record: DailyRecord,
 ): LadderProgress {
   const dailyRecords = progress.dailyRecords.filter((r) => r.date !== record.date);
-  dailyRecords.push(record);
+  const prior = progress.dailyRecords.find((r) => r.date === record.date);
+  dailyRecords.push({
+    date: record.date,
+    won: record.won || Boolean(prior?.won),
+    rank: betterRank(prior?.rank ?? null, record.rank),
+    bestReactionMs: prior?.bestReactionMs == null ? record.bestReactionMs
+      : record.bestReactionMs == null ? prior.bestReactionMs
+      : Math.min(prior.bestReactionMs, record.bestReactionMs),
+  });
   // Keep last ~60 days
   dailyRecords.sort((a, b) => a.date.localeCompare(b.date));
   const trimmed = dailyRecords.slice(-60);

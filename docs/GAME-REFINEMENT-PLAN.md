@@ -205,7 +205,70 @@
 
 各遊戲對應 `tests/browser/astra-*.spec.mjs`。使用 Chromium 桌面與手機模擬，部分案例使用測試介面、固定日期或虛擬時鐘。無法可靠辨識是否含暖機時間或無效計時的舊成績，保留原紀錄。
 
-### 尚待逐款驗收
+### 最後一步與歷史成績（基準 4448393）
+
+- 牆上翻滾在接觸地面時就記分，讓玩家可以在成績卡出現前重試。3D 用觸地當下的飛行時間和距離。2D 幽靈依賽道分開，無賽道資訊的舊檔沿用於 A 賽道。
+- 武士反應訓練納入最後一次命中或失誤，當天失敗不再覆蓋先前勝利。蛇窟迴廊原圖重玩保留日期，回選單可重新挑戰當天。測試以既有勝利紀錄加兩次實際失敗驗證。
+- 色感記憶按開局日期產生五色，未達分數門檻的按鍵改為直接看結果。走透透每日與每週採用同一次通關的時間和提示數，時間相同才比較提示。
+- 弓箭手重玩原本的每日關卡時保留日期，較舊分頁結算不會蓋掉新日期成績。測試透過既有結算介面模擬通關，另實際操作暫停與撤退，檢查寫入失敗提示和恢復後獎勵只入帳一次。不同分頁先後寫入的驗證不涵蓋同時寫入。
+
+### 全站驗收索引
+
+依 [首頁目錄](../data/games.json) 排列。34 款獨立遊戲和 15 個 Astra 入口各列一個主要回歸流程。點測試名稱可查看操作與判定條件。表中涵蓋各批已執行的流程，沒有宣稱每個玩法、隨機種子或硬體都經過完整試玩。
+
+| 入口 | 主要驗收項目 | 瀏覽器測試 |
+|---|---|---|
+| 二十一點 | 保險與加倍、每日 20 手、生涯餘額、錦標賽結算 | [blackjack-flow](../tests/browser/blackjack-flow.spec.mjs) |
+| 連環新接龍（FreeCell） | 跨日通關、限時失敗和原局重發 | [solitaire-round](../tests/browser/solitaire-round.spec.mjs) |
+| 克朗代克接龍 | 七欄起手、局號、跨日通關和重試 | [solitaire-round](../tests/browser/solitaire-round.spec.mjs) |
+| 花牌 Koi-Koi | 同月選牌、叫牌、判役與重開 | [koi-flow](../tests/browser/koi-flow.spec.mjs) |
+| 撿紅點 | 四人翻牌待選時重整、恢復並只結算一次 | [site](../tests/browser/site.spec.mjs) |
+| 大老二 | 比較首攻、殘局判讀、練習後返回原選牌 | [big-two-endgame](../tests/browser/big-two-endgame.spec.mjs) |
+| 黑白棋 | 雙人完局、14 題解題及反擊後復原 | [site](../tests/browser/site.spec.mjs) |
+| 西洋跳棋 | 雙尺寸完局、連跳分歧和悔棋 | [site](../tests/browser/site.spec.mjs) |
+| 四子棋 | 雙威脅練習、解題提示與換題 | [connect-four-practice](../tests/browser/connect-four-practice.spec.mjs) |
+| 西洋骨牌 | 雙人平手、搭檔和系列累計結果 | [dominoes-flow](../tests/browser/dominoes-flow.spec.mjs) |
+| 玩具拳擊 | 擊倒後結果固定，重賽恢復操作 | [toy-boxing-round](../tests/browser/toy-boxing-round.spec.mjs) |
+| 玩具棒球 | 正式賽揮棒過早後重新抓時機擊中 | [toy-baseball-round](../tests/browser/toy-baseball-round.spec.mjs) |
+| 羽毛球接殺訓練 | 十球落點、得失分合計與再試 | [smash-round](../tests/browser/smash-round.spec.mjs) |
+| 積木賽車 | 離開路肩、計時完賽和最佳紀錄幽靈 | [kart-round](../tests/browser/kart-round.spec.mjs) |
+| 海灣帆航 | 依序通過航門、最佳成績和再次出航 | [sailing-round](../tests/browser/sailing-round.spec.mjs) |
+| 霓虹疾馳 | 撞擊只記一次，重開時起步車道暢通 | [neon-round](../tests/browser/neon-round.spec.mjs) |
+| 棒球人生 | 跑到退休、重整最後報告與同種子重玩 | [baseball-career](../tests/browser/baseball-career.spec.mjs) |
+| 球團王朝 | 十季決策、逐年帳本、重整終局與挑戰紀錄 | [dynasty-career](../tests/browser/dynasty-career.spec.mjs) |
+| 彈幕深淵 | 失敗後保留最高成績，重試恢復方向控制 | [danmaku-round](../tests/browser/danmaku-round.spec.mjs) |
+| 岔道疾走 | 錯過障礙後查看原因，重玩連續切換並跳躍 | [switchpoint-round](../tests/browser/switchpoint-round.spec.mjs) |
+| 牆上翻滾 | 落地後立刻重試時保留跳躍成績 | [wall-flip-round](../tests/browser/wall-flip-round.spec.mjs) |
+| 達達馬蹄 | 交替步態抵達終點、重試及每日逾時 | [clip-clop-round](../tests/browser/clip-clop-round.spec.mjs) |
+| 神秘液體排序 | 自動交貨復原、提示收費及最後一步通關 | [liquid-round](../tests/browser/liquid-round.spec.mjs) |
+| 俄羅斯方塊 | 到頂重開、系列賽重置與跨日成績 | [drop-round](../tests/browser/drop-round.spec.mjs) |
+| 蛇窟迴廊（Roguelike 貪吃蛇） | 重玩每日地圖，回到今日並保留最佳成績 | [flash-snake-round](../tests/browser/flash-snake-round.spec.mjs) |
+| 魔法氣泡 | 任務下錯後復原、限時停表和下一關 | [drop-round](../tests/browser/drop-round.spec.mjs) |
+| 發條守城 | 放塔撤銷、無防守失敗與重開 | [site](../tests/browser/site.spec.mjs) |
+| 餘燼守城 | 失守原因、同地圖重試與自動換圖 | [live-game-pause](../tests/browser/live-game-pause.spec.mjs) |
+| 數字推盤 | 續玩、限步耗盡、重試解題並解鎖 | [puzzle-flow](../tests/browser/puzzle-flow.spec.mjs) |
+| 記憶配對 | 配錯、輔助紀錄與最後一秒判定 | [memory-round](../tests/browser/memory-round.spec.mjs) |
+| 走透透 | 跨日重試、完成時間和提示次數 | [color-route-round](../tests/browser/color-route-round.spec.mjs) |
+| 武士反應訓練 | 最後一次失誤正確計入，重試保留既有每日勝利 | [flash-snake-round](../tests/browser/flash-snake-round.spec.mjs) |
+| 色感記憶 | 每日五色、未達門檻和重試過五關 | [color-route-round](../tests/browser/color-route-round.spec.mjs) |
+| 幣潮 | 完整挑戰、清除排隊中的硬幣與讀回最佳紀錄 | [coin-round](../tests/browser/coin-round.spec.mjs) |
+| AI 智慧家庭 | 房間與單燈控制同步 | [astra-task-flow](../tests/browser/astra-task-flow.spec.mjs) |
+| 迷你電商 | 購物車重整、數量變更和結帳預覽 | [astra-task-flow](../tests/browser/astra-task-flow.spec.mjs) |
+| 迷你戰術地牢 | 查看敵人、取水晶、撤離和重玩 | [astra-task-flow](../tests/browser/astra-task-flow.spec.mjs) |
+| 迷你工廠 | 首關完工、下一關解鎖、跨日藍圖與每日研究隔離 | [astra-mini-factory](../tests/browser/astra-mini-factory.spec.mjs) |
+| 密室逃脫 | 錯誤密碼、切換取消、兩組關卡通關 | [astra-task-flow](../tests/browser/astra-task-flow.spec.mjs) |
+| Agent 看板 | 儲存任務、重整、刪除和復原 | [astra-task-flow](../tests/browser/astra-task-flow.spec.mjs) |
+| 披薩／漢堡組裝 | 配料草稿分開、數量調整與復原 | [astra-task-flow](../tests/browser/astra-task-flow.spec.mjs) |
+| 魔術方塊學院 | 實際轉面、計時防誤記、解題與重試 | [astra-rubiks-academy](../tests/browser/astra-rubiks-academy.spec.mjs) |
+| 循環之路 | 撤退換難度、每日路線、一般解鎖分離 | [astra-loop-hero](../tests/browser/astra-loop-hero.spec.mjs) |
+| 弓箭手 | 跨日結算、重玩原日及暫存補寫 | [astra-archer-round](../tests/browser/astra-archer-round.spec.mjs) |
+| 動力雕塑展 | 分開儲存活動票券草稿，阻擋休館日 | [astra-task-flow](../tests/browser/astra-task-flow.spec.mjs) |
+| 3D 航行 | 航行暫停、橫放操作、跨日完賽和重試 | [astra-3d-sailing](../tests/browser/astra-3d-sailing.spec.mjs) |
+| 無盡火車 | 出軌里程、雙人每日重試與跨分頁紀錄 | [astra-train](../tests/browser/astra-train.spec.mjs) |
+| 3D 填空 | 通關地圖、舊進度遷移和下一關續玩 | [astra-fill-void](../tests/browser/astra-fill-void.spec.mjs) |
+| 邊疆 | 跨分頁累計、儲存失敗提示和恢復後補記 | [astra-borderland](../tests/browser/astra-borderland.spec.mjs) |
+
+### 後續真人試玩
 
 - 牌桌與棋盤持續觀察真人選牌及對手難度。
 - 動作、競速及即時遊戲先看觸控是否漏接、背景切回是否安全、結算與快速重試。
