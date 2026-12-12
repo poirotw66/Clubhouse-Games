@@ -11,6 +11,7 @@ import {
   canMultiSlide,
   emptyIndex,
   goalIndex,
+  solvedBoard,
   multiSlide,
   OBSTACLE_TILE,
   slideByDirection,
@@ -113,7 +114,7 @@ export function PuzzleBoard({
     const newlyLocked: { tile: number; index: number }[] = [];
     for (let i = 0; i < board.length; i++) {
       const tile = board[i];
-      if (tile !== null && tile === i + 1) {
+      if (tile !== null && tile !== OBSTACLE_TILE && goalIndex(tile, obstacleIndex) === i) {
         const prevTileAtSlot = prev[i];
         if (prevTileAtSlot !== tile) {
           newlyLocked.push({ tile, index: i });
@@ -159,7 +160,7 @@ export function PuzzleBoard({
     }
     setSnappedTiles(new Set());
     setParticles([]);
-  }, [board, showInPlace, size, theme, reduced]);
+  }, [board, showInPlace, size, theme, reduced, obstacleIndex]);
 
   const trySlideTile = useCallback(
     (tileIndex: number) => {
@@ -269,12 +270,11 @@ export function PuzzleBoard({
       />
 
       {/* Recessed Slots & Blueprint Ghost Coordinates */}
-      {Array.from({ length: size * size }).map((_, slotIdx) => {
+      {solvedBoard(size, obstacleIndex).map((targetNum, slotIdx) => {
         const sRow = Math.floor(slotIdx / size);
         const sCol = slotIdx % size;
         const sLeft = `calc(${sCol} * (${cell} + ${gap}px))`;
         const sTop = `calc(${sRow} * (${cell} + ${gap}px))`;
-        const targetNum = slotIdx + 1;
         const isGoalLast = slotIdx === size * size - 1;
         const describeEmpty = describePositions && slotIdx === eIdx;
 
@@ -291,7 +291,7 @@ export function PuzzleBoard({
               top: sTop,
             }}
           >
-            {showGhost && !isGoalLast && (
+            {showGhost && !isGoalLast && targetNum !== OBSTACLE_TILE && (
               <span className="text-emerald-400/35 font-bold font-mono text-xs sm:text-sm tracking-wider">
                 #{targetNum}
               </span>

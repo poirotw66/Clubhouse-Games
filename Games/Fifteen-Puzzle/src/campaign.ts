@@ -13,7 +13,7 @@ import {
 } from './storage.ts';
 
 export type StageLimit =
-  | { kind: 'moves'; /** Multiplier on solved optimal length (ceil). */ slack: number }
+  | { kind: 'moves'; par: number; /** Multiplier on solved optimal length (ceil). */ slack: number }
   | { kind: 'time'; seconds: number };
 
 export type CampaignStage = {
@@ -37,7 +37,7 @@ export const CAMPAIGN_STAGES: readonly CampaignStage[] = [
     tier: 'easy',
     style: 'number',
     seedCode: 'fp-camp-1',
-    limit: { kind: 'moves', slack: 1.6 },
+    limit: { kind: 'moves', par: 13, slack: 1.6 },
   },
   {
     id: 'focus-3',
@@ -57,7 +57,7 @@ export const CAMPAIGN_STAGES: readonly CampaignStage[] = [
     tier: 'easy',
     style: 'picture',
     seedCode: 'fp-camp-3',
-    limit: { kind: 'moves', slack: 1.5 },
+    limit: { kind: 'moves', par: 20, slack: 1.5 },
   },
   {
     id: 'classic-4',
@@ -67,7 +67,7 @@ export const CAMPAIGN_STAGES: readonly CampaignStage[] = [
     tier: 'normal',
     style: 'number',
     seedCode: 'fp-camp-4',
-    limit: { kind: 'moves', slack: 1.4 },
+    limit: { kind: 'moves', par: 30, slack: 1.4 },
   },
   {
     id: 'sprint-4',
@@ -87,7 +87,7 @@ export const CAMPAIGN_STAGES: readonly CampaignStage[] = [
     tier: 'easy',
     style: 'number',
     seedCode: 'fp-camp-6',
-    limit: { kind: 'moves', slack: 1.5 },
+    limit: { kind: 'moves', par: 25, slack: 1.5 },
   },
   {
     id: 'mosaic-5',
@@ -107,7 +107,7 @@ export const CAMPAIGN_STAGES: readonly CampaignStage[] = [
     tier: 'easy',
     style: 'picture',
     seedCode: 'fp-camp-8',
-    limit: { kind: 'moves', slack: 1.45 },
+    limit: { kind: 'moves', par: 30, slack: 1.45 },
   },
   {
     id: 'bonus-stone-4',
@@ -117,7 +117,7 @@ export const CAMPAIGN_STAGES: readonly CampaignStage[] = [
     tier: 'easy',
     style: 'number',
     seedCode: 'fp-bonus-stone-1',
-    limit: { kind: 'moves', slack: 1.6 },
+    limit: { kind: 'moves', par: 16, slack: 2 },
     hasObstacle: true,
   },
 ];

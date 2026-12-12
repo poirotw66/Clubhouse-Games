@@ -1267,4 +1267,22 @@ expectRelicSynergiesAndModCalculations();
 expectDailyTaipeiAndChallengePackDeep();
 expectSakuraiJuiceAudioAndUxPrinciples();
 
+// A fresh run must never lose a life to its own starting body on a legal first input.
+for (let seed = 1; seed <= 512; seed++) {
+  for (const dir of ['up','right','down'] as const) {
+    const run = createRun(seed, {ironsnake:true});
+    queueDir(run,dir);
+    tick(run);
+    assert.equal(run.phase, 'playing', 'unsafe opening ' + seed + '/' + dir);
+    assert.deepEqual(run.snake[0], {
+      x: CENTER + Number(dir === 'right'),
+      y: CENTER + Number(dir === 'down') - Number(dir === 'up'),
+    });
+  }
+  const run = createRun(seed, {ironsnake:true});
+  dash(run);
+  assert.equal(run.phase, 'playing');
+  assert.ok(run.snake[0].x > CENTER);
+}
+
 console.log('Roguelike Snake logic self-check passed.');

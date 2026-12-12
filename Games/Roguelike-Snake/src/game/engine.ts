@@ -235,7 +235,12 @@ function bossHpFor(floor: number): number {
 }
 
 function buildStartingSnake(state: GameState, length: number): Vec[] {
-  const maxLength = Math.min(length, collectFloorCells(state.tiles).length);
+  // Each floor faces right. Preserve the three legal first turns and the full opening dash.
+  const runway = new Set<string>([
+    key({x:CENTER, y:CENTER - 1}), key({x:CENTER, y:CENTER + 1}),
+    ...Array.from({length:DASH_DISTANCE}, (_, i) => key({x:CENTER + i + 1, y:CENTER})),
+  ]);
+  const maxLength = Math.min(length, collectFloorCells(state.tiles).length - runway.size);
   const path: Vec[] = [{ x: CENTER, y: CENTER }];
   const visited = new Set<string>([key(path[0])]);
 
@@ -249,7 +254,7 @@ function buildStartingSnake(state: GameState, length: number): Vec[] {
         y: tail.y + DELTA[dir].y,
       };
       if (isWall(state.tiles, next.x, next.y)) continue;
-      if (visited.has(key(next))) continue;
+      if (visited.has(key(next)) || runway.has(key(next))) continue;
 
       path.push(next);
       visited.add(key(next));

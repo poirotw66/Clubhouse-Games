@@ -1,3 +1,4 @@
+import { buildSession, loadProgress, saveProgress } from './session.ts';
 import assert from 'node:assert/strict';
 import {
   BOARD_SIZES,
@@ -279,9 +280,9 @@ for (const size of [3, 4]) {
   assert.equal(linearConflict(dualConflictBoard, 3), 4); // 2 from row 0 + 2 from col 2
 
   // 4. Multiple conflicts in a single row (3 inverted tiles: 3, 2, 1 in row 0)
-  // Inversions in row 0: (3, 2), (3, 1), (2, 1) = 3 conflicts -> penalty = 6
+  // Two tiles must leave and return. Counting all three pairs would overestimate.
   const tripleConflictBoard = [3, 2, 1, 4, 5, 6, 7, 8, null];
-  assert.equal(linearConflict(tripleConflictBoard, 3), 6);
+  assert.equal(linearConflict(tripleConflictBoard, 3), 4);
 
   // 5. Inverted tiles NOT in their goal row/col contribute 0 linear conflict
   // Row 0 contains tiles 4 and 5 swapped [5, 4, 3, 1, 2, 6, 7, 8, null].
@@ -884,9 +885,16 @@ for (const size of BOARD_SIZES) {
 for (const stage of CAMPAIGN_STAGES) {
   const seedNum = stageSeed(stage);
   assert.equal(typeof seedNum, 'number');
-  const { board, scrambleMoves } = scrambleFromSeed(stage.size, stage.tier, seedNum);
-  assert.ok(isSolvable(board, stage.size), stage.id);
-  assert.ok(!isSolved(board, stage.size), stage.id);
+  const obstacle = stage.hasObstacle ? defaultObstacleIndex(stage.size) : null;
+  const { board, scrambleMoves } = scrambleFromSeed(stage.size, stage.tier, seedNum, obstacle);
+  if (obstacle == null) assert.ok(isSolvable(board, stage.size), stage.id);
+  assert.ok(!isSolved(board, stage.size, obstacle), stage.id);
+  if (stage.limit.kind === 'moves') {
+    const result = solvePuzzle(board, stage.size, {upperBound:scrambleMoves, maxNodes:1000000, timeMs:5000});
+    assert.ok(result.exact && result.path, stage.id);
+    assert.equal(result.moves, stage.limit.par, stage.id);
+    assert.ok(isSolved(applyPath(board,stage.size,result.path),stage.size,obstacle), stage.id);
+  }
   if (scrambleMoves != null) {
     const opt = solvePuzzle(board, stage.size, {
       upperBound: scrambleMoves,
@@ -1027,6 +1035,67 @@ for (const size of BOARD_SIZES) {
   const disturbedWithSecondRowIntact = [...direct];
   [disturbedWithSecondRowIntact[0], disturbedWithSecondRowIntact[11]] = [null, 1];
   assert.equal(completesRowLesson(disturbedWithSecondRowIntact), false);
+}
+
+// Compare the heuristic with true distances from a breadth-first traversal.
+for (const obstacle of [null, defaultObstacleIndex(3)]) {
+  const queue = [solvedBoard(3, obstacle)];
+  const distance = new Map([[queue[0].join(), 0]]);
+  for (let i = 0; i < queue.length; i++) {
+    const board = queue[i];
+    const depth = distance.get(board.join());
+    assert.ok(heuristic(board, 3) <= depth);
+    if (obstacle !== null && depth > 0) {
+      const hint = hintTileIndex(board, 3);
+      assert.equal(distance.get(slide(board, hint, 3).join()), depth - 1);
+    }
+    for (const cell of neighborsOfEmpty(board,3)) {
+      const next = slide(board,cell,3);
+      const id = next.join();
+      if (distance.has(id)) continue;
+      distance.set(id, depth + 1);
+      queue.push(next);
+    }
+  }
+  assert.equal(distance.size, obstacle === null ? 181440 : 56);
+}
+
+// Reconstruct saved games from legal pushes, including obstacle and daily variants.
+{
+  const key = 'clubhouse:fifteen-puzzle:active-v1';
+  const day = dateKey();
+  const stage = CAMPAIGN_STAGES[1];
+  const sessions = [
+    buildSession({mode:'daily', ...dailyConfig(day), seed:dailySeedNumber(day)}),
+    buildSession({mode:'campaign', ...stage, stage, stageIndex:1, seed:stageSeed(stage)}),
+    buildSession({mode:'classic', size:4, tier:'normal', style:'number', hasObstacle:true, seed:77}),
+    buildSession({mode:'sprint', size:3, tier:'easy', style:'picture', seed:51}),
+  ];
+  for (const session of sessions) {
+    const {board, size} = session;
+    const move = board.map((_,i)=>multiSlide(board,i,size)).find(m=>m && !isSolved(m.nextBoard,size,session.obstacleIndex));
+    const progress = {session, board:move.nextBoard, moves:move.movedCount, history:[{board,moves:0}], ms:4275};
+    assert.equal(saveProgress(progress), true);
+    const loaded = loadProgress(1);
+    assert.deepEqual(loaded.board, progress.board);
+    assert.deepEqual(loaded.history, progress.history);
+    assert.equal(loaded.ms, 4275);
+    assert.equal(loaded.moves, move.movedCount);
+    if (session.mode === 'campaign') assert.equal(loadProgress(0), null);
+    const raw = JSON.parse(localStorage.getItem(key));
+    const invalid = [{path:[-1]}, {path:[board.indexOf(null)]}, {ms:-1}, {path:[0.5]}, {seed:null}];
+    if (session.mode === 'daily') invalid.push({dailyDate:'1999-02-02'});
+    if (session.timeLimitSec) invalid.push({ms:session.timeLimitSec * 1000});
+    if (session.hasObstacle) invalid.push({path:[session.obstacleIndex]});
+    for (const patch of invalid) {
+      localStorage.setItem(key,JSON.stringify({...raw,...patch}));
+      assert.equal(loadProgress(1), null);
+    }
+  }
+  localStorage.setItem(key,'invalid');
+  assert.equal(loadProgress(1),null);
+  saveProgress(null);
+  assert.equal(localStorage.getItem(key),null);
 }
 
 console.log('fifteen-puzzle check ok');
