@@ -743,7 +743,9 @@ export function migrateProgress(raw, legacyLayout = null) {
         ? raw.currentLevelId
         : 'L01',
     clears: {},
-    research: Array.isArray(raw.research)
+    // Older daily saves stored the temporary kit here, even when no campaign
+    // floor had been cleared. Rebuild the campaign tree from clears below.
+    research: raw.mode !== 'daily' && Array.isArray(raw.research)
       ? raw.research.filter((id) => RESEARCH.some((node) => node.id === id))
       : [],
     layouts:

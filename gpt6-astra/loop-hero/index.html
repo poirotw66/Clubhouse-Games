@@ -835,8 +835,7 @@ const CARD_KEYS=BASE_CARD_KEYS.slice();
 function activeCardPool(){
   return cardPoolForRoute(game?.routeId||meta.routeId, meta.upgrades);
 }
-function makeMap(){
-  const path=currentPath();
+function makeMap(path){
   const cells=[];
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
     const roadIndex=path.findIndex(p=>p[0]===x&&p[1]===y);
@@ -1330,7 +1329,7 @@ function selectRoute(id){
   updateMapChrome();
 }
 function updateStartButton(){
-  const exp=currentExpedition(),route=currentRoute();
+  const exp=getExpedition(meta.expeditionId),route=getRoute(meta.routeId);
   $("startBtn").textContent=`Light the wick · ${route.name} · ${exp.name} →`;
 }
 function updateMapChrome(){
@@ -1456,18 +1455,15 @@ function startRun(opts={}){
   notifyTimer=0;bannerTimer=0;shake=0;
   $("loopBanner").classList.remove("show");$("notification").classList.remove("show");
   const isDaily=!!opts.daily;
-  if(isDaily){
-    dailyPlan=dailyChallenge(todayKeyTaipei());
-    meta.routeId=dailyPlan.routeId;
-    // Daily uses Wick goal so a clear advances streak meaningfully.
-    meta.expeditionId="wick";
-    saveMeta();
-  }
-  const exp=currentExpedition(),route=currentRoute();
+  // Resolve this run from camp selections, never from the last result.
+  // Temporary access to a daily route must not change the campaign pick.
+  if(isDaily) dailyPlan=dailyChallenge(todayKeyTaipei());
+  const exp=getExpedition(isDaily?"wick":meta.expeditionId);
+  const route=getRoute(isDaily?dailyPlan.routeId:meta.routeId);
   const dailyMod=isDaily?getDailyModifier(dailyPlan.modifierId):null;
-  buildTerrain();
+  buildTerrain(route.path);
   game={
-    phase:"run",map:makeMap(),hero:null,hand:[],loot:[],resources:emptyResources(),
+    phase:"run",map:makeMap(route.path),hero:null,hand:[],loot:[],resources:emptyResources(),
     loop:1,placed:0,bossProgress:startingBossProgress(meta.buildings),bossSpawned:false,combat:null,returnAtCamp:false,
     elapsed:0,eventTimer:32,fog:dailyMod?.fogFloor||0,tutorialIndex:0,showTutorial:!meta.tutorial&&!isDaily,
     expeditionId:exp.id,routeId:route.id,goalReady:false,goalExpired:false,
@@ -1767,7 +1763,7 @@ function noise(x,y,seed=0){
   const n=Math.sin(x*127.1+y*311.7+seed*78.3)*43758.5453;return n-Math.floor(n);
 }
 const terrain=document.createElement("canvas");terrain.width=W;terrain.height=H;
-function buildTerrain(){
+function buildTerrain(path=currentPath()){
   const g=terrain.getContext("2d");
   g.fillStyle="#1a2521";g.fillRect(0,0,W,H);
   for(let y=0;y<H;y+=4)for(let x=0;x<W;x+=4){
@@ -1775,7 +1771,7 @@ function buildTerrain(){
     if(n>.84){g.fillStyle=n>.97?"#36402e":"#263329";g.fillRect(x,y,n>.96?4:2,2)}
   }
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
-    if(currentPath().some(p=>p[0]===x&&p[1]===y))continue;
+    if(path.some(p=>p[0]===x&&p[1]===y))continue;
     const n=noise(x+1,y+2),px=x*TILE+TILE/2,py=y*TILE+TILE/2;
     if(n>.65){
       g.globalAlpha=.38;drawStructure(g,"grove",px+8,py+11,.6);g.globalAlpha=1;

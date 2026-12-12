@@ -179,6 +179,11 @@ assert.ok(migrated.layouts.L01);
 assert.ok(migrated.daily);
 assert.equal(migrated.mode, 'campaign');
 
+// Legacy daily saves persisted the temporary kit as if earned in the campaign.
+const dailySave = { mode: 'daily', research: ['overclock', 'motors'] };
+assert.deepEqual(migrateProgress(dailySave).research, []);
+assert.deepEqual(migrateProgress({ ...dailySave, clears: { L01: { stars: 2 } } }).research, ['splitter']);
+
 const fromLegacyOnly = migrateProgress(null, { version: 1, credits: 800, machines: [], conveyors: [] });
 assert.ok(fromLegacyOnly.layouts.L01);
 assert.equal(totalStars(progress) >= 3, true);

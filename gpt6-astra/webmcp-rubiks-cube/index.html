@@ -41,7 +41,8 @@ button {
   cursor: pointer;
   min-height: 44px;
 }
-button:hover { border-color: #5b6a9a; background: #243056; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button:enabled:hover { border-color: #5b6a9a; background: #243056; }
 button.primary { background: #0f766e; border-color: #2dd4bf; color: #042f2e; font-weight: 700; }
 button[aria-pressed="true"] { background: #134e4a; border-color: var(--accent); }
 button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-visible {
@@ -65,6 +66,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 }
 .connection.connected { border-color: #14532d; }
 .layout { display: grid; grid-template-columns: 240px minmax(0, 1.2fr) minmax(280px, .9fr); gap: 16px; }
+@media (min-width: 981px) {
+  .layout:has(.sidebar[hidden]) { grid-template-columns: minmax(0, 1.2fr) minmax(280px, .9fr); }
+}
 .panel {
   background: var(--panel); border: 1px solid var(--border);
   border-radius: 16px; padding: 16px; backdrop-filter: blur(10px);
@@ -121,6 +125,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
 }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .move-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+#scene-timer { display: none; }
 .move-btn { font-family: var(--mono); font-weight: 700; padding: 8px 4px; }
 .goal { font-size: .9rem; min-height: 1.4em; }
 .goal.ok { color: var(--good); font-weight: 700; }
@@ -235,10 +240,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
   .layout { grid-template-columns: 1fr; }
   .sidebar { order: 2; }
   .cube-column { order: 1; }
+  #scene-timer { display: inline; font: bold 1.1rem var(--mono); color: var(--accent); }
   .side-column { order: 3; }
 }
 @media (max-width: 520px) {
   .move-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #move-grid-timer { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
   .scene { height: 300px; }
   .view { scale: .85; }
 }
@@ -296,6 +303,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
         <span>步數 <strong id="move-count">0</strong></span>
         <span>狀態 <strong id="solved-status" class="solved">已還原</strong></span>
         <span id="queue-status">佇列空閒</span>
+      </div>
+      <div data-mode="timer" hidden>
+        <p class="footnote"><span id="scene-timer" aria-hidden="true"></span> 點按轉面或按 U D L R F B，搭配 Shift 反轉。觀察時轉面會開表。</p>
+        <div id="move-grid-timer" class="move-grid" aria-label="計時轉面"></div>
       </div>
       <p class="footnote" style="padding:8px 12px 0">打亂：<span id="scramble-text">尚未產生打亂。</span></p>
       <div id="history" class="sr-only" aria-hidden="true"></div>
@@ -381,6 +392,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-vis
         <div class="row">
           <button type="button" class="primary" id="btn-new-scramble">新打亂</button>
           <button type="button" id="btn-daily-scramble">今日打亂</button>
+          <button type="button" id="btn-timer-retry">重試同一題</button>
           <button type="button" id="btn-timer-inspect">開始觀察</button>
           <button type="button" id="btn-timer-start">開表</button>
           <button type="button" id="btn-timer-stop">停表</button>

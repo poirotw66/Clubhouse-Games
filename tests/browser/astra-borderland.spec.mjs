@@ -158,4 +158,51 @@ test.describe('Astra Borderland (Dust Riot)', () => {
     expect(state.wave).toBeGreaterThanOrEqual(1);
     expect(state.kinds).toBeGreaterThan(0);
   });
+
+  test('defeat keeps other tab progress and retries unsaved earnings exactly once', async ({ page, isMobile }) => {
+    await bootMenu(page, isMobile);
+    await activate(page.locator('[data-mode="normal"]'), isMobile);
+    await activate(page.locator('#start'), isMobile);
+    const key = 'dust-riot-v3';
+    const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
+    await page.evaluate(key => {
+      const t = window.__dustRiotTest;
+      // Another tab ended a daily run while this one was playing.
+      const other = t.getStats();
+      other.scrap = 60;
+      other.dailyPlayDates = ['2026-10-21'];
+      other.bestDaily = { date: '2026-10-21', wave: 3, score: 900, win: false };
+      other.unlocked.startBandage = true;
+      localStorage.setItem(key, JSON.stringify(other));
+      t.finishRun('defeat');
+      t.finishRun('defeat');
+    }, key);
+    await expect(page.locator('#again')).toBeVisible();
+    await expect(page.locator('#stats')).toContainText('最佳波 1');
+    await expect(page.locator('#stats')).toContainText('廢鐵 62');
+    expect(await saved()).toMatchObject({
+      scrap: 62, dailyPlayDates: ['2026-10-21'], bestDaily: { score: 900 },
+      unlocked: { startBandage: true }, bestByMode: { normal: { wave: 1 } },
+    });
+    await activate(page.locator('#again'), isMobile);
+    await expect(page.locator('#hpText')).toHaveText('115');
+    await page.evaluate(() => {
+      const write = Storage.prototype.setItem;
+      try {
+        Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
+        window.__dustRiotTest.finishRun('defeat');
+      } finally {
+        Storage.prototype.setItem = write;
+      }
+    });
+    await expect(page.locator('#status')).toContainText('暫存於此分頁');
+    expect((await saved()).scrap).toBe(62);
+    await activate(page.locator('#again'), isMobile);
+    await expect(page.locator('#stats')).toContainText('廢鐵 64');
+    await page.evaluate(() => window.__dustRiotTest.finishRun('defeat'));
+    await expect(page.locator('#status')).toContainText('已寫入本機');
+    expect((await saved()).scrap).toBe(66);
+    await page.reload();
+    await expect(page.locator('#scrapDisplay')).toContainText('廢鐵 66');
+  });
 });

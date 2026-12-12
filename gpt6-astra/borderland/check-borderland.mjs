@@ -333,6 +333,17 @@ const dailyWorse = recordRun(dailyRec.stats, {
 assert.equal(dailyWorse.stats.bestDaily.wave, 6);
 assert.equal(dailyWorse.isDailyBest, false);
 
+const lastWave = {mode:"daily", wave:8, dateKey:"2026-10-23", score:9000, won:true};
+const dailyClear = recordRun(dailyRec.stats, lastWave);
+const higherLoss = recordRun(dailyClear.stats, { ...lastWave, score:9010, won:false });
+assert.equal(higherLoss.isDailyBest, false);
+assert.deepEqual(higherLoss.stats.bestDaily, dailyClear.stats.bestDaily);
+assert.equal(higherLoss.stats.bestByMode.daily.score, 9010);
+const lateResult = recordRun(higherLoss.stats, { ...lastWave, dateKey:"2026-10-21", score:9500 });
+assert.equal(lateResult.isDailyBest, false);
+assert.deepEqual(lateResult.stats.bestDaily, dailyClear.stats.bestDaily);
+assert.deepEqual(lateResult.stats.dailyPlayDates, ["2026-10-21", "2026-10-22", "2026-10-23"]);
+
 /* ---- Meta unlocks ---- */
 assert.equal(META_UNLOCK_ORDER.length, Object.keys(META_UNLOCKS).length);
 for (const id of META_UNLOCK_ORDER) {

@@ -198,6 +198,19 @@ assert.equal(migrated.currentId, 'breath-03');
 assert.equal(migrated.clears['breath-01'].stars, 1);
 assert.equal(migrated.clears['breath-02'].stars, 1);
 
+for (const [index, id] of [[3, 'garden-01'], [4, 'hush-01']]) {
+  const legacy = migrateProgress(null, index);
+  assert.equal(legacy.currentId, id);
+  assert.equal(isLevelUnlocked(legacy, id), true);
+  assert.equal(totalStars(legacy), index, 'new boards must not earn retroactive stars');
+  const oldSave = { ...legacy, currentId: 'breath-01' };
+  delete oldSave.legacyPack;
+  const repaired = migrateProgress(oldSave, index);
+  assert.equal(repaired.currentId, id);
+  assert.equal(isLevelUnlocked(repaired, id), true);
+  assert.equal(migrateProgress({ ...repaired, currentId: 'breath-01' }, index).currentId, 'breath-01');
+}
+
 const roundTrip = migrateProgress(
   recordClear(emptyProgress(), 'breath-01', {
     stars: 2,

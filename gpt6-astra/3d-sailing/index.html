@@ -450,6 +450,31 @@
       opacity: .5;
     }
 
+    #pause-race, #leave-race {
+      pointer-events: auto;
+      min-height: 44px;
+      border: 1px solid #15445530;
+      border-radius: 14px;
+      background: #fffdf5ed;
+      color: var(--ink);
+      padding: 0 16px;
+      font-weight: 700;
+      margin-top: 8px;
+    }
+    #race-break {
+      width: min(340px, 90vw);
+      border: 0;
+      border-radius: 22px;
+      padding: 24px;
+      background: #fffdf5;
+      text-align: center;
+      color: var(--ink);
+    }
+    #race-break::backdrop { background: #10374799; }
+    #race-break h2 { margin: 0 0 10px; }
+    #break-course { margin-bottom: 22px; }
+    #leave-race { width: 100%; margin-top: 18px; }
+
     #touch-controls {
       display: none;
       position: absolute;
@@ -622,7 +647,11 @@
       .race-stats { padding: 10px 12px; gap: 12px; flex-wrap: wrap; justify-content: flex-end; max-width: 58vw; }
       .stat-value { font-size: 20px; }
       .race-stats .eyebrow { font-size: 8px; }
-      .objective { top: 96px; font-size: 11px; }
+      #touch-controls { gap: 4px; }
+      .touch-key.wide { width: 50px; }
+      .topbar { gap: 6px; }
+      .race-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1; gap: 6px; }
+      .objective { top: 136px; font-size: 11px; }
       .bottom-left { left: 12px; bottom: 92px; width: 132px; }
       .instrument { padding: 12px; border-radius: 15px; }
       #speed { font-size: 32px; letter-spacing: -2px; }
@@ -636,6 +665,44 @@
       .help { display: none; }
       .course-btn { padding: 12px; }
     }
+    @media (max-width: 375px) {
+      .hud { padding: 12px; }
+      .brand { font-size: 19px; gap: 6px; }
+      .stat-value { font-size: 17px; }
+      .race-stats { padding: 8px; }
+      .objective { top: 116px; }
+      #toast { top: max(162px, 25%); font-size: 12px; padding: 10px; }
+    }
+    @media (max-width: 350px) and (orientation: portrait) {
+      .bottom-left { width: 110px; left: 6px; bottom: 76px; }
+      .instrument { padding: 8px; }
+      .meter-label { margin-top: 8px; font-size: 8px; }
+      .wind-readout { margin-top: 8px; }
+      .map-panel { right: 6px; bottom: 76px; padding: 6px; }
+      #map { width: 86px; height: 86px; }
+      .map-header .eyebrow { font-size: 7px; }
+      .assist-toggle { min-height: 36px; padding-top: 0; }
+    }
+    @media (orientation: landscape) and (max-height: 510px) {
+      .hud { padding: 10px; }
+      .brand, .brand-sub, .help, .live, .instrument > .eyebrow { display: none; }
+      #pause-race { margin: 0; }
+      .race-stats { display: flex; flex: 0 1 auto; padding: 6px 12px; gap: 16px; max-width: none; }
+      .race-stats .eyebrow { font-size: 8px; }
+      .stat-value { font-size: 17px; }
+      .objective { top: 66px; padding: 6px 10px; font-size: 11px; }
+      .bottom-left { bottom: 68px; left: 10px; width: 136px; }
+      .instrument { padding: 8px; }
+      #speed { font-size: 24px; }
+      .speed-row { margin: 0; }
+      .meter-label, .wind-readout { margin-top: 4px; font-size: 9px; }
+      .assist-toggle { margin-top: 3px; padding-top: 0; min-height: 36px; }
+      .map-panel { right: 10px; bottom: 68px; padding: 8px; }
+      .map-header .eyebrow { font-size: 8px; }
+      #map { width: 110px; height: 110px; }
+      #touch-controls { bottom: 10px; }
+      #toast { top: auto; bottom: 68px; font-size: 11px; padding: 7px 12px; }
+    }
   </style>
 </head>
 <body>
@@ -648,6 +715,7 @@
       <div>
         <div class="brand"><span class="brand-mark"></span>windward.</div>
         <div class="eyebrow brand-sub" id="course-label">Take the scenic route</div>
+        <button type="button" id="pause-race" hidden>Ⅱ 暫停</button>
       </div>
 
       <div class="race-stats">
@@ -701,7 +769,7 @@
       <div class="help">
         <kbd>W</kbd> <kbd>S</kbd> 調帆（放／收）&nbsp;
         <kbd>A</kbd> <kbd>D</kbd> 轉向<br />
-        <kbd>SPACE</kbd> 煞車 &nbsp; <kbd>R</kbd> 重開 &nbsp; <kbd>Esc</kbd> 選單
+        <kbd>SPACE</kbd> 煞車 &nbsp; <kbd>P</kbd> 暫停 &nbsp; <kbd>R</kbd> 重開 &nbsp; <kbd>Esc</kbd> 選單
       </div>
     </section>
 
@@ -722,6 +790,13 @@
       <button class="touch-key wide" data-action="restart" aria-label="Restart">R</button>
     </div>
   </main>
+
+  <dialog id="race-break" aria-labelledby="break-title">
+    <h2 id="break-title">航行暫停</h2>
+    <p id="break-course"></p>
+    <button class="primary" type="button" id="resume-race" autofocus>繼續航行</button>
+    <button type="button" id="leave-race">返回選航線</button>
+  </dialog>
 
   <section class="overlay" id="overlay">
     <div class="card">
@@ -1211,19 +1286,47 @@
     let wakeCursor=0,wakeAccumulator=0;
 
     const keys={};
+    const clearControls=()=>Object.keys(keys).forEach(k=>keys[k]=false);
+    function pauseRace(){
+      if(state!=='playing') return;
+      clearControls();
+      state='paused';
+      $('break-course').textContent=selectedCourse.name+' · 已通過 '+nextGate+' / '+courseGates.length+' 道門';
+      $('race-break').showModal();
+    }
+    function resumeRace(){
+      if(state!=='paused') return;
+      $('race-break').close();
+      $('pause-race').blur();
+      state='playing';
+    }
+    $('pause-race').onclick=pauseRace;
+    $('resume-race').onclick=resumeRace;
+    $('leave-race').onclick=openLobby;
+    $('race-break').oncancel=event=>{event.preventDefault();resumeRace()};
     const controlledKeys=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyR','Escape'];
     addEventListener('keydown',event=>{
-      if(controlledKeys.includes(event.code)) event.preventDefault();
+      if(event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if(event.code==='KeyP' && !event.repeat){
+        if(state==='paused') resumeRace();
+        else pauseRace();
+        return;
+      }
+      if(state!=='playing' || !controlledKeys.includes(event.code)) return;
+      if(event.code==='Space' && event.target.closest?.('input,button')) return;
+      event.preventDefault();
       keys[event.code]=true;
       if(event.code==='KeyR' && !event.repeat && state==='playing') startGame();
       if(event.code==='Escape' && !event.repeat) openLobby();
     });
     addEventListener('keyup',event=>keys[event.code]=false);
-    addEventListener('blur',()=>Object.keys(keys).forEach(k=>keys[k]=false));
+    addEventListener('blur',pauseRace);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden) pauseRace()});
 
     document.querySelectorAll('.touch-key').forEach(button=>{
       button.addEventListener('pointerdown',event=>{
         event.preventDefault();
+        if (state !== 'playing') return;
         if (button.dataset.action === 'restart') {
           if (state === 'playing') startGame();
           return;
@@ -1362,6 +1465,9 @@
     }
 
     function openLobby(){
+      clearControls();
+      $('race-break').close();
+      $('pause-race').hidden=true;
       state = 'intro';
       isDailyRace = false;
       // Daily races use a synthetic course id — restore a real campaign pick.
@@ -1383,6 +1489,9 @@
     }
 
     function beginRace(course, { daily = false, dateKey = null } = {}){
+      clearControls();
+      $('race-break').close();
+      $('pause-race').hidden=false;
       selectedCourse = course;
       raceBaseCourseId = daily
         ? getDailyChallenge(dateKey || dailyDateKey).courseId
@@ -1455,6 +1564,8 @@
 
     function endGame(won){
       if (state !== 'playing') return;
+      clearControls();
+      $('pause-race').hidden=true;
       state = won ? 'won' : 'lost';
       ghostBoat.visible = false;
       const penaltyId = raceBaseCourseId;
@@ -1494,21 +1605,21 @@
           $('finish-burst').classList.add('show');
           setTimeout(() => $('finish-burst').classList.remove('show'), 1800);
         }
-        refreshDailyPanel();
+        // The lobby refreshes its date on return. This result and retry use the race date.
         const delta = ghostPbTime != null ? elapsed - ghostPbTime : null;
         resultOverlay.show({
           title: dailyResult.isRecord ? '每日新最佳！' : '每日完賽',
           badge: dailyResult.isRecord ? 'DAILY BEST' : 'DAILY',
           subtitle: savedGhost
-            ? '今日幽靈已更新。明天同一種子會換成新航線／風況。'
-            : '漂亮的航行。繼續壓過今天的幽靈吧。',
+            ? '這場每日賽的幽靈已更新。再航一次可挑戰自己的紀錄。'
+            : '漂亮的航行。再試一次，超越這場的最佳幽靈。',
           variant: 'win',
           stats: [
             { label: '日期', value: dailyDateKey },
             { label: '航線', value: getCourse(raceBaseCourseId).name },
             { label: '完賽時間', value: formatTimePrecise(elapsed) },
             {
-              label: '今日最佳',
+              label: '當日最佳',
               value: formatTimePrecise(dailyProgress.byDate[dailyDateKey].bestTime),
             },
             {
@@ -1910,7 +2021,7 @@
     function animate(){
       requestAnimationFrame(animate);
       const rawDt=clock.getDelta();
-      if(document.hidden) return;
+      if(document.hidden || state==='paused') return;
       const dt=Math.min(rawDt,.05);
       simulationTime+=dt;
       oceanUniforms.uTime.value=simulationTime;
@@ -1952,6 +2063,7 @@
     if (new URLSearchParams(location.search).has('test')) {
       window.__windward = {
         get state() { return state; },
+        get elapsed() { return elapsed; },
         get autoTrim() { return autoTrim; },
         get sailTrim() { return sailTrim; },
         get optimalTrim() { return optimalTrim; },

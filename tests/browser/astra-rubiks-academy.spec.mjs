@@ -1,6 +1,19 @@
 import { test, expect } from '@playwright/test';
 import { includesAstra } from './astra-filter.mjs';
 
+async function undoScramble(page, notation, isMobile) {
+  for (const token of notation.trim().split(/\s+/).reverse()) {
+    const move = token.endsWith('2') ? token : token.endsWith("'") ? token[0] : token + "'";
+    if (isMobile) {
+      await page.getByRole('button', { name: '轉面 ' + move, exact: true }).tap();
+    } else {
+      const key = 'Key' + move[0];
+      await page.keyboard.press(move.endsWith("'") ? 'Shift+' + key : key);
+      if (move.endsWith('2')) await page.keyboard.press(key);
+    }
+  }
+}
+
 test.describe('Astra Rubik\'s Cube Academy', () => {
   test.skip(!includesAstra('webmcp-rubiks-cube'), 'selective CI');
   test('lesson path + practice smoke', async ({ page }) => {
@@ -79,6 +92,81 @@ test.describe('Astra Rubik\'s Cube Academy', () => {
     await page.getByRole('button', { name: '停表' }).click();
     await expect(page.locator('#timer-phase')).toContainText('尚未還原');
     await expect(page.locator('#time-history li')).toHaveCount(0);
+  });
+
+  test('daily timer requires a fresh solve and cannot bank a free-play reset', async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('gpt6-astra/webmcp-rubiks-cube/');
+    const tab = name => page.getByRole('tab', { name }).click();
+    const start = page.locator('#btn-timer-start');
+    const stop = page.locator('#btn-timer-stop');
+    const retry = page.locator('#btn-timer-retry');
+    const history = page.locator('#time-history li');
+    await tab('計時');
+    await expect(start).toBeDisabled();
+    await page.locator('#btn-daily-scramble').click();
+    const scramble = await page.locator('#timer-scramble').innerText();
+    await page.locator('#btn-timer-inspect').click();
+    await start.click();
+    await expect(start).toBeDisabled();
+    await expect(page.locator('#btn-timer-inspect')).toBeDisabled();
+    await expect(page.locator('#btn-auto-step')).toBeDisabled();
+    await page.locator('#move-grid-timer button').first().click();
+    await tab('自由練習');
+    await page.locator('#reset').click();
+    await tab('計時');
+    await expect(page.locator('#move-count')).toHaveText('1');
+    await expect(start).toBeDisabled();
+    await expect(stop).toBeDisabled();
+    await expect(history).toHaveCount(0);
+    await retry.click();
+    await expect(page.locator('#move-count')).toHaveText('0');
+    await expect(page.locator('#timer-scramble')).toHaveText(scramble);
+    await start.click();
+    if (isMobile) {
+      await expect(page.locator('#scene')).toBeInViewport({ ratio: 0.95 });
+      await expect(page.locator('#move-grid-timer')).toBeInViewport({ ratio: 0.95 });
+    }
+    await undoScramble(page, scramble, isMobile);
+    await expect(page.locator('#solved-status')).toHaveText('已還原');
+    await expect(history).toHaveCount(1);
+    await expect(start).toBeDisabled();
+    await expect(stop).toBeDisabled();
+    await expect(page.locator('#daily-best')).not.toHaveText('—');
+    const best = await page.locator('#daily-best').innerText();
+    await page.reload();
+    await tab('計時');
+    await expect(history).toHaveCount(1);
+    await expect(page.locator('#daily-best')).toHaveText(best);
+    await expect(page.locator('#pb')).toHaveText(best);
+  });
+
+  test('drill keeps its own cube and counts each replay once', async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('gpt6-astra/webmcp-rubiks-cube/');
+    const tab = name => page.getByRole('tab', { name }).click();
+    const stats = page.locator('#drill-stats');
+    await tab('隨機練習');
+    await expect(stats).toContainText('嘗試 1 · 完成 0');
+    const scramble = await page.locator('#scramble-text').innerText();
+    await tab('自由練習');
+    await page.locator('#reset').click();
+    await tab('隨機練習');
+    await page.locator('#btn-drill-check').click();
+    await expect(stats).toContainText('嘗試 1 · 完成 0');
+    await expect(page.locator('#scramble-text')).toHaveText(scramble);
+    for (const attempt of [1, 2]) {
+      if (attempt === 2) await page.locator('#btn-drill-reset').click();
+      await expect(stats).toContainText('嘗試 ' + attempt + ' · 完成 ' + (attempt - 1));
+      await undoScramble(page, scramble.split('｜')[1], isMobile);
+      await expect(stats).toContainText('嘗試 ' + attempt + ' · 完成 ' + attempt);
+      await page.locator('#celebrate-dismiss').click();
+      await page.locator('#btn-drill-check').click();
+      await expect(stats).toContainText('嘗試 ' + attempt + ' · 完成 ' + attempt);
+    }
+    await page.reload();
+    await tab('隨機練習');
+    await expect(stats).toContainText('嘗試 3 · 完成 2');
   });
 
   test('freeplay page still boots', async ({ page }) => {

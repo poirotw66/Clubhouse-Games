@@ -113,6 +113,55 @@ test.describe('Astra Windward (3D Sailing)', () => {
     ).toBe(true);
   });
 
+  test('pause, finish a daily race after midnight and replay the same course', async ({ page, isMobile }) => {
+    test.setTimeout(90_000);
+    if (isMobile) await page.setViewportSize({ width: 360, height: 780 });
+    await page.clock.setFixedTime(new Date('2026-12-04T15:59:58Z'));
+    const use = locator => isMobile ? locator.tap() : locator.click();
+    const state = () => page.evaluate(() => window.__windward.state);
+    const time = () => page.evaluate(() => window.__windward.elapsed);
+    const race = () => page.evaluate(() => [window.__windward.dailyDateKey, window.__windward.getCourseId()]);
+    await page.goto(GAME);
+    const daily = page.locator('#btn-daily');
+    await expect(daily).toBeVisible({ timeout: 20_000 });
+    await use(daily);
+    const starting = await race();
+    expect(starting[0]).toBe('2026-12-04');
+    await expect.poll(time).toBeGreaterThan(0);
+    if (isMobile) {
+      await page.setViewportSize({ width: 844, height: 390 });
+      const pause = await page.locator('#pause-race').boundingBox();
+      const instrument = await page.locator('.instrument').boundingBox();
+      expect(pause.y + pause.height).toBeLessThan(instrument.y);
+    }
+    await use(page.locator('#pause-race'));
+    await expect(page.locator('#resume-race')).toBeFocused();
+    const paused = await time();
+    await page.keyboard.press('r');
+    await page.waitForTimeout(400);
+    expect(await time()).toBe(paused);
+    await use(page.locator('#resume-race'));
+    await expect.poll(time).toBeGreaterThan(paused);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect.poll(state).toBe('paused');
+    await page.keyboard.press('p');
+    await expect.poll(state).toBe('playing');
+    if (isMobile) await page.setViewportSize({ width: 360, height: 780 });
+    await page.clock.setFixedTime(new Date('2026-12-04T16:00:03Z'));
+    await page.evaluate(() => {
+      window.__windward.setElapsed(83);
+      window.__windward.forceFinish();
+    });
+    await expect(page.getByText('2026-12-04', { exact: true })).toBeVisible();
+    await use(page.getByRole('button', { name: '再航一次' }));
+    expect(await race()).toEqual(starting);
+    await use(page.locator('#pause-race'));
+    await use(page.locator('#leave-race'));
+    await expect(page.locator('#daily-date-line')).toContainText('2026-12-05');
+    await use(daily);
+    expect((await race())[0]).toBe('2026-12-05');
+  });
+
   test('prefers-reduced-motion keeps lobby usable', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(GAME);

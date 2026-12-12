@@ -391,6 +391,7 @@ layoutGun();
 let selectedMode="normal";
 let selectedWeapon="rifle";
 let stats=loadStats();
+const unsavedChanges=[];
 let todayDaily=dailyChallenge();
 let activeDaily=null; // snapshot for current run when mode===daily
 let runMutation=null;
@@ -429,8 +430,33 @@ function loadStats() {
   }
   return migrateStats(raw);
 }
+// Reapply only unsaved actions to the latest snapshot. A stale tab must never
+// replace another tab's credits or unlocks with a copy from the title screen.
+function refreshStats() {
+  stats = loadStats();
+  for (const change of unsavedChanges) stats = change(stats).stats;
+}
 function saveStats() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stats)); } catch(e) {}
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
+    unsavedChanges.length = 0;
+    return true;
+  } catch {
+    return false;
+  }
+}
+function commitProgress(change) {
+  refreshStats();
+  const result = change(stats);
+  if (result.ok !== false) {
+    stats = result.stats;
+    unsavedChanges.push(change);
+    saveStats();
+  }
+  return result;
+}
+function purchase(id) {
+  return commitProgress(current => buyMeta(current, id));
 }
 function modeBest(mode=selectedMode) {
   return stats.bestByMode[mode] || { wave:0, score:0 };
@@ -568,6 +594,7 @@ function bindMenuButtons() {
 
 function menu({ preserveMode = false, preserveWeapon = false } = {}) {
   ui = "menu";
+  refreshStats();
   won = false;
   activeDaily = null;
   runMutation = null;
@@ -612,6 +639,7 @@ function menu({ preserveMode = false, preserveWeapon = false } = {}) {
 }
 
 function metaShop() {
+  refreshStats();
   ui = "meta";
   $("hud").style.display = "none";
   setTouchChrome(false);
@@ -635,17 +663,14 @@ function metaShop() {
     <div class="actions">
       <button type="button" class="secondary" id="metaBack">返回選單</button>
     </div>
-    <div id="status">存檔鍵 ${STORAGE_KEY}</div>`);
+    <div id="status">${unsavedChanges.length ? "無法寫入本機，進度暫存於此分頁。" : "存檔鍵 " + STORAGE_KEY}</div>`);
   $("metaBack").onclick = () => menu({ preserveMode: true, preserveWeapon: true });
   $("panel").querySelectorAll("[data-unlock]").forEach((btn) => {
     if (btn.disabled) return;
     btn.onclick = () => {
       const id = btn.getAttribute("data-unlock");
-      const result = buyMeta(stats, id);
-      if (!result.ok) return;
-      stats = result.stats;
-      saveStats();
-      sfxUnlock();
+      const result = purchase(id);
+      if (result.ok) sfxUnlock();
       metaShop();
     };
   });
@@ -668,9 +693,10 @@ async function requestLock() {
 }
 
 function beginRun() {
-  ensureWeaponAllowed();
+  refreshStats();
   if (selectedMode === "daily") {
     todayDaily = dailyChallenge();
+    ensureWeaponAllowed();
     activeDaily = todayDaily;
     runMutation = todayDaily.mutation;
   } else {
@@ -924,7 +950,7 @@ function shoot(){
 }
 
 function finishRun(outcome) {
-  if(ui==="over") return;
+  if(ui!=="playing") return;
   ui="over";
   firing=false;touchState.fire=false;
   won = outcome === "victory";
@@ -936,11 +962,9 @@ function finishRun(outcome) {
   const dateKey = selectedMode === "daily"
     ? (activeDaily?.dateKey || taipeiDateKey())
     : null;
-  const result=recordRun(stats, {
-    mode:selectedMode, wave, score, won, weapon:selectedWeapon, dateKey,
-  });
-  stats=result.stats;
-  saveStats();
+  const run = { mode:selectedMode, wave, score, won, weapon:selectedWeapon, dateKey };
+  const result = commitProgress(current => recordRun(current, run));
+  updateHUD();
   const best=modeBest(selectedMode);
   const badges=[
     `<span class="badge">${d.label}</span>`,
@@ -989,7 +1013,7 @@ function finishRun(outcome) {
       <button type="button" class="ghost" id="back">換模式／武器</button>
       <button type="button" class="secondary" id="toMeta">永久解鎖</button>
     </div>
-    <div id="status">紀錄已寫入本機（${STORAGE_KEY}）</div>`);
+    <div id="status">${unsavedChanges.length ? "無法寫入本機，進度暫存於此分頁。" : "紀錄已寫入本機（" + STORAGE_KEY + "）"}</div>`);
   $("again").onclick=()=>beginRun();
   $("back").onclick=()=>menu();
   $("toMeta").onclick=()=>metaShop();
@@ -1357,6 +1381,7 @@ function update(dt){
     if(e.vel){e.m.position.addScaledVector(e.vel,dt);e.vel.y-=9*dt;}
     if(e.time<=0){removeEffect(e);effects.splice(i,1);}
   }
+  if (ui !== "playing") return;
   for(let i=pickups.length-1;i>=0;i--){
     const p=pickups[i];p.time-=dt;p.g.rotation.y+=dt*2;
     p.g.position.y=.65+Math.sin(elapsed*3)*.13;
@@ -1437,11 +1462,7 @@ if (new URLSearchParams(location.search).has("test")) {
       getActiveDaily: () => (activeDaily ? structuredClone(activeDaily) : null),
       getRunMutation: () => (runMutation ? structuredClone(runMutation) : null),
       getScrap: () => stats.scrap,
-      buyUnlock: (id) => {
-        const result = buyMeta(stats, id);
-        if (result.ok) { stats = result.stats; saveStats(); }
-        return result;
-      },
+      buyUnlock: purchase,
       /** QA helper: wipe field and start a given 1-based wave. */
       jumpToWave: (n) => {
         enemies.forEach((e) => scene.remove(e.g));

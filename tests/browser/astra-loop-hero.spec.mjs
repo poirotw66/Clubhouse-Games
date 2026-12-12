@@ -68,6 +68,43 @@ test.describe('Astra Cinder Circuit (Loop Hero)', () => {
     await expect(page.locator('#hintText')).toContainText(/Daily/i);
   });
 
+  test('retreat respects the next tier and keeps daily access separate from campaign unlocks', async ({ page, isMobile }) => {
+    await page.clock.setFixedTime(new Date('2026-12-12T04:00:00Z'));
+    await page.goto(LOOP_HERO);
+    await dismissHowto(page);
+    const use = locator => isMobile ? locator.tap() : locator.click();
+    const retreat = async () => {
+      await use(page.locator('#retreatBtn'));
+      await use(page.locator('#retreatNow'));
+      await expect(page.locator('#campModal')).toBeVisible();
+    };
+    const read = () => page.evaluate(() => {
+      const debug = window.__cinderDebug;
+      const game = debug.getGame();
+      const road = game.map.filter(cell => cell.roadIndex >= 0).sort((a,b) => a.roadIndex - b.roadIndex);
+      return {
+        tier: game.expeditionId, route: game.routeId, daily: game.daily,
+        campaign: [debug.getMeta().expeditionId, debug.getMeta().routeId],
+        pathMatches: JSON.stringify(road.map(c => [c.x, c.y])) === JSON.stringify(debug.currentRoute().path),
+      };
+    });
+    const start = page.locator('#startBtn');
+    await use(start);
+    await retreat();
+    await use(page.locator('#expeditionGrid .expedition').filter({ hasText: /Ember Scout/i }));
+    await expect(start).toContainText('Ember Scout');
+    await use(start);
+    const normal = { tier: 'ember', route: 'drowned', daily: false, campaign: ['ember', 'drowned'], pathMatches: true };
+    expect(await read()).toEqual(normal);
+    await retreat();
+    await use(page.getByTestId('daily-start'));
+    expect(await read()).toEqual({ ...normal, tier: 'wick', route: 'glassmere', daily: true });
+    await retreat();
+    await expect(page.locator('[data-route="glassmere"]')).toBeDisabled();
+    await use(start);
+    expect(await read()).toEqual(normal);
+  });
+
   test('glassmere unlocks after clearing drowned and ashen', async ({ page }) => {
     await page.goto(LOOP_HERO);
     await dismissHowto(page);
