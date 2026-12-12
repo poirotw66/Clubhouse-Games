@@ -100,8 +100,8 @@ function newMachine(id,type,x,y,recipe=null){
 function newConveyor(id,from,to,path,level=1){
   return {id,fromMachineId:from,toMachineId:to,path,level,capacity:8*BELT_MULT[level],throughput:0,utilization:0,credit:0,items:[],transportedResource:null};
 }
-function missionBlob(){
-  return {held:0,complete:false,completedAt:null,settled:false,powerPeak:0};
+function missionBlob(startedAt=0){
+  return {startedAt,held:0,complete:false,completedAt:null,settled:false,powerPeak:0};
 }
 /** Deterministic starter layouts keyed by level.starter. Classic matches depth-3 L01. */
 function buildStarter(level){
@@ -361,7 +361,7 @@ class MissionEngine {
     const used=powerUsed(s.machines,MACHINE_POWER,engine.progress);
     s.mission.powerPeak=Math.max(s.mission.powerPeak||0,used);
     if(!s.mission.complete&&s.mission.held>=sustain){
-      s.mission.complete=true;s.mission.completedAt=s.time;
+      s.mission.complete=true;s.mission.completedAt=s.time-s.mission.startedAt;
       engine.logger?.add("System",`Mission complete — sustained ${productLabel(product)} production reached target.`);
       engine.logger?.decision("Target reached");
       engine.onMissionComplete?.();
@@ -370,7 +370,7 @@ class MissionEngine {
 }
 class SimulationEngine {
   constructor(engine){this.engine=engine;this.timer=null}
-  step(dt=CONFIG.tick){
+  step(dt=CONFIG.tick,warming=false){
     const e=this.engine,s=e.s;s.time+=dt;
     ProductionEngine.step(e,dt);FlowEngine.step(e,dt);
     s.events=s.events.filter(v=>v.t>s.time-60);
@@ -384,7 +384,7 @@ class SimulationEngine {
         e.lastAnnouncedRate=rate;
       }
     }
-    MissionEngine.step(e,dt);
+    if(!warming)MissionEngine.step(e,dt);
   }
   start(){
     if(this.timer)return;
@@ -451,18 +451,20 @@ class FactoryEngine {
     this.undo=new UndoManager();this.simulation=new SimulationEngine(this);
     this.onChange=null;this.onTick=null;this.onMissionComplete=null;
     this.s=initialState(this.level());
-    if(warm)for(let i=0;i<180/CONFIG.tick;i++)this.simulation.step();
+    if(warm)this.warmStarter();
     this.refreshMetrics();this.lastAnnouncedRate=this.rate("produced",this.level().product);
+  }
+  warmStarter(){
+    // Prime throughput and buffers without charging the player for 180 seconds of setup.
+    for(let i=0;i<180/CONFIG.tick;i++)this.simulation.step(CONFIG.tick,true);
+    this.s.mission=missionBlob(this.s.time);
+    this.s.mission.powerPeak=powerUsed(this.s.machines,MACHINE_POWER,this.progress);
   }
   isDaily(){return this.progress.mode==="daily"}
   level(){
-    if(this.isDaily()){
-      if(!this.dailyBlueprint||this.dailyBlueprint.dateKey!==taipeiDateKey()){
-        this.dailyBlueprint=dailyBlueprint();
-        this.progress.research=[...(this.dailyBlueprint.researchGrant||[])];
-      }
-      return this.dailyBlueprint;
-    }
+    // A running floor owns its blueprint, including across Taipei midnight.
+    // Leave Daily and enter again to start a new date with a matching layout.
+    if(this.isDaily())return this.dailyBlueprint;
     return getLevel(this.s?.levelId||this.progress?.currentLevelId)||getLevel("L01");
   }
   machine(id){const m=this.s.machines.find(m=>m.id===id);assertValid(m,`Machine '${id}' does not exist.`);return m}
@@ -537,7 +539,7 @@ class FactoryEngine {
     })),mode:this.progress.mode||"campaign"};
   }
   getProgress(){
-    const dateKey=taipeiDateKey();
+    const dateKey=this.isDaily()?this.level().dateKey:taipeiDateKey();
     const dailyEntry=this.progress.daily?.byDate?.[dateKey]||null;
     return {
       mode:this.progress.mode||"campaign",
@@ -713,7 +715,7 @@ class FactoryEngine {
       this.applyConfiguration(config,false);
     }else{
       this.s=initialState(level);
-      if(warm)for(let i=0;i<180/CONFIG.tick;i++)this.simulation.step();
+      if(warm)this.warmStarter();
     }
     this.refreshMetrics();this.lastAnnouncedRate=this.rate("produced",level.product);
     return {levelId,credits:this.s.credits,message:`Loaded ${level.title}.`};
@@ -758,7 +760,7 @@ class FactoryEngine {
       }catch{/* fall through */}
     }
     this.s=initialState(this.dailyBlueprint);
-    for(let i=0;i<180/CONFIG.tick;i++)this.simulation.step();
+    this.warmStarter();
     this.refreshMetrics();this.lastAnnouncedRate=this.rate("produced",this.dailyBlueprint.product);
     return {mode:"daily",dateKey,credits:this.s.credits,message:`Loaded daily blueprint ${dateKey}.`,blueprint:clone(this.dailyBlueprint)};
   }
@@ -782,7 +784,7 @@ class FactoryEngine {
   reset(){
     const level=this.level();
     this.s=initialState(level);
-    for(let i=0;i<180/CONFIG.tick;i++)this.simulation.step();
+    this.warmStarter();
     this.refreshMetrics();this.lastAnnouncedRate=this.rate("produced",level.product);
     return {message:`Deterministic ${level.id} starter factory restored.`,credits:this.s.credits,levelId:level.id};
   }
@@ -818,6 +820,7 @@ class FactoryEngine {
   }
   invoke(name,args={},source="UI"){
     const tool=TOOLS.find(t=>t.name===name);
+    const {campaignResearch,dailyBlueprint}=this;
     let original=null,before=null,progressBefore=null;
     try{
       assertValid(tool,`Unknown factory capability '${name}'.`);
@@ -851,7 +854,11 @@ class FactoryEngine {
       return result;
     }catch(error){
       if(original)this.s=original;
-      if(progressBefore)this.progress=progressBefore;
+      if(progressBefore){
+        this.progress=progressBefore;
+        this.campaignResearch=campaignResearch;
+        this.dailyBlueprint=dailyBlueprint;
+      }
       const result={success:false,error:error.message};
       if(error.required!==undefined){result.required=error.required;result.available=error.available}
       this.logger?.add(source,`${name} rejected: ${error.message}`);
@@ -863,7 +870,8 @@ class FactoryEngine {
     if(!this.persistent)return;
     try{
       this.stashLayout();
-      localStorage.setItem(STORAGE_KEY,JSON.stringify(this.progress));
+      const saved=this.isDaily()?{...this.progress,research:this.campaignResearch}:this.progress;
+      localStorage.setItem(STORAGE_KEY,JSON.stringify(saved));
       try{localStorage.removeItem(LEGACY_LAYOUT_KEY)}catch{/* ignore */}
       const el=$("saveStatus");if(el)el.textContent="Progress saved locally · simulation remains on this device";
     }catch{
@@ -878,17 +886,6 @@ class FactoryEngine {
       this.progress=migrateProgress(raw,legacy);
       if(this.progress.mode==="daily"){
         this.campaignResearch=[...(this.progress.research||[])];
-        // Research in save while daily may already be the grant; prefer campaign tree from clears.
-        const campaignTree=[];
-        for(const id of Object.keys(this.progress.clears||{})){
-          if((this.progress.clears[id].stars||0)>=1){
-            const level=getLevel(id);
-            for(const rid of level?.unlockResearch||[]){
-              if(!campaignTree.includes(rid))campaignTree.push(rid);
-            }
-          }
-        }
-        this.campaignResearch=campaignTree.length?campaignTree:[...(this.progress.research||[])];
         this.dailyBlueprint=dailyBlueprint();
         this.progress.research=[...(this.dailyBlueprint.researchGrant||[])];
         const dateKey=this.dailyBlueprint.dateKey;
@@ -904,7 +901,7 @@ class FactoryEngine {
           }catch{/* fall through */}
         }
         this.s=initialState(this.dailyBlueprint);
-        for(let i=0;i<180/CONFIG.tick;i++)this.simulation.step();
+        this.warmStarter();
         this.refreshMetrics();this.lastAnnouncedRate=this.rate("produced",this.dailyBlueprint.product);
         this.logger?.add("System",`Daily blueprint ${dateKey} loaded.`);
         return false;

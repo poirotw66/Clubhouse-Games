@@ -245,6 +245,12 @@ const nextDay = recordRun(again.stats, {
 });
 assert.equal(nextDay.isDailyBest, true);
 assert.equal(nextDay.stats.bestDaily.date, "2026-10-03");
+const oldTab = recordRun(nextDay.stats, {
+  mode: "hard", score: 980, daily: true, dateKey: "2026-10-02",
+});
+assert.equal(oldTab.isDailyBest, false);
+assert.deepEqual(oldTab.stats.bestDaily, nextDay.stats.bestDaily);
+assert.equal(oldTab.stats.bestByMode.hard, 980);
 
 assert.deepEqual(emptyStats().bestByMode, { easy: 0, normal: 0, hard: 0 });
 assert.equal(DEFAULT_AUTO_FIREMAN, false, "auto-fireman must be opt-in by default");

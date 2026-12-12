@@ -360,7 +360,7 @@
     .star-row { color: var(--star); letter-spacing: 1px; }
 
     #win {
-      position: absolute;
+      position: fixed;
       inset: 0;
       background: #eef0e67a;
       backdrop-filter: blur(7px);
@@ -374,7 +374,10 @@
     #win.visible { display: flex; }
 
     .win-card {
-      width: min(340px, 94%);
+      width: min(340px, 100%);
+      max-height: calc(100dvh - 32px);
+      overflow: auto;
+      overscroll-behavior: contain;
       padding: 28px 26px;
       background: #fcfbf5;
       border: 1px solid white;
@@ -583,6 +586,17 @@
       h1 { letter-spacing: -2px; }
     }
 
+    @media (max-height: 530px) {
+      .win-card { padding: 12px 18px; }
+      .win-card h2 { font-size: 22px; margin: 0 0 4px; }
+      .win-card .eyebrow { display: none; }
+      .win-stars { font-size: 22px; min-height: 26px; }
+      .win-stats { margin-top: 6px; gap: 3px; }
+      .win-stats div { padding: 3px 8px; }
+      .win-actions { margin-top: 6px; gap: 4px; }
+      #next, #win-map { padding: 7px 12px; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation: none !important;
@@ -635,19 +649,6 @@
             <span id="meter-stars">Best ★☆☆</span>
           </div>
 
-          <div id="win" role="dialog" aria-modal="true" aria-labelledby="win-title">
-            <div class="win-card">
-              <div class="eyebrow">NOTHING OUT OF PLACE</div>
-              <div class="win-stars" id="win-stars" aria-label="Stars earned">★★★</div>
-              <h2 id="win-title">A perfect fit.</h2>
-              <p id="win-copy">You turned a little empty space into something complete.</p>
-              <div class="win-stats" id="win-stats"></div>
-              <div class="win-actions">
-                <button type="button" id="next">Next little challenge →</button>
-                <button type="button" id="win-map">Browse levels</button>
-              </div>
-            </div>
-          </div>
         </section>
 
         <aside class="sidebar">
@@ -690,6 +691,20 @@
         <span>Made for a mindful minute.</span>
       </footer>
     </main>
+  </div>
+
+  <div id="win" role="dialog" aria-modal="true" aria-labelledby="win-title">
+    <div class="win-card">
+      <div class="eyebrow">NOTHING OUT OF PLACE</div>
+      <div class="win-stars" id="win-stars" aria-label="Stars earned">★★★</div>
+      <h2 id="win-title">A perfect fit.</h2>
+      <p id="win-copy">You turned a little empty space into something complete.</p>
+      <div class="win-stats" id="win-stats"></div>
+      <div class="win-actions">
+        <button type="button" id="next">Next little challenge →</button>
+        <button type="button" id="win-map">Browse levels</button>
+      </div>
+    </div>
   </div>
 
   <div id="hub" role="dialog" aria-modal="true" aria-labelledby="hub-title">
@@ -1104,8 +1119,9 @@
             ? 'Browse the quiet map'
             : 'Browse levels to unlock more';
       }
+      $('shell').inert = true;
       $('win').classList.add('visible');
-      $('next').focus();
+      if (!$('hub').classList.contains('visible')) $('next').focus();
       playWin();
       for (let i = 1; i <= stars; i++) {
         setTimeout(() => playStar(i), reducedMotion ? 0 : 120 * i);
@@ -1226,6 +1242,7 @@
       ghost.clear();
       ghost.visible = false;
       $('win').classList.remove('visible');
+      $('shell').inert = $('hub').classList.contains('visible');
       clearPlacedPieces();
 
       depth = level.rows.length;
@@ -1300,6 +1317,7 @@
         `Today (${previewDaily.dateKey}): ${previewDaily.level.name}`;
       renderHub();
       $('hub').classList.add('visible');
+      $('win').inert = true;
       $('shell').classList.add('hub-open');
       $('shell').inert = true;
       document.querySelector('.hub-card').scrollTop = 0;
@@ -1309,7 +1327,8 @@
     function closeHub() {
       $('hub').classList.remove('visible');
       $('shell').classList.remove('hub-open');
-      $('shell').inert = false;
+      $('win').inert = false;
+      $('shell').inert = $('win').classList.contains('visible');
       const trigger = $('win').classList.contains('visible') ? 'win-map' : 'open-hub';
       $(trigger).focus({ preventScroll: true });
     }
@@ -1399,7 +1418,10 @@
 
     function goNext() {
       if (mode === 'daily') {
-        loadLevel(dailyMeta.level, { message: 'Same calm board — softer stars await.' });
+        const today = dailyLevel();
+        const sameDay = today.dateKey === dailyMeta.dateKey;
+        dailyMeta = today;
+        loadLevel(today.level, { message: sameDay ? 'Same calm board — softer stars await.' : 'A fresh puzzle for today.' });
         return;
       }
       const nextIdx = levelIndex + 1;
@@ -1489,6 +1511,7 @@
         }
         return;
       }
+      if (completed) return;
       const key = event.key.toLowerCase();
       if (key === 'r') {
         event.preventDefault();

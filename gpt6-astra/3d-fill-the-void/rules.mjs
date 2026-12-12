@@ -234,7 +234,7 @@ export function packCleared(progress, packId) {
 export function isPackUnlocked(progress, packId) {
   const order = PACKS.map((p) => p.id);
   const i = order.indexOf(packId);
-  if (i <= 0) return true;
+  if (i <= 0 || i <= order.indexOf(progress.legacyPack)) return true;
   return packCleared(progress, order[i - 1]);
 }
 
@@ -245,7 +245,7 @@ export function isLevelUnlocked(progress, levelId) {
   if (!isPackUnlocked(progress, level.pack)) return false;
   if (idx === 0) return true;
   const prev = CAMPAIGN[idx - 1];
-  if (prev.pack !== level.pack) return packCleared(progress, prev.pack);
+  if (prev.pack !== level.pack) return true; // First board in an unlocked pack.
   return (progress.clears[prev.id]?.stars ?? 0) >= 1;
 }
 
@@ -287,47 +287,35 @@ export function recordDailyClear(progress, dateKey, stars) {
   return next;
 }
 
-export function migrateProgress(raw, legacyLevelIndex = null) {
-  if (raw && typeof raw === 'object' && raw.version === 1 && raw.clears) {
-    return {
-      ...emptyProgress(),
-      ...raw,
-      clears: { ...raw.clears },
-      daily: raw.daily ?? null,
-      currentId:
-        typeof raw.currentId === 'string' && CAMPAIGN.some((l) => l.id === raw.currentId)
-          ? raw.currentId
-          : CAMPAIGN[0].id,
-    };
-  }
+const legacyIds = ['breath-01', 'breath-02', 'breath-03', 'garden-01', 'hush-01'];
 
-  const progress = emptyProgress();
-  if (
-    Number.isInteger(legacyLevelIndex) &&
-    legacyLevelIndex >= 0 &&
-    legacyLevelIndex < CAMPAIGN.length
-  ) {
-    // Old save only stored an index into the original 5 boards.
-    const legacyIds = [
-      'breath-01',
-      'breath-02',
-      'breath-03',
-      'garden-01',
-      'hush-01',
-    ];
-    const unlockedThrough = Math.min(legacyLevelIndex, legacyIds.length - 1);
-    for (let i = 0; i <= unlockedThrough; i++) {
-      // Mark prior clears so sequential unlock continues from where they left off.
-      if (i < unlockedThrough) {
-        progress.clears[legacyIds[i]] = {
-          stars: 1,
-          bestUndos: 99,
-          bestRotations: 99,
-        };
-      }
+export function migrateProgress(raw, legacyLevelIndex = null) {
+  const hasSave = raw?.version === 1 && raw.clears;
+  const progress = hasSave ? {
+    ...emptyProgress(),
+    ...raw,
+    clears: { ...raw.clears },
+    daily: raw.daily ?? null,
+    currentId: CAMPAIGN.some((l) => l.id === raw.currentId) ? raw.currentId : CAMPAIGN[0].id,
+  } : emptyProgress();
+
+  const legacyId = Number.isInteger(legacyLevelIndex) ? legacyIds[legacyLevelIndex] : null;
+  if (!legacyId || progress.legacyPack) return progress;
+
+  // A previous migration could strand Garden/Hush players on Breath 01.
+  // Repair only that signature, never overwrite a later choice of board.
+  const previous = legacyIds.slice(0, legacyLevelIndex);
+  if (hasSave && !(legacyLevelIndex >= 3 && previous.every(id =>
+    progress.clears[id]?.bestRotations === 99 && progress.clears[id]?.bestUndos === 99
+  ))) return progress;
+  if (!hasSave) {
+    for (const id of previous) {
+      progress.clears[id] = { stars: 1, bestUndos: 99, bestRotations: 99 };
     }
-    progress.currentId = legacyIds[unlockedThrough] || CAMPAIGN[0].id;
   }
+  // Carry pack access forward without awarding stars for newly inserted boards.
+  progress.legacyPack = CAMPAIGN.find(level => level.id === legacyId).pack;
+  if (!hasSave || progress.currentId === CAMPAIGN[0].id) progress.currentId = legacyId;
   return progress;
 }
 

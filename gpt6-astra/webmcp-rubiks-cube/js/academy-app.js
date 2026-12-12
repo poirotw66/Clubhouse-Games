@@ -14,6 +14,7 @@
     lessonId: "basics-pieces",
     quizIndex: 0,
     playback: { tokens: [], index: 0, playing: false, timer: null },
+    cubes: new Map(),
     timer: {
       phase: "idle", // idle | inspect | running | stopped
       inspectLeft: 15,
@@ -29,6 +30,7 @@
     drill: {
       stageId: "white-cross",
       case: null,
+      scramble: "",
       timed: false,
       startPerf: 0,
       elapsedMs: 0,
@@ -431,8 +433,43 @@
     state.controller.invoke("cube_move", { move }, "UI").catch((err) => toast(err.message));
   }
 
-  function setMode(mode) {
-    state.mode = mode;
+  function onTimerMove(move) {
+    if (state.timer.phase === "inspect") beginTiming();
+    if (state.timer.phase !== "running") return;
+    // Discard buffered taps after the solving turn or a mode change.
+    state.queue.enqueue(() => {
+      if (state.mode === "timer" && state.timer.phase === "running") return state.engine.move(move);
+    }).catch((err) => toast(err.message));
+  }
+
+  function setMode(mode, setupDrill = true) {
+    if (state.mode !== mode) {
+      stopPlayback();
+      $("btn-play").textContent = "播放";
+      hideCelebrate();
+      if (state.mode === "timer" && ["running", "inspect"].includes(state.timer.phase)) {
+        stopTimer(false);
+        $("timer-phase").textContent = "切換模式已取消計時。請重試同一題或重新打亂。";
+      }
+      if (state.mode === "drill") stopDrillClock();
+
+      // The renderer subscribes to one engine. Keep a separate puzzle per activity.
+      const engine = state.engine;
+      if (["timer", "drill", "freeplay"].includes(state.mode)) {
+        state.cubes.set(state.mode, {
+          size: engine.size, stickers: engine.getStickers(),
+          history: [...engine.history], scramble: engine.scramble,
+        });
+      }
+      state.mode = mode;
+      if (state.cubes.has(mode)) {
+        Object.assign(engine, state.cubes.get(mode));
+        state.cubes.delete(mode);
+        engine.publish({ type: "restore" });
+      } else if (mode === "freeplay" || mode === "timer") {
+        engine.setSize(3);
+      }
+    }
     document.querySelectorAll("[data-mode]").forEach((el) => {
       el.hidden = el.getAttribute("data-mode") !== mode;
     });
@@ -448,7 +485,8 @@
     if (mode === "sheet") renderSheet();
     if (mode === "drill") {
       renderDrillChrome();
-      if (!state.drill.case) loadDrillCase(true);
+      if (setupDrill && !state.drill.case) loadDrillCase();
+      else if (setupDrill && state.drill.timed && !state.drill.solved) startDrillClock(true);
     }
     if (mode === "timer") renderTimerChrome();
     if (mode === "freeplay") {
@@ -489,8 +527,38 @@
     el.classList.add("pb-flash");
   }
 
+  function readyToTime() {
+    return state.timer.scramble && state.engine.scramble === state.timer.scramble &&
+      state.engine.history.length === 0 && !state.engine.isSolved();
+  }
+
+  function updateTimerControls() {
+    const { phase, scramble } = state.timer;
+    const running = phase === "running";
+    const ready = ["idle", "inspect"].includes(phase) && readyToTime();
+    $("btn-timer-start").disabled = !ready;
+    $("btn-timer-inspect").disabled = !ready || phase === "inspect";
+    $("btn-timer-stop").disabled = !running;
+    $("btn-timer-retry").disabled = !scramble || running;
+    $("btn-auto-step").disabled = running || phase === "inspect";
+    for (const button of $("move-grid-timer").children) button.disabled = !running && phase !== "inspect";
+  }
+
+  function showTimedCube() {
+    if (window.matchMedia("(max-width: 980px)").matches) {
+      $("scene").scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }
+
+  function displayTime() {
+    const time = CubeProgress.formatMs(state.timer.elapsedMs);
+    $("timer-display").textContent = time;
+    $("scene-timer").textContent = state.timer.phase === "inspect" ? `觀察 ${state.timer.inspectLeft}s` : time;
+  }
+
   function renderTimerChrome() {
-    $("timer-display").textContent = CubeProgress.formatMs(state.timer.elapsedMs);
+    updateTimerControls();
+    displayTime();
     if ($("pb")) $("pb").textContent = CubeProgress.formatMs(state.times.bestMs);
     $("ao5").textContent = CubeProgress.formatMs(CubeProgress.averageOf(state.times.runs, 5));
     $("ao12").textContent = CubeProgress.formatMs(CubeProgress.averageOf(state.times.runs, 12));
@@ -504,44 +572,44 @@
     $("timer-scramble").textContent = state.timer.scramble || "按「新打亂」開始";
   }
 
-  async function newTimerScramble() {
-    stopTimer(false);
-    await state.controller.invoke("cube_scramble", { moves: 20 }, "Academy");
-    state.timer.scramble = state.engine.getState().scramble;
-    state.timer.phase = "idle";
-    state.timer.elapsedMs = 0;
-    state.timer.recorded = false;
-    state.timer.isDaily = false;
-    state.timer.dateKey = "";
-    renderTimerChrome();
-    renderDailyChrome();
-    $("timer-phase").textContent = "已打亂。按「開始觀察」或空白鍵（15 秒觀察）";
+  function clearPlan() {
+    state.solvePlan = null;
+    state.solveStep = 0;
+    $("solve-summary").textContent = "";
+    $("solve-steps").replaceChildren();
   }
 
-  async function loadDailyScramble() {
+  async function prepareTimer(scramble = "", dateKey = "") {
     stopTimer(false);
-    const dateKey = CubeProgress.localDateKey();
-    const seq = RC().createDailyScramble(dateKey, 20);
-    const scrambleText = Array.isArray(seq) ? seq.join(" ") : String(seq);
-    await state.controller.invoke("cube_set_size", { size: 3 }, "Academy");
-    state.engine.initializeSolved();
-    for (const move of seq) state.engine.applyPermutation(move);
-    state.engine.history = [];
-    state.engine.scramble = scrambleText;
-    await state.engine.publish({ type: "scramble" });
-
-    const ensured = CubeProgress.ensureDailyEntry(state.daily, dateKey, scrambleText);
-    state.daily = ensured.daily;
-    state.timer.scramble = scrambleText;
+    hideCelebrate();
+    clearPlan();
+    await state.engine.setSize(3);
+    if (scramble) {
+      for (const move of RC().parseAlgorithm(scramble)) state.engine.applyPermutation(move);
+      state.engine.scramble = scramble;
+      await state.engine.publish({ type: "scramble" });
+    } else {
+      await state.engine.scrambleCube(20);
+    }
+    state.timer.scramble = state.engine.scramble;
     state.timer.phase = "idle";
     state.timer.elapsedMs = 0;
     state.timer.recorded = false;
-    state.timer.isDaily = true;
+    state.timer.isDaily = Boolean(dateKey);
     state.timer.dateKey = dateKey;
+    if (dateKey) {
+      state.daily = CubeProgress.ensureDailyEntry(state.daily, dateKey, scramble).daily;
+    }
     renderTimerChrome();
     renderDailyChrome();
-    $("timer-phase").textContent = `每日打亂 ${dateKey}。按「開始觀察」或空白鍵`;
-    toast(`已載入今日打亂（${dateKey}）`);
+    const label = dateKey ? `每日打亂 ${dateKey}` : "已打亂";
+    $("timer-phase").textContent = `${label}。按「開始觀察」或空白鍵（15 秒觀察），也可直接開表。`;
+  }
+
+  function loadDailyScramble() {
+    const dateKey = CubeProgress.localDateKey();
+    const seq = RC().createDailyScramble(dateKey, 20);
+    return prepareTimer(Array.isArray(seq) ? seq.join(" ") : seq, dateKey);
   }
 
   /**
@@ -566,7 +634,8 @@
       return { recorded: false, solved: state.engine.isSolved() };
     }
 
-    const solved = state.engine.isSolved();
+    const solved = state.engine.isSolved() && state.engine.history.length > 0 &&
+      state.engine.scramble === state.timer.scramble;
     if (!CubeProgress.canRecordSolve(solved, state.timer.elapsedMs)) {
       sfx()?.playTimerStop?.();
       renderTimerChrome();
@@ -619,17 +688,16 @@
   }
 
   function startInspect() {
-    if (!state.timer.scramble) {
-      toast("請先產生新打亂");
-      return;
-    }
+    if (state.timer.phase !== "idle" || !readyToTime()) return;
     clearInterval(state.timer.inspectTimer);
     cancelAnimationFrame(state.timer.raf);
     state.timer.phase = "inspect";
+    updateTimerControls();
     state.timer.inspectLeft = 15;
     state.timer.elapsedMs = 0;
     state.timer.recorded = false;
-    $("timer-display").textContent = "0.00";
+    displayTime();
+    showTimedCube();
     $("timer-phase").textContent = `觀察中 ${state.timer.inspectLeft}s（空白鍵／開表可提早開始）`;
     sfx()?.playInspectTick?.(15);
     state.timer.inspectTimer = setInterval(() => {
@@ -639,18 +707,19 @@
         beginTiming();
         return;
       }
+      displayTime();
       sfx()?.playInspectTick?.(state.timer.inspectLeft);
       $("timer-phase").textContent = `觀察中 ${state.timer.inspectLeft}s（空白鍵／開表可提早開始）`;
     }, 1000);
   }
 
   function beginTiming() {
-    if (!state.timer.scramble) {
-      toast("請先產生新打亂");
-      return;
-    }
+    if (!["idle", "inspect"].includes(state.timer.phase) || !readyToTime()) return;
+    clearPlan();
     clearInterval(state.timer.inspectTimer);
     state.timer.phase = "running";
+    updateTimerControls();
+    showTimedCube();
     state.timer.startPerf = performance.now();
     state.timer.recorded = false;
     sfx()?.playTimerStart?.();
@@ -658,7 +727,7 @@
     const tick = () => {
       if (state.timer.phase !== "running") return;
       state.timer.elapsedMs = performance.now() - state.timer.startPerf;
-      $("timer-display").textContent = CubeProgress.formatMs(state.timer.elapsedMs);
+      displayTime();
       state.timer.raf = requestAnimationFrame(tick);
     };
     tick();
@@ -719,7 +788,7 @@
     if (e.target.closest('button,a,[role="button"],[role="tab"]')) return;
     e.preventDefault();
     if (e.repeat) return;
-    if (state.timer.phase === "idle" || state.timer.phase === "stopped") startInspect();
+    if (state.timer.phase === "idle") startInspect();
     else if (state.timer.phase === "inspect") beginTiming();
     else if (state.timer.phase === "running") finishTimerManual();
   }
@@ -741,7 +810,7 @@
         host.querySelectorAll(".stage-chip").forEach((el) => {
           el.setAttribute("aria-pressed", String(el.dataset.stage === stageId));
         });
-        loadDrillCase(true);
+        state.queue.enqueue(loadDrillCase);
       });
       host.append(btn);
     }
@@ -784,11 +853,11 @@
     state.drill.raf = 0;
   }
 
-  function startDrillClock() {
+  function startDrillClock(resume = false) {
     stopDrillClock();
     if (!state.drill.timed) return;
-    state.drill.startPerf = performance.now();
-    state.drill.elapsedMs = 0;
+    if (!resume) state.drill.elapsedMs = 0;
+    state.drill.startPerf = performance.now() - state.drill.elapsedMs;
     const line = $("drill-timer-line");
     if (line) line.hidden = false;
     const tick = () => {
@@ -800,7 +869,7 @@
     tick();
   }
 
-  async function loadDrillCase(countAttempt) {
+  async function loadDrillCase(retry = null) {
     stopDrillClock();
     hideCelebrate();
     state.drill.solved = false;
@@ -809,16 +878,14 @@
     // Clear case before set_size/publish so a momentary solved cube
     // cannot trip onDrillCubeUpdate → false "目標完成".
     state.drill.case = null;
-    const practiceCase = CubePracticeBank.pickCase(state.drill.stageId);
-    await state.controller.invoke("cube_set_size", { size: 3 }, "Academy");
-    CubePracticeBank.applySetup(state.engine, practiceCase, RC().parseAlgorithm);
+    const practiceCase = retry || CubePracticeBank.pickCase(state.drill.stageId);
+    await state.engine.setSize(3);
+    state.drill.scramble = CubePracticeBank.applySetup(state.engine, practiceCase, RC().parseAlgorithm);
     state.drill.case = practiceCase;
     await state.engine.publish({ type: "scramble" });
     applyHighlights(drillHighlightStage(practiceCase.stageId));
-    if (countAttempt) {
-      state.practice = CubeProgress.recordPracticeAttempt(state.practice, practiceCase.stageId);
-      refreshProgressChrome();
-    }
+    state.practice = CubeProgress.recordPracticeAttempt(state.practice, practiceCase.stageId);
+    refreshProgressChrome();
     renderDrillChrome();
     if (state.drill.timed) startDrillClock();
     toast(`練習：${practiceCase.label}`);
@@ -830,9 +897,12 @@
     return goalId || stageId;
   }
 
-  function checkDrillGoal() {
+  function checkDrillGoal(manual = true) {
     const c = state.drill.case;
-    if (!c) return false;
+    if (!c || !state.engine.history.length || state.engine.scramble !== state.drill.scramble) {
+      if (manual) $("drill-goal").textContent = "請先依題目轉面，再檢查目標。";
+      return false;
+    }
     const result = CubePracticeBank.checkDrillGoal
       ? CubePracticeBank.checkDrillGoal(c.stageId, faces())
       : CubePatterns.checkStage(c.stageId, faces());
@@ -843,6 +913,7 @@
       completeDrillIfNeeded();
       return true;
     }
+    if (!manual) return false;
     el.textContent = "尚未達到本階段目標，再試一次。";
     el.className = "goal bad";
     return false;
@@ -878,14 +949,7 @@
   function onDrillCubeUpdate() {
     if (state.mode !== "drill" || !state.drill.case || state.drill.solved) return;
     applyHighlights(drillHighlightStage(state.drill.case.stageId));
-    const result = CubePracticeBank.checkDrillGoal
-      ? CubePracticeBank.checkDrillGoal(state.drill.case.stageId, faces())
-      : CubePatterns.checkStage(state.drill.case.stageId, faces());
-    if (result.complete) {
-      $("drill-goal").textContent = "目標完成！";
-      $("drill-goal").className = "goal ok";
-      completeDrillIfNeeded();
-    }
+    checkDrillGoal(false);
   }
 
   async function runAutoSolve() {
@@ -905,6 +969,11 @@
   }
 
   async function playAutoSolveStep() {
+    if (["running", "inspect"].includes(state.timer.phase)) return;
+    if (state.timer.phase === "idle") {
+      stopTimer(false);
+      $("timer-phase").textContent = "講解模式不計成績。請重試同一題或重新打亂。";
+    }
     if (!state.solvePlan?.steps?.length) {
       await runAutoSolve();
     }
@@ -1215,8 +1284,8 @@
       if (name === "academy_setup_drill") {
         return state.queue.enqueue(async () => {
           state.drill.stageId = args.stageId;
-          setMode("drill");
-          await loadDrillCase(true);
+          setMode("drill", false);
+          await loadDrillCase();
           return {
             success: true,
             stageId: args.stageId,
@@ -1244,12 +1313,13 @@
     window.addEventListener("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.target?.closest('input,textarea,select,[contenteditable="true"]')) return;
       onSpaceTimer(e);
-      if (state.mode !== "learn" && state.mode !== "freeplay" && state.mode !== "drill") return;
+      if (state.mode === "sheet") return;
       const face = faceKeys[e.code];
       if (!face || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();
       const move = e.shiftKey ? `${face}'` : face;
-      if (state.mode === "learn") onUserMove(move);
+      if (state.mode === "timer") onTimerMove(move);
+      else if (state.mode === "learn") onUserMove(move);
       else if (state.mode === "drill") {
         state.controller.invoke("cube_move", { move }, "UI").catch((err) => toast(err.message));
       } else {
@@ -1322,11 +1392,12 @@
     }
 
     bindMoveGrid("move-grid-learn");
+    bindMoveGrid("move-grid-timer", onTimerMove);
     bindMoveGrid("move-grid-drill", onDrillMove);
     bindGlobalKeys();
 
     document.querySelectorAll(".mode-tab").forEach((btn) => {
-      btn.addEventListener("click", () => setMode(btn.dataset.tab));
+      btn.addEventListener("click", () => state.queue.enqueue(() => setMode(btn.dataset.tab)));
     });
 
     $("btn-play")?.addEventListener("click", () => playbackPlay());
@@ -1345,8 +1416,10 @@
       if (next) selectLesson(next);
     });
 
-    $("btn-new-scramble")?.addEventListener("click", () => newTimerScramble());
-    $("btn-daily-scramble")?.addEventListener("click", () => loadDailyScramble());
+    $("btn-new-scramble")?.addEventListener("click", () => state.queue.enqueue(() => prepareTimer()));
+    $("btn-timer-retry")?.addEventListener("click", () => state.queue.enqueue(() =>
+      prepareTimer(state.timer.scramble, state.timer.dateKey)));
+    $("btn-daily-scramble")?.addEventListener("click", () => state.queue.enqueue(loadDailyScramble));
     $("btn-timer-inspect")?.addEventListener("click", () => startInspect());
     $("btn-timer-start")?.addEventListener("click", () => beginTiming());
     $("btn-timer-stop")?.addEventListener("click", () => finishTimerManual());
@@ -1375,21 +1448,14 @@
     });
     $("celebrate-dismiss")?.addEventListener("click", () => hideCelebrate());
 
-    $("btn-drill-next")?.addEventListener("click", () => loadDrillCase(true));
+    $("btn-drill-next")?.addEventListener("click", () => state.queue.enqueue(loadDrillCase));
     $("btn-drill-check")?.addEventListener("click", () => checkDrillGoal());
     $("btn-drill-hint")?.addEventListener("click", () => {
       const c = state.drill.case;
       $("drill-hint").textContent = c?.hint || CubePracticeBank.STAGE_HINTS[state.drill.stageId] || "";
     });
     $("btn-drill-reset")?.addEventListener("click", () => {
-      if (state.drill.case) {
-        CubePracticeBank.applySetup(state.engine, state.drill.case, RC().parseAlgorithm);
-        state.engine.publish({ type: "scramble" });
-        state.drill.solved = false;
-        applyHighlights(drillHighlightStage(state.drill.case.stageId));
-        if (state.drill.timed) startDrillClock();
-        renderDrillChrome();
-      }
+      if (state.drill.case) state.queue.enqueue(() => loadDrillCase(state.drill.case));
     });
     $("drill-timed")?.addEventListener("change", () => {
       state.drill.timed = Boolean($("drill-timed").checked);

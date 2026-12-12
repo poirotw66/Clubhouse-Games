@@ -997,15 +997,18 @@ export function recordRun(
   if (id === "daily" && dateKey) {
     if (!next.dailyPlayDates.includes(dateKey)) {
       next.dailyPlayDates.push(dateKey);
-      next.dailyPlayDates = next.dailyPlayDates.slice(-60);
+      next.dailyPlayDates = next.dailyPlayDates.sort().slice(-60);
     }
     streak = computeDailyStreak(next.dailyPlayDates, dateKey);
     const sameDay = next.bestDaily.date === dateKey;
     const betterWave = w > (next.bestDaily.wave || 0);
-    const betterScore =
-      w === (next.bestDaily.wave || 0) && s > (next.bestDaily.score || 0);
-    const betterWin = won && !next.bestDaily.win && w >= (next.bestDaily.wave || 0);
-    if (!sameDay || betterWave || betterScore || betterWin) {
+    // At the same wave a clear outranks a defeat. Only compare scores within
+    // the same outcome, and never displace a newer day's result from another tab.
+    const betterOutcome = w === next.bestDaily.wave && (
+      (won && !next.bestDaily.win) ||
+      (!!won === next.bestDaily.win && s > next.bestDaily.score)
+    );
+    if (dateKey > next.bestDaily.date || (sameDay && (betterWave || betterOutcome))) {
       next.bestDaily = { date: dateKey, wave: w, score: s, win: !!won };
       isDailyBest = true;
     }

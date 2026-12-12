@@ -376,6 +376,8 @@ let selectedMode="normal", selectedPlayers=1, useDaily=false;
 let autoFiremanOn = DEFAULT_AUTO_FIREMAN;
 $("autoFireman").checked = autoFiremanOn;
 let stats = loadStats();
+let saved = true;
+selectedPlayers = stats.lastPlayers;
 let lastRailAlert = 0;
 
 const touch = {
@@ -392,8 +394,30 @@ function loadStats() {
   try { legacy=Number(localStorage.getItem(LEGACY_BEST_KEY) || 0); } catch(e) {}
   return migrateStats(raw, legacy);
 }
+function refreshStats() {
+  const latest = loadStats();
+  // If a write failed, retain local highs while picking up newer records from other tabs.
+  if (!saved) {
+    for (const mode of DIFFICULTY_ORDER) {
+      latest.bestByMode[mode] = Math.max(latest.bestByMode[mode], stats.bestByMode[mode]);
+    }
+    const local = stats.bestDaily;
+    if (local.date > latest.bestDaily.date ||
+        (local.date === latest.bestDaily.date && local.score > latest.bestDaily.score)) {
+      latest.bestDaily = local;
+    }
+    latest.lastPlayers = stats.lastPlayers;
+    latest.lastMode = stats.lastMode;
+  }
+  stats = latest;
+}
 function saveStats() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stats)); } catch(e) {}
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
+    saved = true;
+  } catch {
+    saved = false;
+  }
 }
 function modeBest(mode=selectedMode) {
   return stats.bestByMode[mode] || 0;
@@ -486,13 +510,15 @@ function tile(x,y) {
 
 function start({ players=selectedPlayers, mode=selectedMode, daily=useDaily, seed=null }={}) {
   const d=getDifficulty(mode);
-  const dateKey=localDateKey();
-  const runSeed = seed!=null ? seed : (daily ? dailySeed() : Math.floor(Math.random()*999999));
+  const now = new Date();
+  const dateKey = localDateKey(now);
+  const runSeed = daily ? dailySeed(now) : (seed ?? Math.floor(Math.random()*999999));
   const mods = modifiersFromSeed(runSeed);
   const applied = applyRunModifiers(d, mods);
   selectedMode=mode;
   selectedPlayers=players;
   useDaily=!!daily;
+  refreshStats();
   stats.lastMode=mode;
   stats.lastPlayers=players;
   saveStats();
@@ -786,17 +812,20 @@ function deployCargo(actor=null, { requireNear=false }={}) {
 $("cargoBtn").onclick=()=>deployCargo(null, { requireNear:false });
 
 function gameOver(reason) {
+  if (state !== "playing") return;
   state="over";
   layoutTouchChrome();
   playEliminate();
   const score=Math.floor(game.score);
   const d=getDifficulty(game.mode);
+  refreshStats();
+  stats.lastPlayers = game.players.length;
   const result=recordRun(stats, {
     mode:game.mode, score, daily:game.daily, dateKey:game.dateKey
   });
   stats=result.stats;
   saveStats();
-  refreshBestHud();
+  updateUI();
   if(result.isModeBest || result.isDailyBest) playWin();
 
   const rails=Math.max(0, game.path.length - game.initialPathLength);
@@ -831,16 +860,17 @@ function gameOver(reason) {
         ? `今日最佳：${stats.bestDaily.score} m（${getDifficulty(stats.bestDaily.mode).label}）`
         : "換個難度或再衝一趟今日路線，把最佳距離再往前推。"}
     </p>
+    ${saved ? "" : '<p role="status">無法寫入本機，紀錄暫存於此分頁。</p>'}
     <div class="actions">
-      <button type="button" id="again">再來一趟</button>
-      <button type="button" class="secondary" id="againDaily">今日路線</button>
+      <button type="button" id="again">${game.daily ? "重玩今日路線" : "再來一趟"}</button>
+      <button type="button" class="secondary" id="againDaily">${game.daily ? "隨機路線" : "今日路線"}</button>
       <button type="button" class="ghost" id="back">換模式</button>
     </div>`);
   $("again").onclick=()=>start({
-    players:game.players.length, mode:game.mode, daily:false
+    players:game.players.length, mode:game.mode, daily:game.daily
   });
   $("againDaily").onclick=()=>start({
-    players:game.players.length, mode:game.mode, daily:true
+    players:game.players.length, mode:game.mode, daily:!game.daily
   });
   $("back").onclick=menu;
 }
@@ -875,8 +905,11 @@ function bindModeButtons() {
 
 function menu({ preserveMode=false }={}) {
   state="menu";
+  refreshStats();
+  selectedPlayers = stats.lastPlayers;
   layoutTouchChrome();
   if(!preserveMode && DIFFICULTIES[stats.lastMode]) selectedMode=stats.lastMode;
+  refreshBestHud();
   const today=localDateKey();
   const seedToday=dailySeed();
   const todayMods=modifiersFromSeed(seedToday);
@@ -1261,8 +1294,10 @@ function update(dt) {
 
   if(game.progress>=game.path.length-1) {
     const tip=game.path[game.path.length-1];
-    const tipTile=tile(tip.x,tip.y);
-    gameOver(tipTile.type==="gap"?"gap":"rail");
+    // The tip is already repaired. Inspect the missing cell straight ahead.
+    const previous=game.path[game.path.length-2];
+    const ahead=tile(2*tip.x-previous.x,2*tip.y-previous.y);
+    gameOver(ahead.type==="gap"?"gap":"rail");
     return;
   }
   if(game.water<=0) {game.water=0;gameOver("water");return;}

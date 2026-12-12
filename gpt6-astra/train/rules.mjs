@@ -351,7 +351,7 @@ export function recordRun(stats, { mode, score, daily, dateKey }) {
   let isDailyBest = false;
   if (daily && dateKey) {
     const sameDay = next.bestDaily.date === dateKey;
-    if (!sameDay || s > next.bestDaily.score) {
+    if (dateKey > next.bestDaily.date || (sameDay && s > next.bestDaily.score)) {
       next.bestDaily = { date: dateKey, score: s, mode };
       isDailyBest = true;
     }
