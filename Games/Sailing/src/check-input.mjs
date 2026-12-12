@@ -54,6 +54,30 @@ try {
   assert.equal(input.sample(0.016).rudder, -1, 'controls work again after returning');
   left.dispatchEvent(new Event('pointercancel'));
   assert.equal(input.sample(0.016).rudder, 0, 'cancel releases steering');
+  function tap(code) {
+    press(code);
+    const up = new Event('keyup');
+    up.code = code;
+    window.dispatchEvent(up);
+  }
+  tap('Space');
+  input.easy = false;
+  tap('KeyT');
+  tap('KeyH');
+  input.sample(0.016);
+  assert.equal(input.consumeTack(), true, 'tap between frames still tacks');
+  assert.equal(input.autoTrim, false);
+  assert.equal(input.consumePress('KeyH'), true);
+  assert.equal(input.consumePress('KeyH'), false);
+  input.sample(0.016);
+  assert.equal(input.consumeTack(), false);
+  assert.equal(input.autoTrim, false);
+  tap('Space');
+  input.sample(0.016);
+  tap('KeyR');
+  input.releaseControls();
+  assert.equal(input.consumeTack(), false);
+  assert.equal(input.consumePress('KeyR'), false);
   console.log('check-input: ok (blur, app switch, cancellation, recovery)');
 } finally {
   globalThis.window = previousWindow;

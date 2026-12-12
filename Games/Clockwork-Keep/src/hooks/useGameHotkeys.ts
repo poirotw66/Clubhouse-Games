@@ -13,6 +13,8 @@ export const TOWER_HOTKEYS: Record<string, TowerType> = {
 };
 
 export interface GameHotkeysOptions {
+  reading: boolean;
+  paused: boolean;
   screen: 'setup' | 'playing' | 'practice';
   stateRef: React.RefObject<GameState | null>;
   togglePause: () => void;
@@ -31,6 +33,8 @@ export interface GameHotkeysOptions {
 }
 
 export function useGameHotkeys({
+  reading,
+  paused,
   screen,
   stateRef,
   togglePause,
@@ -48,8 +52,9 @@ export function useGameHotkeys({
   flashMessage,
 }: GameHotkeysOptions): void {
   useEffect(() => {
-    if (screen === 'practice') return;
+    if (screen === 'practice' || reading) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       const target = e.target;
       if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)) {
         return;
@@ -61,6 +66,7 @@ export function useGameHotkeys({
         return;
       }
 
+      if (paused) return;
       if (e.key === '?' || (e.shiftKey && e.key === '/')) {
         e.preventDefault();
         setShowHotkeys(true);
@@ -123,6 +129,8 @@ export function useGameHotkeys({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    reading,
+    paused,
     screen,
     stateRef,
     togglePause,

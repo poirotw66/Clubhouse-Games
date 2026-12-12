@@ -225,6 +225,7 @@ export default function App() {
   const [locks, setLocks] = useState(false);
   const [moves, setMoves] = useState(0);
   const [elapsed, setElapsed] = useState(0);
+  const [boardRound, setBoardRound] = useState(0);
   const [won, setWon] = useState(false);
   const [lost, setLost] = useState(false);
   const [combo, setCombo] = useState(0);
@@ -373,7 +374,10 @@ export default function App() {
     });
   }, [showFlash]);
 
+  const clearFlash = useCallback(() => setFlashText(''), []);
+
   const resetTransient = useCallback(() => {
+    setBoardRound(round => round + 1);
     setFlipped([]);
     setLocks(false);
     setMoves(0);
@@ -617,7 +621,7 @@ export default function App() {
       setElapsed(elapsedRef.current);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [screen, won, lost, versusOutcome, cards]);
+  }, [screen, won, lost, versusOutcome, boardRound]);
 
   useEffect(() => {
     if (won || lost || versusOutcome) return;
@@ -1132,6 +1136,8 @@ export default function App() {
     if (locks || won || lost || flipped.length > 0 || hintFlash.length > 0) return;
     const group = hintPairIndices(cards, flipNeed);
     if (!group) return;
+    runAssistedRef.current = true;
+    setRunAssisted(true);
     setHintFlash(group);
     setSeenIndices((prev) => {
       const next = new Set(prev);
@@ -1574,12 +1580,6 @@ export default function App() {
         <HudCell label="連擊" value={combo} tone={combo > 0 ? 'good' : undefined} />
         <HudCell label="分數" value={score} tone="good" />
         <HudCell label={remain != null ? '剩餘' : '時間'} value={remain != null ? `${remain}s` : `${elapsed}s`} />
-        {mode === 'classic' && bestMoves != null ? (
-          <HudCell label="最佳翻" value={bestMoves} />
-        ) : null}
-        {mode === 'classic' && bestTime != null ? (
-          <HudCell label="最佳時" value={`${bestTime}s`} />
-        ) : null}
         {mode === 'sprint' && bestSprint != null ? (
           <HudCell label="最佳" value={`${bestSprint}s`} />
         ) : null}
@@ -1587,7 +1587,7 @@ export default function App() {
           <HudCell label="今日最佳" value={`${todayRecord.moves}/${todayRecord.elapsedSec}s`} />
         ) : null}
         {mode === 'daily' && streak > 0 ? <HudCell label="連續" value={`${streak} 天`} /> : null}
-        {bestScore != null && mode !== 'daily' && mode !== 'campaign' ? (
+        {bestScore != null && mode !== 'classic' && mode !== 'daily' && mode !== 'campaign' ? (
           <HudCell label="最高分" value={bestScore} />
         ) : null}
         {mode === 'special' ? (
@@ -1600,7 +1600,6 @@ export default function App() {
         {mode === 'deduction' ? <HudCell label="模式" value="邏輯推演" tone="good" /> : null}
         {activeStage?.mechanic === 'swap' ? <HudCell label="機制" value="互換" /> : null}
         {activeStage?.mechanic === 'bomb' ? <HudCell label="機制" value="炸彈" tone="hot" /> : null}
-        {runAssisted ? <HudCell label="提示" value="輔助局" tone="hot" /> : null}
       </>
     );
   })();
@@ -1609,6 +1608,7 @@ export default function App() {
     <div
       className="mm-shell flex flex-col items-center justify-start p-3 sm:p-4 gap-2 sm:gap-3"
       style={shellBg()}
+      data-mode={mode}
       data-fever={feverState.tier > 1 ? feverState.tier : undefined}
     >
       <BackToMenu onBackToTitle={screen !== 'play' || mode !== 'classic' ? () => { setScreen('play'); setMode('classic'); restart(pairCount, 'classic'); } : undefined} />
@@ -1645,7 +1645,7 @@ export default function App() {
           {showTip && (
             <div className="mm-tip" role="note">
               <p className="flex-1 leading-snug">
-                點牌翻開，找出相同圖案。可從設定切換模式、主題和牌數。
+                {mode === 'deduction' ? '配對算式與正確答案。' : flipNeed === 3 ? '找出三張相同的牌。' : '翻開兩張牌，找出相同圖案。'}
               </p>
               <button type="button" onClick={dismissTip} aria-label="關閉提示">
                 知道了
@@ -1848,17 +1848,19 @@ export default function App() {
       <div className={`mm-board-stage ${boardWide}${feverState.tier >= 2 ? ' is-fever' : ''}`}>
         <div className="mm-board-heading">
           <h2>{modeLabel(mode, sprintLimit)}</h2>
+          {runAssisted && mode !== 'versus' && <span className="text-amber-200">輔助局</span>}
           <span>已配對 {Math.floor(cards.filter((card) => card.matched).length / flipNeed)} ／ {faceLike}</span>
         </div>
         <div
           ref={gridRef}
           data-mm-grid="1"
+          data-card-count={cards.length}
           className={`relative grid ${gridColsClass(faceLike)} ${gridGapClass(faceLike)} w-full`}
           role="group"
           aria-label="正式對局牌桌"
         >
           {flashText && (
-            <ScoreFlash text={flashText} tone={flashTone} flashKey={flashKey} onDone={() => setFlashText('')} />
+            <ScoreFlash text={flashText} tone={flashTone} flashKey={flashKey} onDone={clearFlash} />
           )}
           {cards.map((card, i) => {
             const show =
@@ -1899,8 +1901,10 @@ export default function App() {
 
       <div className="mm-actions">
         {mode !== 'versus' && (
-          <button type="button" onClick={handleHint} disabled={!canHint} className="mm-btn mm-btn--hint">
+          <button type="button" onClick={handleHint} disabled={!canHint} className="mm-btn mm-btn--hint"
+            aria-label="提示" aria-describedby="mm-hint-cost">
             提示
+            <small id="mm-hint-cost">{mode === 'campaign' ? '不解鎖' : mode === 'daily' ? '輔助局' : '不計紀錄'}</small>
           </button>
         )}
         {mode === 'versus' && (
@@ -1963,6 +1967,14 @@ export default function App() {
           重開一局
         </button>
       </div>
+
+      {mode === 'classic' && (bestMoves != null || bestTime != null || bestScore != null) && (
+        <div className="mm-hud mm-records" aria-label="經典最佳紀錄">
+          {bestMoves != null && <HudCell label="最佳翻" value={bestMoves} />}
+          {bestTime != null && <HudCell label="最佳時" value={`${bestTime}s`} />}
+          {bestScore != null && <HudCell label="最高分" value={bestScore} />}
+        </div>
+      )}
 
       {mode === 'special' && (
         <p className="mm-meta">
@@ -2138,7 +2150,7 @@ export default function App() {
 
       {overlayOpen && mode !== 'versus' && won && (
         <ResultOverlay
-          title={mode === 'campaign' ? '關卡通過！' : mode === 'daily' ? '每日通關！' : '全部配對！'}
+          title={mode === 'campaign' ? (runAssisted ? '練習完成' : '關卡通過！') : mode === 'daily' ? '每日通關！' : '全部配對！'}
           variant="win"
           badge={
             runAssisted
@@ -2154,8 +2166,8 @@ export default function App() {
             { label: '翻牌次數', value: moves },
             { label: '用時', value: `${elapsed}s` },
             { label: '連擊分數', value: score },
-            { label: '記憶模式', value: runAssisted ? '輔助提示（不計紀錄）' : '純記憶' },
-            ...(mode === 'campaign' && lastStars
+            { label: '記憶模式', value: !runAssisted ? '純記憶' : mode === 'campaign' ? '輔助局（不解鎖）' : mode === 'daily' ? '輔助局' : '輔助提示（不計紀錄）' },
+            ...(mode === 'campaign' && !runAssisted && lastStars
               ? [{ label: '星數', value: starGlyphs(lastStars) }]
               : []),
             ...(mode === 'daily'
@@ -2166,7 +2178,7 @@ export default function App() {
                   {
                     label: mode === 'sprint' ? '最佳衝刺' : '最佳翻牌',
                     value:
-                      mode === 'sprint' ? `${bestSprint ?? elapsed}s` : (bestMoves ?? moves),
+                      mode === 'sprint' ? (bestSprint == null ? '—' : `${bestSprint}s`) : (bestMoves ?? '—'),
                   },
                 ]
               : []),

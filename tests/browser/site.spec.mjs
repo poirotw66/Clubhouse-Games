@@ -166,6 +166,67 @@ test('homepage Astra zone and nav reach the gallery hub', { tag: ['@smoke', '@mo
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
 
+test('memory match: all 24 opening cards and controls fit a phone', async ({page, isMobile}) => {
+  test.skip(!isMobile || !includesGame('Memory-Match'));
+  await page.setViewportSize({width:360, height:780});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('./Games/Memory-Match/');
+  const cards = page.locator('[data-mm-grid] .mm-card');
+  await expect(cards).toHaveCount(24);
+  await page.evaluate(() => document.fonts.ready);
+  const firstY = (await cards.first().boundingBox()).y;
+  await page.evaluate(() => localStorage.setItem('clubhouse-memory-match-best',
+    JSON.stringify({'12': 17, 'time-12': 38, 'score-classic-classic-12': 300})));
+  await page.reload();
+  await expect(page.getByLabel('經典最佳紀錄')).toContainText('17');
+  await expect(cards.first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect((await cards.first().boundingBox()).y).toBeCloseTo(firstY, 0);
+  for (const [width, height] of [[360, 780], [390, 844]]) {
+    await page.setViewportSize({width, height});
+    await expect(page.locator('[data-mm-grid]')).toBeInViewport({ratio: 1});
+    await expect(page.getByRole('button', {name: '重開一局', exact: true})).toBeInViewport({ratio: 1});
+    expect(await cards.evaluateAll(nodes => nodes.every(node => {
+      const box = node.getBoundingClientRect();
+      return box.width >= 44 && box.height >= 44;
+    }))).toBe(true);
+  }
+  const beforeHint = (await cards.last().boundingBox()).y;
+  await page.getByRole('button', {name:'提示', exact:true}).tap();
+  await expect(page.locator('.mm-board-heading')).toContainText('輔助局');
+  await expect(cards.last()).toBeEnabled();
+  expect((await cards.last().boundingBox()).y).toBeCloseTo(beforeHint, 0);
+  await cards.last().tap();
+  await expect(page.getByRole('button', {name: /，背面牌$/})).toHaveCount(23);
+  await cards.first().tap();
+  await expect(page.getByText(/翻牌\s*1/)).toBeVisible();
+});
+
+test('memory match: matching a pair preserves partial seconds on the game clock', async ({ page }) => {
+  test.skip(!includesGame('Memory-Match'));
+  await page.clock.install();
+  await page.goto('./Games/Memory-Match/');
+  const restart = page.getByRole('button', {name: '重開一局', exact:true});
+  await expect(restart).toBeVisible();
+  await page.clock.pauseAt(new Date(Date.now() + 1500));
+  await restart.click();
+  await page.getByRole('button', {name: '提示', exact: true}).click();
+  const grid = page.locator('[data-mm-grid]');
+  const pair = await grid.locator('.mm-card').evaluateAll(cards =>
+    cards.flatMap((card, i) => card.classList.contains('is-flipped') ? [i] : []));
+  expect(pair).toHaveLength(2);
+  await page.clock.runFor(1100);
+  const clock = page.locator('.mm-hud__cell').filter({hasText: '時間'});
+  await expect(clock).toContainText('1s');
+  for (const index of pair) await grid.locator('.mm-card').nth(index).click();
+  await page.clock.runFor(550);
+  await expect(grid.locator('.is-matched')).toHaveCount(2);
+  await page.clock.runFor(450);
+  await expect(clock).toContainText('2s');
+  await restart.click();
+  await expect(clock).toContainText('0s');
+});
+
 test('memory match: touch/click cards, change difficulty and restart', { tag: includesGame('Memory-Match') ? '@mobile-smoke' : [] }, async ({ page, isMobile }) => {
   test.skip(!includesGame('Memory-Match'), 'selective CI');
   await page.goto('./Games/Memory-Match/');

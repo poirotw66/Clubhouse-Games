@@ -47,7 +47,7 @@ const UI = (() => {
   }
   function setGuideOpen(open) {
     if (!U.dom || !U.dom.modalBackdrop) return;
-    if (open) { setBiomeMenuOpen(false); U.closeMenu(); }
+    if (open) { setBiomeMenuOpen(false); U.closeMenu(); U.keys.clear(); U.dropTouches(); }
     U.dom.modalBackdrop.hidden = !open;
     if (open && U.dom.modalClose) U.dom.modalClose.focus({ preventScroll: true });
     else if (!open && U.dom.guideBtn) U.dom.guideBtn.focus({ preventScroll: true });
@@ -55,6 +55,7 @@ const UI = (() => {
   function isGuideOpen() {
     return !!(U.dom && U.dom.modalBackdrop && !U.dom.modalBackdrop.hidden);
   }
+  U.isGuideOpen = isGuideOpen;
   function isBiomeMenuOpen() {
     return !!(U.dom && U.dom.biomeMenu && !U.dom.biomeMenu.hidden);
   }
@@ -179,7 +180,6 @@ const UI = (() => {
     if (window.visualViewport) for (const ev of ['resize', 'scroll']) window.visualViewport.addEventListener(ev, fixPageZoom);
     try { if (localStorage.getItem('cinderwatch.muted') === '1') AU.muted = true; G.best = +localStorage.getItem('cinderwatch.best') || 0; } catch (e) {}
     window.addEventListener('keyup', e => { U.keys.delete(e.code); });
-    window.addEventListener('blur', () => U.keys.clear());
     window.addEventListener('contextmenu', e => e.preventDefault());
     window.addEventListener('keydown', e => {
       const k = e.key;
@@ -196,7 +196,7 @@ const UI = (() => {
       else if (k === 'u' || k === 'U') { const t = (U.menu && U.menu.tower) || (U.hover && U.hover.tower); if (t) { touchInput(); doUpgrade(t); } }
       else if (k === 'x' || k === 'X' || k === 'Delete' || k === 'Backspace') { const t = U.menu && U.menu.tower; if (t) { touchInput(); if (U.menu.sellArm) doSell(t); else { U.menu.sellArm = true; sfx('uiHover', t.x, t.z, .8); } } }
       else if (k === 'p' || k === 'P') { togglePause(); }
-      else if (k === 'Tab') { cycleSpeed(); e.preventDefault(); }
+      else if (k === 'Tab' && !isDomUi(document.activeElement)) { cycleSpeed(); e.preventDefault(); }
       else if (k === '0') { camReset(); }
       else if (k === 'm' || k === 'M') { setMute(!AU.muted); }
       else if (k === '+' || k === '=') { camZoomBy(1.4); }
@@ -207,7 +207,7 @@ const UI = (() => {
   }
   const PAN = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1] };
   function togglePause() { G.paused = !G.paused; sfx('uiClick', CAM.x, CAM.z, .6); }
-  function cycleSpeed() { G.speed = G.speed % 3 + 1; if (G.paused) G.paused = false; sfx('uiClick', CAM.x, CAM.z, .6); }
+  function cycleSpeed() { G.speed = G.speed % 3 + 1; sfx('uiClick', CAM.x, CAM.z, .6); }
   function soundTap() { if (AU.ready && U.sndArmed) setMute(!AU.muted); }
   U.sawMonster = type => { if (G.seen[type]) return; G.seen[type] = 1; if (MON[type].tip && U.tips.length < 4) U.tips.push(type); };
   U.keepAwake = () => { try { if (navigator.wakeLock && !document.hidden && (!U.wake || U.wake.released)) navigator.wakeLock.request('screen').then(w => { U.wake = w; }, () => {}); } catch (e) {} };

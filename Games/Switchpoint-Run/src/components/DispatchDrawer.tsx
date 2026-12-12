@@ -15,7 +15,7 @@ export const DispatchDrawer: React.FC<Props> = ({ state: s, logs, onClose }) => 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col justify-end bg-slate-950/80 backdrop-blur-sm lg:hidden animate-fade-in"
+      className="fixed inset-0 z-50 flex flex-col justify-end bg-slate-950/80 backdrop-blur-sm animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="sr-drawer-title"
@@ -35,7 +35,7 @@ export const DispatchDrawer: React.FC<Props> = ({ state: s, logs, onClose }) => 
           <button
             type="button"
             onClick={onClose}
-            className="text-xs px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 border border-slate-700 font-bold"
+            className="text-xs min-h-[44px] px-3 py-1 rounded-md bg-slate-800 text-slate-300 border border-slate-700 font-bold"
           >
             關閉
           </button>

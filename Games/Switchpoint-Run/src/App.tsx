@@ -231,6 +231,7 @@ export default function App(): React.ReactElement {
       accRef.current = 0;
       lastRef.current = performance.now();
       setPaused(false);
+      setShowMobileDrawer(false);
       challengeWonRef.current = false;
       setChallengeWon(false);
       setLastBolts(0);
@@ -294,17 +295,21 @@ export default function App(): React.ReactElement {
   const restartRunRef = useRef(restartRun);
   restartRunRef.current = restartRun;
 
+  const suspended = paused || showLore || showMobileDrawer || showGuide;
   useEffect(() => {
-    if (!paused) return;
+    if (!suspended) return;
+    touchStart.current = null;
+    setActiveKeys({ left: false, right: false, up: false, down: false });
     laneStepRef.current = 0;
     jumpRef.current = false;
     slideRef.current = false;
-  }, [paused]);
+  }, [suspended]);
 
   // Leaving the game is a pause, never an invitation to spend a life offscreen.
   useEffect(() => {
     if (screen !== 'playing') return;
     const pauseAway = () => {
+      if (stateRef.current?.phase !== 'playing') return;
       laneStepRef.current = 0;
       jumpRef.current = false;
       slideRef.current = false;
@@ -325,7 +330,11 @@ export default function App(): React.ReactElement {
   useEffect(() => {
     if (screen !== 'playing') return;
     const down = (e: KeyboardEvent): void => {
-      if (showLore) return;
+      if (showMobileDrawer) {
+        if (e.code === 'Escape') setShowMobileDrawer(false);
+        return;
+      }
+      if (showLore || showGuide) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('button') && (e.code === 'Space' || e.code === 'Enter')) return;
       if (e.metaKey || e.ctrlKey || e.altKey || target?.isContentEditable ||
@@ -334,11 +343,12 @@ export default function App(): React.ReactElement {
       // Sakurai Rapid Retry (gameplay-ux-009): Space/Enter/R to immediately restart when run ended
       const isRunEnded = stateRef.current?.phase === 'caught' || challengeWonRef.current;
       if (isRunEnded) {
+        if (e.repeat) return;
         if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyR') {
           e.preventDefault();
           restartRunRef.current();
-          return;
         }
+        return;
       }
       if (e.code === 'KeyP' || e.code === 'Escape') {
         e.preventDefault();
@@ -382,20 +392,21 @@ export default function App(): React.ReactElement {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, [screen, paused, showLore]);
+  }, [screen, paused, showLore, showMobileDrawer, showGuide]);
 
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const touchStart = useRef<{ id: number; x: number; y: number } | null>(null);
   const touchHandled = useRef(false);
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
-    if (paused) return;
-    touchStart.current = { x: e.clientX, y: e.clientY };
+    if (suspended || !e.isPrimary || e.button !== 0 || (e.target as Element).closest('button')) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    touchStart.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
     touchHandled.current = false;
-  }, [paused]);
+  }, [suspended]);
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
     const start = touchStart.current;
-    if (!start || touchHandled.current || paused) return;
+    if (!start || start.id !== e.pointerId || touchHandled.current || suspended) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
     const THRESH = 28;
@@ -409,12 +420,13 @@ export default function App(): React.ReactElement {
       touchHandled.current = true;
       touchStart.current = null;
     }
-  }, [paused]);
+  }, [suspended]);
 
   const onPointerUp = useCallback((e: React.PointerEvent) => {
     const start = touchStart.current;
+    if (start?.id !== e.pointerId) return;
     touchStart.current = null;
-    if (!start || touchHandled.current || paused) return;
+    if (!start || start.id !== e.pointerId || touchHandled.current || suspended) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
     const THRESH = 28;
@@ -424,7 +436,7 @@ export default function App(): React.ReactElement {
       if (dy < 0) jumpRef.current = true;
       else slideRef.current = true;
     }
-  }, [paused]);
+  }, [suspended]);
 
   // Juice: compare snapshots after HUD updates.
   const applyJuice = useCallback((prev: typeof juiceSnap.current, next: RunState) => {
@@ -529,7 +541,7 @@ export default function App(): React.ReactElement {
 
       const dtReal = Math.min(0.25, (now - lastRef.current) / 1000);
       lastRef.current = now;
-      if (paused || showLore || challengeWon || s.phase !== 'playing') return;
+      if (suspended || challengeWon || s.phase !== 'playing') return;
 
       // Hit-stop: hold the simulation briefly on hits (respects reduced motion).
       if (fxRef.current.hitStop > 0 && !prefersReducedMotion()) {
@@ -578,7 +590,7 @@ export default function App(): React.ReactElement {
     };
     rafRef.current = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [screen, paused, showLore, challengeWon, readInput, applyChallengeEnd, applyJuice]);
+  }, [screen, suspended, challengeWon, readInput, applyChallengeEnd, applyJuice]);
 
   // Settle meta once a run ends.
   useEffect(() => {
@@ -1139,17 +1151,23 @@ export default function App(): React.ReactElement {
 
   return (
     <div
-      className={`h-screen w-screen flex flex-col bg-slate-950 overflow-hidden ${
+      className={`h-dvh w-screen flex flex-col bg-slate-950 overflow-hidden ${
         isEmergency ? 'sr-alarm-border' : ''
       }${fxRef.current.shake > 4 ? ' sr-shake-hard' : fxRef.current.shake > 1.5 ? ' sr-shake' : ''}`}
     >
       <BackToMenu onBackToTitle={() => setScreen('menu')} />
+      {s?.phase === 'playing' && !suspended && !challengeWon && (
+        <button type="button" title="暫停 (P / Esc)" onClick={() => setPaused(true)}
+          className="fixed top-3 right-3 z-30 min-h-[44px] rounded-xl border border-cyan-400/50 bg-slate-950 px-4 text-sm font-bold text-cyan-100 touch-manipulation">
+          暫停
+        </button>
+      )}
       {showLore && (
         <OriginLoreModal dossier={SWITCHPOINT_RUN_LORE} onClose={() => setShowLore(false)} />
       )}
 
       {/* Top HUD Command Strip */}
-      <div className="sr-hud shrink-0 px-3 pt-12 pb-2 flex items-center justify-between text-xs sm:text-sm text-slate-300">
+      <div className="sr-hud shrink-0 px-3 pt-16 pb-2 max-[641px]:pt-3 flex items-center justify-between text-xs sm:text-sm text-slate-300">
         <div className="flex gap-2 flex-wrap items-center">
           <span className="sr-hud-chip">
             距離{' '}
@@ -1219,12 +1237,13 @@ export default function App(): React.ReactElement {
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={() => {
+          onPointerCancel={e => {
+            if (touchStart.current?.id !== e.pointerId) return;
             touchStart.current = null;
             touchHandled.current = false;
           }}
         >
-          <GameCanvas stateRef={stateRef} fxRef={fxRef} paused={paused || challengeWon} />
+          <GameCanvas stateRef={stateRef} fxRef={fxRef} paused={suspended || challengeWon} />
 
           {comboFlash >= 2 && (
             <div className="sr-combo-banner pointer-events-none absolute left-1/2 top-8 -translate-x-1/2">
@@ -1233,7 +1252,7 @@ export default function App(): React.ReactElement {
           )}
 
           {/* Virtual On-Screen Controls for Mobile */}
-          <MobileControlsOverlay
+          {!suspended && !ended && <MobileControlsOverlay
             onLaneStep={(step) => {
               laneStepRef.current = step;
             }}
@@ -1245,7 +1264,7 @@ export default function App(): React.ReactElement {
             }}
             visible={showMobileControls}
             onToggleVisible={() => setShowMobileControls((v) => !v)}
-          />
+          />}
 
           {paused && !ended && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/60 z-30">

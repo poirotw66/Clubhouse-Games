@@ -559,6 +559,8 @@ body {
 
 .wind-vector-chips {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: 0.4rem;
   justify-content: center;
   width: 100%;
@@ -690,6 +692,7 @@ body {
 
 /* Right wing chart radar card */
 .chart-radar-card {
+  flex-shrink: 0;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -1155,6 +1158,8 @@ body.easy-mode .tactical-playbook-card[hidden] {
 
 .wind-meta {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
   gap: 0.15rem;
   justify-items: center;
   text-align: center;
@@ -2212,4 +2217,83 @@ body.easy-mode .tactical-playbook-card[hidden] {
 @media (max-height: 420px) {
   .practice-hud { top: 0.6rem; }
   .practice-hud canvas { max-height: 24vh; }
+}
+
+#gl:focus { outline: none; }
+.top-bar .top-actions .btn.ghost.active { background: #105459; }
+#btn-pause { min-height: 40px; background: #0b3542; }
+#race-summary { display: none; }
+#sailing-pause {
+  margin: auto;
+  border: 1px solid #42747a;
+  border-radius: 1.25rem;
+  background: #081e2b;
+  color: #f4fffc;
+  padding: 1rem;
+  width: min(90vw, 24rem);
+  max-height: 90dvh;
+  overflow: auto;
+  text-align: center;
+}
+#sailing-pause::backdrop { background: #03121dbc; }
+#sailing-pause h2 { margin: .3rem 0 1rem; }
+#sailing-pause .btn { width: 100%; min-height: 44px; margin-bottom: .5rem; }
+#pause-gauges summary { padding: .75rem; cursor: pointer; color: #7aefdb; }
+#pause-gauges .cockpit-container, #pause-gauges .cockpit-wing {
+  position: static;
+  width: 100%;
+  max-height: none;
+  text-align: left;
+  overflow: visible;
+}
+#pause-gauges .cockpit-container { display: grid; gap: .75rem; }
+@media (min-width: 1001px) {
+  body:not(.menu-screen) .top-bar { padding-left: 20rem; }
+  .top-bar .brand-chip { display: none; }
+  .top-bar { background: linear-gradient(#071824ee, #071824b0 80%, transparent); }
+  .top-actions .btn { white-space: nowrap; }
+  .top-actions { margin-left: auto; }
+}
+@media (max-width: 1000px), (pointer: coarse) {
+  body > #cockpit, #cockpit-controls, .top-bar > :not(.top-actions),
+  .top-actions :is(#btn-restart, #btn-telemetry), .back-to-menu-label { display: none; }
+  .back-to-menu { min-width: 40px; min-height: 40px; justify-content: center; padding: 6px; }
+  .top-bar { padding: 3.65rem .4rem 0; justify-content: center; }
+  .top-actions { gap: .3rem; }
+  .toast { bottom: 7.6rem; width: max-content; max-width: 92vw; font-size: .82rem; padding: .5rem .8rem; text-align: center; }
+  .coach:not([hidden]) ~ .toast { bottom: 13.6rem; }
+  .gust-badge { top: 6.3rem; }
+  #pause-gauges .wind-rose { width: 100%; min-width: 0; }
+  .top-bar .top-actions .btn.ghost { padding: .25rem .48rem; min-height: 36px; font-size: .75rem; }
+  #race-summary:not([hidden]) {
+    position: fixed;
+    top: 12px;
+    right: 10px;
+    z-index: 14;
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: 0 .7rem;
+    height: 40px;
+    background: #082436e8;
+    border-radius: 2rem;
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+    color: #89f3d6;
+  }
+  #compact-time { color: white; }
+  .speed-readout { bottom: 10.5rem; padding: .4rem .75rem; min-width: auto; }
+  .speed-readout .speed-value { font-size: 1.55rem; }
+  .speed-label, .speed-ms, .speed-bar { display: none; }
+  .gate-beacon { width: max-content; }
+  .gate-beacon-flag { min-width: 4.5rem; padding: .35rem .55rem; }
+  .gate-beacon-tag { display: none; }
+  .gate-beacon-name { font-size: .92rem; }
+  .panel { max-height: 82dvh; overflow: auto; }
+}
+@media (max-height: 530px) and (min-width: 700px) {
+  .top-bar { padding: .75rem 0 0; }
+  .speed-readout { left: 50%; bottom: 1rem; }
+  .coach, .toast { bottom: 4.5rem; max-width: 45vw; }
+  .coach:not([hidden]) ~ .toast { bottom: 7.5rem; }
 }

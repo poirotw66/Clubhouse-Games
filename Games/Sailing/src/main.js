@@ -566,7 +566,54 @@ function startGame(gl, canvas) {
     )).join('');
   }
 
+  const pauseDialog = $('#sailing-pause');
+  const gauges = $('#pause-gauges');
+  const instruments = $('#cockpit');
+  const compact = window.matchMedia('(max-width: 1000px), (pointer: coarse)');
+  const active = () => phase === 'countdown' || phase === 'racing';
+  const loreOpen = () => document.querySelector('[data-clubhouse-lore-modal="1"]');
+  function pauseRace() {
+    if (!active() || pauseDialog.open || !hud.tutorial.hidden || !$('#help-panel').hidden || loreOpen()) return;
+    input.releaseControls();
+    gauges.hidden = isPractice() || !compact.matches;
+    if (!gauges.hidden) gauges.append(instruments);
+    pauseDialog.showModal();
+  }
+  function resumeRace() {
+    if (pauseDialog.open) pauseDialog.close();
+    if (gauges.contains(instruments)) $('.top-bar').after(instruments);
+    gauges.open = false;
+    input.releaseControls();
+    canvas.focus({ preventScroll: true });
+  }
+  $('#btn-pause').addEventListener('click', pauseRace);
+  $('#pause-resume').addEventListener('click', resumeRace);
+  $('#pause-restart').addEventListener('click', resetRace);
+  $('#pause-menu').addEventListener('click', openMenu);
+  pauseDialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    resumeRace();
+  });
+  window.addEventListener('blur', pauseRace);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseRace();
+  });
+  window.addEventListener('keydown', (event) => {
+    if (!active() || event.repeat || loreOpen() || !hud.tutorial.hidden) return;
+    if (!$('#help-panel').hidden) {
+      if (event.code === 'Escape') $('#btn-help-close').click();
+      return;
+    }
+    if (event.code !== 'KeyP' && event.code !== 'Escape') return;
+    event.preventDefault();
+    if (pauseDialog.open) resumeRace();
+    else pauseRace();
+  });
+
   function resetRace() {
+    resumeRace();
+    $('#btn-pause').hidden = false;
+    $('#race-summary').hidden = isPractice();
     boat = createBoatState(course.start.heading);
     boat.x = course.start.x;
     boat.z = course.start.z;
@@ -583,10 +630,12 @@ function startGame(gl, canvas) {
     assist.reset(boat, wind);
     coach.reset();
     hud.coach.hidden = true;
+    hud.toast.classList.remove('show');
+    toastTimer = 0;
     tackTarget = null;
     perfectGates = 0;
     phase = 'countdown';
-    countdown = isPractice() ? 2 : 3.2;
+    countdown = isPractice() ? 2 : 3;
     raceTime = 0;
     splits = [];
     wake.length = 0;
@@ -624,10 +673,12 @@ function startGame(gl, canvas) {
     openMenu();
   });
   $('#btn-help')?.addEventListener('click', () => {
+    input.releaseControls();
     $('#help-panel').hidden = !$('#help-panel').hidden;
   });
   $('#btn-help-close')?.addEventListener('click', () => {
     $('#help-panel').hidden = true;
+    resumeRace();
   });
   const openSailingLore = () => {
     openOriginLoreModal({ dossier: SAILING_LORE });
@@ -802,8 +853,10 @@ function startGame(gl, canvas) {
     el.hidden = false;
     el.classList.toggle('offscreen', offscreen);
     el.classList.toggle('round-mark', markKind(gate) === 'round');
-    el.style.left = `${clamp(sx, 0.07, 0.93) * 100}%`;
-    el.style.top = `${clamp(sy, 0.1, 0.86) * 100}%`;
+    const margin = compact.matches ? 54 / window.innerWidth : 0.07;
+    const minY = window.innerHeight < 530 ? 140 : 190;
+    el.style.left = `${clamp(sx, margin, 1 - margin) * 100}%`;
+    el.style.top = `${clamp(sy, minY / window.innerHeight, 0.82) * 100}%`;
     if (hud.gateBeaconName) hud.gateBeaconName.textContent = gate.name;
     if (hud.gateBeaconDist) {
       hud.gateBeaconDist.textContent = `${marks.distanceToNext(boat).toFixed(0)} m`;
@@ -898,6 +951,8 @@ function startGame(gl, canvas) {
     }
     hud.progress.textContent = `${Math.min(marks.nextIndex, total)} / ${total}`;
     hud.time.textContent = formatTime(raceTime);
+    $('#compact-progress').textContent = '航門 ' + hud.progress.textContent;
+    $('#compact-time').textContent = hud.time.textContent;
     hud.best.textContent = bestTime != null ? formatTime(bestTime) : '—';
 
     const awaRot = (boat.awa * 180) / Math.PI;
@@ -999,6 +1054,8 @@ function startGame(gl, canvas) {
 
   function finishRace() {
     phase = 'finished';
+    $('#btn-pause').hidden = true;
+    $('#race-summary').hidden = true;
     coach.reset();
     hud.coach.hidden = true;
     if (isPractice()) {
@@ -1111,6 +1168,9 @@ function startGame(gl, canvas) {
   }
 
   function openMenu() {
+    resumeRace();
+    $('#btn-pause').hidden = true;
+    $('#race-summary').hidden = true;
     phase = 'menu';
     document.body.classList.add('menu-screen');
     document.body.classList.remove('practice-session');
@@ -1138,14 +1198,35 @@ function startGame(gl, canvas) {
   let last = performance.now();
   let hudAcc = 0;
 
-  function frame(now) {
-    const dt = clamp((now - last) / 1000, 0, 0.05);
-    last = now;
+  let now = last;
+  let resolution = Math.min(window.devicePixelRatio || 1, 2);
+  let slowFrames = 0;
+  let fastFrames = 0;
+  function frame(timestamp) {
+    const dt = clamp((timestamp - last) / 1000, 0, 0.25);
+    last = timestamp;
 
-    if (phase !== 'menu' && !practiceResult.open) {
+    if (active()) {
+      const blocked = pauseDialog.open || !hud.tutorial.hidden || loreOpen();
+      if (!blocked && !isPractice() && (input.consumePress('KeyH') || input.consumePress('Slash'))) {
+        if ($('#help-panel').hidden) $('#btn-help').click();
+        else $('#btn-help-close').click();
+      }
+      if (blocked || !$('#help-panel').hidden) {
+        input.releaseControls();
+        requestAnimationFrame(frame);
+        return;
+      }
       if (input.consumePress('KeyR')) resetRace();
-      if (!isPractice() && (input.consumePress('KeyH') || input.consumePress('Slash'))) {
-        $('#help-panel').hidden = !$('#help-panel').hidden;
+    }
+    if (active()) {
+      // Reduce only the WebGL buffer when frames consistently miss 24 fps.
+      slowFrames = dt > 1 / 24 ? slowFrames + 1 : 0;
+      fastFrames = dt < 1 / 50 ? fastFrames + 1 : 0;
+      if (slowFrames >= 8 || fastFrames >= 180) {
+        const ceiling = Math.min(window.devicePixelRatio || 1, 2);
+        resolution = clamp(resolution * (slowFrames ? 0.75 : 1.1), 0.65, ceiling);
+        slowFrames = fastFrames = 0;
       }
     }
 
@@ -1155,10 +1236,11 @@ function startGame(gl, canvas) {
     }
     if (luffSfxCooldown > 0) luffSfxCooldown -= dt;
 
-    const aspect = resize(gl, canvas);
+    const aspect = resize(gl, canvas, resolution);
     camera.resize(aspect);
 
     if (phase === 'menu') {
+      now += dt * 1000;
       // Idle bob on the title — keep GPU warm and show the bay.
       // Cap title redraws (~20fps) so the main thread stays responsive for chrome
       // (返回總覽) and mobile CI Playwright, instead of a full-rate WebGL spin.
@@ -1181,6 +1263,24 @@ function startGame(gl, canvas) {
       return;
     }
 
+    // Advance the boat, rivals and clock together, even on a slow GPU.
+    const steps = Math.max(1, Math.ceil(dt / 0.05));
+    for (let i = 0; i < steps; i++) simulate(dt / steps);
+    const waves = waveAmpNow();
+    ocean.setWake(wake);
+    marks.update(now * 0.001, waves);
+    camera.update(boat, input.lookYaw, dt);
+    camera.commit();
+    if (!isPractice()) updateWindCue();
+    updateGateBeacon();
+    updateSpeedReadout();
+    renderScene(now, waves);
+    updateHud(dt);
+    requestAnimationFrame(frame);
+  }
+
+  function simulate(dt) {
+    now += dt * 1000;
     wind.update(now * 0.001);
     if (easyHelm()) {
       wind.speed = wind.baseSpeed * 0.92 + (wind.speed - wind.baseSpeed) * 0.15;
@@ -1298,17 +1398,6 @@ function startGame(gl, canvas) {
       while (wake.length > 32) wake.pop();
       for (const w of wake) w.strength *= 0.955;
     }
-    ocean.setWake(wake);
-
-    marks.update(now * 0.001, waves);
-    camera.update(boat, input.lookYaw, dt);
-    camera.commit();
-    if (!isPractice()) updateWindCue();
-    updateGateBeacon();
-    updateSpeedReadout();
-    renderScene(now, waves);
-    updateHud(dt);
-    requestAnimationFrame(frame);
   }
 
   function renderScene(now, waves) {
@@ -1399,6 +1488,7 @@ function startGame(gl, canvas) {
   function dismissTutorial() {
     localStorage.setItem(TUTORIAL_KEY, '1');
     if (hud.tutorial) hud.tutorial.hidden = true;
+    resumeRace();
   }
 
   function maybeShowTutorial() {
@@ -1434,7 +1524,7 @@ function startGame(gl, canvas) {
     overlay?.classList.add('hidden');
     if (!isPractice()) maybeShowTutorial();
     beginRaceSession();
-    (isPractice() ? $('#practice-restart') : $('#btn-restart')).focus({ preventScroll: true });
+    if (!hud.tutorial.hidden) $('#btn-tutorial-ok').focus({ preventScroll: true });
   });
 
   document.getElementById('btn-to-menu')?.addEventListener('click', () => {
