@@ -250,7 +250,8 @@ test('flagship showcase renders six curated previews with valid local art and di
     await expect(playLink).toHaveAttribute('href', item.href);
     const img = card.locator('.flagship-media img');
     await expect.poll(() => img.evaluate((el) => el.complete && el.naturalWidth > 0)).toBe(true);
-    expect(await img.evaluate((el) => el.currentSrc)).toMatch(item.img);
+    expect(await img.evaluate((el) => el.currentSrc)).toContain('/covers/optimized/' + item.folder + '-640.');
+    await expect(card).toHaveAttribute('data-still', item.img);
   }
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
@@ -330,7 +331,10 @@ test('spotlight keeps artwork, previews and launch destinations in sync', { tag:
     await slide.getByRole('button', { name: '實機預覽' }).click();
     await expect(preview).toContainText(title);
     await expect(preview.locator('img')).toHaveAttribute('src', new RegExp('/flagship/' + art + '\\.(webp|jpg)$'));
-    await expect(preview.getByRole('link')).toHaveAttribute('href', href);
+    const clip = preview.locator('video');
+    await expect(clip).toHaveAttribute('src', 'assets/previews/' + href.split('/')[2] + '.webm');
+    await expect.poll(() => clip.evaluate((video) => video.currentTime)).toBeGreaterThan(0);
+    await expect(preview.getByRole('link', { name: '立即開玩' })).toHaveAttribute('href', href);
     await page.keyboard.press('r');
     await expect(page.locator('#roulette-dialog')).toBeHidden();
     await page.keyboard.press('Escape');
@@ -353,7 +357,7 @@ test('gallery preview launches the selected version and remembers it', async ({ 
   await expect(preview).toContainText('牆上翻滾 3D');
   await page.route('**/Games/Wall-Flip/index-3d.html', (route) =>
     route.fulfill({ body: '<title>Wall Flip 3D</title>', contentType: 'text/html' }));
-  await preview.getByRole('link').click();
+  await preview.getByRole('link', { name: '立即開玩' }).click();
   await expect(page).toHaveURL(/\/Games\/Wall-Flip\/index-3d.html$/);
   await page.goto('./');
   await expect(page.locator('#recent-list').getByRole('link', { name: '牆上翻滾 3D' })).toBeVisible();

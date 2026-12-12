@@ -7,6 +7,7 @@
  */
 
 import fs from 'fs';
+import { navigation, favoriteButton } from './hall.mjs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -100,8 +101,8 @@ const CATEGORY_SVG = {
 
 const DEFAULT_ACCENT = '#1e4d38';
 const LOCAL_PLAY_TERMS = {
-  versus: '本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus',
-  coop: '雙人合作 双人合作 同機合作 同机合作 local co-op',
+  versus: '本機對戰 同機對戰 雙人對戰 local versus',
+  coop: '雙人合作 同機合作 local co-op',
 };
 
 function escapeHtml(s) {
@@ -187,24 +188,25 @@ ${thumbs.join('\n')}
 function generateBoutiqueShowcaseHtml() {
   return BOUTIQUE_TITLES.map((item) => {
     const name = escapeHtml(item.name);
-    return `        <article class="flagship-card" data-flagship="${item.folder}" role="listitem">
+    return `        <article class="flagship-card" data-flagship="${item.folder}" data-preview="${item.folder}" data-still="${item.image}.webp" role="listitem">
           <button type="button" class="flagship-media" aria-label="預覽${name}實機畫面" aria-haspopup="dialog">
             <picture>
-              <source type="image/webp" srcset="${item.image}.webp" />
-              <img src="${item.image}.jpg" alt="${name}實機畫面" width="960" height="540" decoding="async" />
+              <source type="image/webp" srcset="assets/covers/optimized/${item.folder}-640.webp" />
+              <img src="assets/covers/optimized/${item.folder}-640.jpg" alt="${name}封面" width="640" height="360" decoding="async" />
             </picture>
             <span class="flagship-genre">${escapeHtml(item.genre)}</span>
             <svg aria-hidden="true"><use href="#expand" /></svg>
           </button>
+          ${favoriteButton(item.folder, name)}
           <div class="flagship-body">
-            <h3 class="flagship-name">${name}</h3>
+            <h3 class="flagship-name"><a href="game.html?id=${item.folder}">${name}</a></h3>
             <p class="flagship-en" lang="en">${escapeHtml(item.en)}</p>
             <p class="flagship-pitch">${escapeHtml(item.pitch)}</p>
             <div class="flagship-foot">
               <a href="${escapeHtml(item.href)}" class="flagship-play" data-game="${name}">
                 <svg aria-hidden="true"><use href="#play" /></svg>${item.alternate ? '輕量 2D' : '立即開玩'}<span class="sr-only">${name}</span>
               </a>
-              ${item.alternate ? `<a class="flagship-alternate" href="${item.alternate}" data-game="${name} 3D" aria-label="${name} 3D">立體 3D ↗</a>\n              ` : ''}<a href="${escapeHtml(item.specPath)}" class="flagship-spec">規格<span class="sr-only">${name}</span></a>
+              ${item.alternate ? `<a class="flagship-alternate" href="${item.alternate}" data-game="${name} 3D" aria-label="${name} 3D">立體 3D ↗</a>\n              ` : ''}<a href="game.html?id=${item.folder}" class="flagship-spec">遊戲詳情<span class="sr-only">${name}</span></a>
             </div>
           </div>
         </article>`;
@@ -237,7 +239,7 @@ function generateAstraZoneHtml(categories) {
         <h2 id="astra-zone-title" class="astra-zone-title font-tc">Astra</h2>
         <p class="astra-zone-sub font-tc">GPT-6 實驗畫廊 · ${count} 款</p>
       </div>
-      <div class="astra-zone-actions">
+      <div class="astra-zone-actions site-nav">
         <a href="gpt6-astra/" class="astra-zone-cta focus-ring font-tc">進入畫廊</a>
         <a href="#category-astra" class="astra-zone-list focus-ring font-tc">本頁清單</a>
       </div>
@@ -274,8 +276,8 @@ function generateLabMenuHtml(categories) {
         game.en,
         game.desc,
         game.players,
-        game.players?.startsWith('1') && '單人 单人 一人 1 人 1人 solo',
-        localPlay && `雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players ${localPlay}`,
+        game.players?.startsWith('1') && '單人 一人 1 人 1人 solo',
+        localPlay && `雙人 兩人 2 人 2人 同機雙人 local multiplayer 2 players ${localPlay}`,
         shortLabel,
         game.gameFolder,
         game.playPath,
@@ -302,23 +304,21 @@ function generateLabMenuHtml(categories) {
       const hasCover = coverPath && fs.existsSync(coverPath);
       const optimized = `assets/covers/optimized/${escapeHtml(game.gameFolder)}`;
       const cover = hasCover
-        ? `<div class="tile-cover" aria-hidden="true">
+        ? `<div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="${optimized}-320.webp 320w, ${optimized}-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="${optimized}-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="${optimized}-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
             </div>`
         : '';
 
-      out.push(`          <li class="game-tile${hasPlay ? '' : ' is-todo'}${hasCover ? ' has-cover' : ''}" data-search="${escapeHtml(searchTerms)}" data-name="${escapeHtml(game.name)}"${folderKey ? ` data-folder="${escapeHtml(folderKey)}"` : ''}>
-            ${cover}
+      out.push(`          <li class="game-tile${hasPlay ? '' : ' is-todo'}${hasCover ? ' has-cover' : ''}" data-preview="${folderKey}" data-search="${escapeHtml(searchTerms)}" data-name="${escapeHtml(game.name)}"${folderKey ? ` data-folder="${escapeHtml(folderKey)}"` : ''}>
+            <a href="game.html?id=${folderKey}" class="cover-link" aria-label="查看${escapeHtml(game.name)}詳情">${cover}</a>
+            ${favoriteButton(folderKey, escapeHtml(game.name))}
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">${categoryIconSvg(cat.id)}</svg>
-              </span>
               <div class="tile-titles">
-                <h3 class="tile-name font-tc">${escapeHtml(game.name)}</h3>
-                ${game.en ? `<p class="tile-en">${escapeHtml(game.en)}</p>` : ''}
+                <h3 class="tile-name font-tc">${escapeHtml(game.name)}</h3>${game.en && !game.name.includes(game.en) ? `
+                <p class="tile-en">${escapeHtml(game.en)}</p>` : ''}
               </div>
               <div class="tile-meta-badges">
                 ${players}
@@ -327,7 +327,7 @@ function generateLabMenuHtml(categories) {
             ${game.desc ? `<p class="tile-desc font-tc">${escapeHtml(game.desc)}</p>` : ''}
             <div class="tile-foot">
               ${action}
-              <a href="${escapeHtml(game.specPath)}" class="tile-spec">規格<span class="sr-only">：${escapeHtml(game.name)}</span></a>
+              <a href="game.html?id=${folderKey}" class="tile-spec">遊戲詳情<span class="sr-only">：${escapeHtml(game.name)}</span></a>
             </div>
           </li>`);
     }
@@ -387,6 +387,29 @@ function replaceBetween(content, startMark, endMark, replacement) {
 // 1. Read catalog data
 const data = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
 const allCategories = data.categories;
+const details = JSON.parse(fs.readFileSync(path.join(root, 'data/showcase.json'), 'utf8'));
+const catalogue = allCategories.flatMap((category) => category.games.map((game) => {
+  const { gameFolder: id, specPath, players } = game;
+  const featured = BOUTIQUE_TITLES.find((title) => title.folder === id);
+  if (!details[id]) throw new Error('Missing showcase content for ' + id);
+  return {
+    id, name: featured?.name || game.name, en: featured?.en || game.en,
+    category: categoryShortLabel(category.title), players, specPath, href: playHref(game),
+    alternate: featured?.alternate?.replace(/^\.\//, ''), featured: Boolean(featured),
+    ...details[id],
+  };
+}));
+fs.writeFileSync(path.join(root, 'assets/catalogue.json'), JSON.stringify(catalogue));
+
+
+for (const page of ['index', 'lab', 'library', 'game', 'about']) {
+  const file = path.join(root, page + '.html');
+  fs.writeFileSync(file, replaceBetween(
+    fs.readFileSync(file, 'utf8'), '<!-- GENERATED_HEADER -->', '<!-- /GENERATED_HEADER -->',
+    navigation(page === 'index' ? 'home' : page)
+  ));
+}
+
 const totalGames = allCategories.reduce((sum, cat) => sum + cat.games.length, 0);
 
 // Filter categories for lab.html (43 titles)

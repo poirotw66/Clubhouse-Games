@@ -62,7 +62,7 @@ test('quick covers every registered game and three playable Coin Cascade entry p
     const suffix = game.playPath ? 'static demo loads from the menu' : 'loads from the menu and returns';
     assert.ok(desktop.some((entry) => entry.title === `${game.gameFolder}: ${suffix}`), game.gameFolder);
   }
-  // Four shell checks plus the font budget complement the per-game desktop checks.
+  // Six shell checks plus the font budget complement the per-game desktop checks.
   // A visible title screen did not catch Coin Cascade's start-game hook crash.
   // Keep free, daily and challenge startup covered on both device profiles.
   for (const entry of ['free', 'daily', 'mode']) {
@@ -70,8 +70,8 @@ test('quick covers every registered game and three playable Coin Cascade entry p
       assert.equal(inventory.filter((test) => test.title.startsWith(`coin-cascade ${entry}:`)).length, 1);
     }
   }
-  assert.equal(desktop.length, games.filter((game) => game.gameFolder).length + 5 + 3);
-  assert.equal(mobile.length, 9);
+  assert.equal(desktop.length, games.filter((game) => game.gameFolder).length + 7 + 3);
+  assert.equal(mobile.length, 11);
   assert.ok(mobile.some((entry) => entry.title.startsWith('memory match:')));
   assert.ok(mobile.some((entry) => entry.title.startsWith('connect four:')));
   assert.ok(mobile.some((entry) => entry.title.startsWith('hub fonts')));
@@ -82,7 +82,7 @@ test('quick mixed PR scope selects affected games without registering skipped de
   const quick = selected({
     profile: 'quick', gameFilter: 'Memory-Match', astraFilter: ['train'], full: false,
   });
-  assert.equal(quick.length, 10);
+  assert.equal(quick.length, 14);
   assert.ok(quick.some((entry) => entry.title === 'Memory-Match: loads from the menu and returns'));
   assert.ok(quick.some((entry) => entry.title === 'Astra-train: static demo loads from the menu'));
   assert.ok(quick.some((entry) => entry.project === 'mobile' && entry.title.startsWith('memory match:')));
@@ -95,9 +95,14 @@ test('quick static-only scope keeps shell coverage without unavailable games', (
   const quick = selected({
     profile: 'quick', gameFilter: '__none__', astraFilter: [], full: false,
   });
-  assert.equal(quick.length, 7);
-  assert.equal(quick.filter((entry) => entry.project === 'desktop').length, 4);
-  assert.equal(quick.filter((entry) => entry.project === 'mobile').length, 3);
+  for (const project of ['desktop', 'mobile']) {
+    const shell = quick.filter((entry) => entry.project === project);
+    assert.ok(shell.some((entry) => entry.title.startsWith('spotlight keeps artwork')));
+    assert.ok(shell.some((entry) => entry.title.startsWith('showcase details play a clip')));
+  }
+  assert.equal(quick.length, 11);
+  assert.equal(quick.filter((entry) => entry.project === 'desktop').length, 6);
+  assert.equal(quick.filter((entry) => entry.project === 'mobile').length, 5);
   assert.ok(quick.every((entry) => entry.expectedStatus === 'passed'));
 });
 

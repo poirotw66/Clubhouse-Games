@@ -25,6 +25,7 @@ Games/.DS_Store
 Games/*/package-lock.json
 
 # Generated responsive covers and browser diagnostics.
+assets/catalogue.json
 assets/covers/optimized/
 assets/fonts/optimized/
 test-results/

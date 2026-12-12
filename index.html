@@ -35,23 +35,41 @@
     </symbol>
   </svg>
 
+  <!-- GENERATED_HEADER -->
   <header class="hall-header">
     <nav class="hall-width" aria-label="主要導覽">
       <a href="./" class="brand"><img src="assets/clubhouse.svg" width="36" height="38" alt="" />Clubhouse Games</a>
       <div class="hall-links">
-        <a href="./" aria-current="page">首頁</a>
-        <a href="#flagship-showcase">鎮館推薦</a>
-        <a href="./lab.html"><span>經典</span>實驗室<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="hall-pages" aria-label="導覽選單">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+        </button>
+        <div class="hall-pages" id="hall-pages">
+          <a href="./" aria-current="page">首頁</a>
+          <a href="lab.html">經典實驗室</a>
+          <a href="library.html">我的收藏</a>
+          <a href="about.html">製作幕後</a>
+        </div>
       </div>
-      <button type="button" id="hero-lucky-btn" class="hall-lucky" aria-label="隨機開局" aria-keyshortcuts="R">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q3 0 5-4m4-5q2-3 4-3h3m-3-3 3 3-3 3"/></svg>
-        <span data-lucky-label>隨機開局</span>
-      </button>
+      <div class="hall-tools">
+        <button type="button" class="sound-toggle" aria-label="介面音效" aria-pressed="false" title="介面音效">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="sound-off" d="m16 10 5 5m-5 0 5-5"/><path class="sound-on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+        </button>
+        <button type="button" id="hero-lucky-btn" class="hall-lucky" aria-keyshortcuts="R">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q3 0 5-4m4-5q2-3 4-3h3m-3-3 3 3-3 3"/></svg>
+          <span data-lucky-label>隨機開局</span>
+        </button>
+      </div>
     </nav>
   </header>
+  <div class="launch-screen" role="status" hidden>
+    <img src="assets/clubhouse.svg" width="60" height="63" alt="" />
+    <strong>Clubhouse Games</strong><span></span>
+  </div>
+  <div class="hall-notice" role="status"></div>
+<!-- /GENERATED_HEADER -->
 
   <main id="main-content">
-    <section class="spotlight" id="hero-stage" aria-label="本期精選遊戲" aria-roledescription="輪播">
+    <section class="spotlight" id="hero-stage" data-scene="Cinder-Keep" aria-label="本期精選遊戲" aria-roledescription="輪播">
       <div class="dream-bg" id="dream-bg" aria-hidden="true">
         <div class="dream-orb-track" data-parallax="0.04"><div class="dream-orb dream-orb-1"></div></div>
         <div class="dream-orb-track" data-parallax="0.07"><div class="dream-orb dream-orb-2"></div></div>
@@ -151,61 +169,70 @@
       </header>
       <div class="flagship-grid" role="list">
         <!-- GENERATED_BOUTIQUE_GALLERY -->
-        <article class="flagship-card" data-flagship="Cinder-Keep" role="listitem">
+        <article class="flagship-card" data-flagship="Cinder-Keep" data-preview="Cinder-Keep" data-still="assets/flagship/cinder-keep.webp" role="listitem">
           <button type="button" class="flagship-media" aria-label="預覽燼火要塞實機畫面" aria-haspopup="dialog">
             <picture>
-              <source type="image/webp" srcset="assets/flagship/cinder-keep.webp" />
-              <img src="assets/flagship/cinder-keep.jpg" alt="燼火要塞實機畫面" width="960" height="540" decoding="async" />
+              <source type="image/webp" srcset="assets/covers/optimized/Cinder-Keep-640.webp" />
+              <img src="assets/covers/optimized/Cinder-Keep-640.jpg" alt="燼火要塞封面" width="640" height="360" decoding="async" />
             </picture>
             <span class="flagship-genre">3D 微縮塔防</span>
             <svg aria-hidden="true"><use href="#expand" /></svg>
           </button>
+          <button class="favorite" type="button" data-favorite="Cinder-Keep" aria-label="收藏燼火要塞" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
           <div class="flagship-body">
-            <h3 class="flagship-name">燼火要塞</h3>
+            <h3 class="flagship-name"><a href="game.html?id=Cinder-Keep">燼火要塞</a></h3>
             <p class="flagship-en" lang="en">Cinder Keep</p>
             <p class="flagship-pitch">點選空塔位接手佈防，每五波迎戰一位首領。</p>
             <div class="flagship-foot">
               <a href="./Games/Cinder-Keep/" class="flagship-play" data-game="燼火要塞">
                 <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">燼火要塞</span>
               </a>
-              <a href="05-puzzle/cinder-keep.md" class="flagship-spec">規格<span class="sr-only">燼火要塞</span></a>
+              <a href="game.html?id=Cinder-Keep" class="flagship-spec">遊戲詳情<span class="sr-only">燼火要塞</span></a>
             </div>
           </div>
         </article>
 
-        <article class="flagship-card" data-flagship="Clip-Clop" role="listitem">
+        <article class="flagship-card" data-flagship="Clip-Clop" data-preview="Clip-Clop" data-still="assets/flagship/clip-clop.webp" role="listitem">
           <button type="button" class="flagship-media" aria-label="預覽達達馬蹄實機畫面" aria-haspopup="dialog">
             <picture>
-              <source type="image/webp" srcset="assets/flagship/clip-clop.webp" />
-              <img src="assets/flagship/clip-clop.jpg" alt="達達馬蹄實機畫面" width="960" height="540" decoding="async" />
+              <source type="image/webp" srcset="assets/covers/optimized/Clip-Clop-640.webp" />
+              <img src="assets/covers/optimized/Clip-Clop-640.jpg" alt="達達馬蹄封面" width="640" height="360" decoding="async" />
             </picture>
             <span class="flagship-genre">節奏競速</span>
             <svg aria-hidden="true"><use href="#expand" /></svg>
           </button>
+          <button class="favorite" type="button" data-favorite="Clip-Clop" aria-label="收藏達達馬蹄" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
           <div class="flagship-body">
-            <h3 class="flagship-name">達達馬蹄</h3>
+            <h3 class="flagship-name"><a href="game.html?id=Clip-Clop">達達馬蹄</a></h3>
             <p class="flagship-en" lang="en">Clip Clop</p>
             <p class="flagship-pitch">四鍵分控馬蹄，找出奔馳的節奏，和朋友輪流挑戰最佳時間。</p>
             <div class="flagship-foot">
               <a href="./Games/Clip-Clop/" class="flagship-play" data-game="達達馬蹄">
                 <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">達達馬蹄</span>
               </a>
-              <a href="04-sports-arcade/clip-clop.md" class="flagship-spec">規格<span class="sr-only">達達馬蹄</span></a>
+              <a href="game.html?id=Clip-Clop" class="flagship-spec">遊戲詳情<span class="sr-only">達達馬蹄</span></a>
             </div>
           </div>
         </article>
 
-        <article class="flagship-card" data-flagship="Wall-Flip" role="listitem">
+        <article class="flagship-card" data-flagship="Wall-Flip" data-preview="Wall-Flip" data-still="assets/flagship/wall-flip.webp" role="listitem">
           <button type="button" class="flagship-media" aria-label="預覽牆上翻滾實機畫面" aria-haspopup="dialog">
             <picture>
-              <source type="image/webp" srcset="assets/flagship/wall-flip.webp" />
-              <img src="assets/flagship/wall-flip.jpg" alt="牆上翻滾實機畫面" width="960" height="540" decoding="async" />
+              <source type="image/webp" srcset="assets/covers/optimized/Wall-Flip-640.webp" />
+              <img src="assets/covers/optimized/Wall-Flip-640.jpg" alt="牆上翻滾封面" width="640" height="360" decoding="async" />
             </picture>
             <span class="flagship-genre">翻轉特技</span>
             <svg aria-hidden="true"><use href="#expand" /></svg>
           </button>
+          <button class="favorite" type="button" data-favorite="Wall-Flip" aria-label="收藏牆上翻滾" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
           <div class="flagship-body">
-            <h3 class="flagship-name">牆上翻滾</h3>
+            <h3 class="flagship-name"><a href="game.html?id=Wall-Flip">牆上翻滾</a></h3>
             <p class="flagship-en" lang="en">Wall Flip</p>
             <p class="flagship-pitch">沿弧牆加速，騰空翻轉，在車輪著地前調正車身。</p>
             <div class="flagship-foot">
@@ -213,73 +240,82 @@
                 <svg aria-hidden="true"><use href="#play" /></svg>輕量 2D<span class="sr-only">牆上翻滾</span>
               </a>
               <a class="flagship-alternate" href="./Games/Wall-Flip/index-3d.html" data-game="牆上翻滾 3D" aria-label="牆上翻滾 3D">立體 3D ↗</a>
-              <a href="04-sports-arcade/wall-flip.md" class="flagship-spec">規格<span class="sr-only">牆上翻滾</span></a>
+              <a href="game.html?id=Wall-Flip" class="flagship-spec">遊戲詳情<span class="sr-only">牆上翻滾</span></a>
             </div>
           </div>
         </article>
 
-        <article class="flagship-card" data-flagship="Blackjack-main" role="listitem">
+        <article class="flagship-card" data-flagship="Blackjack-main" data-preview="Blackjack-main" data-still="assets/flagship/blackjack.webp" role="listitem">
           <button type="button" class="flagship-media" aria-label="預覽二十一點實機畫面" aria-haspopup="dialog">
             <picture>
-              <source type="image/webp" srcset="assets/flagship/blackjack.webp" />
-              <img src="assets/flagship/blackjack.jpg" alt="二十一點實機畫面" width="960" height="540" decoding="async" />
+              <source type="image/webp" srcset="assets/covers/optimized/Blackjack-main-640.webp" />
+              <img src="assets/covers/optimized/Blackjack-main-640.jpg" alt="二十一點封面" width="640" height="360" decoding="async" />
             </picture>
             <span class="flagship-genre">經典紙牌</span>
             <svg aria-hidden="true"><use href="#expand" /></svg>
           </button>
+          <button class="favorite" type="button" data-favorite="Blackjack-main" aria-label="收藏二十一點" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
           <div class="flagship-body">
-            <h3 class="flagship-name">二十一點</h3>
+            <h3 class="flagship-name"><a href="game.html?id=Blackjack-main">二十一點</a></h3>
             <p class="flagship-en" lang="en">Blackjack</p>
             <p class="flagship-pitch">再要一張，還是就此停牌？比莊家更接近 21 點就贏了。</p>
             <div class="flagship-foot">
               <a href="./Games/Blackjack-main/" class="flagship-play" data-game="二十一點">
                 <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">二十一點</span>
               </a>
-              <a href="01-cards/blackjack.md" class="flagship-spec">規格<span class="sr-only">二十一點</span></a>
+              <a href="game.html?id=Blackjack-main" class="flagship-spec">遊戲詳情<span class="sr-only">二十一點</span></a>
             </div>
           </div>
         </article>
 
-        <article class="flagship-card" data-flagship="Reversi" role="listitem">
+        <article class="flagship-card" data-flagship="Reversi" data-preview="Reversi" data-still="assets/flagship/reversi.webp" role="listitem">
           <button type="button" class="flagship-media" aria-label="預覽黑白棋實機畫面" aria-haspopup="dialog">
             <picture>
-              <source type="image/webp" srcset="assets/flagship/reversi.webp" />
-              <img src="assets/flagship/reversi.jpg" alt="黑白棋實機畫面" width="960" height="540" decoding="async" />
+              <source type="image/webp" srcset="assets/covers/optimized/Reversi-640.webp" />
+              <img src="assets/covers/optimized/Reversi-640.jpg" alt="黑白棋封面" width="640" height="360" decoding="async" />
             </picture>
             <span class="flagship-genre">策略棋盤</span>
             <svg aria-hidden="true"><use href="#expand" /></svg>
           </button>
+          <button class="favorite" type="button" data-favorite="Reversi" aria-label="收藏黑白棋" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
           <div class="flagship-body">
-            <h3 class="flagship-name">黑白棋</h3>
+            <h3 class="flagship-name"><a href="game.html?id=Reversi">黑白棋</a></h3>
             <p class="flagship-en" lang="en">Reversi</p>
             <p class="flagship-pitch">夾住對手的棋子，搶下四個角，讓棋盤翻成你的顏色。</p>
             <div class="flagship-foot">
               <a href="./Games/Reversi/" class="flagship-play" data-game="黑白棋">
                 <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">黑白棋</span>
               </a>
-              <a href="02-board/reversi.md" class="flagship-spec">規格<span class="sr-only">黑白棋</span></a>
+              <a href="game.html?id=Reversi" class="flagship-spec">遊戲詳情<span class="sr-only">黑白棋</span></a>
             </div>
           </div>
         </article>
 
-        <article class="flagship-card" data-flagship="Tetris" role="listitem">
+        <article class="flagship-card" data-flagship="Tetris" data-preview="Tetris" data-still="assets/flagship/tetris.webp" role="listitem">
           <button type="button" class="flagship-media" aria-label="預覽俄羅斯方塊實機畫面" aria-haspopup="dialog">
             <picture>
-              <source type="image/webp" srcset="assets/flagship/tetris.webp" />
-              <img src="assets/flagship/tetris.jpg" alt="俄羅斯方塊實機畫面" width="960" height="540" decoding="async" />
+              <source type="image/webp" srcset="assets/covers/optimized/Tetris-640.webp" />
+              <img src="assets/covers/optimized/Tetris-640.jpg" alt="俄羅斯方塊封面" width="640" height="360" decoding="async" />
             </picture>
             <span class="flagship-genre">益智消除</span>
             <svg aria-hidden="true"><use href="#expand" /></svg>
           </button>
+          <button class="favorite" type="button" data-favorite="Tetris" aria-label="收藏俄羅斯方塊" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
           <div class="flagship-body">
-            <h3 class="flagship-name">俄羅斯方塊</h3>
+            <h3 class="flagship-name"><a href="game.html?id=Tetris">俄羅斯方塊</a></h3>
             <p class="flagship-en" lang="en">Tetris</p>
             <p class="flagship-pitch">旋轉、平移、落下。留好空位，挑戰一次消掉四行。</p>
             <div class="flagship-foot">
               <a href="./Games/Tetris/" class="flagship-play" data-game="俄羅斯方塊">
                 <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">俄羅斯方塊</span>
               </a>
-              <a href="05-puzzle/tetris.md" class="flagship-spec">規格<span class="sr-only">俄羅斯方塊</span></a>
+              <a href="game.html?id=Tetris" class="flagship-spec">遊戲詳情<span class="sr-only">俄羅斯方塊</span></a>
             </div>
           </div>
         </article>
@@ -308,6 +344,7 @@
   </main>
   <footer class="hall-footer hall-width">
     <p>按 R 隨機開局，方向鍵選擇遊戲，Enter 開玩，Esc 取消選擇。</p>
+    <a href="about.html">製作幕後</a>
     <a href="README.md">README</a>
     <a href="docs/PROJECT-STRUCTURE.md">專案架構</a>
   </footer>
@@ -317,9 +354,11 @@
       <h2 id="preview-title"></h2>
       <button type="button" aria-label="關閉預覽" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
     </header>
-    <img width="960" height="540" alt="" />
+    <video width="960" height="540" controls playsinline muted loop preload="none"></video>
+    <img width="960" height="540" alt="" hidden />
     <footer>
       <p></p>
+      <a class="preview-details">遊戲詳情</a>
       <a class="hall-play"><svg aria-hidden="true"><use href="#play" /></svg>立即開玩</a>
     </footer>
   </dialog>
@@ -367,5 +406,6 @@
   </button>
 
   <script src="assets/menu.js" defer></script>
+  <script type="module" src="assets/showcase.js"></script>
 </body>
 </html>

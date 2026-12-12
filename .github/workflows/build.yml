@@ -166,6 +166,10 @@ jobs:
         if: matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick'
         run: node scripts/check-game-versions.mjs
 
+      - name: Verify gallery content and preview assets
+        if: matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick'
+        run: npm run check:showcase
+
       - name: Verify shared styles
         if: matrix.id == 'rest-1' || matrix.id == 'selective' || matrix.id == 'quick'
         run: npm run check:shared-styles

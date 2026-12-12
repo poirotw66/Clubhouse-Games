@@ -25,5 +25,5 @@ copyright/license metadata. Python and external font services are not required.
 
 The homepage display face in `files/gallery-titles.woff2` is a static subset
 of `@fontsource/noto-serif-tc@5.3.2` (Traditional Chinese, weight 900).
-It covers the six game names and the collection and lab headings. New
+It covers the six game names and the collection, lab and portfolio headings. New
 titles fall back to the system serif face. See `LICENSE-noto-serif-tc`.

@@ -4,98 +4,77 @@
   <script>document.documentElement.classList.remove('no-js');</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Clubhouse Games｜經典實驗室 · Classic & Astra Lab</title>
-  <meta name="description" content="Clubhouse Games 經典實驗室：收錄 43 款早期與實驗作品，包含紙牌、棋盤、運動機檯、益智與 Astra 實驗系列，全庫開放點閱與遊玩。" />
-  <meta name="theme-color" content="#ebe3d5" />
-  <meta name="color-scheme" content="light" />
+  <title>Clubhouse Games｜經典實驗室</title>
+  <meta name="description" content="從紙牌、棋盤到 Astra 互動實驗，依類型、名稱或玩法探索 43 款遊戲。" />
+  <meta name="theme-color" content="#090e17" />
+  <meta name="color-scheme" content="dark" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Clubhouse Games｜經典實驗室 · Classic & Astra Lab" />
-  <meta property="og:description" content="收錄 43 款早期與實驗作品，開瀏覽器就能玩。" />
-  <meta property="og:image" content="title-image.jpg" />
+  <meta property="og:title" content="Clubhouse Games｜經典實驗室" />
+  <meta property="og:description" content="從紙牌、棋盤到 Astra 互動實驗，依類型、名稱或玩法探索 43 款遊戲。" />
+  <meta property="og:image" content="assets/spotlight/lab.webp" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232a1e17'/%3E%3Cpath d='M9 20a3 3 0 100-6 3 3 0 000 6zm14 0a3 3 0 100-6 3 3 0 000 6z' fill='%23b68d4c'/%3E%3Cpath d='M16 9v14' stroke='%231e4d38' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="icon" href="assets/clubhouse.svg" />
   <link rel="stylesheet" href="assets/menu.css" />
   <link rel="stylesheet" href="assets/fonts/hub.css" />
 </head>
-<body class="antialiased">
+<body class="hall lab antialiased">
   <a href="#main-content" class="skip-link">跳至主要內容</a>
-
-  <div class="dream-bg" id="dream-bg" aria-hidden="true">
-    <div class="dream-orb-track" data-parallax="0.04"><div class="dream-orb dream-orb-1"></div></div>
-    <div class="dream-orb-track" data-parallax="0.07"><div class="dream-orb dream-orb-2"></div></div>
-    <div class="dream-orb-track" data-parallax="0.025"><div class="dream-orb dream-orb-3"></div></div>
-    <div class="dream-vignette"></div>
-    <div class="dream-veil"></div>
-    <canvas id="lobby-fx" width="1" height="1"></canvas>
-  </div>
-
-  <header class="site-header">
-    <nav class="site-nav" aria-label="主要導覽">
-      <a href="./" class="brand focus-ring">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 010-4V7a2 2 0 00-2-2H5z" /></svg>
-        </span>
-        <span class="brand-text">Clubhouse Games</span>
-      </a>
-      <div class="flex items-center gap-1.5 sm:gap-2">
-        <a href="./" class="btn-nav btn-nav--highlight focus-ring font-tc" title="返回精品主館（6 款館藏旗艦）">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
-          <span class="hidden sm:inline">返回精品主館</span>
-          <span class="sm:hidden">主館</span>
-        </a>
-        <a href="gpt6-astra/" class="btn-nav focus-ring" title="Astra 實驗畫廊">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-          <span class="hidden sm:inline">Astra</span>
-        </a>
-        <a href="README.md" class="btn-nav focus-ring">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-          <span class="hidden sm:inline">README</span>
-        </a>
-        <a href="docs/PROJECT-STRUCTURE.md" class="btn-nav focus-ring">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h3l2 2h7a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2V6z" /></svg>
-          <span class="hidden sm:inline">架構</span>
-        </a>
-      </div>
-    </nav>
-  </header>
-
-  <main id="main-content" class="page">
-    <section class="lab-masthead" aria-labelledby="lab-heading">
-      <div class="lab-masthead__content">
-        <div class="lab-eyebrow">
-          <span class="lab-eyebrow-dot" aria-hidden="true"></span>
-          <span>CLASSIC &amp; ASTRA ARCHIVE</span>
-          <span class="lab-eyebrow-sep" aria-hidden="true">·</span>
-          <span class="font-tc">經典實驗室</span>
+  <!-- GENERATED_HEADER -->
+  <header class="hall-header">
+    <nav class="hall-width" aria-label="主要導覽">
+      <a href="./" class="brand btn-back-gallery"><img src="assets/clubhouse.svg" width="36" height="38" alt="" />Clubhouse Games</a>
+      <div class="hall-links">
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="hall-pages" aria-label="導覽選單">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+        </button>
+        <div class="hall-pages" id="hall-pages">
+          <a href="./">首頁</a>
+          <a href="lab.html" aria-current="page">經典實驗室</a>
+          <a href="library.html">我的收藏</a>
+          <a href="about.html">製作幕後</a>
         </div>
-        <h1 id="lab-heading" class="lab-title font-serif">經典與實驗作品庫</h1>
-        <p class="lab-lead font-tc">
-          收錄 43 款歷史典藏、街機原形與 GPT-6 Astra 探索專案。全庫開放，支援即時檢索、隨機開局與全鍵盤導航。
-        </p>
       </div>
-      <div class="lab-masthead__actions">
-        <a href="./" class="btn-back-gallery font-tc focus-ring">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
-          <span>返回精品主館（6 款館藏旗艦）</span>
-        </a>
-        <button type="button" id="hero-lucky-btn" class="toolbar-lucky-btn font-tc focus-ring" aria-keyshortcuts="R">
-          <span aria-hidden="true">🎲</span>
+      <div class="hall-tools">
+        <button type="button" class="sound-toggle" aria-label="介面音效" aria-pressed="false" title="介面音效">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="sound-off" d="m16 10 5 5m-5 0 5-5"/><path class="sound-on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+        </button>
+        <button type="button" id="hero-lucky-btn" class="hall-lucky" aria-keyshortcuts="R">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q3 0 5-4m4-5q2-3 4-3h3m-3-3 3 3-3 3"/></svg>
           <span data-lucky-label>好手氣開局</span>
         </button>
       </div>
+    </nav>
+  </header>
+  <div class="launch-screen" role="status" hidden>
+    <img src="assets/clubhouse.svg" width="60" height="63" alt="" />
+    <strong>Clubhouse Games</strong><span></span>
+  </div>
+  <div class="hall-notice" role="status"></div>
+<!-- /GENERATED_HEADER -->
+
+  <main id="main-content">
+    <section class="lab-masthead" aria-labelledby="lab-heading">
+      <picture class="spotlight-art">
+        <source media="(max-width: 700px)" srcset="assets/spotlight/lab-mobile.webp" />
+        <img src="assets/spotlight/lab.webp" width="1920" height="640" fetchpriority="high" alt="" />
+      </picture>
+      <div class="dream-bg" id="dream-bg" aria-hidden="true">
+        <div class="dream-orb-track" data-parallax="0.04"><div class="dream-orb dream-orb-1"></div></div>
+        <div class="dream-orb-track" data-parallax="0.07"><div class="dream-orb dream-orb-2"></div></div>
+        <div class="dream-orb-track" data-parallax="0.025"><div class="dream-orb dream-orb-3"></div></div>
+        <canvas id="lobby-fx" width="1" height="1"></canvas>
+      </div>
+      <div class="hall-width">
+        <p class="collection-en" lang="en">Classic &amp; Astra Lab</p>
+        <h1 id="lab-heading">經典實驗室</h1>
+        <p class="lab-lead"><span id="game-count-stat">43</span> 款作品 · <span id="category-count-stat">7</span> 大分類</p>
+      </div>
     </section>
-
-    <ul class="hero-stats lobby-proof" aria-label="總覽數字" role="list">
-      <li class="stat-badge font-tc"><strong id="game-count-stat">43</strong> 款遊戲</li>
-      <li class="stat-badge font-tc"><strong id="category-count-stat">7</strong> 大分類</li>
-      <li class="stat-badge font-tc"><strong>0</strong> 元・免安裝</li>
-    </ul>
-
-    <!-- Recently played (populated by menu.js, hidden when empty) -->
+    <div class="hall-width">
     <section id="recent-section" class="recent" aria-labelledby="recent-title" hidden>
-      <h2 id="recent-title" class="recent-title font-tc">最近遊玩</h2>
+      <h2 id="recent-title" class="recent-title">最近遊玩</h2>
       <ul id="recent-list" class="recent-list" role="list"></ul>
-      <button type="button" id="recent-clear" class="recent-clear font-tc focus-ring">清除紀錄</button>
+      <button type="button" id="recent-clear" class="recent-clear">清除紀錄</button>
     </section>
 
     <!-- Search + category filter -->
@@ -108,7 +87,7 @@
             type="search"
             id="game-search"
             class="search-input font-tc"
-            placeholder="搜尋遊戲名稱、英文名或玩法…"
+            placeholder="搜尋名稱或玩法"
             autocomplete="off"
             enterkeyhint="search"
             aria-describedby="search-status"
@@ -119,7 +98,7 @@
           </button>
         </div>
         <button type="button" id="toolbar-lucky-btn" class="toolbar-lucky-btn font-tc focus-ring" aria-keyshortcuts="R" title="隨機挑選遊戲開玩 (R)">
-          <span aria-hidden="true">🎲</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q3 0 5-4m4-5q2-3 4-3h3m-3-3 3 3-3 3"/></svg>
           <span data-lucky-label>好手氣</span>
         </button>
       </div>
@@ -154,19 +133,6 @@
       <p id="search-status" class="search-status font-tc" role="status" aria-live="polite"></p>
     </section>
 
-    <!-- GENERATED_ASTRA_ZONE -->
-    <section class="astra-zone" id="astra-zone" aria-labelledby="astra-zone-title" style="--accent: #64748b">
-      <div class="astra-zone-copy">
-        <h2 id="astra-zone-title" class="astra-zone-title font-tc">Astra</h2>
-        <p class="astra-zone-sub font-tc">GPT-6 實驗畫廊 · 15 款</p>
-      </div>
-      <div class="astra-zone-actions">
-        <a href="gpt6-astra/" class="astra-zone-cta focus-ring font-tc">進入畫廊</a>
-        <a href="#category-astra" class="astra-zone-list focus-ring font-tc">本頁清單</a>
-      </div>
-    </section>
-<!-- /GENERATED_ASTRA_ZONE -->
-
     <!-- Game categories -->
     <div class="game-groups">
       <!-- GENERATED_GAMES_MENU -->
@@ -180,20 +146,19 @@
         </div>
         <ul class="game-grid" role="list">
 
-          <li class="game-tile has-cover" data-search="連環新接龍（FreeCell） FreeCell 四個暫存格、全部攤開的牌面，幾乎每一局都有解的純策略接龍。 1 人 單人 单人 一人 1 人 1人 solo 紙牌 FreeCell freecell" data-name="連環新接龍（FreeCell）" data-folder="FreeCell">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="FreeCell" data-search="連環新接龍（FreeCell） FreeCell 四個暫存格、全部攤開的牌面，幾乎每一局都有解的純策略接龍。 1 人 單人 一人 1 人 1人 solo 紙牌 FreeCell freecell" data-name="連環新接龍（FreeCell）" data-folder="FreeCell">
+            <a href="game.html?id=FreeCell" class="cover-link" aria-label="查看連環新接龍（FreeCell）詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/FreeCell-320.webp 320w, assets/covers/optimized/FreeCell-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/FreeCell-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/FreeCell-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="FreeCell" aria-label="收藏連環新接龍（FreeCell）" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">連環新接龍（FreeCell）</h3>
-                <p class="tile-en">FreeCell</p>
               </div>
               <div class="tile-meta-badges">
                 <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
@@ -206,21 +171,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：連環新接龍（FreeCell）</span>
               </a>
-              <a href="01-cards/freecell.md" class="tile-spec">規格<span class="sr-only">：連環新接龍（FreeCell）</span></a>
+              <a href="game.html?id=FreeCell" class="tile-spec">遊戲詳情<span class="sr-only">：連環新接龍（FreeCell）</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="克朗代克接龍 Klondike 紅黑交替遞減接龍，把 52 張牌依花色全數收上 foundation。 1 人 單人 单人 一人 1 人 1人 solo 紙牌 Klondike klondike" data-name="克朗代克接龍" data-folder="Klondike">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Klondike" data-search="克朗代克接龍 Klondike 紅黑交替遞減接龍，把 52 張牌依花色全數收上 foundation。 1 人 單人 一人 1 人 1人 solo 紙牌 Klondike klondike" data-name="克朗代克接龍" data-folder="Klondike">
+            <a href="game.html?id=Klondike" class="cover-link" aria-label="查看克朗代克接龍詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Klondike-320.webp 320w, assets/covers/optimized/Klondike-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Klondike-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Klondike-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Klondike" aria-label="收藏克朗代克接龍" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">克朗代克接龍</h3>
                 <p class="tile-en">Klondike</p>
@@ -236,24 +201,23 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：克朗代克接龍</span>
               </a>
-              <a href="01-cards/klondike.md" class="tile-spec">規格<span class="sr-only">：克朗代克接龍</span></a>
+              <a href="game.html?id=Klondike" class="tile-spec">遊戲詳情<span class="sr-only">：克朗代克接龍</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="花牌 Koi-Koi Koi-Koi 日本花札對戰：配對取牌、組成役得分，可喊 Koi-Koi 繼續博更高分。 1 人 單人 单人 一人 1 人 1人 solo 紙牌 Koi-Koi koi-koi" data-name="花牌 Koi-Koi" data-folder="Koi-Koi">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Koi-Koi" data-search="花牌 Koi-Koi Koi-Koi 日本花札對戰：配對取牌、組成役得分，可喊 Koi-Koi 繼續博更高分。 1 人 單人 一人 1 人 1人 solo 紙牌 Koi-Koi koi-koi" data-name="花牌 Koi-Koi" data-folder="Koi-Koi">
+            <a href="game.html?id=Koi-Koi" class="cover-link" aria-label="查看花牌 Koi-Koi詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Koi-Koi-320.webp 320w, assets/covers/optimized/Koi-Koi-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Koi-Koi-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Koi-Koi-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Koi-Koi" aria-label="收藏花牌 Koi-Koi" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">花牌 Koi-Koi</h3>
-                <p class="tile-en">Koi-Koi</p>
               </div>
               <div class="tile-meta-badges">
                 <span class="tile-players font-tc" aria-label="遊玩人數 1 人">1 人</span>
@@ -266,21 +230,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：花牌 Koi-Koi</span>
               </a>
-              <a href="01-cards/koi-koi.md" class="tile-spec">規格<span class="sr-only">：花牌 Koi-Koi</span></a>
+              <a href="game.html?id=Koi-Koi" class="tile-spec">遊戲詳情<span class="sr-only">：花牌 Koi-Koi</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="撿紅點 Pick Red 湊十撿牌的台灣傳統紙牌：黑牌一分不值，只是拿來換紅牌的工具。可選 2～4 席，由電腦補位。 1 人 單人 单人 一人 1 人 1人 solo 紙牌 Pick-Red pick-red" data-name="撿紅點" data-folder="Pick-Red">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Pick-Red" data-search="撿紅點 Pick Red 湊十撿牌的台灣傳統紙牌：黑牌一分不值，只是拿來換紅牌的工具。可選 2～4 席，由電腦補位。 1 人 單人 一人 1 人 1人 solo 紙牌 Pick-Red pick-red" data-name="撿紅點" data-folder="Pick-Red">
+            <a href="game.html?id=Pick-Red" class="cover-link" aria-label="查看撿紅點詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Pick-Red-320.webp 320w, assets/covers/optimized/Pick-Red-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Pick-Red-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Pick-Red-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Pick-Red" aria-label="收藏撿紅點" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">撿紅點</h3>
                 <p class="tile-en">Pick Red</p>
@@ -296,21 +260,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：撿紅點</span>
               </a>
-              <a href="01-cards/pick-red.md" class="tile-spec">規格<span class="sr-only">：撿紅點</span></a>
+              <a href="game.html?id=Pick-Red" class="tile-spec">遊戲詳情<span class="sr-only">：撿紅點</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="大老二 Big Two 2 最大、3 最小的四人出牌競速：張數要跟檯面一樣，所以領出權才是真正的資源。 1 人 單人 单人 一人 1 人 1人 solo 紙牌 Big-Two big-two" data-name="大老二" data-folder="Big-Two">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Big-Two" data-search="大老二 Big Two 2 最大、3 最小的四人出牌競速：張數要跟檯面一樣，所以領出權才是真正的資源。 1 人 單人 一人 1 人 1人 solo 紙牌 Big-Two big-two" data-name="大老二" data-folder="Big-Two">
+            <a href="game.html?id=Big-Two" class="cover-link" aria-label="查看大老二詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Big-Two-320.webp 320w, assets/covers/optimized/Big-Two-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Big-Two-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Big-Two-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Big-Two" aria-label="收藏大老二" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">大老二</h3>
                 <p class="tile-en">Big Two</p>
@@ -326,7 +290,7 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：大老二</span>
               </a>
-              <a href="01-cards/big-two.md" class="tile-spec">規格<span class="sr-only">：大老二</span></a>
+              <a href="game.html?id=Big-Two" class="tile-spec">遊戲詳情<span class="sr-only">：大老二</span></a>
             </div>
           </li>
 
@@ -343,17 +307,17 @@
         </div>
         <ul class="game-grid" role="list">
 
-          <li class="game-tile has-cover" data-search="西洋跳棋 Checkers 斜向跳吃、連跳與升王。可與電腦或朋友對局，也能在分岔殘局比較兩條吃子路線。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus 棋盤 Checkers checkers" data-name="西洋跳棋" data-folder="Checkers">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Checkers" data-search="西洋跳棋 Checkers 斜向跳吃、連跳與升王。可與電腦或朋友對局，也能在分岔殘局比較兩條吃子路線。 1–2 人 單人 一人 1 人 1人 solo 雙人 兩人 2 人 2人 同機雙人 local multiplayer 2 players 本機對戰 同機對戰 雙人對戰 local versus 棋盤 Checkers checkers" data-name="西洋跳棋" data-folder="Checkers">
+            <a href="game.html?id=Checkers" class="cover-link" aria-label="查看西洋跳棋詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Checkers-320.webp 320w, assets/covers/optimized/Checkers-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Checkers-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Checkers-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Checkers" aria-label="收藏西洋跳棋" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">西洋跳棋</h3>
                 <p class="tile-en">Checkers</p>
@@ -369,21 +333,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：西洋跳棋</span>
               </a>
-              <a href="02-board/checkers.md" class="tile-spec">規格<span class="sr-only">：西洋跳棋</span></a>
+              <a href="game.html?id=Checkers" class="tile-spec">遊戲詳情<span class="sr-only">：西洋跳棋</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="四子棋 Connect Four 輪流投子先連成四顆者勝，可選三段電腦難度對戰。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus 棋盤 Connect-Four connect-four" data-name="四子棋" data-folder="Connect-Four">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Connect-Four" data-search="四子棋 Connect Four 輪流投子先連成四顆者勝，可選三段電腦難度對戰。 1–2 人 單人 一人 1 人 1人 solo 雙人 兩人 2 人 2人 同機雙人 local multiplayer 2 players 本機對戰 同機對戰 雙人對戰 local versus 棋盤 Connect-Four connect-four" data-name="四子棋" data-folder="Connect-Four">
+            <a href="game.html?id=Connect-Four" class="cover-link" aria-label="查看四子棋詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Connect-Four-320.webp 320w, assets/covers/optimized/Connect-Four-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Connect-Four-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Connect-Four-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Connect-Four" aria-label="收藏四子棋" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">四子棋</h3>
                 <p class="tile-en">Connect Four</p>
@@ -399,7 +363,7 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：四子棋</span>
               </a>
-              <a href="02-board/connect-four.md" class="tile-spec">規格<span class="sr-only">：四子棋</span></a>
+              <a href="game.html?id=Connect-Four" class="tile-spec">遊戲詳情<span class="sr-only">：四子棋</span></a>
             </div>
           </li>
 
@@ -416,17 +380,17 @@
         </div>
         <ul class="game-grid" role="list">
 
-          <li class="game-tile has-cover" data-search="西洋骨牌 Dominoes 把點數相同的一端接上牌線，先出完手牌或比總點數計分。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus 牌張 Dominoes dominoes" data-name="西洋骨牌" data-folder="Dominoes">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Dominoes" data-search="西洋骨牌 Dominoes 把點數相同的一端接上牌線，先出完手牌或比總點數計分。 1–2 人 單人 一人 1 人 1人 solo 雙人 兩人 2 人 2人 同機雙人 local multiplayer 2 players 本機對戰 同機對戰 雙人對戰 local versus 牌張 Dominoes dominoes" data-name="西洋骨牌" data-folder="Dominoes">
+            <a href="game.html?id=Dominoes" class="cover-link" aria-label="查看西洋骨牌詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Dominoes-320.webp 320w, assets/covers/optimized/Dominoes-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Dominoes-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Dominoes-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Dominoes" aria-label="收藏西洋骨牌" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">西洋骨牌</h3>
                 <p class="tile-en">Dominoes</p>
@@ -442,7 +406,7 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：西洋骨牌</span>
               </a>
-              <a href="03-tiles-dice/dominoes.md" class="tile-spec">規格<span class="sr-only">：西洋骨牌</span></a>
+              <a href="game.html?id=Dominoes" class="tile-spec">遊戲詳情<span class="sr-only">：西洋骨牌</span></a>
             </div>
           </li>
 
@@ -459,17 +423,17 @@
         </div>
         <ul class="game-grid" role="list">
 
-          <li class="game-tile has-cover" data-search="玩具拳擊 Toy Boxing 刺拳勾拳搭配閃避與格擋，先清空對手體力條的一方獲勝。 1 人 單人 单人 一人 1 人 1人 solo 運動 Toy-Boxing toy-boxing" data-name="玩具拳擊" data-folder="Toy-Boxing">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Toy-Boxing" data-search="玩具拳擊 Toy Boxing 刺拳勾拳搭配閃避與格擋，先清空對手體力條的一方獲勝。 1 人 單人 一人 1 人 1人 solo 運動 Toy-Boxing toy-boxing" data-name="玩具拳擊" data-folder="Toy-Boxing">
+            <a href="game.html?id=Toy-Boxing" class="cover-link" aria-label="查看玩具拳擊詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Toy-Boxing-320.webp 320w, assets/covers/optimized/Toy-Boxing-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Toy-Boxing-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Toy-Boxing-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Toy-Boxing" aria-label="收藏玩具拳擊" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">玩具拳擊</h3>
                 <p class="tile-en">Toy Boxing</p>
@@ -485,21 +449,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：玩具拳擊</span>
               </a>
-              <a href="04-sports-arcade/toy-boxing.md" class="tile-spec">規格<span class="sr-only">：玩具拳擊</span></a>
+              <a href="game.html?id=Toy-Boxing" class="tile-spec">遊戲詳情<span class="sr-only">：玩具拳擊</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="玩具棒球 Toy Baseball 抓準揮棒時機擊出安打或全壘打，打完約定局數比得分。 1 人 單人 单人 一人 1 人 1人 solo 運動 Toy-Baseball toy-baseball" data-name="玩具棒球" data-folder="Toy-Baseball">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Toy-Baseball" data-search="玩具棒球 Toy Baseball 抓準揮棒時機擊出安打或全壘打，打完約定局數比得分。 1 人 單人 一人 1 人 1人 solo 運動 Toy-Baseball toy-baseball" data-name="玩具棒球" data-folder="Toy-Baseball">
+            <a href="game.html?id=Toy-Baseball" class="cover-link" aria-label="查看玩具棒球詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Toy-Baseball-320.webp 320w, assets/covers/optimized/Toy-Baseball-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Toy-Baseball-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Toy-Baseball-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Toy-Baseball" aria-label="收藏玩具棒球" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">玩具棒球</h3>
                 <p class="tile-en">Toy Baseball</p>
@@ -515,21 +479,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：玩具棒球</span>
               </a>
-              <a href="04-sports-arcade/toy-baseball.md" class="tile-spec">規格<span class="sr-only">：玩具棒球</span></a>
+              <a href="game.html?id=Toy-Baseball" class="tile-spec">遊戲詳情<span class="sr-only">：玩具棒球</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="羽毛球接殺訓練 Block the Smash 對手殺球來襲時移動球拍精準擋下，鍛鍊反應與判斷。 1 人 單人 单人 一人 1 人 1人 solo 運動 Block-the-smash badminton-smash" data-name="羽毛球接殺訓練" data-folder="Block-the-smash">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Block-the-smash" data-search="羽毛球接殺訓練 Block the Smash 對手殺球來襲時移動球拍精準擋下，鍛鍊反應與判斷。 1 人 單人 一人 1 人 1人 solo 運動 Block-the-smash badminton-smash" data-name="羽毛球接殺訓練" data-folder="Block-the-smash">
+            <a href="game.html?id=Block-the-smash" class="cover-link" aria-label="查看羽毛球接殺訓練詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Block-the-smash-320.webp 320w, assets/covers/optimized/Block-the-smash-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Block-the-smash-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Block-the-smash-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Block-the-smash" aria-label="收藏羽毛球接殺訓練" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">羽毛球接殺訓練</h3>
                 <p class="tile-en">Block the Smash</p>
@@ -545,21 +509,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：羽毛球接殺訓練</span>
               </a>
-              <a href="04-sports-arcade/badminton-smash.md" class="tile-spec">規格<span class="sr-only">：羽毛球接殺訓練</span></a>
+              <a href="game.html?id=Block-the-smash" class="tile-spec">遊戲詳情<span class="sr-only">：羽毛球接殺訓練</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="積木賽車 Brick Kart Racing Mode-7 偽 3D 積木卡丁車，靠飄移蓄力與道具磚競速三圈。 1 人 單人 单人 一人 1 人 1人 solo 運動 Brick-Kart-Racing brick-kart-racing" data-name="積木賽車" data-folder="Brick-Kart-Racing">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Brick-Kart-Racing" data-search="積木賽車 Brick Kart Racing Mode-7 偽 3D 積木卡丁車，靠飄移蓄力與道具磚競速三圈。 1 人 單人 一人 1 人 1人 solo 運動 Brick-Kart-Racing brick-kart-racing" data-name="積木賽車" data-folder="Brick-Kart-Racing">
+            <a href="game.html?id=Brick-Kart-Racing" class="cover-link" aria-label="查看積木賽車詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Brick-Kart-Racing-320.webp 320w, assets/covers/optimized/Brick-Kart-Racing-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Brick-Kart-Racing-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Brick-Kart-Racing-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Brick-Kart-Racing" aria-label="收藏積木賽車" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">積木賽車</h3>
                 <p class="tile-en">Brick Kart Racing</p>
@@ -575,21 +539,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：積木賽車</span>
               </a>
-              <a href="04-sports-arcade/brick-kart-racing.md" class="tile-spec">規格<span class="sr-only">：積木賽車</span></a>
+              <a href="game.html?id=Brick-Kart-Racing" class="tile-spec">遊戲詳情<span class="sr-only">：積木賽車</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="海灣帆航 Sailing 在 WebGL2 海面上依相對風調帆操舵，依序繞過浮標完成賽程。 1 人 單人 单人 一人 1 人 1人 solo 運動 Sailing sailing" data-name="海灣帆航" data-folder="Sailing">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Sailing" data-search="海灣帆航 Sailing 在 WebGL2 海面上依相對風調帆操舵，依序繞過浮標完成賽程。 1 人 單人 一人 1 人 1人 solo 運動 Sailing sailing" data-name="海灣帆航" data-folder="Sailing">
+            <a href="game.html?id=Sailing" class="cover-link" aria-label="查看海灣帆航詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Sailing-320.webp 320w, assets/covers/optimized/Sailing-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Sailing-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Sailing-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Sailing" aria-label="收藏海灣帆航" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">海灣帆航</h3>
                 <p class="tile-en">Sailing</p>
@@ -605,21 +569,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：海灣帆航</span>
               </a>
-              <a href="04-sports-arcade/sailing.md" class="tile-spec">規格<span class="sr-only">：海灣帆航</span></a>
+              <a href="game.html?id=Sailing" class="tile-spec">遊戲詳情<span class="sr-only">：海灣帆航</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="霓虹疾馳 Cyber Neon Rush 3D 賽博龐克無限跑酷：彎曲霓虹賽道、靈敏切道避障與頂部動態計分板。 1 人 單人 单人 一人 1 人 1人 solo 運動 Cyber-Neon-Rush cyber-neon-rush" data-name="霓虹疾馳" data-folder="Cyber-Neon-Rush">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Cyber-Neon-Rush" data-search="霓虹疾馳 Cyber Neon Rush 3D 賽博龐克無限跑酷：彎曲霓虹賽道、靈敏切道避障與頂部動態計分板。 1 人 單人 一人 1 人 1人 solo 運動 Cyber-Neon-Rush cyber-neon-rush" data-name="霓虹疾馳" data-folder="Cyber-Neon-Rush">
+            <a href="game.html?id=Cyber-Neon-Rush" class="cover-link" aria-label="查看霓虹疾馳詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Cyber-Neon-Rush-320.webp 320w, assets/covers/optimized/Cyber-Neon-Rush-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Cyber-Neon-Rush-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Cyber-Neon-Rush-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Cyber-Neon-Rush" aria-label="收藏霓虹疾馳" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">霓虹疾馳</h3>
                 <p class="tile-en">Cyber Neon Rush</p>
@@ -635,21 +599,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：霓虹疾馳</span>
               </a>
-              <a href="04-sports-arcade/cyber-neon-rush.md" class="tile-spec">規格<span class="sr-only">：霓虹疾馳</span></a>
+              <a href="game.html?id=Cyber-Neon-Rush" class="tile-spec">遊戲詳情<span class="sr-only">：霓虹疾馳</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="棒球人生 Baseball Life 從高一春天到引退的文字型棒球生涯模擬，用骰子與選擇養成球員，種子碼可分享同一個世界。 1 人 單人 单人 一人 1 人 1人 solo 運動 Baseball-Life baseball-life" data-name="棒球人生" data-folder="Baseball-Life">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Baseball-Life" data-search="棒球人生 Baseball Life 從高一春天到引退的文字型棒球生涯模擬，用骰子與選擇養成球員，種子碼可分享同一個世界。 1 人 單人 一人 1 人 1人 solo 運動 Baseball-Life baseball-life" data-name="棒球人生" data-folder="Baseball-Life">
+            <a href="game.html?id=Baseball-Life" class="cover-link" aria-label="查看棒球人生詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Baseball-Life-320.webp 320w, assets/covers/optimized/Baseball-Life-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Baseball-Life-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Baseball-Life-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Baseball-Life" aria-label="收藏棒球人生" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">棒球人生</h3>
                 <p class="tile-en">Baseball Life</p>
@@ -665,21 +629,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：棒球人生</span>
               </a>
-              <a href="04-sports-arcade/baseball-life.md" class="tile-spec">規格<span class="sr-only">：棒球人生</span></a>
+              <a href="game.html?id=Baseball-Life" class="tile-spec">遊戲詳情<span class="sr-only">：棒球人生</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="球團王朝 Dynasty 中職球團經營：十年任期內與董事會協商期望、靠模糊的球探報告下注選秀，在薪資帽與球迷熱度之間建立王朝。 1 人 單人 单人 一人 1 人 1人 solo 運動 Dynasty dynasty" data-name="球團王朝" data-folder="Dynasty">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Dynasty" data-search="球團王朝 Dynasty 中職球團經營：十年任期內與董事會協商期望、靠模糊的球探報告下注選秀，在薪資帽與球迷熱度之間建立王朝。 1 人 單人 一人 1 人 1人 solo 運動 Dynasty dynasty" data-name="球團王朝" data-folder="Dynasty">
+            <a href="game.html?id=Dynasty" class="cover-link" aria-label="查看球團王朝詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Dynasty-320.webp 320w, assets/covers/optimized/Dynasty-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Dynasty-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Dynasty-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Dynasty" aria-label="收藏球團王朝" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">球團王朝</h3>
                 <p class="tile-en">Dynasty</p>
@@ -695,21 +659,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：球團王朝</span>
               </a>
-              <a href="04-sports-arcade/dynasty.md" class="tile-spec">規格<span class="sr-only">：球團王朝</span></a>
+              <a href="game.html?id=Dynasty" class="tile-spec">遊戲詳情<span class="sr-only">：球團王朝</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="彈幕深淵 Danmaku Abyss Roguelike 縱捲彈幕射擊：傷害與擦彈都隨距離上升，逼你站到最危險的位置；五個階段逐步構築戰機，敵方彈幕沿一條連續的強度曲線越來越變態。 1 人 單人 单人 一人 1 人 1人 solo 運動 Danmaku-Abyss danmaku-abyss" data-name="彈幕深淵" data-folder="Danmaku-Abyss">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Danmaku-Abyss" data-search="彈幕深淵 Danmaku Abyss Roguelike 縱捲彈幕射擊：傷害與擦彈都隨距離上升，逼你站到最危險的位置；五個階段逐步構築戰機，敵方彈幕沿一條連續的強度曲線越來越變態。 1 人 單人 一人 1 人 1人 solo 運動 Danmaku-Abyss danmaku-abyss" data-name="彈幕深淵" data-folder="Danmaku-Abyss">
+            <a href="game.html?id=Danmaku-Abyss" class="cover-link" aria-label="查看彈幕深淵詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Danmaku-Abyss-320.webp 320w, assets/covers/optimized/Danmaku-Abyss-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Danmaku-Abyss-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Danmaku-Abyss-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Danmaku-Abyss" aria-label="收藏彈幕深淵" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">彈幕深淵</h3>
                 <p class="tile-en">Danmaku Abyss</p>
@@ -725,21 +689,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：彈幕深淵</span>
               </a>
-              <a href="04-sports-arcade/danmaku-abyss.md" class="tile-spec">規格<span class="sr-only">：彈幕深淵</span></a>
+              <a href="game.html?id=Danmaku-Abyss" class="tile-spec">遊戲詳情<span class="sr-only">：彈幕深淵</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="岔道疾走 Switchpoint Run 看清岔道再選線，別讓後車追上。在同一個路口比較不同車距，試試何時值得冒險。 1 人 單人 单人 一人 1 人 1人 solo 運動 Switchpoint-Run switchpoint-run" data-name="岔道疾走" data-folder="Switchpoint-Run">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Switchpoint-Run" data-search="岔道疾走 Switchpoint Run 看清岔道再選線，別讓後車追上。在同一個路口比較不同車距，試試何時值得冒險。 1 人 單人 一人 1 人 1人 solo 運動 Switchpoint-Run switchpoint-run" data-name="岔道疾走" data-folder="Switchpoint-Run">
+            <a href="game.html?id=Switchpoint-Run" class="cover-link" aria-label="查看岔道疾走詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Switchpoint-Run-320.webp 320w, assets/covers/optimized/Switchpoint-Run-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Switchpoint-Run-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Switchpoint-Run-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Switchpoint-Run" aria-label="收藏岔道疾走" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">岔道疾走</h3>
                 <p class="tile-en">Switchpoint Run</p>
@@ -755,7 +719,7 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：岔道疾走</span>
               </a>
-              <a href="04-sports-arcade/switchpoint-run.md" class="tile-spec">規格<span class="sr-only">：岔道疾走</span></a>
+              <a href="game.html?id=Switchpoint-Run" class="tile-spec">遊戲詳情<span class="sr-only">：岔道疾走</span></a>
             </div>
           </li>
 
@@ -772,17 +736,17 @@
         </div>
         <ul class="game-grid" role="list">
 
-          <li class="game-tile has-cover" data-search="神秘液體排序 Mystery Liquid Sort 在瓶子之間傾倒彩色液體，讓每個瓶子只剩下單一顏色。 1 人 單人 单人 一人 1 人 1人 solo 益智 Mystery-Liquid-Sort mystery-liquid-sort" data-name="神秘液體排序" data-folder="Mystery-Liquid-Sort">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Mystery-Liquid-Sort" data-search="神秘液體排序 Mystery Liquid Sort 在瓶子之間傾倒彩色液體，讓每個瓶子只剩下單一顏色。 1 人 單人 一人 1 人 1人 solo 益智 Mystery-Liquid-Sort mystery-liquid-sort" data-name="神秘液體排序" data-folder="Mystery-Liquid-Sort">
+            <a href="game.html?id=Mystery-Liquid-Sort" class="cover-link" aria-label="查看神秘液體排序詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Mystery-Liquid-Sort-320.webp 320w, assets/covers/optimized/Mystery-Liquid-Sort-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Mystery-Liquid-Sort-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Mystery-Liquid-Sort-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Mystery-Liquid-Sort" aria-label="收藏神秘液體排序" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">神秘液體排序</h3>
                 <p class="tile-en">Mystery Liquid Sort</p>
@@ -798,21 +762,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：神秘液體排序</span>
               </a>
-              <a href="05-puzzle/mystery-liquid-sort.md" class="tile-spec">規格<span class="sr-only">：神秘液體排序</span></a>
+              <a href="game.html?id=Mystery-Liquid-Sort" class="tile-spec">遊戲詳情<span class="sr-only">：神秘液體排序</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="蛇窟迴廊（Roguelike 貪吃蛇） Roguelike Snake 貪吃蛇融合 Roguelike 遺物構築，一路深入十五層地窟。 1 人 單人 单人 一人 1 人 1人 solo 益智 Roguelike-Snake roguelike-snake" data-name="蛇窟迴廊（Roguelike 貪吃蛇）" data-folder="Roguelike-Snake">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Roguelike-Snake" data-search="蛇窟迴廊（Roguelike 貪吃蛇） Roguelike Snake 貪吃蛇融合 Roguelike 遺物構築，一路深入十五層地窟。 1 人 單人 一人 1 人 1人 solo 益智 Roguelike-Snake roguelike-snake" data-name="蛇窟迴廊（Roguelike 貪吃蛇）" data-folder="Roguelike-Snake">
+            <a href="game.html?id=Roguelike-Snake" class="cover-link" aria-label="查看蛇窟迴廊（Roguelike 貪吃蛇）詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Roguelike-Snake-320.webp 320w, assets/covers/optimized/Roguelike-Snake-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Roguelike-Snake-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Roguelike-Snake-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Roguelike-Snake" aria-label="收藏蛇窟迴廊（Roguelike 貪吃蛇）" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">蛇窟迴廊（Roguelike 貪吃蛇）</h3>
                 <p class="tile-en">Roguelike Snake</p>
@@ -828,21 +792,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：蛇窟迴廊（Roguelike 貪吃蛇）</span>
               </a>
-              <a href="05-puzzle/roguelike-snake.md" class="tile-spec">規格<span class="sr-only">：蛇窟迴廊（Roguelike 貪吃蛇）</span></a>
+              <a href="game.html?id=Roguelike-Snake" class="tile-spec">遊戲詳情<span class="sr-only">：蛇窟迴廊（Roguelike 貪吃蛇）</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="魔法氣泡 Puyo Puyo 任務梯與連鎖教室、CPU 達人難度；同色四顆消除並引爆長連鎖。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus 益智 Puyo-Puyo puyo-puyo" data-name="魔法氣泡" data-folder="Puyo-Puyo">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Puyo-Puyo" data-search="魔法氣泡 Puyo Puyo 任務梯與連鎖教室、CPU 達人難度；同色四顆消除並引爆長連鎖。 1–2 人 單人 一人 1 人 1人 solo 雙人 兩人 2 人 2人 同機雙人 local multiplayer 2 players 本機對戰 同機對戰 雙人對戰 local versus 益智 Puyo-Puyo puyo-puyo" data-name="魔法氣泡" data-folder="Puyo-Puyo">
+            <a href="game.html?id=Puyo-Puyo" class="cover-link" aria-label="查看魔法氣泡詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Puyo-Puyo-320.webp 320w, assets/covers/optimized/Puyo-Puyo-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Puyo-Puyo-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Puyo-Puyo-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Puyo-Puyo" aria-label="收藏魔法氣泡" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">魔法氣泡</h3>
                 <p class="tile-en">Puyo Puyo</p>
@@ -858,21 +822,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：魔法氣泡</span>
               </a>
-              <a href="05-puzzle/puyo-puyo.md" class="tile-spec">規格<span class="sr-only">：魔法氣泡</span></a>
+              <a href="game.html?id=Puyo-Puyo" class="tile-spec">遊戲詳情<span class="sr-only">：魔法氣泡</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="發條守城 Clockwork Keep 塔就是牆的築迷宮塔防：改寫敵人最短路，但不得封死出口。 1 人 單人 单人 一人 1 人 1人 solo 益智 Clockwork-Keep clockwork-keep" data-name="發條守城" data-folder="Clockwork-Keep">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Clockwork-Keep" data-search="發條守城 Clockwork Keep 塔就是牆的築迷宮塔防：改寫敵人最短路，但不得封死出口。 1 人 單人 一人 1 人 1人 solo 益智 Clockwork-Keep clockwork-keep" data-name="發條守城" data-folder="Clockwork-Keep">
+            <a href="game.html?id=Clockwork-Keep" class="cover-link" aria-label="查看發條守城詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Clockwork-Keep-320.webp 320w, assets/covers/optimized/Clockwork-Keep-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Clockwork-Keep-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Clockwork-Keep-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Clockwork-Keep" aria-label="收藏發條守城" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">發條守城</h3>
                 <p class="tile-en">Clockwork Keep</p>
@@ -888,21 +852,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：發條守城</span>
               </a>
-              <a href="05-puzzle/clockwork-keep.md" class="tile-spec">規格<span class="sr-only">：發條守城</span></a>
+              <a href="game.html?id=Clockwork-Keep" class="tile-spec">遊戲詳情<span class="sr-only">：發條守城</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="數字推盤 Fifteen Puzzle 滑動方塊，讓數字依序歸位。透過三個短盤面練習排好一列的最後兩塊。 1 人 單人 单人 一人 1 人 1人 solo 益智 Fifteen-Puzzle fifteen-puzzle" data-name="數字推盤" data-folder="Fifteen-Puzzle">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Fifteen-Puzzle" data-search="數字推盤 Fifteen Puzzle 滑動方塊，讓數字依序歸位。透過三個短盤面練習排好一列的最後兩塊。 1 人 單人 一人 1 人 1人 solo 益智 Fifteen-Puzzle fifteen-puzzle" data-name="數字推盤" data-folder="Fifteen-Puzzle">
+            <a href="game.html?id=Fifteen-Puzzle" class="cover-link" aria-label="查看數字推盤詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Fifteen-Puzzle-320.webp 320w, assets/covers/optimized/Fifteen-Puzzle-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Fifteen-Puzzle-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Fifteen-Puzzle-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Fifteen-Puzzle" aria-label="收藏數字推盤" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">數字推盤</h3>
                 <p class="tile-en">Fifteen Puzzle</p>
@@ -918,21 +882,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：數字推盤</span>
               </a>
-              <a href="05-puzzle/fifteen-puzzle.md" class="tile-spec">規格<span class="sr-only">：數字推盤</span></a>
+              <a href="game.html?id=Fifteen-Puzzle" class="tile-spec">遊戲詳情<span class="sr-only">：數字推盤</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="記憶配對 Memory Match 翻開兩張卡配對圖案，全部配對即過關。 1 人 單人 单人 一人 1 人 1人 solo 益智 Memory-Match memory-match" data-name="記憶配對" data-folder="Memory-Match">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Memory-Match" data-search="記憶配對 Memory Match 翻開兩張卡配對圖案，全部配對即過關。 1 人 單人 一人 1 人 1人 solo 益智 Memory-Match memory-match" data-name="記憶配對" data-folder="Memory-Match">
+            <a href="game.html?id=Memory-Match" class="cover-link" aria-label="查看記憶配對詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Memory-Match-320.webp 320w, assets/covers/optimized/Memory-Match-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Memory-Match-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Memory-Match-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Memory-Match" aria-label="收藏記憶配對" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">記憶配對</h3>
                 <p class="tile-en">Memory Match</p>
@@ -948,21 +912,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：記憶配對</span>
               </a>
-              <a href="05-puzzle/memory-match.md" class="tile-spec">規格<span class="sr-only">：記憶配對</span></a>
+              <a href="game.html?id=Memory-Match" class="tile-spec">遊戲詳情<span class="sr-only">：記憶配對</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="走透透 Every Corner 依序經過每個數字並走滿整個盤面的單筆路徑解謎，題目即時生成且保證唯一解，另有每日挑戰。 1 人 單人 单人 一人 1 人 1人 solo 益智 Every-Corner every-corner" data-name="走透透" data-folder="Every-Corner">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Every-Corner" data-search="走透透 Every Corner 依序經過每個數字並走滿整個盤面的單筆路徑解謎，題目即時生成且保證唯一解，另有每日挑戰。 1 人 單人 一人 1 人 1人 solo 益智 Every-Corner every-corner" data-name="走透透" data-folder="Every-Corner">
+            <a href="game.html?id=Every-Corner" class="cover-link" aria-label="查看走透透詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Every-Corner-320.webp 320w, assets/covers/optimized/Every-Corner-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Every-Corner-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Every-Corner-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Every-Corner" aria-label="收藏走透透" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">走透透</h3>
                 <p class="tile-en">Every Corner</p>
@@ -978,7 +942,7 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：走透透</span>
               </a>
-              <a href="05-puzzle/every-corner.md" class="tile-spec">規格<span class="sr-only">：走透透</span></a>
+              <a href="game.html?id=Every-Corner" class="tile-spec">遊戲詳情<span class="sr-only">：走透透</span></a>
             </div>
           </li>
 
@@ -995,17 +959,17 @@
         </div>
         <ul class="game-grid" role="list">
 
-          <li class="game-tile has-cover" data-search="武士反應訓練 Instant Flash 提示閃現的瞬間出刀，考驗居合一閃般的極限反應。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 本機對戰 本机对战 同機對戰 同机对战 雙人對戰 双人对战 local versus 迷你 Instant-Flash instant-flash" data-name="武士反應訓練" data-folder="Instant-Flash">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Instant-Flash" data-search="武士反應訓練 Instant Flash 提示閃現的瞬間出刀，考驗居合一閃般的極限反應。 1–2 人 單人 一人 1 人 1人 solo 雙人 兩人 2 人 2人 同機雙人 local multiplayer 2 players 本機對戰 同機對戰 雙人對戰 local versus 迷你 Instant-Flash instant-flash" data-name="武士反應訓練" data-folder="Instant-Flash">
+            <a href="game.html?id=Instant-Flash" class="cover-link" aria-label="查看武士反應訓練詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Instant-Flash-320.webp 320w, assets/covers/optimized/Instant-Flash-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Instant-Flash-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Instant-Flash-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Instant-Flash" aria-label="收藏武士反應訓練" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 010-4V7a2 2 0 00-2-2H5z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">武士反應訓練</h3>
                 <p class="tile-en">Instant Flash</p>
@@ -1021,21 +985,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：武士反應訓練</span>
               </a>
-              <a href="06-minigames/instant-flash.md" class="tile-spec">規格<span class="sr-only">：武士反應訓練</span></a>
+              <a href="game.html?id=Instant-Flash" class="tile-spec">遊戲詳情<span class="sr-only">：武士反應訓練</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="色感記憶 Dialed Color 每日種子色、混色／互補／閃擊／生存等多模式；記色後以 HSL 滑桿重現，可分享結果。 1 人 單人 单人 一人 1 人 1人 solo 迷你 Dialed-Color dialed-color" data-name="色感記憶" data-folder="Dialed-Color">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Dialed-Color" data-search="色感記憶 Dialed Color 每日種子色、混色／互補／閃擊／生存等多模式；記色後以 HSL 滑桿重現，可分享結果。 1 人 單人 一人 1 人 1人 solo 迷你 Dialed-Color dialed-color" data-name="色感記憶" data-folder="Dialed-Color">
+            <a href="game.html?id=Dialed-Color" class="cover-link" aria-label="查看色感記憶詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Dialed-Color-320.webp 320w, assets/covers/optimized/Dialed-Color-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Dialed-Color-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Dialed-Color-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Dialed-Color" aria-label="收藏色感記憶" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 010-4V7a2 2 0 00-2-2H5z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">色感記憶</h3>
                 <p class="tile-en">Dialed Color</p>
@@ -1051,21 +1015,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：色感記憶</span>
               </a>
-              <a href="06-minigames/dialed-color.md" class="tile-spec">規格<span class="sr-only">：色感記憶</span></a>
+              <a href="game.html?id=Dialed-Color" class="tile-spec">遊戲詳情<span class="sr-only">：色感記憶</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="幣潮 Coin Cascade 推幣機：沒掉下去的幣會留在台面上成為之後要被推的地形，投在哪裡是佈局而非隨機動作，彩池觸發區與連鎖雪崩都要自己安排。 1 人 單人 单人 一人 1 人 1人 solo 迷你 Coin-Cascade coin-cascade" data-name="幣潮" data-folder="Coin-Cascade">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Coin-Cascade" data-search="幣潮 Coin Cascade 推幣機：沒掉下去的幣會留在台面上成為之後要被推的地形，投在哪裡是佈局而非隨機動作，彩池觸發區與連鎖雪崩都要自己安排。 1 人 單人 一人 1 人 1人 solo 迷你 Coin-Cascade coin-cascade" data-name="幣潮" data-folder="Coin-Cascade">
+            <a href="game.html?id=Coin-Cascade" class="cover-link" aria-label="查看幣潮詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Coin-Cascade-320.webp 320w, assets/covers/optimized/Coin-Cascade-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Coin-Cascade-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Coin-Cascade-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Coin-Cascade" aria-label="收藏幣潮" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 010-4V7a2 2 0 00-2-2H5z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">幣潮</h3>
                 <p class="tile-en">Coin Cascade</p>
@@ -1081,7 +1045,7 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：幣潮</span>
               </a>
-              <a href="06-minigames/coin-cascade.md" class="tile-spec">規格<span class="sr-only">：幣潮</span></a>
+              <a href="game.html?id=Coin-Cascade" class="tile-spec">遊戲詳情<span class="sr-only">：幣潮</span></a>
             </div>
           </li>
 
@@ -1099,17 +1063,17 @@
         </div>
         <ul class="game-grid" role="list">
 
-          <li class="game-tile has-cover" data-search="AI 智慧家庭 AI Smart Home 人機共用同一 SmartHome 狀態；WebMCP tools 直接驅動裝置。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-ai-smart-home gpt6-astra/webmcp-ai-smart-home/ webmcp-ai-smart-home" data-name="AI 智慧家庭" data-folder="Astra-webmcp-ai-smart-home">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-webmcp-ai-smart-home" data-search="AI 智慧家庭 AI Smart Home 人機共用同一 SmartHome 狀態；WebMCP tools 直接驅動裝置。 1 人 單人 一人 1 人 1人 solo Astra Astra-webmcp-ai-smart-home gpt6-astra/webmcp-ai-smart-home/ webmcp-ai-smart-home" data-name="AI 智慧家庭" data-folder="Astra-webmcp-ai-smart-home">
+            <a href="game.html?id=Astra-webmcp-ai-smart-home" class="cover-link" aria-label="查看AI 智慧家庭詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-ai-smart-home-320.webp 320w, assets/covers/optimized/Astra-webmcp-ai-smart-home-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-ai-smart-home-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-webmcp-ai-smart-home-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-webmcp-ai-smart-home" aria-label="收藏AI 智慧家庭" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">AI 智慧家庭</h3>
                 <p class="tile-en">AI Smart Home</p>
@@ -1125,21 +1089,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：AI 智慧家庭</span>
               </a>
-              <a href="07-astra/webmcp-ai-smart-home.md" class="tile-spec">規格<span class="sr-only">：AI 智慧家庭</span></a>
+              <a href="game.html?id=Astra-webmcp-ai-smart-home" class="tile-spec">遊戲詳情<span class="sr-only">：AI 智慧家庭</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="迷你電商 Mini Amazon 電商目錄、購物車與訂單流程，AI 透過結構化 tools 操作。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-mini-amazon gpt6-astra/webmcp-mini-amazon/ webmcp-mini-amazon" data-name="迷你電商" data-folder="Astra-webmcp-mini-amazon">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-webmcp-mini-amazon" data-search="迷你電商 Mini Amazon 電商目錄、購物車與訂單流程，AI 透過結構化 tools 操作。 1 人 單人 一人 1 人 1人 solo Astra Astra-webmcp-mini-amazon gpt6-astra/webmcp-mini-amazon/ webmcp-mini-amazon" data-name="迷你電商" data-folder="Astra-webmcp-mini-amazon">
+            <a href="game.html?id=Astra-webmcp-mini-amazon" class="cover-link" aria-label="查看迷你電商詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-mini-amazon-320.webp 320w, assets/covers/optimized/Astra-webmcp-mini-amazon-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-mini-amazon-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-webmcp-mini-amazon-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-webmcp-mini-amazon" aria-label="收藏迷你電商" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">迷你電商</h3>
                 <p class="tile-en">Mini Amazon</p>
@@ -1155,21 +1119,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：迷你電商</span>
               </a>
-              <a href="07-astra/webmcp-mini-amazon.md" class="tile-spec">規格<span class="sr-only">：迷你電商</span></a>
+              <a href="game.html?id=Astra-webmcp-mini-amazon" class="tile-spec">遊戲詳情<span class="sr-only">：迷你電商</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="迷你戰術地牢 Mini Tactical Dungeon 戰術地牢 demo：UI 與 agent 共用遊戲能力層。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-mini-tactical-dungeon gpt6-astra/webmcp-mini-tactical-dungeon/ webmcp-mini-tactical-dungeon" data-name="迷你戰術地牢" data-folder="Astra-webmcp-mini-tactical-dungeon">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-webmcp-mini-tactical-dungeon" data-search="迷你戰術地牢 Mini Tactical Dungeon 戰術地牢 demo：UI 與 agent 共用遊戲能力層。 1 人 單人 一人 1 人 1人 solo Astra Astra-webmcp-mini-tactical-dungeon gpt6-astra/webmcp-mini-tactical-dungeon/ webmcp-mini-tactical-dungeon" data-name="迷你戰術地牢" data-folder="Astra-webmcp-mini-tactical-dungeon">
+            <a href="game.html?id=Astra-webmcp-mini-tactical-dungeon" class="cover-link" aria-label="查看迷你戰術地牢詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-mini-tactical-dungeon-320.webp 320w, assets/covers/optimized/Astra-webmcp-mini-tactical-dungeon-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-mini-tactical-dungeon-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-webmcp-mini-tactical-dungeon-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-webmcp-mini-tactical-dungeon" aria-label="收藏迷你戰術地牢" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">迷你戰術地牢</h3>
                 <p class="tile-en">Mini Tactical Dungeon</p>
@@ -1185,21 +1149,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：迷你戰術地牢</span>
               </a>
-              <a href="07-astra/webmcp-mini-tactical-dungeon.md" class="tile-spec">規格<span class="sr-only">：迷你戰術地牢</span></a>
+              <a href="game.html?id=Astra-webmcp-mini-tactical-dungeon" class="tile-spec">遊戲詳情<span class="sr-only">：迷你戰術地牢</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="迷你工廠 Mini Factory 工廠產線控制面板，展示 WebMCP 對應用狀態的雙向控制。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-mini-factory gpt6-astra/webmcp-mini-factory/ webmcp-mini-factory" data-name="迷你工廠" data-folder="Astra-webmcp-mini-factory">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-webmcp-mini-factory" data-search="迷你工廠 Mini Factory 工廠產線控制面板，展示 WebMCP 對應用狀態的雙向控制。 1 人 單人 一人 1 人 1人 solo Astra Astra-webmcp-mini-factory gpt6-astra/webmcp-mini-factory/ webmcp-mini-factory" data-name="迷你工廠" data-folder="Astra-webmcp-mini-factory">
+            <a href="game.html?id=Astra-webmcp-mini-factory" class="cover-link" aria-label="查看迷你工廠詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-mini-factory-320.webp 320w, assets/covers/optimized/Astra-webmcp-mini-factory-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-mini-factory-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-webmcp-mini-factory-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-webmcp-mini-factory" aria-label="收藏迷你工廠" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">迷你工廠</h3>
                 <p class="tile-en">Mini Factory</p>
@@ -1215,21 +1179,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：迷你工廠</span>
               </a>
-              <a href="07-astra/webmcp-mini-factory.md" class="tile-spec">規格<span class="sr-only">：迷你工廠</span></a>
+              <a href="game.html?id=Astra-webmcp-mini-factory" class="tile-spec">遊戲詳情<span class="sr-only">：迷你工廠</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="密室逃脫 Escape Room 密室逃脫互動；agent 用 tools 調查與解謎，不靠點擊模擬。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-escape-room gpt6-astra/webmcp-escape-room/ webmcp-escape-room" data-name="密室逃脫" data-folder="Astra-webmcp-escape-room">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-webmcp-escape-room" data-search="密室逃脫 Escape Room 密室逃脫互動；agent 用 tools 調查與解謎，不靠點擊模擬。 1 人 單人 一人 1 人 1人 solo Astra Astra-webmcp-escape-room gpt6-astra/webmcp-escape-room/ webmcp-escape-room" data-name="密室逃脫" data-folder="Astra-webmcp-escape-room">
+            <a href="game.html?id=Astra-webmcp-escape-room" class="cover-link" aria-label="查看密室逃脫詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-escape-room-320.webp 320w, assets/covers/optimized/Astra-webmcp-escape-room-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-escape-room-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-webmcp-escape-room-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-webmcp-escape-room" aria-label="收藏密室逃脫" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">密室逃脫</h3>
                 <p class="tile-en">Escape Room</p>
@@ -1245,21 +1209,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：密室逃脫</span>
               </a>
-              <a href="07-astra/webmcp-escape-room.md" class="tile-spec">規格<span class="sr-only">：密室逃脫</span></a>
+              <a href="game.html?id=Astra-webmcp-escape-room" class="tile-spec">遊戲詳情<span class="sr-only">：密室逃脫</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="Agent 看板 Agent Trello 看板式任務板，人與 AI 共用同一套卡片／列表操作。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-agent-trello gpt6-astra/webmcp-agent-trello/ webmcp-agent-trello" data-name="Agent 看板" data-folder="Astra-webmcp-agent-trello">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-webmcp-agent-trello" data-search="Agent 看板 Agent Trello 看板式任務板，人與 AI 共用同一套卡片／列表操作。 1 人 單人 一人 1 人 1人 solo Astra Astra-webmcp-agent-trello gpt6-astra/webmcp-agent-trello/ webmcp-agent-trello" data-name="Agent 看板" data-folder="Astra-webmcp-agent-trello">
+            <a href="game.html?id=Astra-webmcp-agent-trello" class="cover-link" aria-label="查看Agent 看板詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-agent-trello-320.webp 320w, assets/covers/optimized/Astra-webmcp-agent-trello-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-agent-trello-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-webmcp-agent-trello-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-webmcp-agent-trello" aria-label="收藏Agent 看板" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">Agent 看板</h3>
                 <p class="tile-en">Agent Trello</p>
@@ -1275,21 +1239,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：Agent 看板</span>
               </a>
-              <a href="07-astra/webmcp-agent-trello.md" class="tile-spec">規格<span class="sr-only">：Agent 看板</span></a>
+              <a href="game.html?id=Astra-webmcp-agent-trello" class="tile-spec">遊戲詳情<span class="sr-only">：Agent 看板</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="披薩／漢堡組裝 Pizza / Burger Builder 食物組裝器：UI 與 WebMCP tools 同步同一份配方狀態。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-pizza gpt6-astra/webmcp-pizza/ webmcp-pizza" data-name="披薩／漢堡組裝" data-folder="Astra-webmcp-pizza">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-webmcp-pizza" data-search="披薩／漢堡組裝 Pizza / Burger Builder 食物組裝器：UI 與 WebMCP tools 同步同一份配方狀態。 1 人 單人 一人 1 人 1人 solo Astra Astra-webmcp-pizza gpt6-astra/webmcp-pizza/ webmcp-pizza" data-name="披薩／漢堡組裝" data-folder="Astra-webmcp-pizza">
+            <a href="game.html?id=Astra-webmcp-pizza" class="cover-link" aria-label="查看披薩／漢堡組裝詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-pizza-320.webp 320w, assets/covers/optimized/Astra-webmcp-pizza-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-pizza-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-webmcp-pizza-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-webmcp-pizza" aria-label="收藏披薩／漢堡組裝" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">披薩／漢堡組裝</h3>
                 <p class="tile-en">Pizza / Burger Builder</p>
@@ -1305,21 +1269,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：披薩／漢堡組裝</span>
               </a>
-              <a href="07-astra/webmcp-pizza.md" class="tile-spec">規格<span class="sr-only">：披薩／漢堡組裝</span></a>
+              <a href="game.html?id=Astra-webmcp-pizza" class="tile-spec">遊戲詳情<span class="sr-only">：披薩／漢堡組裝</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="魔術方塊學院 Rubik’s Cube Academy 新手層層法學習站：課程進度、公式播放、計時練習與 WebMCP AI 導師工具。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-webmcp-rubiks-cube gpt6-astra/webmcp-rubiks-cube/ webmcp-rubiks-cube" data-name="魔術方塊學院" data-folder="Astra-webmcp-rubiks-cube">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-webmcp-rubiks-cube" data-search="魔術方塊學院 Rubik’s Cube Academy 新手層層法學習站：課程進度、公式播放、計時練習與 WebMCP AI 導師工具。 1 人 單人 一人 1 人 1人 solo Astra Astra-webmcp-rubiks-cube gpt6-astra/webmcp-rubiks-cube/ webmcp-rubiks-cube" data-name="魔術方塊學院" data-folder="Astra-webmcp-rubiks-cube">
+            <a href="game.html?id=Astra-webmcp-rubiks-cube" class="cover-link" aria-label="查看魔術方塊學院詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-webmcp-rubiks-cube-320.webp 320w, assets/covers/optimized/Astra-webmcp-rubiks-cube-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-webmcp-rubiks-cube-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-webmcp-rubiks-cube-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-webmcp-rubiks-cube" aria-label="收藏魔術方塊學院" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">魔術方塊學院</h3>
                 <p class="tile-en">Rubik’s Cube Academy</p>
@@ -1335,21 +1299,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：魔術方塊學院</span>
               </a>
-              <a href="07-astra/webmcp-rubiks-cube.md" class="tile-spec">規格<span class="sr-only">：魔術方塊學院</span></a>
+              <a href="game.html?id=Astra-webmcp-rubiks-cube" class="tile-spec">遊戲詳情<span class="sr-only">：魔術方塊學院</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="循環之路 Loop Hero 循環路線建造式 Roguelike 風格 one-shot 遊戲。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-loop-hero gpt6-astra/loop-hero/ loop-hero" data-name="循環之路" data-folder="Astra-loop-hero">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-loop-hero" data-search="循環之路 Loop Hero 循環路線建造式 Roguelike 風格 one-shot 遊戲。 1 人 單人 一人 1 人 1人 solo Astra Astra-loop-hero gpt6-astra/loop-hero/ loop-hero" data-name="循環之路" data-folder="Astra-loop-hero">
+            <a href="game.html?id=Astra-loop-hero" class="cover-link" aria-label="查看循環之路詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-loop-hero-320.webp 320w, assets/covers/optimized/Astra-loop-hero-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-loop-hero-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-loop-hero-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-loop-hero" aria-label="收藏循環之路" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">循環之路</h3>
                 <p class="tile-en">Loop Hero</p>
@@ -1365,21 +1329,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：循環之路</span>
               </a>
-              <a href="07-astra/loop-hero.md" class="tile-spec">規格<span class="sr-only">：循環之路</span></a>
+              <a href="game.html?id=Astra-loop-hero" class="tile-spec">遊戲詳情<span class="sr-only">：循環之路</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="弓箭手 Archer 射箭／瞄準互動遊戲 one-shot 產出。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-archer gpt6-astra/archer/ archer" data-name="弓箭手" data-folder="Astra-archer">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-archer" data-search="弓箭手 Archer 射箭／瞄準互動遊戲 one-shot 產出。 1 人 單人 一人 1 人 1人 solo Astra Astra-archer gpt6-astra/archer/ archer" data-name="弓箭手" data-folder="Astra-archer">
+            <a href="game.html?id=Astra-archer" class="cover-link" aria-label="查看弓箭手詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-archer-320.webp 320w, assets/covers/optimized/Astra-archer-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-archer-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-archer-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-archer" aria-label="收藏弓箭手" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">弓箭手</h3>
                 <p class="tile-en">Archer</p>
@@ -1395,21 +1359,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：弓箭手</span>
               </a>
-              <a href="07-astra/archer.md" class="tile-spec">規格<span class="sr-only">：弓箭手</span></a>
+              <a href="game.html?id=Astra-archer" class="tile-spec">遊戲詳情<span class="sr-only">：弓箭手</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="動力雕塑展 Exhibition Web 當代動力雕塑展網站，含捲動驅動的機械節奏互動。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-exhibition-web gpt6-astra/exhibition-web/ exhibition-web" data-name="動力雕塑展" data-folder="Astra-exhibition-web">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-exhibition-web" data-search="動力雕塑展 Exhibition Web 當代動力雕塑展網站，含捲動驅動的機械節奏互動。 1 人 單人 一人 1 人 1人 solo Astra Astra-exhibition-web gpt6-astra/exhibition-web/ exhibition-web" data-name="動力雕塑展" data-folder="Astra-exhibition-web">
+            <a href="game.html?id=Astra-exhibition-web" class="cover-link" aria-label="查看動力雕塑展詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-exhibition-web-320.webp 320w, assets/covers/optimized/Astra-exhibition-web-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-exhibition-web-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-exhibition-web-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-exhibition-web" aria-label="收藏動力雕塑展" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">動力雕塑展</h3>
                 <p class="tile-en">Exhibition Web</p>
@@ -1425,21 +1389,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：動力雕塑展</span>
               </a>
-              <a href="07-astra/exhibition-web.md" class="tile-spec">規格<span class="sr-only">：動力雕塑展</span></a>
+              <a href="game.html?id=Astra-exhibition-web" class="tile-spec">遊戲詳情<span class="sr-only">：動力雕塑展</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="3D 航行 3D Sailing Windward：八航線計時、PB 與每日幽靈賽；本機 Three.js，支援觸控。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-3d-sailing gpt6-astra/3d-sailing/ 3d-sailing" data-name="3D 航行" data-folder="Astra-3d-sailing">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-3d-sailing" data-search="3D 航行 3D Sailing Windward：八航線計時、PB 與每日幽靈賽；本機 Three.js，支援觸控。 1 人 單人 一人 1 人 1人 solo Astra Astra-3d-sailing gpt6-astra/3d-sailing/ 3d-sailing" data-name="3D 航行" data-folder="Astra-3d-sailing">
+            <a href="game.html?id=Astra-3d-sailing" class="cover-link" aria-label="查看3D 航行詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-3d-sailing-320.webp 320w, assets/covers/optimized/Astra-3d-sailing-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-3d-sailing-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-3d-sailing-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-3d-sailing" aria-label="收藏3D 航行" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">3D 航行</h3>
                 <p class="tile-en">3D Sailing</p>
@@ -1455,21 +1419,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：3D 航行</span>
               </a>
-              <a href="07-astra/3d-sailing.md" class="tile-spec">規格<span class="sr-only">：3D 航行</span></a>
+              <a href="game.html?id=Astra-3d-sailing" class="tile-spec">遊戲詳情<span class="sr-only">：3D 航行</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="無盡火車 Endless Train 永不停止的火車：採集、鋪軌、趕在出軌前前進。 1–2 人 單人 单人 一人 1 人 1人 solo 雙人 双人 兩人 两人 2 人 2人 同機雙人 同机双人 local multiplayer 2 players 雙人合作 双人合作 同機合作 同机合作 local co-op Astra Astra-train gpt6-astra/train/ train" data-name="無盡火車" data-folder="Astra-train">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-train" data-search="無盡火車 Endless Train 永不停止的火車：採集、鋪軌、趕在出軌前前進。 1–2 人 單人 一人 1 人 1人 solo 雙人 兩人 2 人 2人 同機雙人 local multiplayer 2 players 雙人合作 同機合作 local co-op Astra Astra-train gpt6-astra/train/ train" data-name="無盡火車" data-folder="Astra-train">
+            <a href="game.html?id=Astra-train" class="cover-link" aria-label="查看無盡火車詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-train-320.webp 320w, assets/covers/optimized/Astra-train-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-train-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-train-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-train" aria-label="收藏無盡火車" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">無盡火車</h3>
                 <p class="tile-en">Endless Train</p>
@@ -1485,21 +1449,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：無盡火車</span>
               </a>
-              <a href="07-astra/train.md" class="tile-spec">規格<span class="sr-only">：無盡火車</span></a>
+              <a href="game.html?id=Astra-train" class="tile-spec">遊戲詳情<span class="sr-only">：無盡火車</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="3D 填空 3D Fill the Void 3D 空間填補／拼板解謎：20 關三包、星等標準桿與每日關；本機 Three.js。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-3d-fill-the-void gpt6-astra/3d-fill-the-void/ 3d-fill-the-void" data-name="3D 填空" data-folder="Astra-3d-fill-the-void">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-3d-fill-the-void" data-search="3D 填空 3D Fill the Void 3D 空間填補／拼板解謎：20 關三包、星等標準桿與每日關；本機 Three.js。 1 人 單人 一人 1 人 1人 solo Astra Astra-3d-fill-the-void gpt6-astra/3d-fill-the-void/ 3d-fill-the-void" data-name="3D 填空" data-folder="Astra-3d-fill-the-void">
+            <a href="game.html?id=Astra-3d-fill-the-void" class="cover-link" aria-label="查看3D 填空詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-3d-fill-the-void-320.webp 320w, assets/covers/optimized/Astra-3d-fill-the-void-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-3d-fill-the-void-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-3d-fill-the-void-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-3d-fill-the-void" aria-label="收藏3D 填空" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">3D 填空</h3>
                 <p class="tile-en">3D Fill the Void</p>
@@ -1515,21 +1479,21 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：3D 填空</span>
               </a>
-              <a href="07-astra/3d-fill-the-void.md" class="tile-spec">規格<span class="sr-only">：3D 填空</span></a>
+              <a href="game.html?id=Astra-3d-fill-the-void" class="tile-spec">遊戲詳情<span class="sr-only">：3D 填空</span></a>
             </div>
           </li>
 
-          <li class="game-tile has-cover" data-search="邊疆 Borderland 邊疆主題 3D 生存射擊：波次防衛與武器升級；本機 Three.js。 1 人 單人 单人 一人 1 人 1人 solo Astra Astra-borderland gpt6-astra/borderland/ borderland" data-name="邊疆" data-folder="Astra-borderland">
-            <div class="tile-cover" aria-hidden="true">
+          <li class="game-tile has-cover" data-preview="Astra-borderland" data-search="邊疆 Borderland 邊疆主題 3D 生存射擊：波次防衛與武器升級；本機 Three.js。 1 人 單人 一人 1 人 1人 solo Astra Astra-borderland gpt6-astra/borderland/ borderland" data-name="邊疆" data-folder="Astra-borderland">
+            <a href="game.html?id=Astra-borderland" class="cover-link" aria-label="查看邊疆詳情"><div class="tile-cover">
               <picture class="block h-full">
                 <source type="image/webp" srcset="assets/covers/optimized/Astra-borderland-320.webp 320w, assets/covers/optimized/Astra-borderland-640.webp 640w" sizes="(min-width: 1280px) 300px, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw" />
-                <img src="assets/covers/optimized/Astra-borderland-640.jpg" alt="" width="640" height="480" loading="lazy" decoding="async" />
+                <img src="assets/covers/optimized/Astra-borderland-640.jpg" alt="" width="640" height="360" loading="lazy" decoding="async" />
               </picture>
-            </div>
+            </div></a>
+            <button class="favorite" type="button" data-favorite="Astra-borderland" aria-label="收藏邊疆" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
             <div class="tile-head">
-              <span class="tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>
-              </span>
               <div class="tile-titles">
                 <h3 class="tile-name font-tc">邊疆</h3>
                 <p class="tile-en">Borderland</p>
@@ -1545,7 +1509,7 @@
                 <svg class="tile-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：邊疆</span>
               </a>
-              <a href="07-astra/borderland.md" class="tile-spec">規格<span class="sr-only">：邊疆</span></a>
+              <a href="game.html?id=Astra-borderland" class="tile-spec">遊戲詳情<span class="sr-only">：邊疆</span></a>
             </div>
           </li>
 
@@ -1563,30 +1527,27 @@
       </div>
     </div>
 
-    <!-- Curator Doorway back to Boutique Homepage -->
-    <section class="curator-doorway" aria-labelledby="doorway-heading">
-      <div class="doorway-card">
-        <div class="doorway-body">
-          <div class="doorway-badge font-tc">精品主館推薦</div>
-          <h2 id="doorway-heading" class="doorway-title font-serif">探索六大精品旗艦？</h2>
-          <p class="doorway-desc font-tc">重返以天然胡桃木、墨綠絨面毛氈與 3D 微縮場景全新雕琢的六款典藏之作。</p>
-        </div>
-        <div class="doorway-action">
-          <a href="./" class="doorway-cta font-tc focus-ring">
-            <span>← 返回精品主館（6 款館藏旗艦）</span>
-          </a>
-        </div>
+    <!-- GENERATED_ASTRA_ZONE -->
+    <section class="astra-zone" id="astra-zone" aria-labelledby="astra-zone-title" style="--accent: #64748b">
+      <div class="astra-zone-copy">
+        <h2 id="astra-zone-title" class="astra-zone-title font-tc">Astra</h2>
+        <p class="astra-zone-sub font-tc">GPT-6 實驗畫廊 · 15 款</p>
+      </div>
+      <div class="astra-zone-actions site-nav">
+        <a href="gpt6-astra/" class="astra-zone-cta focus-ring font-tc">進入畫廊</a>
+        <a href="#category-astra" class="astra-zone-list focus-ring font-tc">本頁清單</a>
       </div>
     </section>
+<!-- /GENERATED_ASTRA_ZONE -->
 
-    <footer class="site-footer font-tc">
-      <p>
-        規格文件與架構說明：<a href="README.md" class="footer-link focus-ring">README</a>
-        · <a href="docs/PROJECT-STRUCTURE.md" class="footer-link focus-ring">專案架構與部署指南</a>
-      </p>
-      <p class="footer-hint">小技巧：按 <kbd>R</kbd> 隨機開局、按 <kbd>/</kbd> 快速搜尋、按方向鍵導航卡片。</p>
-    </footer>
+    </div>
   </main>
+  <footer class="hall-footer hall-width">
+    <p>按 / 搜尋，按 R 隨機開局，方向鍵選擇遊戲，Enter 開玩。</p>
+    <a href="./">返回首頁</a>
+    <a href="about.html">製作幕後</a>
+    <a href="README.md">README</a>
+  </footer>
 
   <!-- Feeling Lucky Arcade Roulette Dialog -->
   <dialog id="roulette-dialog" class="roulette-dialog font-tc" aria-labelledby="roulette-title">
@@ -1626,21 +1587,11 @@
     </div>
   </dialog>
 
-  <!-- Keyboard Matrix Navigation Strip -->
-  <aside class="lobby-hotkeys" id="lobby-hotkeys" aria-label="全鍵盤操作提示">
-    <div class="lobby-hotkeys__inner font-tc">
-      <span class="hotkey-item"><kbd>R</kbd> 隨機開局</span>
-      <span class="hotkey-item"><kbd>/</kbd> 搜尋</span>
-      <span class="hotkey-item"><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd><kbd>←</kbd> 矩陣導航</span>
-      <span class="hotkey-item"><kbd>Enter</kbd> 啟動</span>
-      <span class="hotkey-item"><kbd>Esc</kbd> 重設</span>
-    </div>
-  </aside>
-
   <button type="button" id="back-to-top" class="back-to-top focus-ring" aria-label="回到頁面頂端" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" /></svg>
   </button>
 
   <script src="assets/menu.js" defer></script>
+  <script type="module" src="assets/showcase.js"></script>
 </body>
 </html>

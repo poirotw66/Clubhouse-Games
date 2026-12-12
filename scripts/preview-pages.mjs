@@ -1,5 +1,6 @@
 // Serve only the deployable artifact, with Pages-like paths and genuine 404s.
 import http from 'node:http';
+import { serveVideo } from './lib/serve-video.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,7 @@ const port = Number(process.env.PREVIEW_PORT || 4173);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript',
   '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css',
   '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
-  '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.md': 'text/markdown; charset=utf-8' };
+  '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.webm': 'video/webm', '.woff2': 'font/woff2', '.md': 'text/markdown; charset=utf-8' };
 
 if (!fs.existsSync(path.join(root, 'index.html'))) throw new Error('Run npm run build:pages first.');
 const server = http.createServer((req, res) => {
@@ -33,6 +34,7 @@ const server = http.createServer((req, res) => {
     }
     if (!fs.statSync(file).isFile()) return fail(404);
   } catch { return fail(404); }
+  if (path.extname(file) === '.webm') return serveVideo(req, res, file);
   res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
   if (req.method === 'HEAD') return res.end();
   fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);

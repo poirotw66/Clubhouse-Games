@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="no-js">
+<head>
+  <script>document.documentElement.classList.remove('no-js');</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clubhouse Games｜製作幕後</title>
+  <meta name="description" content="認識 Clubhouse Games 的開發歷程、微縮場景、物理模擬和電腦對手。" />
+  <meta name="theme-color" content="#090e17" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Clubhouse Games｜製作幕後" />
+  <meta property="og:description" content="認識 Clubhouse Games 的開發歷程、微縮場景、物理模擬和電腦對手。" />
+  <meta property="og:image" content="assets/spotlight/lab.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="assets/clubhouse.svg" />
+  <link rel="stylesheet" href="assets/menu.css" />
+  <link rel="stylesheet" href="assets/fonts/hub.css" />
+</head>
+<body class="hall about antialiased">
+  <a href="#main-content" class="skip-link">跳至主要內容</a>
+  <!-- GENERATED_HEADER -->
+  <header class="hall-header">
+    <nav class="hall-width" aria-label="主要導覽">
+      <a href="./" class="brand"><img src="assets/clubhouse.svg" width="36" height="38" alt="" />Clubhouse Games</a>
+      <div class="hall-links">
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="hall-pages" aria-label="導覽選單">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+        </button>
+        <div class="hall-pages" id="hall-pages">
+          <a href="./">首頁</a>
+          <a href="lab.html">經典實驗室</a>
+          <a href="library.html">我的收藏</a>
+          <a href="about.html" aria-current="page">製作幕後</a>
+        </div>
+      </div>
+      <div class="hall-tools">
+        <button type="button" class="sound-toggle" aria-label="介面音效" aria-pressed="false" title="介面音效">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="sound-off" d="m16 10 5 5m-5 0 5-5"/><path class="sound-on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+  <div class="launch-screen" role="status" hidden>
+    <img src="assets/clubhouse.svg" width="60" height="63" alt="" />
+    <strong>Clubhouse Games</strong><span></span>
+  </div>
+  <div class="hall-notice" role="status"></div>
+<!-- /GENERATED_HEADER -->
+
+  <main id="main-content" class="hall-width inner-page">
+    <section class="story-intro">
+      <p class="collection-en" lang="en">Behind the games</p>
+      <h1>製作幕後</h1>
+      <p>從一張牌到一座微縮世界</p>
+      <p class="inner-lead">Clubhouse Games 從二十一點起步，陸續加入棋盤對弈、物理競速與互動實驗。現在主館展出六款精選遊戲，經典實驗室收錄另外 43 款作品。</p>
+    </section>
+    <section class="craft" aria-labelledby="craft-heading">
+      <h2 id="craft-heading">遊戲裡的技術</h2>
+      <div class="craft-grid">
+        <a href="game.html?id=Cinder-Keep">
+          <img src="assets/previews/Cinder-Keep.webp" alt="燼火要塞的立體山城" width="960" height="540" />
+          <h3>微縮山城的景深</h3>
+          <p>燼火要塞把戰場縮進一座浮島。斷崖、火盆和古道分成不同高度，景深讓視線落在正在交戰的路段。</p>
+          <span>燼火要塞 ↗</span>
+        </a>
+        <a href="game.html?id=Clip-Clop">
+          <img src="assets/previews/Clip-Clop.webp" alt="達達馬蹄的跨欄賽道" width="960" height="540" />
+          <h3>四個按鍵，一匹馬</h3>
+          <p>每隻馬蹄都能獨立抬起、落下。接地的蹄數會改變平衡，節奏一亂，奔跑就可能變成翻滾。</p>
+          <span>達達馬蹄 ↗</span>
+        </a>
+        <a href="game.html?id=Reversi">
+          <img src="assets/previews/Reversi.webp" alt="黑白棋盤上的對局" width="960" height="540" />
+          <h3>電腦對手的下一步</h3>
+          <p>在黑白棋裡，眼前翻得最多的一步可能會把角落讓給對手。試著切換電腦對手的強度，觀察它如何搶下棋盤邊線。</p>
+          <span>黑白棋 ↗</span>
+        </a>
+      </div>
+    </section>
+    <section class="milestones">
+      <h2>開發歷程</h2>
+      <ol>
+        <li><time datetime="2026-02">2026.02</time>建立第一張二十一點牌桌，加入勝負提示與動畫。</li>
+        <li><time datetime="2026-03">2026.03</time>把遊戲分類、規格與入口整理成一份資料，自動產生選單。</li>
+        <li><time datetime="2026-09">2026.09</time>加入瀏覽器自動測試，並將 Astra 互動實驗收進目錄。</li>
+        <li><time datetime="2026-10">2026.10</time>推出達達馬蹄與牆上翻滾，探索節奏、重心與落地物理。</li>
+        <li><time datetime="2026-12">2026.12</time>分設主館與經典實驗室，加入實機短片、收藏與遊戲詳情。</li>
+      </ol>
+    </section>
+  </main>
+  <footer class="hall-footer hall-width">
+    <a href="./">返回首頁</a>
+    <a href="lab.html">經典實驗室</a>
+    <a href="about.html">製作幕後</a>
+    <a href="README.md">README</a>
+    <a href="docs/PROJECT-STRUCTURE.md">專案架構</a>
+  </footer>
+
+  <button type="button" id="back-to-top" class="back-to-top focus-ring" aria-label="回到頁面頂端" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" /></svg>
+  </button>
+
+  <script src="assets/menu.js" defer></script>
+  <script type="module" src="assets/showcase.js"></script>
+</body>
+</html>

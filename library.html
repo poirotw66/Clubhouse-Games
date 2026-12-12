@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="no-js">
+<head>
+  <script>document.documentElement.classList.remove('no-js');</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clubhouse Games｜我的收藏</title>
+  <meta name="description" content="在這台裝置查看收藏、最近遊玩的作品與可繼續的遊戲。" />
+  <meta name="theme-color" content="#090e17" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Clubhouse Games｜我的收藏" />
+  <meta property="og:description" content="在這台裝置查看收藏、最近遊玩的作品與可繼續的遊戲。" />
+  <meta property="og:image" content="assets/spotlight/lab.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="assets/clubhouse.svg" />
+  <link rel="stylesheet" href="assets/menu.css" />
+  <link rel="stylesheet" href="assets/fonts/hub.css" />
+</head>
+<body class="hall library antialiased">
+  <a href="#main-content" class="skip-link">跳至主要內容</a>
+  <!-- GENERATED_HEADER -->
+  <header class="hall-header">
+    <nav class="hall-width" aria-label="主要導覽">
+      <a href="./" class="brand"><img src="assets/clubhouse.svg" width="36" height="38" alt="" />Clubhouse Games</a>
+      <div class="hall-links">
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="hall-pages" aria-label="導覽選單">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+        </button>
+        <div class="hall-pages" id="hall-pages">
+          <a href="./">首頁</a>
+          <a href="lab.html">經典實驗室</a>
+          <a href="library.html" aria-current="page">我的收藏</a>
+          <a href="about.html">製作幕後</a>
+        </div>
+      </div>
+      <div class="hall-tools">
+        <button type="button" class="sound-toggle" aria-label="介面音效" aria-pressed="false" title="介面音效">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="sound-off" d="m16 10 5 5m-5 0 5-5"/><path class="sound-on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+  <div class="launch-screen" role="status" hidden>
+    <img src="assets/clubhouse.svg" width="60" height="63" alt="" />
+    <strong>Clubhouse Games</strong><span></span>
+  </div>
+  <div class="hall-notice" role="status"></div>
+<!-- /GENERATED_HEADER -->
+
+  <main id="main-content" class="hall-width inner-page">
+    <section id="library" aria-labelledby="library-title">
+      <p class="collection-en" lang="en">My collection</p>
+      <h1 id="library-title">我的收藏</h1>
+      <p class="inner-lead">收藏和遊玩紀錄保存在這台裝置的瀏覽器中。</p>
+      <p id="catalogue-status" role="status">正在載入作品…</p>
+      <section class="shelf" id="continue" hidden>
+        <h2>繼續遊戲</h2>
+        <ul class="library-grid"></ul>
+      </section>
+      <section class="shelf" id="favorites">
+        <h2>我的最愛</h2>
+        <div class="library-empty" hidden>
+          <h3>還沒有收藏的作品</h3>
+          <p>點選封面上的愛心，把下次想玩的遊戲留在這裡。</p>
+          <a class="hall-play" href="lab.html">探索實驗室 →</a>
+        </div>
+        <ul class="library-grid"></ul>
+      </section>
+      <section id="recent-section" class="recent" aria-labelledby="recent-title" hidden>
+        <h2 id="recent-title" class="recent-title">最近遊玩</h2>
+        <ul id="recent-list" class="recent-list" role="list"></ul>
+        <button type="button" id="recent-clear" class="recent-clear">清除紀錄</button>
+      </section>
+      <template id="saved-card">
+        <li class="library-card">
+          <a class="saved-details">
+            <div class="library-art"><img alt="" width="640" height="360" loading="lazy" /></div>
+            <h3></h3>
+          </a>
+          <button class="favorite" type="button" aria-pressed="false" aria-label="加入收藏">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
+          <p></p>
+          <a class="tile-play"></a>
+        </li>
+      </template>
+    </section>
+  </main>
+  <footer class="hall-footer hall-width">
+    <a href="./">返回首頁</a>
+    <a href="lab.html">經典實驗室</a>
+    <a href="about.html">製作幕後</a>
+    <a href="README.md">README</a>
+    <a href="docs/PROJECT-STRUCTURE.md">專案架構</a>
+  </footer>
+
+  <button type="button" id="back-to-top" class="back-to-top focus-ring" aria-label="回到頁面頂端" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" /></svg>
+  </button>
+
+  <script src="assets/menu.js" defer></script>
+  <script type="module" src="assets/showcase.js"></script>
+</body>
+</html>

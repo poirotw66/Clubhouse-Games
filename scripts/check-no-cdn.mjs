@@ -91,10 +91,10 @@ if (fs.existsSync(astraDir)) {
   }
 }
 
-/** Static hub pages: index.html and lab.html (plus assets/menu.js). */
-const hubFiles = pages
-  ? [path.join(root, 'dist', 'index.html'), path.join(root, 'dist', 'lab.html'), path.join(root, 'dist', 'assets', 'menu.js')]
-  : [path.join(root, 'index.html'), path.join(root, 'lab.html'), path.join(root, 'assets', 'menu.js')];
+const hubFiles = [
+  'index.html', 'lab.html', 'library.html', 'game.html', 'about.html',
+  'assets/menu.js', 'assets/showcase.js', 'assets/hall-media.js', 'assets/resume.js',
+].map((file) => path.join(root, pages ? 'dist' : '', file));
 
 let scannedHub = 0;
 for (const file of hubFiles) {

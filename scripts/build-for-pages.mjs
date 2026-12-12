@@ -24,6 +24,9 @@ const OUT_DIR = process.env.OUT_DIR || path.join(root, 'dist');
 const STATIC_COPY = [
   'index.html',
   'lab.html',
+  'game.html',
+  'library.html',
+  'about.html',
   'assets',
   'README.md',
   'docs',

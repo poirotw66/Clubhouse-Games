@@ -19,7 +19,7 @@
   const pills = categoryNav ? [...categoryNav.querySelectorAll('.filter-pill')] : [];
 
   const RECENT_KEY = 'clubhouse:recent-games';
-  const RECENT_LIMIT = 4;
+  const RECENT_LIMIT = 8;
   /** Same key as shared/juice.ts — lobby FX must respect clubhouse juice settings. */
   const JUICE_STORAGE_KEY = 'clubhouse:juice';
   const JUICE_CHANGE_EVENT = 'clubhouse:juice-change';
@@ -74,7 +74,10 @@
 
   function apply() {
     if (groups.length === 0 && tiles.length === 0) return;
-    const needle = currentQuery.trim().toLowerCase();
+    // Normalize variant spellings of player counts and local play modes.
+    const needle = currentQuery.trim().toLowerCase()
+      .replaceAll('\u5355', '單').replaceAll('\u53cc', '雙').replaceAll('\u4e24', '兩')
+      .replaceAll('\u673a', '機').replaceAll('\u5bf9', '對').replaceAll('\u6218', '戰');
     let visible = 0;
 
     groups.forEach((group) => {
@@ -319,7 +322,7 @@
       rouletteLaunchBtn.removeAttribute('href');
     }
 
-    const totalSteps = 16;
+    const totalSteps = lobbyFxMultiplier ? 16 : 1;
     let step = 0;
     let delay = 45;
 
@@ -375,6 +378,8 @@
       if (secondsLeft <= 0) {
         clearInterval(rouletteCountdownTimer);
         rememberGame(name, href);
+        rouletteDialog.close();
+        window.dispatchEvent(new CustomEvent('clubhouse:launch', { detail: name }));
         window.location.href = href;
       }
     }, 1000);
@@ -417,6 +422,7 @@
 
     function showSlide(index) {
       current = (index + slides.length) % slides.length;
+      spotlight.dataset.scene = slides[current].dataset.folder;
       slides.forEach((slide, i) => {
         slide.hidden = i !== current;
         thumbs[i].setAttribute('aria-pressed', String(i === current));
@@ -437,17 +443,40 @@
       thumbs[current].focus({ preventScroll: true });
     });
 
+    const clip = preview.querySelector('video');
+    const fallback = preview.querySelector('img');
+    clip.addEventListener('error', () => {
+      if (!preview.open) return;
+      clip.hidden = true;
+      fallback.hidden = false;
+    });
+    preview.addEventListener('close', () => {
+      if (preview.open) return;
+      clip.pause();
+      clip.removeAttribute('src');
+      clip.load();
+    });
+
     function showPreview(card) {
       const play = card.querySelector('.flagship-alternate') || card.querySelector('.flagship-play');
-      const screenshot = card.querySelector('.flagship-media img');
+      preview.querySelector('.preview-details').href = card.querySelector('.flagship-spec').href;
       const name = play.dataset.game;
       preview.querySelector('h2').textContent = name + ' · 實機預覽';
-      preview.querySelector('img').src = screenshot.currentSrc || screenshot.src;
+      fallback.hidden = true;
+      fallback.src = card.dataset.still;
+      fallback.alt = name + '實機畫面';
+      clip.hidden = false;
+      clip.poster = card.dataset.still;
+      clip.setAttribute('aria-label', name + '實機短片');
+      clip.src = 'assets/previews/' + card.dataset.flagship + '.webm';
       preview.querySelector('p').textContent = card.querySelector('.flagship-pitch').textContent;
-      const launch = preview.querySelector('a');
+      const launch = preview.querySelector('.hall-play');
       launch.href = play.getAttribute('href');
       launch.dataset.game = name;
       preview.showModal();
+      if (lobbyFxMultiplier === 1 && !navigator.connection?.saveData) {
+        clip.play().catch(() => { /* Native controls remain available if autoplay is blocked. */ });
+      }
     }
 
     document.querySelectorAll('.flagship-card').forEach((card) => {
@@ -495,7 +524,7 @@
   }
 
   document.addEventListener('keydown', (event) => {
-    if (preview?.open) return;
+    if (preview?.open || document.querySelector('.nav-toggle[aria-expanded=true]')) return;
     const target = event.target;
     const typing =
       target instanceof HTMLElement &&
@@ -523,7 +552,7 @@
     }
 
     if (!typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
-      if (event.key === 'r' || event.key === 'R') {
+      if (luckyButtons.length && (event.key === 'r' || event.key === 'R')) {
         event.preventDefault();
         pickLuckyGame();
         return;
@@ -594,6 +623,7 @@
       const link = document.createElement('a');
       link.className = 'recent-chip font-tc';
       link.href = entry.href;
+      link.dataset.game = entry.name;
       link.textContent = entry.name;
       li.append(link);
       recentList.append(li);
@@ -664,7 +694,7 @@
   function dustBudget() {
     if (lobbyFxMultiplier <= 0) return 0;
     const narrow = window.innerWidth < 768;
-    const base = coarsePointer?.matches || narrow ? 16 : 32;
+    const base = coarsePointer?.matches || narrow ? 32 : 76;
     return Math.round(base * lobbyFxMultiplier);
   }
 
@@ -687,7 +717,7 @@
     if (budget <= 0 || !lobbyCanvas) return;
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const colors = ['#b68d4c', '#c99f5d', '#1e4d38', '#2d6b50', '#8b5e34', '#dfc495'];
+    const colors = ['#ff8d45', '#f4c684', '#ffe2a0', '#ffa765'];
     for (let i = 0; i < budget; i += 1) {
       dust.push({
         x: Math.random() * w,
@@ -709,8 +739,9 @@
     const h = window.innerHeight;
     ctx.clearRect(0, 0, w, h);
 
+    const scene = spotlight?.dataset.scene;
     for (const p of dust) {
-      p.x += p.vx + (pointerX - 0.5) * 0.12;
+      p.x += (scene === 'Wall-Flip' ? -4 * p.r : p.vx) + (pointerX - 0.5) * 0.12;
       p.y += p.vy + (pointerY - 0.5) * 0.04;
       if (p.y < -8) {
         p.y = h + 4;
@@ -720,9 +751,10 @@
       if (p.x > w + 8) p.x = -4;
       const pulse = 0.7 + 0.3 * Math.sin((now + p.x * 10) * 0.0012);
       ctx.globalAlpha = p.a * pulse;
-      ctx.fillStyle = p.color;
+      ctx.fillStyle = scene === 'Wall-Flip' ? (p.r > 1.5 ? '#fc589d' : '#65eaff') : p.color;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      if (scene === 'Wall-Flip') ctx.rect(p.x, p.y, 12 * p.r, 1);
+      else ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -764,7 +796,7 @@
   }
 
   function startFxLoop() {
-    if (rafId || lobbyFxMultiplier <= 0 || !pageVisible) return;
+    if (!lobbyCanvas || rafId || lobbyFxMultiplier <= 0 || !pageVisible) return;
     rafId = requestAnimationFrame(tick);
   }
 
@@ -791,6 +823,11 @@
       if (lobbyFxMultiplier <= 0) return;
       pointerX = event.clientX / Math.max(1, window.innerWidth);
       pointerY = event.clientY / Math.max(1, window.innerHeight);
+      if (!coarsePointer?.matches && lobbyFxMultiplier === 1) {
+        const stage = dreamBg?.parentElement;
+        stage?.style.setProperty('--shift-x', (0.5 - pointerX) * 12 + 'px');
+        stage?.style.setProperty('--shift-y', (0.5 - pointerY) * 6 + 'px');
+      }
     },
     { passive: true },
   );
@@ -831,6 +868,7 @@
   });
 
   window.addEventListener('storage', (event) => {
+    if (event.key === RECENT_KEY || event.key === null) renderRecent();
     if (event.key === JUICE_STORAGE_KEY || event.key === null) setJuiceFx(readJuiceFx());
   });
 
@@ -841,6 +879,13 @@
     }
   });
 
+  if (dreamBg && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      pageVisible = entry.isIntersecting && !document.hidden;
+      if (pageVisible) startFxLoop();
+      else stopFxLoop();
+    }).observe(dreamBg);
+  }
   bootLobbyFx();
 
   /* ---------- restore state from the URL ---------- */

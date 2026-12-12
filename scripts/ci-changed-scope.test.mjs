@@ -33,6 +33,7 @@ test('gallery, shared assets, unknown demos, and root infrastructure stay full',
     'gpt6-astra/index.html', 'gpt6-astra/manifest.json',
     'gpt6-astra/shared/sfx.mjs', 'gpt6-astra/vendor/three/build/three.module.min.js',
     'gpt6-astra/thumbs/train.webp', 'gpt6-astra/new-demo/index.html',
+    'lab.html', 'library.html', 'game.html', 'about.html',
     'shared/juice.ts', 'data/games.json', 'scripts/build-for-pages.mjs',
     'tests/browser/site.spec.mjs', '.github/workflows/build.yml', 'package-lock.json',
   ]) {

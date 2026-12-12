@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="no-js">
+<head>
+  <script>document.documentElement.classList.remove('no-js');</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clubhouse Games｜遊戲詳情</title>
+  <meta name="description" content="觀看實機短片、查看操作方式與設計特色，選擇喜愛的遊戲直接開玩。" />
+  <meta name="theme-color" content="#090e17" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Clubhouse Games｜遊戲詳情" />
+  <meta property="og:description" content="觀看實機短片、查看操作方式與設計特色，選擇喜愛的遊戲直接開玩。" />
+  <meta property="og:image" content="assets/spotlight/lab.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="assets/clubhouse.svg" />
+  <link rel="stylesheet" href="assets/menu.css" />
+  <link rel="stylesheet" href="assets/fonts/hub.css" />
+</head>
+<body class="hall game antialiased">
+  <a href="#main-content" class="skip-link">跳至主要內容</a>
+  <!-- GENERATED_HEADER -->
+  <header class="hall-header">
+    <nav class="hall-width" aria-label="主要導覽">
+      <a href="./" class="brand"><img src="assets/clubhouse.svg" width="36" height="38" alt="" />Clubhouse Games</a>
+      <div class="hall-links">
+        <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="hall-pages" aria-label="導覽選單">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+        </button>
+        <div class="hall-pages" id="hall-pages">
+          <a href="./">首頁</a>
+          <a href="lab.html">經典實驗室</a>
+          <a href="library.html">我的收藏</a>
+          <a href="about.html">製作幕後</a>
+        </div>
+      </div>
+      <div class="hall-tools">
+        <button type="button" class="sound-toggle" aria-label="介面音效" aria-pressed="false" title="介面音效">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="sound-off" d="m16 10 5 5m-5 0 5-5"/><path class="sound-on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+  <div class="launch-screen" role="status" hidden>
+    <img src="assets/clubhouse.svg" width="60" height="63" alt="" />
+    <strong>Clubhouse Games</strong><span></span>
+  </div>
+  <div class="hall-notice" role="status"></div>
+<!-- /GENERATED_HEADER -->
+
+  <main id="main-content" class="hall-width inner-page">
+    <p id="catalogue-status" role="status">正在載入作品…</p>
+    <article id="detail" hidden>
+      <a class="detail-back"></a>
+      <div class="detail-layout">
+        <div class="detail-media">
+          <div class="media-frame">
+            <video muted controls loop playsinline preload="metadata"></video>
+            <img class="detail-still" alt="" width="960" height="540" hidden />
+          </div>
+          <div class="media-switch" role="group" aria-label="展示內容">
+            <button type="button" data-media="video" aria-pressed="true">實機短片</button>
+            <button type="button" data-media="still" aria-pressed="false">實機截圖</button>
+            <button type="button" data-media="cover" aria-pressed="false">封面插畫</button>
+          </div>
+        </div>
+        <div class="detail-copy">
+          <p class="detail-meta"></p>
+          <h1></h1>
+          <p class="detail-en" lang="en"></p>
+          <div class="detail-tags"></div>
+          <p class="overview"></p>
+          <div class="detail-actions">
+            <a class="hall-play">立即開玩</a>
+            <a class="alternate" hidden>立體 3D ↗</a>
+            <button class="favorite" type="button" aria-pressed="false" aria-label="加入收藏">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
+          </div>
+          <p class="resume-note"></p>
+        </div>
+      </div>
+      <div class="detail-guide">
+        <section><h2>操作方式</h2><ol></ol></section>
+        <section><h2>設計與技術</h2><p class="technology"></p><a class="spec-link">查看完整規格 ↗</a></section>
+      </div>
+    </article>
+  </main>
+  <footer class="hall-footer hall-width">
+    <a href="./">返回首頁</a>
+    <a href="lab.html">經典實驗室</a>
+    <a href="about.html">製作幕後</a>
+    <a href="README.md">README</a>
+    <a href="docs/PROJECT-STRUCTURE.md">專案架構</a>
+  </footer>
+
+  <button type="button" id="back-to-top" class="back-to-top focus-ring" aria-label="回到頁面頂端" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" /></svg>
+  </button>
+
+  <script src="assets/menu.js" defer></script>
+  <script type="module" src="assets/showcase.js"></script>
+</body>
+</html>

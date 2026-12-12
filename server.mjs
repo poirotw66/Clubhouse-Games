@@ -4,6 +4,7 @@
  */
 
 import http from 'http';
+import { serveVideo } from './scripts/lib/serve-video.mjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -49,6 +50,7 @@ function send(res, status, body, contentType = 'text/html') {
 
 function serveFile(req, res, filePath) {
   const ext = path.extname(filePath);
+  if (ext === '.webm') return serveVideo(req, res, filePath);
   let type = MIME[ext] || 'application/octet-stream';
   if (TEXT_EXTENSIONS.has(ext)) {
     type += '; charset=utf-8';
@@ -67,7 +69,7 @@ const PUBLIC_DIRECTORIES = new Set([
   'assets', 'docs', 'gpt6-astra', '01-cards', '02-board', '03-tiles-dice',
   '04-sports-arcade', '05-puzzle', '06-minigames', '07-astra',
 ]);
-const PUBLIC_FILES = new Set(['index.html', 'lab.html', 'README.md', 'README_tw.md', 'title-image.jpg', 'data/games.json']);
+const PUBLIC_FILES = new Set(['index.html', 'lab.html', 'game.html', 'library.html', 'about.html', 'README.md', 'README_tw.md', 'title-image.jpg', 'data/games.json']);
 
 /** A configurable root lets the regression check use isolated, non-secret fixtures. */
 export function createRequestListener(rootDirectory = __dirname, repoName = REPO_NAME) {

@@ -73,9 +73,9 @@ console.log(
 );
 
 // Raw HTTP paths preserve traversal payloads that fetch() would normalize away.
-function request(port, urlPath, method = 'GET') {
+function request(port, urlPath, method = 'GET', headers = {}) {
   return new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port, path: urlPath, method }, (res) => {
+    const req = http.request({ host: '127.0.0.1', port, path: urlPath, method, headers }, (res) => {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (chunk) => { body += chunk; });
@@ -98,6 +98,7 @@ let fixtureServer;
 try {
   writeFixture('index.html', '<h1>Fixture menu</h1>');
   writeFixture('README.md', '# Fixture specs');
+  writeFixture('assets/clip.webm', '0123456789');
   writeFixture('assets/menu.js', 'export const fixture = true;');
   writeFixture('assets/nested/index.html', '<p>Nested asset</p>');
   writeFixture('assets-private/secret.txt', 'Fixture private sibling');
@@ -139,6 +140,16 @@ try {
   for (const urlPath of ['/', '/Fixture/', '/README.md', '/assets/local.js', '/Games/Demo/', '/Fixture/Games/Demo/', '/gpt6-astra/demo/']) {
     assert.equal((await request(fixturePort, urlPath)).status, 200, urlPath);
   }
+  for (const [range, body] of [['2-4', '234'], ['8-', '89'], ['-2', '89'], ['8-18446744073709551615', '89']]) {
+    const clip = await request(fixturePort, '/assets/clip.webm', 'GET', { Range: 'bytes=' + range });
+    assert.equal(clip.status, 206);
+    assert.equal(clip.body, body);
+    assert.equal(clip.headers['content-length'], String(body.length));
+    assert.equal(clip.headers['content-range'], 'bytes ' + body.at(0) + '-' + body.at(-1) + '/10');
+  }
+  const invalidRange = await request(fixturePort, '/assets/clip.webm', 'GET', { Range: 'bytes=10-' });
+  assert.equal(invalidRange.status, 416);
+  assert.equal(invalidRange.headers['content-range'], 'bytes */10');
   const module = await request(fixturePort, '/Games/Demo/assets/app.js');
   assert.equal(module.status, 200);
   assert.match(module.headers['content-type'], /^application\/javascript/);

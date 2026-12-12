@@ -92,7 +92,7 @@ function isSharedInfra(filePath, allAstraGames) {
     /^\.nvmrc$/,
     /^playwright\.config\./,
     /^server\.mjs$/,
-    /^index\.html$/,
+    /^(?:index|lab|library|game|about)\.html$/,
     /^tailwind\.config\./,
     /^postcss\.config\./,
     /^tsconfig/,
