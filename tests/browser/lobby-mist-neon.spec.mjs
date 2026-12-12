@@ -309,3 +309,68 @@ test('curator doorway on index links cleanly to lab.html and lab links back', as
   await expect(page).toHaveURL(/\/(index\.html)?$/);
   await expect(page.locator('#flagship-showcase')).toBeVisible();
 });
+
+test('spotlight keeps artwork, previews and launch destinations in sync', { tag: ['@smoke', '@mobile-smoke'] }, async ({ page, isMobile }) => {
+  await page.goto('./');
+  const stage = page.locator('#hero-stage');
+  const slide = stage.locator('.spotlight-slide:visible');
+  const preview = page.getByRole('dialog');
+  const titles = [
+    ['燼火要塞', 'cinder-keep', './Games/Cinder-Keep/'],
+    ['達達馬蹄', 'clip-clop', './Games/Clip-Clop/'],
+    ['牆上翻滾', 'wall-flip', './Games/Wall-Flip/index-3d.html'],
+  ];
+  for (const [title, art, href] of titles) {
+    await expect(slide.getByRole('heading')).toHaveText(title);
+    await expect(slide.getByRole('link')).toHaveAttribute('href', href);
+    await expect(stage.getByRole('button', { name: '展示' + title })).toHaveAttribute('aria-pressed', 'true');
+    const image = slide.locator('picture img');
+    await image.evaluate((el) => el.decode());
+    expect(await image.evaluate((el) => el.currentSrc)).toContain('/spotlight/' + art + (isMobile ? '-mobile.webp' : '.webp'));
+    await slide.getByRole('button', { name: '實機預覽' }).click();
+    await expect(preview).toContainText(title);
+    await expect(preview.locator('img')).toHaveAttribute('src', new RegExp('/flagship/' + art + '\\.(webp|jpg)$'));
+    await expect(preview.getByRole('link')).toHaveAttribute('href', href);
+    await page.keyboard.press('r');
+    await expect(page.locator('#roulette-dialog')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(preview).toBeHidden();
+    await stage.getByRole('button', { name: '下一款' }).click();
+  }
+  await expect(slide.getByRole('heading')).toHaveText('燼火要塞');
+  await stage.getByRole('button', { name: '上一款' }).click();
+  await expect(slide.getByRole('heading')).toHaveText('牆上翻滾');
+  await stage.getByRole('button', { name: '展示燼火要塞' }).click();
+  await page.keyboard.press('ArrowRight');
+  await expect(slide.getByRole('heading')).toHaveText('達達馬蹄');
+  await expect(page.locator('.is-matrix-focused')).toHaveCount(0);
+});
+
+test('gallery preview launches the selected version and remembers it', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: '預覽牆上翻滾實機畫面' }).click();
+  const preview = page.getByRole('dialog');
+  await expect(preview).toContainText('牆上翻滾 3D');
+  await page.route('**/Games/Wall-Flip/index-3d.html', (route) =>
+    route.fulfill({ body: '<title>Wall Flip 3D</title>', contentType: 'text/html' }));
+  await preview.getByRole('link').click();
+  await expect(page).toHaveURL(/\/Games\/Wall-Flip\/index-3d.html$/);
+  await page.goto('./');
+  await expect(page.locator('#recent-list').getByRole('link', { name: '牆上翻滾 3D' })).toBeVisible();
+  await expect(page.locator('#recent-list a')).toHaveAttribute('href', 'Games/Wall-Flip/index-3d.html');
+});
+
+test('homepage navigation and game actions fit narrow and tablet widths', async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390, 700, 701, 768, 1024]) {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 768 });
+    const [brand, links, lucky] = await page.locator('.hall-header nav > *').evaluateAll((items) =>
+      items.map((item) => item.getBoundingClientRect().toJSON()));
+    expect(brand.right, 'brand at ' + width).toBeLessThan(links.left);
+    expect(links.right, 'navigation at ' + width).toBeLessThan(lucky.left);
+    expect(lucky.right).toBeLessThanOrEqual(width);
+    await expect(page.locator('.spotlight-slide:visible .hall-play')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.preview-trigger:visible')).toBeInViewport({ ratio: 1 });
+  }
+});

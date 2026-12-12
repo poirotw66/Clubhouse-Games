@@ -23,81 +23,66 @@ export const BOUTIQUE_TITLES = [
   {
     folder: 'Cinder-Keep',
     name: '燼火要塞',
-    en: 'Cinder-Keep',
-    badge: '3D 微縮烽火塔防',
-    tags: ['鎮館旗艦', '3D 微縮塔防', '五大地貌場景'],
-    pitch: '灰燼斷崖與烽火微縮山城，AI 自動佈防、點選空塔位即刻接手守城。',
+    en: 'Cinder Keep',
+    genre: '3D 微縮塔防',
+    pitch: '點選空塔位接手佈防，每五波迎戰一位首領。',
+    spotlight: { art: 'cinder-keep', lines: ['烽火燃起，守住灰燼山口。', '在五座微縮戰場間佈防，迎擊一波波來襲的敵軍。'] },
     href: './Games/Cinder-Keep/',
     specPath: '05-puzzle/cinder-keep.md',
     image: 'assets/flagship/cinder-keep',
-    accent: '#c9933e',
-    glow: 'rgba(201, 147, 62, 0.24)',
   },
   {
     folder: 'Clip-Clop',
     name: '達達馬蹄',
-    en: 'Clip-Clop',
-    badge: '日光微縮節奏競速',
-    tags: ['鎮館旗艦', '日光微縮競速', '雙蹄實體律動'],
-    pitch: '陽光德比看台與草地跨欄衝刺，四鍵分控馬蹄節奏、雙人同機對決。',
+    en: 'Clip Clop',
+    genre: '節奏競速',
+    pitch: '四鍵分控馬蹄，找出奔馳的節奏，和朋友輪流挑戰最佳時間。',
+    spotlight: { art: 'clip-clop', lines: ['聽見蹄聲了嗎？下一道欄架就在眼前。', '用四個按鍵控制馬蹄，抓準節奏，搶先衝線。'] },
     href: './Games/Clip-Clop/',
     specPath: '04-sports-arcade/clip-clop.md',
     image: 'assets/flagship/clip-clop',
-    accent: '#2d7a54',
-    glow: 'rgba(45, 122, 84, 0.24)',
   },
   {
     folder: 'Wall-Flip',
     name: '牆上翻滾',
-    en: 'Wall-Flip',
-    badge: '反重力賽道翻滾特技',
-    tags: ['鎮館旗艦', '反重力特技', '2D / 3D 雙引擎'],
-    pitch: '衝上弧牆，倒掛起飛，翻身落地。選擇輕量 2D 或立體 3D。',
+    en: 'Wall Flip',
+    genre: '翻轉特技',
+    pitch: '沿弧牆加速，騰空翻轉，在車輪著地前調正車身。',
+    spotlight: { art: 'wall-flip', lines: ['踩下油門，沿著霓虹弧牆一路衝上天際。', '在半空完成翻轉，抓準落地角度，接上下一段加速。'] },
     href: './Games/Wall-Flip/',
     alternate: './Games/Wall-Flip/index-3d.html',
     specPath: '04-sports-arcade/wall-flip.md',
     image: 'assets/flagship/wall-flip',
-    accent: '#357599',
-    glow: 'rgba(53, 117, 153, 0.24)',
   },
   {
     folder: 'Blackjack-main',
     name: '二十一點',
     en: 'Blackjack',
-    badge: '胡桃木毛氈實體牌桌',
-    tags: ['典藏重構', '胡桃木毛氈', '黏土籌碼手感'],
-    pitch: '經典二十一點高額賭桌：深綠細絨呢面、象牙色亞麻壓紋紙牌與重磅黏土籌碼。',
+    genre: '經典紙牌',
+    pitch: '再要一張，還是就此停牌？比莊家更接近 21 點就贏了。',
     href: './Games/Blackjack-main/',
     specPath: '01-cards/blackjack.md',
     image: 'assets/flagship/blackjack',
-    accent: '#1e4d38',
-    glow: 'rgba(30, 77, 56, 0.24)',
   },
   {
     folder: 'Reversi',
     name: '黑白棋',
     en: 'Reversi',
-    badge: '錦標賽胡桃木絨布棋盤',
-    tags: ['典藏重構', '錦標賽胡桃木', '雙色棋子翻轉'],
-    pitch: '錦標賽級胡桃木滾邊絨面棋盤，3D 雙色象牙黑曜石棋子翻轉清脆落子。',
+    genre: '策略棋盤',
+    pitch: '夾住對手的棋子，搶下四個角，讓棋盤翻成你的顏色。',
     href: './Games/Reversi/',
     specPath: '02-board/reversi.md',
     image: 'assets/flagship/reversi',
-    accent: '#3b2a20',
-    glow: 'rgba(59, 42, 32, 0.24)',
   },
   {
     folder: 'Tetris',
     name: '俄羅斯方塊',
     en: 'Tetris',
-    badge: '石板胡桃木工藝積木機台',
-    tags: ['典藏重構', '石板木質機台', '雕花樹脂積木'],
-    pitch: '天然石板胡桃木工藝積木機台，彩色透光樹脂方塊落下與陶瓷托座質感。',
+    genre: '益智消除',
+    pitch: '旋轉、平移、落下。留好空位，挑戰一次消掉四行。',
     href: './Games/Tetris/',
     specPath: '05-puzzle/tetris.md',
     image: 'assets/flagship/tetris',
-    accent: '#8b5e34',
-    glow: 'rgba(139, 94, 52, 0.24)',
   },
 ];
 
@@ -155,37 +140,71 @@ function playHref(game) {
   return '';
 }
 
-/** Generate the 6 curated boutique flagship cards on index.html */
-function generateBoutiqueShowcaseHtml() {
-  return BOUTIQUE_TITLES.map((item, index) => {
-    const num = String(index + 1).padStart(2, '0');
-    const tagsHtml = item.tags
-      .map((tag, tIdx) => `<span class="flagship-tag${tIdx === 0 ? ' flagship-tag--tier' : ''}">${escapeHtml(tag)}</span>`)
-      .join('\n              ');
-    return `        <article class="flagship-card" data-flagship="${escapeHtml(item.folder)}" role="listitem" style="--flagship-accent: ${item.accent}; --flagship-glow: ${item.glow}">
-          <div class="flagship-media">
-            <picture class="block h-full">
-              <source type="image/webp" srcset="${item.image}.webp" />
-              <img src="${item.image}.jpg" alt="${escapeHtml(item.name)} ${escapeHtml(item.en)} 實機畫面" width="960" height="540" decoding="async" fetchpriority="${index < 3 ? 'high' : 'auto'}" />
-            </picture>
-            <span class="flagship-index" aria-hidden="true">NO. ${num}</span>
-          </div>
-          <div class="flagship-body">
-            <div class="flagship-titles">
-              <h3 class="flagship-name font-tc">${escapeHtml(item.name)}</h3>
-              <p class="flagship-en">${escapeHtml(item.en)}</p>
-            </div>
-            <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
-              ${tagsHtml}
-            </div>
-            <p class="flagship-pitch font-tc">${escapeHtml(item.pitch)}</p>
-            <div class="flagship-foot">
-              <a href="${escapeHtml(item.href)}" class="flagship-play font-tc focus-ring" data-game="${escapeHtml(item.name)}">
-                <span>${item.alternate ? '輕量 2D' : '立即開玩'}</span>
-                <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：${escapeHtml(item.name)}</span>
+function generateSpotlightHtml() {
+  const features = BOUTIQUE_TITLES.filter((item) => item.spotlight);
+  const slides = features.map(({ name, en, href, alternate, folder, spotlight }, index) => {
+    const art = `assets/spotlight/${spotlight.art}`;
+    return `        <div class="spotlight-slide" data-folder="${folder}"${index ? ' hidden' : ''}>
+          <picture class="spotlight-art">
+            <source media="(max-width: 700px)" srcset="${art}-mobile.webp" />
+            <img src="${art}.webp" width="1983" height="793" alt="" ${index ? 'loading="lazy"' : 'fetchpriority="high"'} />
+          </picture>
+          <div class="spotlight-copy hall-width">
+            <p class="spotlight-label"><svg aria-hidden="true"><use href="#laurel" /></svg>本期精選</p>
+            <h1>${escapeHtml(name)}</h1>
+            <p class="spotlight-en" lang="en">${escapeHtml(en)}</p>
+            <p class="spotlight-description">${spotlight.lines.map(escapeHtml).join('<br />')}</p>
+            <div class="spotlight-actions">
+              <a class="hall-play" href="${alternate || href}" data-game="${escapeHtml(name)}${alternate ? ' 3D' : ''}">
+                <svg aria-hidden="true"><use href="#play" /></svg>${alternate ? '開玩 3D' : '立即開玩'}<span class="sr-only">${escapeHtml(name)}</span>
               </a>
-              ${item.alternate ? `<a href="${escapeHtml(item.alternate)}" class="flagship-spec font-tc focus-ring" aria-label="${escapeHtml(item.name)} 3D">立體 3D ↗</a>\n              ` : ''}<a href="${escapeHtml(item.specPath)}" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：${escapeHtml(item.name)}</span></a>
+              <button type="button" class="preview-trigger" aria-haspopup="dialog">
+                <svg aria-hidden="true"><use href="#photo" /></svg>實機預覽
+              </button>
+            </div>
+          </div>
+        </div>`;
+  });
+  const thumbs = features.map(({ name, spotlight }, index) =>
+    `            <button type="button" class="spotlight-thumb" aria-label="展示${escapeHtml(name)}" aria-pressed="${index === 0}">
+              <img src="assets/spotlight/${spotlight.art}-thumb.webp" width="240" height="147" alt="" />
+            </button>`);
+  return `      <div aria-live="polite" aria-atomic="true">
+${slides.join('\n')}
+      </div>
+      <div class="spotlight-controls hall-width">
+        <div class="spotlight-pager">
+          <button type="button" aria-label="上一款"><svg aria-hidden="true"><use href="#chevron" /></svg></button>
+          <button type="button" aria-label="下一款"><svg aria-hidden="true"><use href="#chevron" /></svg></button>
+          <span class="spotlight-count" aria-hidden="true"><b>01</b><span></span>${String(features.length).padStart(2, '0')}</span>
+        </div>
+        <div class="spotlight-thumbs">
+${thumbs.join('\n')}
+        </div>
+      </div>`;
+}
+
+function generateBoutiqueShowcaseHtml() {
+  return BOUTIQUE_TITLES.map((item) => {
+    const name = escapeHtml(item.name);
+    return `        <article class="flagship-card" data-flagship="${item.folder}" role="listitem">
+          <button type="button" class="flagship-media" aria-label="預覽${name}實機畫面" aria-haspopup="dialog">
+            <picture>
+              <source type="image/webp" srcset="${item.image}.webp" />
+              <img src="${item.image}.jpg" alt="${name}實機畫面" width="960" height="540" decoding="async" />
+            </picture>
+            <span class="flagship-genre">${escapeHtml(item.genre)}</span>
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
+          <div class="flagship-body">
+            <h3 class="flagship-name">${name}</h3>
+            <p class="flagship-en" lang="en">${escapeHtml(item.en)}</p>
+            <p class="flagship-pitch">${escapeHtml(item.pitch)}</p>
+            <div class="flagship-foot">
+              <a href="${escapeHtml(item.href)}" class="flagship-play" data-game="${name}">
+                <svg aria-hidden="true"><use href="#play" /></svg>${item.alternate ? '輕量 2D' : '立即開玩'}<span class="sr-only">${name}</span>
+              </a>
+              ${item.alternate ? `<a class="flagship-alternate" href="${item.alternate}" data-game="${name} 3D" aria-label="${name} 3D">立體 3D ↗</a>\n              ` : ''}<a href="${escapeHtml(item.specPath)}" class="flagship-spec">規格<span class="sr-only">${name}</span></a>
             </div>
           </div>
         </article>`;
@@ -384,6 +403,13 @@ const labTotalGames = labCategories.reduce((sum, cat) => sum + cat.games.length,
 const boutiqueShowcaseHtml = generateBoutiqueShowcaseHtml();
 let indexContent = fs.readFileSync(INDEX_PATH, 'utf8');
 
+indexContent = replaceBetween(
+  indexContent,
+  '<!-- GENERATED_SPOTLIGHT -->',
+  '<!-- /GENERATED_SPOTLIGHT -->',
+  generateSpotlightHtml()
+);
+
 if (indexContent.includes('<!-- GENERATED_BOUTIQUE_GALLERY -->')) {
   indexContent = replaceBetween(
     indexContent,
@@ -395,7 +421,6 @@ if (indexContent.includes('<!-- GENERATED_BOUTIQUE_GALLERY -->')) {
 
 // Update truthful stat counts
 indexContent = indexContent
-  .replace(/(id="flagship-total-stat"[^>]*>)[^<]*/g, `$1${BOUTIQUE_TITLES.length}`)
   .replace(/(id="lab-total-stat"[^>]*>)[^<]*/g, `$1${labTotalGames}`);
 
 fs.writeFileSync(INDEX_PATH, indexContent);

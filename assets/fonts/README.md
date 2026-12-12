@@ -22,3 +22,8 @@ after `npm run setup` or `npm run generate`. Each subset has a 128 KiB build
 budget. Pages copies these subsets and excludes the three full CJK originals.
 The original OFL license remains in `LICENSE`, and generated fonts retain their
 copyright/license metadata. Python and external font services are not required.
+
+The homepage display face in `files/gallery-titles.woff2` is a static subset
+of `@fontsource/noto-serif-tc@5.3.2` (Traditional Chinese, weight 900).
+It covers the six game names and the collection and lab headings. New
+titles fall back to the system serif face. See `LICENSE-noto-serif-tc`.

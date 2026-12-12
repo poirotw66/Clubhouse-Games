@@ -4,7 +4,6 @@
   const searchClear = document.getElementById('search-clear');
   const searchStatus = document.getElementById('search-status');
   const gameCountStat = document.getElementById('game-count-stat');
-  const flagshipTotalStat = document.getElementById('flagship-total-stat');
   const categoryCountStat = document.getElementById('category-count-stat');
   const emptyTotal = document.getElementById('empty-total');
   const categoryNav = document.getElementById('category-nav');
@@ -29,7 +28,6 @@
   let currentCategory = 'all';
 
   if (gameCountStat && tiles.length > 0) gameCountStat.textContent = String(tiles.length);
-  if (flagshipTotalStat && tiles.length === 0) flagshipTotalStat.textContent = String(document.querySelectorAll('.flagship-card').length || 6);
   if (categoryCountStat && groups.length > 0) categoryCountStat.textContent = String(groups.length);
   if (emptyTotal && tiles.length > 0) emptyTotal.textContent = String(tiles.length);
 
@@ -405,6 +403,67 @@
     }
   });
 
+  /* ---------- homepage spotlight and gameplay previews ---------- */
+
+  const spotlight = document.querySelector('.spotlight');
+  const preview = document.getElementById('game-preview');
+
+  if (spotlight && preview) {
+    const slides = [...spotlight.querySelectorAll('.spotlight-slide')];
+    const thumbs = [...spotlight.querySelectorAll('.spotlight-thumb')];
+    const [previous, next] = spotlight.querySelectorAll('.spotlight-pager button');
+    const counter = spotlight.querySelector('.spotlight-count');
+    let current = 0;
+
+    function showSlide(index) {
+      current = (index + slides.length) % slides.length;
+      slides.forEach((slide, i) => {
+        slide.hidden = i !== current;
+        thumbs[i].setAttribute('aria-pressed', String(i === current));
+      });
+      counter.querySelector('b').textContent = String(current + 1).padStart(2, '0');
+      counter.style.setProperty('--progress', (current + 1) / slides.length);
+    }
+
+    previous.addEventListener('click', () => showSlide(current - 1));
+    next.addEventListener('click', () => showSlide(current + 1));
+    thumbs.forEach((thumb, i) => thumb.addEventListener('click', () => showSlide(i)));
+    spotlight.addEventListener('keydown', (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      event.stopPropagation();
+      showSlide(current + (event.key === 'ArrowRight' ? 1 : -1));
+      thumbs[current].focus({ preventScroll: true });
+    });
+
+    function showPreview(card) {
+      const play = card.querySelector('.flagship-alternate') || card.querySelector('.flagship-play');
+      const screenshot = card.querySelector('.flagship-media img');
+      const name = play.dataset.game;
+      preview.querySelector('h2').textContent = name + ' · 實機預覽';
+      preview.querySelector('img').src = screenshot.currentSrc || screenshot.src;
+      preview.querySelector('p').textContent = card.querySelector('.flagship-pitch').textContent;
+      const launch = preview.querySelector('a');
+      launch.href = play.getAttribute('href');
+      launch.dataset.game = name;
+      preview.showModal();
+    }
+
+    document.querySelectorAll('.flagship-card').forEach((card) => {
+      card.querySelector('.flagship-media').addEventListener('click', () => showPreview(card));
+      const slide = slides.find((item) => item.dataset.folder === card.dataset.flagship);
+      slide?.querySelector('.preview-trigger').addEventListener('click', () => showPreview(card));
+    });
+    preview.querySelector('button').addEventListener('click', () => preview.close());
+    preview.addEventListener('click', (event) => {
+      if (event.target === preview) preview.close();
+    });
+    document.addEventListener('focusin', (event) => {
+      if (focusedTileIndex >= 0 && !event.target.closest('.is-matrix-focused')) clearMatrixFocus();
+    });
+  }
+
   /* ---------- keyboard shortcuts & matrix navigation ---------- */
 
   let focusedTileIndex = -1;
@@ -436,6 +495,7 @@
   }
 
   document.addEventListener('keydown', (event) => {
+    if (preview?.open) return;
     const target = event.target;
     const typing =
       target instanceof HTMLElement &&
@@ -503,7 +563,7 @@
   /* ---------- recently played ---------- */
 
   function isGameHref(href) {
-    return typeof href === 'string' && /^(Games|gpt6-astra)\/[\w.-]+\/$/.test(href);
+    return typeof href === 'string' && (/^(Games|gpt6-astra)\/[\w.-]+\/$/.test(href) || href === 'Games/Wall-Flip/index-3d.html');
   }
 
   function readRecent() {
@@ -555,7 +615,7 @@
   }
 
   document.addEventListener('click', (event) => {
-    const play = event.target.closest('a.tile-play, a.flagship-play');
+    const play = event.target.closest('a.tile-play, a[data-game]');
     if (!play) return;
     const tile = play.closest('.game-tile, .flagship-card');
     const name =
@@ -775,7 +835,10 @@
   });
 
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) setJuiceFx(readJuiceFx());
+    if (event.persisted) {
+      setJuiceFx(readJuiceFx());
+      renderRecent();
+    }
   });
 
   bootLobbyFx();

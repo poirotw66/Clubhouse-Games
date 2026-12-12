@@ -4,289 +4,282 @@
   <script>document.documentElement.classList.remove('no-js');</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Clubhouse Games｜精品桌遊館</title>
-  <meta name="description" content="Clubhouse Games 精品桌遊館：六款大師級微縮與實體工藝桌遊（燼火要塞、達達馬蹄、牆上翻滾、二十一點、黑白棋、俄羅斯方塊），開箱即玩。" />
-  <meta name="theme-color" content="#ebe3d5" />
-  <meta name="color-scheme" content="light" />
+  <title>Clubhouse Games｜遊戲收藏館</title>
+  <meta name="description" content="從微縮塔防、跨欄競速到經典棋盤，挑一款遊戲直接開玩。還有經典實驗室的紙牌、益智與街機作品等你探索。" />
+  <meta name="theme-color" content="#090e17" />
+  <meta name="color-scheme" content="dark" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Clubhouse Games｜精品桌遊館" />
-  <meta property="og:description" content="六款大師級微縮與實體工藝桌遊，開瀏覽器就能玩。" />
-  <meta property="og:image" content="title-image.jpg" />
+  <meta property="og:title" content="Clubhouse Games｜遊戲收藏館" />
+  <meta property="og:description" content="從微縮塔防到經典棋盤，瀏覽實機畫面，挑一款直接開玩。" />
+  <meta property="og:image" content="assets/spotlight/cinder-keep.webp" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232a1e17'/%3E%3Cpath d='M9 20a3 3 0 100-6 3 3 0 000 6zm14 0a3 3 0 100-6 3 3 0 000 6z' fill='%23b68d4c'/%3E%3Cpath d='M16 9v14' stroke='%231e4d38' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="icon" href="assets/clubhouse.svg" />
   <link rel="stylesheet" href="assets/menu.css" />
   <link rel="stylesheet" href="assets/fonts/hub.css" />
 </head>
-<body class="antialiased">
+<body class="hall antialiased">
   <a href="#main-content" class="skip-link">跳至主要內容</a>
+  <svg xmlns="http://www.w3.org/2000/svg" class="hidden" aria-hidden="true">
+    <symbol id="play" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M5 4.5a2 2 0 0 1 3-1.73l13 7.5a2 2 0 0 1 0 3.46L8 21.23A2 2 0 0 1 5 19.5z"/>
+    </symbol>
+    <symbol id="photo" viewBox="0 0 24 24">
+      <rect x="2.5" y="4" width="19" height="16" rx="2.5"/><circle cx="8" cy="9" r="1.5"/><path d="m3 18 5-5 3.5 3.5L17 11l4 4"/>
+    </symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="laurel" viewBox="0 0 32 28" stroke="none" fill="currentColor">
+      <path id="branch" d="M16 26Q5 22 5 10q2-6 6-7 0 5-5 8l.6 4q0-4 4-6 0 5-3.7 7l2 4q-1-4 2-6 1 3.5-1.2 7l4 3q-2.2-3-1-6 3.5 2 2 6l2 1ZM5 14Q1 13 2 7q3 1 3 7Zm2.5 6Q2 20 1 15q4 0 6.5 5ZM13 24q-5 2-9-3 5-1 9 3Z"/>
+      <use href="#branch" transform="translate(32) scale(-1 1)"/>
+      <path d="m16 5 1.5 3.5 4 .3-3 2.6.9 3.8-3.4-2-3.4 2 .9-3.8-3-2.6 4-.3Z"/>
+    </symbol>
+  </svg>
 
-  <div class="dream-bg" id="dream-bg" aria-hidden="true">
-    <div class="dream-orb-track" data-parallax="0.04"><div class="dream-orb dream-orb-1"></div></div>
-    <div class="dream-orb-track" data-parallax="0.07"><div class="dream-orb dream-orb-2"></div></div>
-    <div class="dream-orb-track" data-parallax="0.025"><div class="dream-orb dream-orb-3"></div></div>
-    <div class="dream-vignette"></div>
-    <div class="dream-veil"></div>
-    <canvas id="lobby-fx" width="1" height="1"></canvas>
-  </div>
-
-  <header class="site-header">
-    <nav class="site-nav" aria-label="主要導覽">
-      <a href="./" class="brand focus-ring">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 010-4V7a2 2 0 00-2-2H5z" /></svg>
-        </span>
-        <span class="brand-text">Clubhouse Games</span>
-      </a>
-      <div class="flex items-center gap-1.5 sm:gap-2">
-        <a href="./lab.html" class="btn-nav btn-nav--highlight focus-ring font-tc" title="探索經典實驗室（43 款早期與實驗作品）">
-          <span class="badge-dot" aria-hidden="true"></span>
-          <span class="hidden sm:inline">經典實驗室 (43)</span>
-          <span class="sm:hidden">實驗室 (43)</span>
-        </a>
-        <a href="README.md" class="btn-nav focus-ring">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-          <span class="hidden sm:inline">README</span>
-        </a>
-        <a href="docs/PROJECT-STRUCTURE.md" class="btn-nav focus-ring">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h3l2 2h7a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2V6z" /></svg>
-          <span class="hidden sm:inline">架構</span>
-        </a>
+  <header class="hall-header">
+    <nav class="hall-width" aria-label="主要導覽">
+      <a href="./" class="brand"><img src="assets/clubhouse.svg" width="36" height="38" alt="" />Clubhouse Games</a>
+      <div class="hall-links">
+        <a href="./" aria-current="page">首頁</a>
+        <a href="#flagship-showcase">鎮館推薦</a>
+        <a href="./lab.html"><span>經典</span>實驗室<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
       </div>
+      <button type="button" id="hero-lucky-btn" class="hall-lucky" aria-label="隨機開局" aria-keyshortcuts="R">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q3 0 5-4m4-5q2-3 4-3h3m-3-3 3 3-3 3"/></svg>
+        <span data-lucky-label>隨機開局</span>
+      </button>
     </nav>
   </header>
 
-  <main id="main-content" class="page">
-    <!-- Hero — warm tactile boutique tabletop masthead -->
-    <section class="hero hero-stage" id="hero-stage" data-hero-stage>
-      <div class="hero-poster hero-poster--boutique">
-        <div class="hero-copy">
-          <div class="boutique-eyebrow">
-            <span class="boutique-eyebrow-icon" aria-hidden="true">✦</span>
-            <span>MUSEUM-GRADE TABLETOP CURATION</span>
-            <span class="boutique-eyebrow-sep" aria-hidden="true">·</span>
-            <span class="font-tc">典藏精品展廳</span>
+  <main id="main-content">
+    <section class="spotlight" id="hero-stage" aria-label="本期精選遊戲" aria-roledescription="輪播">
+      <div class="dream-bg" id="dream-bg" aria-hidden="true">
+        <div class="dream-orb-track" data-parallax="0.04"><div class="dream-orb dream-orb-1"></div></div>
+        <div class="dream-orb-track" data-parallax="0.07"><div class="dream-orb dream-orb-2"></div></div>
+        <div class="dream-orb-track" data-parallax="0.025"><div class="dream-orb dream-orb-3"></div></div>
+        <canvas id="lobby-fx" width="1" height="1"></canvas>
+      </div>
+      <!-- GENERATED_SPOTLIGHT -->
+      <div aria-live="polite" aria-atomic="true">
+        <div class="spotlight-slide" data-folder="Cinder-Keep">
+          <picture class="spotlight-art">
+            <source media="(max-width: 700px)" srcset="assets/spotlight/cinder-keep-mobile.webp" />
+            <img src="assets/spotlight/cinder-keep.webp" width="1983" height="793" alt="" fetchpriority="high" />
+          </picture>
+          <div class="spotlight-copy hall-width">
+            <p class="spotlight-label"><svg aria-hidden="true"><use href="#laurel" /></svg>本期精選</p>
+            <h1>燼火要塞</h1>
+            <p class="spotlight-en" lang="en">Cinder Keep</p>
+            <p class="spotlight-description">烽火燃起，守住灰燼山口。<br />在五座微縮戰場間佈防，迎擊一波波來襲的敵軍。</p>
+            <div class="spotlight-actions">
+              <a class="hall-play" href="./Games/Cinder-Keep/" data-game="燼火要塞">
+                <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">燼火要塞</span>
+              </a>
+              <button type="button" class="preview-trigger" aria-haspopup="dialog">
+                <svg aria-hidden="true"><use href="#photo" /></svg>實機預覽
+              </button>
+            </div>
           </div>
-          <h1 class="hero-title font-serif">Clubhouse Games</h1>
-          <p class="hero-sub font-tc">
-            六款大師級微縮與實體工藝桌遊：天然胡桃木、墨綠絨面毛氈、象牙雙色棋與 3D 微縮場景，開箱即玩。
-          </p>
-          <div class="hero-actions">
-            <a href="./lab.html" class="hero-cta font-tc focus-ring">
-              <span>探索經典實驗室（43 款早期與實驗作品）</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-            </a>
-            <button type="button" id="hero-lucky-btn" class="hero-btn-lucky font-tc focus-ring" aria-keyshortcuts="R">
-              <span class="btn-dice-icon" aria-hidden="true">🎲</span>
-              <span data-lucky-label>好手氣開局</span>
-              <span class="btn-hotkey-chip" aria-hidden="true">R</span>
-            </button>
+        </div>
+        <div class="spotlight-slide" data-folder="Clip-Clop" hidden>
+          <picture class="spotlight-art">
+            <source media="(max-width: 700px)" srcset="assets/spotlight/clip-clop-mobile.webp" />
+            <img src="assets/spotlight/clip-clop.webp" width="1983" height="793" alt="" loading="lazy" />
+          </picture>
+          <div class="spotlight-copy hall-width">
+            <p class="spotlight-label"><svg aria-hidden="true"><use href="#laurel" /></svg>本期精選</p>
+            <h1>達達馬蹄</h1>
+            <p class="spotlight-en" lang="en">Clip Clop</p>
+            <p class="spotlight-description">聽見蹄聲了嗎？下一道欄架就在眼前。<br />用四個按鍵控制馬蹄，抓準節奏，搶先衝線。</p>
+            <div class="spotlight-actions">
+              <a class="hall-play" href="./Games/Clip-Clop/" data-game="達達馬蹄">
+                <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">達達馬蹄</span>
+              </a>
+              <button type="button" class="preview-trigger" aria-haspopup="dialog">
+                <svg aria-hidden="true"><use href="#photo" /></svg>實機預覽
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="spotlight-slide" data-folder="Wall-Flip" hidden>
+          <picture class="spotlight-art">
+            <source media="(max-width: 700px)" srcset="assets/spotlight/wall-flip-mobile.webp" />
+            <img src="assets/spotlight/wall-flip.webp" width="1983" height="793" alt="" loading="lazy" />
+          </picture>
+          <div class="spotlight-copy hall-width">
+            <p class="spotlight-label"><svg aria-hidden="true"><use href="#laurel" /></svg>本期精選</p>
+            <h1>牆上翻滾</h1>
+            <p class="spotlight-en" lang="en">Wall Flip</p>
+            <p class="spotlight-description">踩下油門，沿著霓虹弧牆一路衝上天際。<br />在半空完成翻轉，抓準落地角度，接上下一段加速。</p>
+            <div class="spotlight-actions">
+              <a class="hall-play" href="./Games/Wall-Flip/index-3d.html" data-game="牆上翻滾 3D">
+                <svg aria-hidden="true"><use href="#play" /></svg>開玩 3D<span class="sr-only">牆上翻滾</span>
+              </a>
+              <button type="button" class="preview-trigger" aria-haspopup="dialog">
+                <svg aria-hidden="true"><use href="#photo" /></svg>實機預覽
+              </button>
+            </div>
           </div>
         </div>
       </div>
+      <div class="spotlight-controls hall-width">
+        <div class="spotlight-pager">
+          <button type="button" aria-label="上一款"><svg aria-hidden="true"><use href="#chevron" /></svg></button>
+          <button type="button" aria-label="下一款"><svg aria-hidden="true"><use href="#chevron" /></svg></button>
+          <span class="spotlight-count" aria-hidden="true"><b>01</b><span></span>03</span>
+        </div>
+        <div class="spotlight-thumbs">
+            <button type="button" class="spotlight-thumb" aria-label="展示燼火要塞" aria-pressed="true">
+              <img src="assets/spotlight/cinder-keep-thumb.webp" width="240" height="147" alt="" />
+            </button>
+            <button type="button" class="spotlight-thumb" aria-label="展示達達馬蹄" aria-pressed="false">
+              <img src="assets/spotlight/clip-clop-thumb.webp" width="240" height="147" alt="" />
+            </button>
+            <button type="button" class="spotlight-thumb" aria-label="展示牆上翻滾" aria-pressed="false">
+              <img src="assets/spotlight/wall-flip-thumb.webp" width="240" height="147" alt="" />
+            </button>
+        </div>
+      </div>
+<!-- /GENERATED_SPOTLIGHT -->
     </section>
 
-    <!-- Flagship Showcase: strictly the 6 curated boutique titles -->
-    <section class="flagship-showcase" id="flagship-showcase" aria-labelledby="flagship-heading">
+    <section class="flagship-showcase hall-width" id="flagship-showcase" aria-labelledby="flagship-heading">
       <header class="flagship-header">
-        <div class="flagship-heading-group">
-          <div class="flagship-eyebrow-row">
-            <span class="flagship-eyebrow">
-              <span class="flagship-eyebrow-dot" aria-hidden="true"></span>
-              <span>CURATED MASTERS</span>
-              <span class="flagship-eyebrow-sep" aria-hidden="true">·</span>
-              <span class="font-tc">六款館藏推薦</span>
-            </span>
-          </div>
-          <div class="flagship-title-line">
-            <h2 id="flagship-heading" class="flagship-title font-tc">鎮館推薦</h2>
-            <p class="flagship-lead font-tc">三款 3D 微縮代表作與三款典藏胡桃木實體棋牌，實機畫面所見即所得，點開即玩。</p>
-          </div>
-        </div>
-        <a href="./lab.html" class="flagship-more font-tc focus-ring">
-          <span>探索經典實驗室（<span id="lab-total-stat">43</span> 款）</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-        </a>
+        <svg viewBox="0 0 30 30" aria-hidden="true"><path d="M3 8.5 7 21h16l4-12.5-7 5L15 5l-5 8.5zM8 25h14"/><path d="m15 13 1.5 2.5L15 18l-1.5-2.5z" fill="currentColor"/></svg>
+        <h2 id="flagship-heading">鎮館推薦</h2>
+        <span class="collection-en" lang="en">Collection</span>
+        <a href="./lab.html">探索實驗室<span><span id="lab-total-stat">43</span> 款</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
       </header>
-
       <div class="flagship-grid" role="list">
         <!-- GENERATED_BOUTIQUE_GALLERY -->
-        <article class="flagship-card" data-flagship="Cinder-Keep" role="listitem" style="--flagship-accent: #c9933e; --flagship-glow: rgba(201, 147, 62, 0.24)">
-          <div class="flagship-media">
-            <picture class="block h-full">
+        <article class="flagship-card" data-flagship="Cinder-Keep" role="listitem">
+          <button type="button" class="flagship-media" aria-label="預覽燼火要塞實機畫面" aria-haspopup="dialog">
+            <picture>
               <source type="image/webp" srcset="assets/flagship/cinder-keep.webp" />
-              <img src="assets/flagship/cinder-keep.jpg" alt="燼火要塞 Cinder-Keep 實機畫面" width="960" height="540" decoding="async" fetchpriority="high" />
+              <img src="assets/flagship/cinder-keep.jpg" alt="燼火要塞實機畫面" width="960" height="540" decoding="async" />
             </picture>
-            <span class="flagship-index" aria-hidden="true">NO. 01</span>
-          </div>
+            <span class="flagship-genre">3D 微縮塔防</span>
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
           <div class="flagship-body">
-            <div class="flagship-titles">
-              <h3 class="flagship-name font-tc">燼火要塞</h3>
-              <p class="flagship-en">Cinder-Keep</p>
-            </div>
-            <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
-              <span class="flagship-tag flagship-tag--tier">鎮館旗艦</span>
-              <span class="flagship-tag">3D 微縮塔防</span>
-              <span class="flagship-tag">五大地貌場景</span>
-            </div>
-            <p class="flagship-pitch font-tc">灰燼斷崖與烽火微縮山城，AI 自動佈防、點選空塔位即刻接手守城。</p>
+            <h3 class="flagship-name">燼火要塞</h3>
+            <p class="flagship-en" lang="en">Cinder Keep</p>
+            <p class="flagship-pitch">點選空塔位接手佈防，每五波迎戰一位首領。</p>
             <div class="flagship-foot">
-              <a href="./Games/Cinder-Keep/" class="flagship-play font-tc focus-ring" data-game="燼火要塞">
-                <span>立即開玩</span>
-                <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：燼火要塞</span>
+              <a href="./Games/Cinder-Keep/" class="flagship-play" data-game="燼火要塞">
+                <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">燼火要塞</span>
               </a>
-              <a href="05-puzzle/cinder-keep.md" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：燼火要塞</span></a>
+              <a href="05-puzzle/cinder-keep.md" class="flagship-spec">規格<span class="sr-only">燼火要塞</span></a>
             </div>
           </div>
         </article>
 
-        <article class="flagship-card" data-flagship="Clip-Clop" role="listitem" style="--flagship-accent: #2d7a54; --flagship-glow: rgba(45, 122, 84, 0.24)">
-          <div class="flagship-media">
-            <picture class="block h-full">
+        <article class="flagship-card" data-flagship="Clip-Clop" role="listitem">
+          <button type="button" class="flagship-media" aria-label="預覽達達馬蹄實機畫面" aria-haspopup="dialog">
+            <picture>
               <source type="image/webp" srcset="assets/flagship/clip-clop.webp" />
-              <img src="assets/flagship/clip-clop.jpg" alt="達達馬蹄 Clip-Clop 實機畫面" width="960" height="540" decoding="async" fetchpriority="high" />
+              <img src="assets/flagship/clip-clop.jpg" alt="達達馬蹄實機畫面" width="960" height="540" decoding="async" />
             </picture>
-            <span class="flagship-index" aria-hidden="true">NO. 02</span>
-          </div>
+            <span class="flagship-genre">節奏競速</span>
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
           <div class="flagship-body">
-            <div class="flagship-titles">
-              <h3 class="flagship-name font-tc">達達馬蹄</h3>
-              <p class="flagship-en">Clip-Clop</p>
-            </div>
-            <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
-              <span class="flagship-tag flagship-tag--tier">鎮館旗艦</span>
-              <span class="flagship-tag">日光微縮競速</span>
-              <span class="flagship-tag">雙蹄實體律動</span>
-            </div>
-            <p class="flagship-pitch font-tc">陽光德比看台與草地跨欄衝刺，四鍵分控馬蹄節奏、雙人同機對決。</p>
+            <h3 class="flagship-name">達達馬蹄</h3>
+            <p class="flagship-en" lang="en">Clip Clop</p>
+            <p class="flagship-pitch">四鍵分控馬蹄，找出奔馳的節奏，和朋友輪流挑戰最佳時間。</p>
             <div class="flagship-foot">
-              <a href="./Games/Clip-Clop/" class="flagship-play font-tc focus-ring" data-game="達達馬蹄">
-                <span>立即開玩</span>
-                <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：達達馬蹄</span>
+              <a href="./Games/Clip-Clop/" class="flagship-play" data-game="達達馬蹄">
+                <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">達達馬蹄</span>
               </a>
-              <a href="04-sports-arcade/clip-clop.md" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：達達馬蹄</span></a>
+              <a href="04-sports-arcade/clip-clop.md" class="flagship-spec">規格<span class="sr-only">達達馬蹄</span></a>
             </div>
           </div>
         </article>
 
-        <article class="flagship-card" data-flagship="Wall-Flip" role="listitem" style="--flagship-accent: #357599; --flagship-glow: rgba(53, 117, 153, 0.24)">
-          <div class="flagship-media">
-            <picture class="block h-full">
+        <article class="flagship-card" data-flagship="Wall-Flip" role="listitem">
+          <button type="button" class="flagship-media" aria-label="預覽牆上翻滾實機畫面" aria-haspopup="dialog">
+            <picture>
               <source type="image/webp" srcset="assets/flagship/wall-flip.webp" />
-              <img src="assets/flagship/wall-flip.jpg" alt="牆上翻滾 Wall-Flip 實機畫面" width="960" height="540" decoding="async" fetchpriority="high" />
+              <img src="assets/flagship/wall-flip.jpg" alt="牆上翻滾實機畫面" width="960" height="540" decoding="async" />
             </picture>
-            <span class="flagship-index" aria-hidden="true">NO. 03</span>
-          </div>
+            <span class="flagship-genre">翻轉特技</span>
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
           <div class="flagship-body">
-            <div class="flagship-titles">
-              <h3 class="flagship-name font-tc">牆上翻滾</h3>
-              <p class="flagship-en">Wall-Flip</p>
-            </div>
-            <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
-              <span class="flagship-tag flagship-tag--tier">鎮館旗艦</span>
-              <span class="flagship-tag">反重力特技</span>
-              <span class="flagship-tag">2D / 3D 雙引擎</span>
-            </div>
-            <p class="flagship-pitch font-tc">衝上弧牆，倒掛起飛，翻身落地。選擇輕量 2D 或立體 3D。</p>
+            <h3 class="flagship-name">牆上翻滾</h3>
+            <p class="flagship-en" lang="en">Wall Flip</p>
+            <p class="flagship-pitch">沿弧牆加速，騰空翻轉，在車輪著地前調正車身。</p>
             <div class="flagship-foot">
-              <a href="./Games/Wall-Flip/" class="flagship-play font-tc focus-ring" data-game="牆上翻滾">
-                <span>輕量 2D</span>
-                <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：牆上翻滾</span>
+              <a href="./Games/Wall-Flip/" class="flagship-play" data-game="牆上翻滾">
+                <svg aria-hidden="true"><use href="#play" /></svg>輕量 2D<span class="sr-only">牆上翻滾</span>
               </a>
-              <a href="./Games/Wall-Flip/index-3d.html" class="flagship-spec font-tc focus-ring" aria-label="牆上翻滾 3D">立體 3D ↗</a>
-              <a href="04-sports-arcade/wall-flip.md" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：牆上翻滾</span></a>
+              <a class="flagship-alternate" href="./Games/Wall-Flip/index-3d.html" data-game="牆上翻滾 3D" aria-label="牆上翻滾 3D">立體 3D ↗</a>
+              <a href="04-sports-arcade/wall-flip.md" class="flagship-spec">規格<span class="sr-only">牆上翻滾</span></a>
             </div>
           </div>
         </article>
 
-        <article class="flagship-card" data-flagship="Blackjack-main" role="listitem" style="--flagship-accent: #1e4d38; --flagship-glow: rgba(30, 77, 56, 0.24)">
-          <div class="flagship-media">
-            <picture class="block h-full">
+        <article class="flagship-card" data-flagship="Blackjack-main" role="listitem">
+          <button type="button" class="flagship-media" aria-label="預覽二十一點實機畫面" aria-haspopup="dialog">
+            <picture>
               <source type="image/webp" srcset="assets/flagship/blackjack.webp" />
-              <img src="assets/flagship/blackjack.jpg" alt="二十一點 Blackjack 實機畫面" width="960" height="540" decoding="async" fetchpriority="auto" />
+              <img src="assets/flagship/blackjack.jpg" alt="二十一點實機畫面" width="960" height="540" decoding="async" />
             </picture>
-            <span class="flagship-index" aria-hidden="true">NO. 04</span>
-          </div>
+            <span class="flagship-genre">經典紙牌</span>
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
           <div class="flagship-body">
-            <div class="flagship-titles">
-              <h3 class="flagship-name font-tc">二十一點</h3>
-              <p class="flagship-en">Blackjack</p>
-            </div>
-            <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
-              <span class="flagship-tag flagship-tag--tier">典藏重構</span>
-              <span class="flagship-tag">胡桃木毛氈</span>
-              <span class="flagship-tag">黏土籌碼手感</span>
-            </div>
-            <p class="flagship-pitch font-tc">經典二十一點高額賭桌：深綠細絨呢面、象牙色亞麻壓紋紙牌與重磅黏土籌碼。</p>
+            <h3 class="flagship-name">二十一點</h3>
+            <p class="flagship-en" lang="en">Blackjack</p>
+            <p class="flagship-pitch">再要一張，還是就此停牌？比莊家更接近 21 點就贏了。</p>
             <div class="flagship-foot">
-              <a href="./Games/Blackjack-main/" class="flagship-play font-tc focus-ring" data-game="二十一點">
-                <span>立即開玩</span>
-                <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：二十一點</span>
+              <a href="./Games/Blackjack-main/" class="flagship-play" data-game="二十一點">
+                <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">二十一點</span>
               </a>
-              <a href="01-cards/blackjack.md" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：二十一點</span></a>
+              <a href="01-cards/blackjack.md" class="flagship-spec">規格<span class="sr-only">二十一點</span></a>
             </div>
           </div>
         </article>
 
-        <article class="flagship-card" data-flagship="Reversi" role="listitem" style="--flagship-accent: #3b2a20; --flagship-glow: rgba(59, 42, 32, 0.24)">
-          <div class="flagship-media">
-            <picture class="block h-full">
+        <article class="flagship-card" data-flagship="Reversi" role="listitem">
+          <button type="button" class="flagship-media" aria-label="預覽黑白棋實機畫面" aria-haspopup="dialog">
+            <picture>
               <source type="image/webp" srcset="assets/flagship/reversi.webp" />
-              <img src="assets/flagship/reversi.jpg" alt="黑白棋 Reversi 實機畫面" width="960" height="540" decoding="async" fetchpriority="auto" />
+              <img src="assets/flagship/reversi.jpg" alt="黑白棋實機畫面" width="960" height="540" decoding="async" />
             </picture>
-            <span class="flagship-index" aria-hidden="true">NO. 05</span>
-          </div>
+            <span class="flagship-genre">策略棋盤</span>
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
           <div class="flagship-body">
-            <div class="flagship-titles">
-              <h3 class="flagship-name font-tc">黑白棋</h3>
-              <p class="flagship-en">Reversi</p>
-            </div>
-            <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
-              <span class="flagship-tag flagship-tag--tier">典藏重構</span>
-              <span class="flagship-tag">錦標賽胡桃木</span>
-              <span class="flagship-tag">雙色棋子翻轉</span>
-            </div>
-            <p class="flagship-pitch font-tc">錦標賽級胡桃木滾邊絨面棋盤，3D 雙色象牙黑曜石棋子翻轉清脆落子。</p>
+            <h3 class="flagship-name">黑白棋</h3>
+            <p class="flagship-en" lang="en">Reversi</p>
+            <p class="flagship-pitch">夾住對手的棋子，搶下四個角，讓棋盤翻成你的顏色。</p>
             <div class="flagship-foot">
-              <a href="./Games/Reversi/" class="flagship-play font-tc focus-ring" data-game="黑白棋">
-                <span>立即開玩</span>
-                <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：黑白棋</span>
+              <a href="./Games/Reversi/" class="flagship-play" data-game="黑白棋">
+                <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">黑白棋</span>
               </a>
-              <a href="02-board/reversi.md" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：黑白棋</span></a>
+              <a href="02-board/reversi.md" class="flagship-spec">規格<span class="sr-only">黑白棋</span></a>
             </div>
           </div>
         </article>
 
-        <article class="flagship-card" data-flagship="Tetris" role="listitem" style="--flagship-accent: #8b5e34; --flagship-glow: rgba(139, 94, 52, 0.24)">
-          <div class="flagship-media">
-            <picture class="block h-full">
+        <article class="flagship-card" data-flagship="Tetris" role="listitem">
+          <button type="button" class="flagship-media" aria-label="預覽俄羅斯方塊實機畫面" aria-haspopup="dialog">
+            <picture>
               <source type="image/webp" srcset="assets/flagship/tetris.webp" />
-              <img src="assets/flagship/tetris.jpg" alt="俄羅斯方塊 Tetris 實機畫面" width="960" height="540" decoding="async" fetchpriority="auto" />
+              <img src="assets/flagship/tetris.jpg" alt="俄羅斯方塊實機畫面" width="960" height="540" decoding="async" />
             </picture>
-            <span class="flagship-index" aria-hidden="true">NO. 06</span>
-          </div>
+            <span class="flagship-genre">益智消除</span>
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
           <div class="flagship-body">
-            <div class="flagship-titles">
-              <h3 class="flagship-name font-tc">俄羅斯方塊</h3>
-              <p class="flagship-en">Tetris</p>
-            </div>
-            <div class="flagship-tags font-tc" aria-label="遊戲特色標籤">
-              <span class="flagship-tag flagship-tag--tier">典藏重構</span>
-              <span class="flagship-tag">石板木質機台</span>
-              <span class="flagship-tag">雕花樹脂積木</span>
-            </div>
-            <p class="flagship-pitch font-tc">天然石板胡桃木工藝積木機台，彩色透光樹脂方塊落下與陶瓷托座質感。</p>
+            <h3 class="flagship-name">俄羅斯方塊</h3>
+            <p class="flagship-en" lang="en">Tetris</p>
+            <p class="flagship-pitch">旋轉、平移、落下。留好空位，挑戰一次消掉四行。</p>
             <div class="flagship-foot">
-              <a href="./Games/Tetris/" class="flagship-play font-tc focus-ring" data-game="俄羅斯方塊">
-                <span>立即開玩</span>
-                <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-                <span class="sr-only">：俄羅斯方塊</span>
+              <a href="./Games/Tetris/" class="flagship-play" data-game="俄羅斯方塊">
+                <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">俄羅斯方塊</span>
               </a>
-              <a href="05-puzzle/tetris.md" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：俄羅斯方塊</span></a>
+              <a href="05-puzzle/tetris.md" class="flagship-spec">規格<span class="sr-only">俄羅斯方塊</span></a>
             </div>
           </div>
         </article>
@@ -294,47 +287,42 @@
       </div>
     </section>
 
-    <ul class="hero-stats lobby-proof" aria-label="總覽數字" role="list">
-      <li class="stat-badge font-tc"><strong id="flagship-total-stat">6</strong> 款精品旗艦</li>
-      <li class="stat-badge font-tc"><strong>43</strong> 款實驗室作品</li>
-      <li class="stat-badge font-tc"><strong>0</strong> 元・免安裝</li>
-    </ul>
-
-    <!-- Curator Doorway Card to Classic & Astra Lab (43 Titles) -->
-    <section class="curator-doorway" aria-labelledby="doorway-title">
-      <div class="doorway-card">
-        <div class="doorway-body">
-          <div class="doorway-badge font-tc">歷史與探索作品庫</div>
-          <h2 id="doorway-title" class="doorway-title font-serif">探索「經典實驗室」</h2>
-          <p class="doorway-desc font-tc">
-            完整收錄 43 款早期原形、經典機檯與 GPT-6 Astra 探索專案，涵蓋紙牌、棋盤、牌張、運動、益智與迷你街機。支援全文檢索與好手氣隨機開局。
-          </p>
-        </div>
-        <div class="doorway-action">
-          <a href="./lab.html" id="doorway-lab-link" class="doorway-cta font-tc focus-ring">
-            <span>進入經典實驗室（43 款早期與實驗作品）</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- Recently played (populated by menu.js, hidden when empty) -->
-    <section id="recent-section" class="recent" aria-labelledby="recent-title" hidden>
-      <h2 id="recent-title" class="recent-title font-tc">最近遊玩</h2>
+    <section id="recent-section" class="recent hall-width" aria-labelledby="recent-title" hidden>
+      <h2 id="recent-title" class="recent-title">最近遊玩</h2>
       <ul id="recent-list" class="recent-list" role="list"></ul>
-      <button type="button" id="recent-clear" class="recent-clear font-tc focus-ring">清除紀錄</button>
+      <button type="button" id="recent-clear" class="recent-clear">清除紀錄</button>
     </section>
 
-    <footer class="site-footer font-tc">
-      <p>
-        探索專區：<a href="./lab.html" class="footer-link focus-ring">經典實驗室（43 款早期與實驗作品）</a>
-        · <a href="README.md" class="footer-link focus-ring">README</a>
-        · <a href="docs/PROJECT-STRUCTURE.md" class="footer-link focus-ring">專案架構</a>
-      </p>
-      <p class="footer-hint">小技巧：按 <kbd>R</kbd> 隨機開局、按方向鍵導航卡片。</p>
-    </footer>
+    <a href="./lab.html" id="doorway-lab-link" class="doorway hall-width">
+      <div>
+        <h2>經典實驗室</h2>
+        <p>從花札、帆船到四子棋，搜尋更多遊戲，也能依人數找到適合同機對戰的作品。</p>
+      </div>
+      <div class="doorway-art" aria-hidden="true">
+        <img src="assets/covers/optimized/Koi-Koi-320.webp" loading="lazy" alt="" />
+        <img src="assets/covers/optimized/Sailing-320.webp" loading="lazy" alt="" />
+        <img src="assets/covers/optimized/Connect-Four-320.webp" loading="lazy" alt="" />
+      </div>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+    </a>
   </main>
+  <footer class="hall-footer hall-width">
+    <p>按 R 隨機開局，方向鍵選擇遊戲，Enter 開玩，Esc 取消選擇。</p>
+    <a href="README.md">README</a>
+    <a href="docs/PROJECT-STRUCTURE.md">專案架構</a>
+  </footer>
+
+  <dialog id="game-preview" aria-labelledby="preview-title">
+    <header>
+      <h2 id="preview-title"></h2>
+      <button type="button" aria-label="關閉預覽" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    </header>
+    <img width="960" height="540" alt="" />
+    <footer>
+      <p></p>
+      <a class="hall-play"><svg aria-hidden="true"><use href="#play" /></svg>立即開玩</a>
+    </footer>
+  </dialog>
 
   <!-- Feeling Lucky Arcade Roulette Dialog -->
   <dialog id="roulette-dialog" class="roulette-dialog font-tc" aria-labelledby="roulette-title">
@@ -373,16 +361,6 @@
       </div>
     </div>
   </dialog>
-
-  <!-- Keyboard Matrix Navigation Strip -->
-  <aside class="lobby-hotkeys" id="lobby-hotkeys" aria-label="全鍵盤操作提示">
-    <div class="lobby-hotkeys__inner font-tc">
-      <span class="hotkey-item"><kbd>R</kbd> 隨機開局</span>
-      <span class="hotkey-item"><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd><kbd>←</kbd> 矩陣導航</span>
-      <span class="hotkey-item"><kbd>Enter</kbd> 啟動</span>
-      <span class="hotkey-item"><kbd>Esc</kbd> 重設</span>
-    </div>
-  </aside>
 
   <button type="button" id="back-to-top" class="back-to-top focus-ring" aria-label="回到頁面頂端" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" /></svg>
