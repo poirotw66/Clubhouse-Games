@@ -156,11 +156,19 @@ function drawObstacle(
     ctx.strokeStyle = 'rgba(254, 226, 226, 0.7)';
     ctx.lineWidth = 2;
     ctx.strokeRect(x0 + 2, y - 24, w - 4, 48);
-    ctx.fillStyle = 'rgba(255,255,255,0.2)';
-    ctx.font = 'bold 11px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('✕', x0 + w / 2, y + 4);
   }
+  // Keep the required motion legible without relying on the obstacle's colour.
+  ctx.save();
+  const center = x0 + w / 2;
+  const badgeY = kind === 'beam' ? y - 12 : y;
+  ctx.fillStyle = '#020617';
+  ctx.fillRect(center - 15, badgeY - 12, 30, 24);
+  ctx.fillStyle = kind === 'beam' ? '#7dd3fc' : kind === 'hurdle' ? '#fcd34d' : '#fecaca';
+  ctx.font = 'bold 22px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(kind === 'beam' ? '↓' : kind === 'hurdle' ? '↑' : '↔', center, badgeY);
+  ctx.restore();
 }
 
 function drawReward(ctx: CanvasRenderingContext2D, x: number, y: number, kind: 'supply' | 'score', t: number): void {

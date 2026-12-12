@@ -1,4 +1,4 @@
-import {TRACKS, trackControlPoints, type PropKind, type TrackDef} from '../data/tracks';
+import {TRACKS, trackControlPoints, type PropKind, type TrackDef} from '../data/tracks.ts';
 import {
   BOUNDARY_BARRIER_LATERAL,
   CURB_WIDTH,
@@ -8,8 +8,8 @@ import {
   SURFACE_GRASS,
   SURFACE_ROAD,
   WORLD_SIZE,
-} from './constants';
-import {buildCenterline, pointAt, type Centerline, type Vec2} from './spline';
+} from './constants.ts';
+import {buildCenterline, pointAt, type Centerline, type Vec2} from './spline.ts';
 
 const textureImageCache = new Map<string, HTMLImageElement>();
 

@@ -76,13 +76,18 @@ export const DispatchRightWing: React.FC<Props> = ({
   // Dynamic tactical guidance based on live telemetry
   let tactic = '🧭 觀察前方道岔拓撲，提前對準目標股道，避免最後關頭慌亂換道。';
   if (bufferPct < 25) {
-    tactic = '🚨 追越列車逼近極限！下一道岔請果斷選擇「補給」或「加速」路線！';
+    const routes = s.pendingJunction.branches;
+    const supply = routes.find(b => b.reward === 'supply');
+    const fastest = routes.reduce((a, b) => a.speedMult >= b.speedMult ? a : b);
+    tactic = supply
+      ? `列車逼近！下一個岔口的第 ${supply.lane + 1} 股道有補給，可拉開間隔。`
+      : `列車逼近！下個岔口第 ${fastest.lane + 1} 股道最快，注意避開障礙。`;
   } else if (s.hitStunTimer > 0) {
     tactic = '⚠️ 剛承受擦撞制動！速度大幅衰退，專注穩住軌道切勿連續失誤！';
   } else if (s.scoreMult >= 1.6 && bufferPct > 55) {
     tactic = '⚡ 緩衝充足且倍率高漲！可大膽進攻高密度「倍率」支線拉高總分！';
   } else if (bufferPct > 85) {
-    tactic = '🛡️ 緩衝已接近上限，無須執著吃補給，建議維持車速或爭取倍率！';
+    tactic = '列車間隔接近上限，可維持車速或選擇倍率支線。';
   }
 
   return (

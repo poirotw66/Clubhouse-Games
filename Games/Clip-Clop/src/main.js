@@ -210,10 +210,10 @@ const I18N = {
     cd_standard_text:'1.00x 🐎 標準姿態',
     tip_fall:'馬匹倒地！點擊或按 R 立即翻正起身！',
     tip_hurdle:'前方即將跨欄！雙蹄發力跳起，避免撞欄！',
-    tip_lean_r:'馬頭後仰危險！按住右前／左前踢地壓低重心！',
-    tip_lean_l:'馬頭前傾危險！按住後腿發力撐起上半身！',
-    tip_stamina:'高速巡航中！可長按 Shift 壓身減少 40% 風阻！',
-    tip_sprint:'進入最後衝刺！維持交替兩拍全速衝線！',
+    tip_lean_r:'重心偏移，輕按 ◀ 或 A 拉回平衡。',
+    tip_lean_l:'重心偏移，輕按 ▶ 或 D 拉回平衡。',
+    tip_stamina:'體力偏低，放開破風或 Shift 回復體力。',
+    tip_sprint:'保持兩拍，按住破風或 Shift 可減少 40% 風阻。',
     tip_default:'交替對角兩拍：Q+P 與 W+O 輪流踢地推進！',
     paddock_warmup_optimal:'步態節奏極佳！暖身平路有助於養成完美兩拍。',
     paddock_warmup_fast:'節奏稍快，放慢一點點以獲得更穩定的步幅。',
@@ -392,10 +392,10 @@ const I18N = {
     cd_standard_text:'1.00x 🐎 UPRIGHT',
     tip_fall:'HORSE DOWN! Click or press R to get up!',
     tip_hurdle:'HURDLE AHEAD! Push off to leap cleanly!',
-    tip_lean_r:'LEANING BACK! Kick front hooves to pitch forward!',
-    tip_lean_l:'NOSE DIVING! Kick hind hooves to lift torso!',
-    tip_stamina:'HIGH SPEED! Hold Shift for 40% aero drag reduction!',
-    tip_sprint:'FINAL SPRINT! Alternate beats to full gallop!',
+    tip_lean_r:'Losing balance! Tap ◀ or A to steady yourself.',
+    tip_lean_l:'Losing balance! Tap ▶ or D to steady yourself.',
+    tip_stamina:'Low stamina! Release Aero or Shift to recover.',
+    tip_sprint:'Keep the beat. Hold Aero or Shift to cut drag by 40%.',
     tip_default:'Alternate diagonal beats: Q+P and W+O in rhythm!',
     paddock_warmup_optimal:'Cadence timing is optimal! Flat warmup builds clean rhythm.',
     paddock_warmup_fast:'Cadence slightly fast, pace yourself for stable stride.',
@@ -1655,7 +1655,7 @@ const G = {
   x:0, vx:0, y:CFG.bodyY, vy:0,
   pitch:0, pitchV:0, roll:0, rollV:0, yaw:0, z:0,
   falls:0, steps:0, topSpeed:0, timeLeft:CFG.timeLimit,
-  fallPose:null, simAcc:0,
+  fallPose:null, simAcc:0, jumpPending:false,
   doneT:0, finishTime:0, dnf:false, resultShown:false, nPlant:4,
   lastBeepSec:99, countdown:0, lastCount:0,
   elapsed:0, practice:false, replay:null, daily:false, dailyData:null, weather:'day',
@@ -1704,8 +1704,10 @@ for (const button of guideToggles) {
 syncGuideControls();
 
 function triggerHurdleJump(){
-  if(G.state!=='run'||G.fallPose)return;
-  if(G.y < 1.35){
+  if(G.state!=='run'||G.countdown>0||G.fallPose)return;
+  // No stacking jump impulses before physics has moved the hooves off the ground.
+  if(G.y < 1.35 && !G.jumpPending && legs.some(leg => leg.on)){
+    G.jumpPending = true;
     G.vy += 2.85;
     const res = steeplechase.triggerJump(G);
     world.burstTurf(G.x, 0, res.grade === 'perfect' ? 4 : 2, res.grade === 'perfect');
@@ -1746,8 +1748,10 @@ function resetLegsNeutral(){
 const runPause = $('runPause');
 const riding = () => G.state === 'run' || G.state === 'fallen';
 const inspecting = () => cockpit.drawerOpen || document.querySelector('[data-clubhouse-lore-modal="1"]');
-function releaseLegs(){
+function releaseControls(){
   for (const key in held) setHeld(key, false);
+  cockpit.aeroActive = false;
+  cockpit.trimRoll = 0;
 }
 function setRaceControls(active){
   runPause.close();
@@ -1756,7 +1760,7 @@ function setRaceControls(active){
   else muteBtn.before(ghostBtn, langBtn);
 }
 function pauseRun(){
-  releaseLegs();
+  releaseControls();
   if (!riding() || runPause.open || inspecting()) return;
   sfx.crowdStop();
   runPause.showModal();
@@ -1764,7 +1768,7 @@ function pauseRun(){
 function resumeRun(){
   runPause.close();
   $('pauseBtn').blur();
-  releaseLegs();
+  releaseControls();
   if (riding() && G.countdown <= 0) sfx.crowdStart();
 }
 $('pauseBtn').addEventListener('click', pauseRun);
@@ -1780,7 +1784,7 @@ function startRun(practice,daily){
   setRaceControls(true);
   sfx.crowdStop();
   sfx.ensure();
-  for (const key of HOOF_KEYS) setHeld(key, false);
+  releaseControls();
   G.state='run';
   G.practice=!!practice;
   G.daily=!!daily&&!G.practice;
@@ -1803,6 +1807,7 @@ function startRun(practice,daily){
   G.pitch=0; G.pitchV=0; G.roll=0; G.rollV=0; G.yaw=0; G.z=0;
   G.falls=0; G.steps=0; G.topSpeed=0; G.timeLeft=CFG.timeLimit;
   G.yaw=0; G.z=0; G.simAcc=0; G.fallPose=null;
+  G.finishTime=0; G.jumpPending=false;
   G.resultShown=false; G.lastBeepSec=99; G.dnf=false; G.doneT=0;
   G.countdown=3.0; G.lastCount=0;
   G.elapsed=0; G.rec=[]; G.recAcc=0;
@@ -2120,16 +2125,9 @@ function hideCadenceBanner(){
 }
 
 function simStep(dt){
-  const isAero = (held.ShiftLeft || held.ShiftRight || cockpit.aeroActive) && cockpit.stamina > 2;
+  // Derive boost from current input. The cockpit reflects the result, never the request.
+  const isAero = !G.fallPose && (held.ShiftLeft || held.ShiftRight) && cockpit.stamina > 2;
   cockpit.aeroActive = isAero;
-  MOD.aeroActive = isAero;
-  if(G.x < 20.0){
-    MOD.drag = 1.0;
-  } else if(G.daily){
-    MOD.drag = dailyInfo().drag;
-  } else {
-    MOD.drag = 1.0;
-  }
   if(isAero){
     G.vx += 0.82 * dt;
     if(Math.random() < 0.25) dustAt(G.x, (Math.random()-0.5)*0.5, 1, true);
@@ -2156,7 +2154,8 @@ function simStep(dt){
   const prevVy = G.vy;
   const wasHighAir = G.y > 1.25;
   const inp=[held.KeyQ,held.KeyW,held.KeyO,held.KeyP,false];
-  const ev=simHorse(G,legs,inp,dt);
+  const ev=simHorse(G,legs,inp,dt,isAero);
+  if(G.jumpPending && (G.fallPose || legs.every(leg => !leg.on))) G.jumpPending=false;
   for(const e of ev){
     if(e.type==='step'){
       sfx.clop(e.leg, e.speed);
@@ -2239,7 +2238,7 @@ function primaryAction(){
     else if(TOUR.on)tourStart();
     else if(DUEL.on&&DUEL.turn===1){DUEL.turn=2;startRun(false);}
     else if(DUEL.on)duelStart();
-    else startRun(false);
+    else startRun(G.practice, G.daily);
   }
 }
 // Name / code fields need Space, Enter, arrows, letter keys; skip game binds
@@ -2342,7 +2341,6 @@ window.__handleMatrixKeyDown = function(code){
     else primaryAction();
   } else if(code === 'ShiftLeft' || code === 'ShiftRight'){
     if(!cockpit.aeroActive && G.state === 'run') sfx.snort(0.5);
-    cockpit.aeroActive = true;
   } else if(code === 'ArrowLeft'){
     cockpit.trimRoll = -1;
   } else if(code === 'ArrowRight'){
@@ -2351,9 +2349,7 @@ window.__handleMatrixKeyDown = function(code){
 };
 window.__handleMatrixKeyUp = function(code){
   setHeld(code, false);
-  if(code === 'ShiftLeft' || code === 'ShiftRight'){
-    cockpit.aeroActive = false;
-  } else if(code === 'ArrowLeft' || code === 'ArrowRight'){
+  if(code === 'ArrowLeft' || code === 'ArrowRight'){
     cockpit.trimRoll = 0;
   }
 };
@@ -2366,8 +2362,8 @@ function setupMobileCockpitTouch(){
   const btnTrimR = $('touchTrimR');
 
   if(btnAero){
-    const onAeroStart = e => { e.preventDefault(); sfx.ensure(); cockpit.aeroActive = true; };
-    const onAeroEnd = () => { cockpit.aeroActive = false; };
+    const onAeroStart = e => { e.preventDefault(); sfx.ensure(); setHeld('ShiftLeft', true); };
+    const onAeroEnd = () => setHeld('ShiftLeft', false);
     btnAero.addEventListener('pointerdown', onAeroStart);
     btnAero.addEventListener('pointerup', onAeroEnd);
     btnAero.addEventListener('pointercancel', onAeroEnd);
@@ -2432,13 +2428,9 @@ function setupDockActions(){
       e.preventDefault();
       sfx.ensure();
       if(!cockpit.aeroActive && G.state === 'run') sfx.snort(0.45);
-      cockpit.aeroActive = true;
       setHeld('ShiftLeft', true);
     };
-    const endAero = () => {
-      cockpit.aeroActive = false;
-      setHeld('ShiftLeft', false);
-    };
+    const endAero = () => setHeld('ShiftLeft', false);
     actAeroBtn.addEventListener('pointerdown', startAero);
     actAeroBtn.addEventListener('pointerup', endAero);
     actAeroBtn.addEventListener('pointercancel', endAero);
@@ -2492,11 +2484,7 @@ startBtn.addEventListener('click',()=>{startBtn.blur();startRun(false);});
 practiceBtn.addEventListener('click',()=>{practiceBtn.blur();startRun(true);});
 retryBtn.addEventListener('click',()=>{
   retryBtn.blur();
-  if(TOUR.on&&TOUR.leg<3){TOUR.leg++;startRun(false);}
-  else if(TOUR.on)tourStart();
-  else if(DUEL.on&&DUEL.turn===1){DUEL.turn=2;startRun(false);}
-  else if(DUEL.on)duelStart();
-  else startRun(false);
+  primaryAction();
 });
 
 $('btnToTitle')?.addEventListener('click', () => { toTitle(); });
@@ -2598,7 +2586,7 @@ codeCopyBtn.addEventListener('click',async()=>{
 codeInput.addEventListener('click',()=>codeInput.select());
 
 function openClipClopLore(){
-  for(const k in held)setHeld(k,false);
+  releaseControls();
   openOriginLoreModal({ dossier: CLIP_CLOP_LORE });
 }
 loreBtn?.addEventListener('click',()=>{loreBtn.blur();openClipClopLore();});
@@ -3138,7 +3126,7 @@ const clock = new THREE.Clock();
 function tick(dt, noRender, frameTime = dt){
   if (runPause.open || (riding() && inspecting())) {
     sfx.crowdStop();
-    releaseLegs();
+    releaseControls();
     return;
   }
   if (riding() && G.countdown <= 0 && !sfx.crowd) sfx.crowdStart();
@@ -3180,7 +3168,7 @@ function tick(dt, noRender, frameTime = dt){
           G.timeLeft -= CFG.STEP;
           const sec = Math.ceil(G.timeLeft);
           if(sec !== G.lastBeepSec && sec <= 5 && sec > 0){ G.lastBeepSec = sec; sfx.beep(); }
-          if(G.timeLeft <= 0){ G.timeLeft = 0; timeUp(); }
+          if(G.timeLeft <= 0){ G.timeLeft = 0; timeUp(); break; }
         }
         simStep(CFG.STEP);
         aiTick(CFG.STEP);

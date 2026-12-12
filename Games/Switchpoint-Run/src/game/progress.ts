@@ -249,7 +249,11 @@ export function parseMetaJson(raw: string): MetaProgress {
 }
 
 /** Rail bolts earned from one finished run. */
-export function boltsFromRun(state: RunState, mode: RunMode, modifierBonus = 0): number {
+export function boltsFromRun(state: RunState, mode: RunMode): number {
+  const modifierBonus = mode === 'challenge' ? 0 : state.config.modifierIds.reduce((sum, id) => {
+    const mod = MODIFIERS.find(m => m.id === id);
+    return mod ? sum + mod.boltBonus - mod.equipCost : sum;
+  }, 0);
   const dist = Math.round(state.distance);
   const score = finalScore(state);
   const base =
@@ -266,7 +270,6 @@ export interface SettlementInput {
   mode: RunMode;
   /** YYYYMMDD when mode === 'daily'. */
   dailyDate?: string;
-  modifierBoltBonus?: number;
 }
 
 export interface SettlementResult {
@@ -283,7 +286,7 @@ export interface SettlementResult {
 export function settleRun(previous: MetaProgress, input: SettlementInput): SettlementResult {
   const dist = Math.round(input.state.distance);
   const score = finalScore(input.state);
-  const boltsEarned = boltsFromRun(input.state, input.mode, input.modifierBoltBonus ?? 0);
+  const boltsEarned = boltsFromRun(input.state, input.mode);
   const prevRunners = new Set(previous.unlockedRunners);
   const prevThemes = new Set(previous.unlockedThemes);
   const prevMods = new Set(previous.unlockedModifiers);

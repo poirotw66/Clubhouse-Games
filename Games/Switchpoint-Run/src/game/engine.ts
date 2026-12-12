@@ -73,6 +73,7 @@ export function placeJunction(
   id: number,
   lockDistance: number,
   densityBias = 0,
+  suppressSupply = false,
 ): Junction {
   const pool = eligibleTemplates(lockDistance);
   const rCount = streamRng(seed, `junction:${id}:count`);
@@ -114,7 +115,12 @@ export function placeJunction(
   return {
     id,
     lockDistance,
-    branches: chosen.map((t, i) => placeBranch(t, lanes[i], lockDistance)),
+    branches: chosen.map((t, i) => {
+      const branch = placeBranch(t, lanes[i], lockDistance);
+      // The preview, mobile drawer and actual pickup must agree.
+      if (suppressSupply && branch.reward === 'supply') branch.reward = 'none';
+      return branch;
+    }),
   };
 }
 
@@ -139,7 +145,7 @@ export function createRun(
   const params = resolveRunParams(config);
   const seed = hashString(seedCode);
   const firstLock = startDistance + LEAD_IN_LEN;
-  const pending = placeJunction(seed, 1, firstLock, params.densityBias);
+  const pending = placeJunction(seed, 1, firstLock, params.densityBias, params.suppressSupply);
   return {
     seed,
     seedCode,
@@ -163,6 +169,7 @@ export function createRun(
     scoreMult: 1,
     branchesCleared: 0,
     hitsTotal: 0,
+    lastHit: null,
     offeredTemplateIds: pending.branches.map((b) => b.templateId),
     config: params.config,
     maxBuffer: params.maxBuffer,
@@ -293,6 +300,7 @@ export function step(state: RunState, input: PlayerInput, dt: number): RunState 
       } else {
         s.noHitStreak = 0;
         s.hitStunTimer = Math.max(s.hitStunTimer, s.hitStunDuration);
+        s.lastHit = { kind: o.kind, distance: o.absDistance };
         branch.hitCount += 1;
         s.hitsTotal += 1;
       }
@@ -337,6 +345,7 @@ export function step(state: RunState, input: PlayerInput, dt: number): RunState 
         s.hitStunTimer = Math.max(s.hitStunTimer, s.hitStunDuration);
         s.hitsTotal += 1;
         s.noHitStreak = 0;
+        s.lastHit = { kind: 'closed', distance: pj.lockDistance };
         chosen = pj.branches.reduce((best, b) =>
           Math.abs(b.lane - s.lane) < Math.abs(best.lane - s.lane) ? b : best,
         );
@@ -352,7 +361,7 @@ export function step(state: RunState, input: PlayerInput, dt: number): RunState 
       };
 
       const nextLock = s.activeBranch.endDistance + APPROACH_LEN;
-      const nextJunction = placeJunction(s.seed, s.nextJunctionId, nextLock, s.densityBias);
+      const nextJunction = placeJunction(s.seed, s.nextJunctionId, nextLock, s.densityBias, s.suppressSupply);
       s.nextJunctionId += 1;
       for (const b of nextJunction.branches) {
         if (!s.offeredTemplateIds.includes(b.templateId)) s.offeredTemplateIds.push(b.templateId);

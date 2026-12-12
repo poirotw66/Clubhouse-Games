@@ -69,7 +69,7 @@ export function setPhysicsTier(tierKey) {
   return tier;
 }
 
-export const MOD={drag:1,fric:1,slope:0,aeroActive:false};   // live modifiers (neutral outside daily)
+export const MOD={drag:1,fric:1,slope:0};   // live modifiers (neutral outside daily)
 export const LEG_CFG = [
   { key:'KeyQ', side:+1, front:false, color:0xe66900, x:-0.55, y:+0.053, z:+0.18, len:1.25 }, // left hind (longer, hip higher)
   { key:'KeyW', side:-1, front:false, color:0x00b04d, x:-0.55, y:+0.053, z:-0.18, len:1.25 }, // right hind
@@ -89,7 +89,7 @@ function standUpLegs(S,L){
 }
 
 // One physics substep. inp = [Q, W, O, P, getup].
-export function simHorse(S,L,inp,dt){
+export function simHorse(S,L,inp,dt,aeroActive=false){
   if(S.fallPose)return fallHorse(S,L,inp,dt);
   const ev=[];
   const sinP=Math.sin(S.pitch), cosP=Math.cos(S.pitch);
@@ -132,7 +132,7 @@ export function simHorse(S,L,inp,dt){
       Fsum+=g;
       pitchT+=g*off*cosP;    // fore/aft hooves pitch the body
       rollT -=g*c.z*cosR;    // one-sided hooves roll the body away
-      const b=Math.min(1.5,leg.load);
+      const b=Math.min(1.5,leg.load)*MOD.fric;
       if(keyHeld){
         brake+=CFG.SLIDE*b;                                  // holding a planted hoof makes it slide
       }else{
@@ -148,7 +148,7 @@ export function simHorse(S,L,inp,dt){
   }
 
   /* ---- linear motion ---- */
-  const aeroFactor = MOD.aeroActive ? 0.6 : 1.0;
+  const aeroFactor = aeroActive ? 0.6 : 1.0;
   S.vx+=(thrust-brake*S.vx-CFG.DRAG*MOD.drag*aeroFactor*S.vx*Math.abs(S.vx))*dt;
   S.vx+=MOD.slope*dt;                    // daily hill along the track
   S.vy+=(Fsum-G_GRAV)*dt;

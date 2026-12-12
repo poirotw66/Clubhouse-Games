@@ -225,7 +225,7 @@ export default function App(): ReactElement {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
       if (panel === 'lore') {
         return;
       }
@@ -275,8 +275,11 @@ export default function App(): ReactElement {
         startRun();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // The result dialog keeps key events inside it. Catch R before the dialog,
+    // leaving Space and Enter on focused buttons to their native actions.
+    const capture = screen === 'gameover';
+    window.addEventListener('keydown', onKey, capture);
+    return () => window.removeEventListener('keydown', onKey, capture);
   }, [screen, nudge, jump, dash, panel, showTip, dismissTip, difficulty]);
 
   // Keep the run paused until the player explicitly resumes after leaving the tab.
@@ -341,13 +344,14 @@ export default function App(): ReactElement {
     <div
       ref={containerRef}
       className={`relative w-full h-dvh overflow-hidden select-none${shakeHard ? ' screen-shake-hard' : shakeSoft ? ' screen-shake' : ''}`}
+      style={{ touchAction: canDrive ? 'none' : 'auto' }}
       onPointerDown={onSwipePointerDown}
       onPointerUp={onSwipePointerUp}
       onPointerCancel={(event) => {
         if (swipeStart.current?.id === event.pointerId) swipeStart.current = null;
       }}
     >
-      <BackToMenu onBackToTitle={screen !== 'menu' ? () => setScreen('menu') : undefined} />
+      {screen !== 'gameover' && <BackToMenu onBackToTitle={screen !== 'menu' ? () => setScreen('menu') : undefined} />}
 
       {showCanvas && (
         <GameCanvas
@@ -482,8 +486,8 @@ export default function App(): ReactElement {
                 ：↑ / W / 空白鍵，或上滑；可越過矮障與錐桶。
               </li>
               <li>
-                <strong>衝刺</strong>
-                ：↓ / S / Shift，或下滑；衝刺時無敵並鑽過橫桿，附帶爆發加速。
+                <strong>衝刺</strong> 按 ↓ / S / Shift 或下滑，加速鑽過橫桿。
+                遇到實心路障、高門或無人機，請切道或使用護盾。
               </li>
               <li>
                 <strong>道具</strong>
@@ -556,7 +560,7 @@ export default function App(): ReactElement {
       {showTip && screen === 'playing' && (
         <div className="run-tip" role="status">
           <p>
-            矮障可<strong>跳</strong>、橫桿可<strong>衝</strong>；撿彩色道具強化跑酷。
+            矮障用<strong>跳躍</strong>，橫桿用<strong>衝刺</strong>，實心路障和無人機要<strong>切道</strong>。
             擦身而過可連擊並短暫加速。按「知道了」後起跑。
           </p>
           <button type="button" className="run-tip-dismiss" onClick={dismissTip}>
@@ -576,6 +580,8 @@ export default function App(): ReactElement {
 
       {screen === 'gameover' && result && (
         <ResultOverlay
+          compactStats
+          hubHref="../../"
           title="衝撞出局"
           subtitle={
             result.isNewBest

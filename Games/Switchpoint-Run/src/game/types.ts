@@ -87,6 +87,7 @@ export interface RunState {
   scoreMult: number;
   branchesCleared: number;
   hitsTotal: number;
+  lastHit: { kind: Obstacle['kind'] | 'closed'; distance: number } | null;
   /** Template ids this run has ever been offered, for the pool-reach measurement. */
   offeredTemplateIds: string[];
 

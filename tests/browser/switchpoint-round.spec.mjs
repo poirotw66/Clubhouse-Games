@@ -1,0 +1,43 @@
+import { test, expect } from '@playwright/test';
+
+const filter = (process.env.CI_GAME_FILTER || '').trim();
+test.skip(!!filter && !/^(full|\*)$/i.test(filter) && !filter.split(/[\s,]+/).includes('Switchpoint-Run'), 'selective CI');
+
+test('switchpoint round: learn the missed hurdle, retry, double switch and jump', async ({page, isMobile}) => {
+  test.setTimeout(75000);
+  if (isMobile) await page.setViewportSize({width:360, height:780});
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:02Z'));
+  const press = loc => isMobile ? loc.tap() : loc.click();
+  const button = name => page.getByRole('button', {name});
+  const meta = () => page.evaluate(() => JSON.parse(localStorage.getItem('switchpoint-run:meta-v1')));
+  await page.goto('./Games/Switchpoint-Run/');
+  await press(page.getByText('進入調度指揮中心'));
+  await page.getByPlaceholder(/自訂種子/).fill('SPEED0');
+  await press(page.getByText(/扳道出發/));
+  await page.clock.runFor(13500);
+  await expect(page.getByText('被列車追上')).toBeVisible();
+  await expect.poll(meta).toMatchObject({totalRuns:1, free:{runs:1, bestScore:1741, bestDistance:1717}});
+  await expect(page.getByText(/866m.*低欄.*跳躍/)).toBeVisible();
+  await expect(button(/再跑一次/)).toBeInViewport({ratio: 1});
+  if (isMobile) await press(button(/再跑一次/));
+  else await page.keyboard.press('r');
+  const move = (side, key) => isMobile ? button(side + '扳道變更股道').tap() : page.keyboard.press(key);
+  await move('左', 'ArrowLeft');
+  await page.clock.runFor(180);
+  await expect(page.getByText(/第 1 股道/).first()).toBeVisible();
+  await move('右', 'ArrowRight');
+  await page.clock.runFor(32);
+  await move('右', 'ArrowRight');
+  await page.clock.runFor(220);
+  await expect(page.getByText(/第 3 股道/).first()).toBeVisible();
+  await move('左', 'ArrowLeft');
+  await page.clock.runFor(2600);
+  await expect(page.getByText(/第 2 股道.*跳躍/)).toBeVisible();
+  if (isMobile) await button('跳躍避開低欄障礙').tap();
+  else await page.keyboard.press('ArrowUp');
+  await page.clock.runFor(470);
+  await expect(page.locator('.sr-hud-chip').filter({hasText:'連擊'})).toContainText('1');
+  expect((await meta()).totalRuns).toBe(1);
+});

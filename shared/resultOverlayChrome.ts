@@ -469,6 +469,25 @@ export function resultOverlayChromeCss(p: string): string {
   font-variant-numeric: tabular-nums;
   text-shadow: 0 0 16px rgba(165, 243, 252, 0.55);
 }
+.${p}[data-compact-stats] .${p}__stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin-bottom: 0.8rem;
+}
+.${p}[data-compact-stats] .${p}__card { padding: 1rem 0.8rem; }
+.${p}[data-compact-stats] .${p}__stat {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.3rem;
+  padding: 0.45rem;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.${p}[data-compact-stats] .${p}__stat-value {
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+.${p}[data-compact-stats] .${p}__stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .${p}__stat-value.is-punch {
   animation: ${p}-score-punch 420ms cubic-bezier(0.12, 0.9, 0.2, 1);
 }

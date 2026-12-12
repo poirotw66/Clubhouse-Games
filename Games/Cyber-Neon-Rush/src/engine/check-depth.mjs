@@ -20,6 +20,7 @@ import {
   PERFECT_MISS_WINDOW,
 } from './constants.ts';
 import { createGameWorld } from './GameWorld.ts';
+import { loadBests, persistBests } from './scoreSystem.ts';
 import {
   COSMETIC_CATALOG,
   MISSION_POOL,
@@ -267,15 +268,78 @@ assert.equal(collisionProfile('drone'), 'solid');
   assert.equal(world.getHud().jumpAir, false, 'pressing dash mid-jump must cancel float into fast-fall');
   assert.equal(world.getHud().dashReady, false, 'dash must enter cooldown');
 
-  // Test jump input buffer: pressing jump while airborne or dashing buffers the action
-  world.jump(); // buffered because dash is active
-  world.step?.(0.4); // dash ends -> buffered jump executes!
-  assert.equal(world.getHud().jumpAir, true, 'buffered jump executes once dash ends');
+  world.jump();
+  world.step(0.4);
+  assert.equal(world.getHud().jumpAir, false, 'an early jump expires before the dash ends');
 
-  // Cancel jump with fast-fall again
-  world.step?.(1.5); // cooldown expires
+  world.start();
   world.dash();
-  assert.equal(world.getHud().jumpAir, false, 'fast-fall cancels buffered jump float');
+  world.step(0.32);
+  world.jump();
+  world.step(0.08);
+  assert.equal(world.getHud().jumpAir, true, 'a late jump is buffered until dash ends');
+  world.dash();
+  assert.equal(world.getHud().jumpAir, true, 'a cooling dash cannot cancel the jump');
+  world.unmount();
+}
+
+// A dash from 70.4m used to skip the entire right-hand barrier at 72m at 20fps.
+{
+  const random = Math.random;
+  try {
+    Math.random = () => 0.61;
+    const world = createGameWorld({ difficulty: 'rush', upgrades: defaultMeta().upgrades, cosmeticId: 'cyan' });
+    const results = [];
+    world.onGameOver(result => results.push(result));
+    for (const fps of [60, 20]) {
+      world.start();
+      world.nudgeLane(1);
+      world.step(1.972);
+      assert.equal(world.getHud().distance, 70);
+      world.dash();
+      world.step(1 / fps);
+      assert.equal(world.getPhase(), 'over', `solid barrier at ${fps}fps`);
+      world.step(0.5);
+      assert.equal(world.getResult().score, world.getHud().score);
+      assert.equal(world.getResult().dashes, 1);
+    }
+    assert.equal(results.length, 2, 'one result per crash');
+    assert.deepEqual(results[0], results[1], 'the same impact gives the same result');
+    world.start();
+    assert.equal(world.getResult(), null);
+    assert.equal(world.getHud().score, 0);
+    assert.equal(world.getHud().dashReady, true);
+    world.step(2.25);
+    assert.equal(world.getPhase(), 'running', 'restart returns to the safe middle lane');
+
+    // A left lane cone can be jumped, but cannot be farmed once behind the car.
+    Math.random = () => 0.2;
+    world.start();
+    world.nudgeLane(-1);
+    world.step(1.8);
+    world.jump();
+    world.step(0.5);
+    assert.equal(world.getPhase(), 'running');
+    assert.equal(world.getHud().combo, 1);
+    assert.equal(world.getHud().toast, 'perfect');
+    world.unmount();
+  } finally {
+    Math.random = random;
+  }
+}
+
+{
+  const store = new Map();
+  globalThis.window = { localStorage: { getItem: key => store.get(key), setItem: (key, value) => store.set(key, value) } };
+  try {
+    assert.equal(persistBests(177.82, 70.4, 'rush'), true);
+    assert.equal(persistBests(177.82, 70.4, 'rush'), false, 'fractional remainder must not break a tie');
+    assert.equal(persistBests(177.94, 71.3, 'rush'), false);
+    assert.deepEqual(loadBests().rush, { score: 177, distance: 71 });
+    assert.deepEqual(loadBests().normal, { score: 0, distance: 0 });
+  } finally {
+    delete globalThis.window;
+  }
 }
 
 console.log('check-depth: ok');
