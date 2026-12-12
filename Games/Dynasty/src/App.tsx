@@ -89,8 +89,8 @@ export default function App(): React.ReactElement {
 
   // Persist after every decision so a closed tab does not cost a tenure.
   useEffect(() => {
-    if (state && !state.over) saveGame(state);
-  }, [state]);
+    if (screen === 'play' && state) saveGame(state);
+  }, [screen, state]);
 
   // The "接下總管職務" button sits at the bottom of a long title page, so the
   // window is still scrolled down when the next screen mounts — which parks the
@@ -281,7 +281,7 @@ export default function App(): React.ReactElement {
       {screen === 'title' && (
         <TitleScreen
           initialSeed={seedCode}
-          saveLabel={saved ? `${CLUBS.find(c => c.id === saved.teamId)?.name ?? saved.teamId} · ${saved.year} 年 · ${saved.gmName}` : null}
+          saveLabel={saved ? `${CLUBS.find(c => c.id === saved.teamId)?.name ?? saved.teamId} · ${saved.year} 年 · ${saved.gmName}${saved.over ? ' · 待查看任期總結' : ''}` : null}
           archive={archive}
           challengeProgress={challengeProgress}
           records={records}

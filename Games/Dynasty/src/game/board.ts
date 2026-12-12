@@ -1,4 +1,4 @@
-import { EXPECTATIONS, EXPECTATION_ORDER, TRUST_DANGER } from './config';
+import { EXPECTATIONS, EXPECTATION_ORDER, HOLD_WIN_RATE, TRUST_DANGER } from './config';
 import { ability } from './players';
 import type { Expectation, GameState, Team } from './types';
 
@@ -67,7 +67,7 @@ export function review(input: ReviewInput): Review {
       met = input.homegrownRegulars >= 3;
       break;
     case 'hold':
-      met = input.wins / input.games >= 0.45;
+      met = input.wins / input.games >= HOLD_WIN_RATE;
       break;
     case 'playoffs':
       met = input.madePlayoffs;
@@ -92,9 +92,13 @@ export function review(input: ReviewInput): Review {
 
 export function applyTrust(state: GameState, delta: number): void {
   state.board.trust = clamp(Math.round(state.board.trust + delta), 0, 100);
-  const dangerFloor = state.board.expectation === 'rebuild' ? 17 : TRUST_DANGER;
+}
+
+// Only the season-end review counts toward consecutive years of low trust.
+export function reviewTrust(state: GameState, delta: number): void {
+  applyTrust(state, delta);
   state.board.dangerYears =
-    state.board.trust < dangerFloor ? state.board.dangerYears + 1 : 0;
+    state.board.trust < TRUST_DANGER ? state.board.dangerYears + 1 : 0;
 }
 
 export function shouldFire(state: GameState): boolean {

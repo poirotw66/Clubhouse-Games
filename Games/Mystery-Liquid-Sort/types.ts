@@ -71,7 +71,7 @@ export interface GameState {
   bottles: BottleData[];
   orders: Order[]; // Replaces completedBottles. Tracks customer requests.
   selectedBottleId: string | null;
-  history: { bottles: BottleData[], orders: Order[] }[];
+  history: { bottles: BottleData[], orders: Order[], item?: boolean }[];
   isWin: boolean;
   initialBoardState?: { bottles: BottleData[], orders: Order[] }; // To allow consistent restarts
 }

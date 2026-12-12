@@ -7,6 +7,7 @@ interface BottomControlsProps {
   onUndo: () => void;
   onAddBottle: () => void;
   onReveal: () => void;
+  hintAvailable: boolean;
   onHint: () => void;
 }
 
@@ -50,6 +51,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
   onUndo,
   onAddBottle,
   onReveal,
+  hintAvailable,
   onHint,
 }) => {
   return (
@@ -60,7 +62,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           onClick={onHint} 
           icon={<Lightbulb size={22} strokeWidth={2.5} />} 
           colorClass="bg-sky-500" 
-          cost={COST_HINT} 
+          cost={hintAvailable ? 0 : COST_HINT}
           label="提示"
         />
         <ControlButton 

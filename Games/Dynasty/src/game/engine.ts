@@ -9,7 +9,7 @@ import {
   SCOUT_TIERS,
   formatMoney,
 } from './config';
-import { applyTrust, defaultExpectation, negotiable, review, shouldFire } from './board';
+import { applyTrust, defaultExpectation, negotiable, review, reviewTrust, shouldFire } from './board';
 import { pickEvent } from './events';
 import { buildContext, pickSituation, situationById } from './situations';
 import {
@@ -925,12 +925,13 @@ function endSeason(state: GameState, report: Report): void {
     heat: state.heat,
   });
 
+  ledger.boardBonus = boardReview.bonus;
   ledger.net += boardReview.bonus;
   state.finance.cash += ledger.net;
   state.ledgers.push(ledger);
   report.ledger = ledger;
 
-  applyTrust(state, boardReview.trustDelta);
+  reviewTrust(state, boardReview.trustDelta);
   report.lines.push(boardReview.note);
   if (boardReview.bonus > 0) report.lines.push(`達成期望，董事會撥下 ${formatMoney(boardReview.bonus)} 獎金。`);
 

@@ -348,3 +348,10 @@ body {
   }
   .mls-play .safe-bottom button { width: 44px; height: 44px; }
 }
+
+/* The mechanism badge already displays this attempt's three-star rating. */
+.mls-play[data-mode="mechanism_pack"] .result-overlay__stars { display: none; }
+.mls-play[data-mode="mechanism_pack"] .result-overlay--win .result-overlay__kicker {
+  font-size: 1.4rem;
+  letter-spacing: .2em;
+}

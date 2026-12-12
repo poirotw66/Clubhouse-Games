@@ -733,7 +733,7 @@ export const Home: React.FC = () => {
 
                     <h3 id="mls-mech-title" className="text-2xl font-black text-white mb-1 text-center">機制挑戰</h3>
                     <p className="text-center text-white/50 text-xs mb-4">
-                      封鎖瓶・參差容量・星級（最少步數）
+                      在標準步數內完成且不使用復原，即可獲得三星。
                     </p>
 
                     <button

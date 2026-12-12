@@ -103,6 +103,7 @@ export function settle(input: LedgerInput): SeasonLedger {
     merch,
     broadcast,
     sponsor,
+    boardBonus,
     salaries,
     luxuryTax,
     spending,

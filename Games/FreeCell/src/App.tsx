@@ -132,6 +132,7 @@ function activeFreeCellIndices(slots: FreeCellSlots): number[] {
 }
 
 type DealBundle = {
+  dailyDate?: string;
   tableaus: Card[][];
   seed: number;
   parMoves: number | null;
@@ -140,26 +141,27 @@ type DealBundle = {
 
 function dealForSettings(settings: FreeCellSettings): DealBundle {
   if (settings.playDaily) {
-    return dealDaily(dailyBaseSeed(dateKey()));
+    const dailyDate = dateKey();
+    return { ...dealDaily(dailyBaseSeed(dailyDate)), dailyDate };
   }
   return dealForDifficulty(settings.difficulty);
 }
 
 export default function App() {
   const [settings, setSettings] = useState<FreeCellSettings>(loadSettings);
-  const [initial] = useState(() => dealForSettings(loadSettings()));
+  const [opening, setOpening] = useState(() => dealForSettings(settings));
   const [gameState, setGameState] = useState<GameState>(() =>
-    emptyGame(initial.tableaus, loadSettings().freeCellSlots),
+    emptyGame(opening.tableaus, settings.freeCellSlots),
   );
-  const [dealSeed, setDealSeed] = useState(initial.seed);
+  const [dealSeed, setDealSeed] = useState(opening.seed);
   const [dealRevision, setDealRevision] = useState(0);
-  const [rawParMoves, setRawParMoves] = useState<number | null>(initial.parMoves);
+  const [rawParMoves, setRawParMoves] = useState<number | null>(opening.parMoves);
   const parMoves = useMemo(
     () => calibrateParMovesForSlots(rawParMoves, settings.freeCellSlots),
     [rawParMoves, settings.freeCellSlots],
   );
-  const [dealDifficulty, setDealDifficulty] = useState<Difficulty>(initial.difficulty);
-  const [seedDraft, setSeedDraft] = useState(String(initial.seed));
+  const [dealDifficulty, setDealDifficulty] = useState<Difficulty>(opening.difficulty);
+  const [seedDraft, setSeedDraft] = useState(String(opening.seed));
   const [stats, setStats] = useState<FreeCellStats>(loadStats);
   const [dailyRecords, setDailyRecords] = useState(loadDaily);
   const [score, setScore] = useState(initialScore);
@@ -208,7 +210,8 @@ export default function App() {
   const playMode = settings.playMode;
   const autoMove = settings.autoMove;
   const freeCellSlots = settings.freeCellSlots;
-  const dailyStreak = computeStreak(dailyRecords, dateKey());
+  const dealDate = opening.dailyDate ?? dateKey();
+  const dailyStreak = computeStreak(dailyRecords, dealDate);
   const inputLocked = hasWon || timedOut || isBotPlaying || isSolving;
   const showLoss = (hasLost || timedOut) && !hasWon;
   const { elapsedSec, paused, resetClock } = useTableClock(
@@ -314,6 +317,7 @@ export default function App() {
   };
 
   const resetBoard = (bundle: DealBundle, nextSettings: FreeCellSettings = settings) => {
+    setOpening(bundle);
     setDealRevision((revision) => revision + 1);
     setGameState(emptyGame(bundle.tableaus, nextSettings.freeCellSlots));
     setDealSeed(bundle.seed);
@@ -346,14 +350,7 @@ export default function App() {
     resetBoard(dealForSettings(settings), settings);
   }, [settings]);
 
-  const redealSame = () => {
-    if (settings.playDaily) {
-      resetBoard(dealDaily(dailyBaseSeed(dateKey())));
-      return;
-    }
-    const deal = dealGame(dealSeed);
-    resetBoard({ ...deal, parMoves: null, difficulty: 'any' });
-  };
+  const redealSame = () => resetBoard(opening);
 
   const dealFromSeedDraft = () => {
     if (settings.playDaily) return;
@@ -384,18 +381,7 @@ export default function App() {
     if (slots === freeCellSlots) return;
     const next = { ...settings, freeCellSlots: slots };
     persistSettings(next);
-    // Keep the same deal seed — only the free-cell count changes. Re-running the
-    // solvability search here made Playwright / CI flaky (multi-second main-thread stalls).
-    const deal = dealGame(dealSeed);
-    resetBoard(
-      {
-        tableaus: deal.tableaus,
-        seed: deal.seed,
-        parMoves: rawParMoves,
-        difficulty: dealDifficulty,
-      },
-      next,
-    );
+    resetBoard({ ...opening, parMoves: rawParMoves, difficulty: dealDifficulty }, next);
   };
 
   const toggleDaily = () => {
@@ -898,7 +884,7 @@ export default function App() {
     if (settings.playDaily) {
       setDailyRecords(
         recordDaily({
-          date: dateKey(),
+          date: dealDate,
           won: true,
           score: finalScore,
           elapsedSec,
@@ -919,6 +905,7 @@ export default function App() {
     parMoves,
     dealSeed,
     settings.playDaily,
+    dealDate,
   ]);
 
   useEffect(() => {
@@ -938,7 +925,7 @@ export default function App() {
     if (settings.playDaily) {
       setDailyRecords(
         recordDaily({
-          date: dateKey(),
+          date: dealDate,
           won: false,
           score: scoreRef.current,
           elapsedSec,
@@ -959,6 +946,7 @@ export default function App() {
     dealSeed,
     elapsedSec,
     settings.playDaily,
+    dealDate,
   ]);
 
   useEffect(() => {
@@ -1041,13 +1029,7 @@ export default function App() {
         }
       }
 
-      if (hasWon || showLoss) {
-        if (e.key === ' ' || e.key === 'Enter' || e.key === 'r' || e.key === 'R') {
-          e.preventDefault();
-          startNewGame();
-          return;
-        }
-      }
+      if (hasWon || showLoss) return;
 
       if ((e.key === '?' || (e.key === '/' && e.shiftKey)) && !isRulesOpen && !isStatsOpen && !isFirstRunGuideOpen) {
         e.preventDefault();
@@ -1225,10 +1207,16 @@ export default function App() {
 
   return (
     <div
+      onKeyDownCapture={(event) => {
+        if (!(hasWon || showLoss) || event.key.toLowerCase() !== 'r') return;
+        if (event.repeat || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        startNewGame();
+      }}
       className={`min-h-screen p-2 pt-14 sm:p-4 sm:pt-16 md:p-8 md:pt-14 font-sans select-none overflow-x-hidden bg-cover bg-center transition-colors duration-300 ${activeTheme.bgClass}`}
       style={activeTheme.feltStyle}
     >
-      <BackToMenu className="solitaire-nav" />
+      {!(hasWon || showLoss) && <BackToMenu className="solitaire-nav" />}
       <div className="max-w-[1720px] mx-auto relative">
         {flash && (
           <div className="absolute left-1/2 top-20 -translate-x-1/2 z-30 w-40 h-20">
@@ -1307,13 +1295,15 @@ export default function App() {
 
         {settings.playDaily && (
           <p className="mb-3 text-sm text-sky-200">
-            今日挑戰（台北時間）· {dateKey()}
+            {dealDate === dateKey() ? '今日挑戰' : '每日挑戰'}（台北時間）· {dealDate}
             {parMoves != null ? ` · 標準 ${parMoves} 步` : ''}
           </p>
         )}
 
         {hasWon && (
           <ResultOverlay
+            compactStats
+            hubHref="../../"
             title="過關！"
             variant="win"
             subtitle={
@@ -1323,7 +1313,7 @@ export default function App() {
                     .filter(Boolean)
                     .join('、')}`
                 : settings.playDaily
-                  ? `每日挑戰完成 · 連續 ${computeStreak(dailyRecords, dateKey())} 天`
+                  ? `每日挑戰完成 · 連續 ${dailyStreak} 天`
                   : playMode === 'timed'
                     ? '限時模式過關'
                     : '你成功解開這局空當接龍'
@@ -1335,31 +1325,33 @@ export default function App() {
               { label: '悔棋', value: undoCount },
               { label: '勝率', value: `${Math.round(winRate(stats) * 100)}%` },
             ]}
-            primaryLabel="新遊戲 (Space / Enter / R)"
+            primaryLabel={settings.playDaily ? '挑戰今日 (R)' : '新遊戲 (R)'}
             onPrimary={startNewGame}
-            secondaryLabel="回到主選單"
-            onSecondary={startNewGame}
+            secondaryLabel="重新發同局"
+            onSecondary={redealSame}
           />
         )}
 
         {showLoss && (
           <ResultOverlay
+            compactStats
+            hubHref="../../"
             title={timedOut ? '時間到' : '無法再移動'}
             variant="lose"
             subtitle={
               timedOut
                 ? '限時 5 分鐘已用完，試試同局重發或開新局'
-                : '沒有合法步數了，試試復原、同局重發或開新局'
+                : '沒有合法步數了，試試同局重發或開新局'
             }
             stats={[
               { label: '分數', value: score },
               { label: '步數', value: moveCount },
               { label: '悔棋', value: undoCount },
             ]}
-            primaryLabel="新遊戲 (Space / Enter / R)"
+            primaryLabel={settings.playDaily ? '挑戰今日 (R)' : '新遊戲 (R)'}
             onPrimary={startNewGame}
-            secondaryLabel="回到主選單"
-            onSecondary={startNewGame}
+            secondaryLabel="重新發同局"
+            onSecondary={redealSame}
           />
         )}
 
