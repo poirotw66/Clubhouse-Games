@@ -644,6 +644,9 @@ export class GameEngine {
         .join("; ");
       return `The decoder is online. Its legend reads: ${legend}. A footer says: “Use the folded note's sequence, not the display order. Enter the result at the hallway door.”`;
     }
+    if (id === "fuse_panel" && o.state.powered) {
+      return "Power restored. Check the server console for the override token.";
+    }
     if (id === "server_console" && o.state.powered) {
       return `Console online. Footer: vault digits ··${p.vaultHalfB}. Take the override token from the tray.`;
     }

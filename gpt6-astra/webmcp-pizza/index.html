@@ -219,6 +219,12 @@ footer { text-align: center; padding: 25px 8px 0; color: #858da2; font-size: 11p
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+@media (max-width: 640px), (pointer: coarse) {
+  .chip, .segmented button, #quantity, #undo { min-height: 44px; }
+  #quantity { font-size: 16px; }
+  #toasts { top: calc(8px + env(safe-area-inset-top)); bottom: auto; }
+  #toasts .toast:not(:last-child) { display: none; }
+}
 </style>
 </head>
 <body>

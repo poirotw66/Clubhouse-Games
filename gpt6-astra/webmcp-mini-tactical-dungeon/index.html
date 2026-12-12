@@ -237,6 +237,48 @@ footer{padding:23px 0 0;display:flex;justify-content:space-between;gap:15px;flex
  .board{gap:4px}
 }
 
+h1 strong,.reward-panel[hidden],#seed-input[hidden]{display:none}
+.quick-actions,#nearby{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.quick-actions{padding:6px 8px;background:#111925}
+.quick-actions button{min-height:44px;font-size:12px;padding:7px 10px}
+.quick-actions [aria-pressed=true]{background:#214654;border-color:var(--cyan)}
+#nearby{flex:1}
+#nearby button{flex:auto;color:var(--gold)}
+.board-card:has(#reward-panel:not([hidden])) :is(.board-wrap,.quick-actions){display:none}
+#floor-sub{overflow-wrap:anywhere}
+@media(max-width:780px){
+ .shell{padding:8px}
+ header{flex-direction:row;align-items:center;gap:4px;margin:0;padding:0 0 6px}
+ .header-actions{width:auto;gap:4px}
+ .header-actions button{min-height:44px;padding:6px 9px}
+ h1 span,.brand-mark,.subtitle,.intro,.legend,.floor-badge,.turn-actions [data-tool=game_end_turn],.card[aria-label="Hero abilities"] .card-head{display:none}
+ h1 strong{display:block;font-size:17px;white-space:nowrap}
+ .connection{font-size:0;gap:0;padding:6px}
+ .connection::after{content:"WebMCP";font-size:9px;margin-left:4px}
+ .mode-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:center;gap:4px;margin:6px 0}
+ .mode-bar button.mode,.mode-bar #start-run{padding:5px;font-size:12px;min-height:44px}
+ .mode-bar .seed-input{grid-column:1/-1;grid-row:2;font-size:16px;width:100%}
+ .records{grid-column:1/-1}
+ .statusbar{margin-bottom:6px;justify-content:space-around}
+ .statusbar>div{padding:5px 3px;border:0}
+ .statusbar .small,.statusbar>div{font-size:10px}
+ .statusbar .objective-top{flex-basis:100%;font-size:12px;text-align:center;padding:4px}
+ .game-layout>.stack{gap:6px;min-width:0}
+ .board-head{padding:5px 9px}
+ .board-head>div{display:flex;gap:8px;align-items:center}
+ .board-head h2{font-size:12px;white-space:nowrap}
+ #floor-sub{font-size:10px}
+ .board-wrap{padding:0 4px}
+ .board-frame{max-width:410px}
+ .board{gap:2px}
+ .board-instruction{min-height:32px;padding:6px 10px}
+ .abilities{padding:5px;gap:4px}
+ .ability{padding:4px;min-height:60px;align-items:center;justify-content:center}
+ .ability .key,.ability-icon{display:none}
+ .ability b,.ability small{text-align:center;margin:1px 0}
+ .turn-actions{padding:4px;justify-content:center}
+ .turn-actions button{flex:auto;font-size:11px}
+}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
@@ -414,11 +456,11 @@ footer{padding:23px 0 0;display:flex;justify-content:space-between;gap:15px;flex
   <header>
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">◇</div>
-      <div><h1>WebMCP Mini Tactical Dungeon</h1><p class="subtitle">Play the dungeon through UI or AI tools.</p></div>
+      <div><h1><span>WebMCP Mini Tactical Dungeon</span><strong>迷你戰術地牢</strong></h1><p class="subtitle">Play the dungeon through UI or AI tools.</p></div>
     </div>
     <div class="header-actions">
       <span id="connection" class="badge connection"><span class="dot"></span> WebMCP · Unsupported</span>
-      <button data-tool="game_reset" class="small">↻ Restart Dungeon</button>
+      <button data-tool="game_reset" class="small">↻ 重開本局</button>
     </div>
   </header>
 
@@ -431,7 +473,7 @@ footer{padding:23px 0 0;display:flex;justify-content:space-between;gap:15px;flex
     <button type="button" class="mode active" data-start-mode="tutorial">教學</button>
     <button type="button" class="mode" data-start-mode="campaign">遠征</button>
     <button type="button" class="mode" data-start-mode="daily">今日地城</button>
-    <input id="seed-input" class="seed-input" type="text" maxlength="64" placeholder="遠征種子（可選）" aria-label="Campaign seed">
+    <input hidden id="seed-input" class="seed-input" type="text" maxlength="64" placeholder="遠征種子（可選）" aria-label="Campaign seed">
     <button type="button" id="start-run" class="primary small">開始冒險</button>
     <span id="records" class="records"></span>
   </div>
@@ -445,6 +487,7 @@ footer{padding:23px 0 0;display:flex;justify-content:space-between;gap:15px;flex
           <div><h2 id="floor-title">The Aether Vault</h2><span id="floor-sub" class="small muted">Depth 01 · Ancient Arcane Dungeon</span></div>
           <span id="floor-badge" class="badge floor-badge">8 × 8 · FLOOR 1/1</span>
         </div>
+        <div id="reward-panel" class="reward-panel card-body" hidden></div>
         <div class="board-wrap">
           <div class="board-frame">
             <div class="x-coords" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div>
@@ -458,6 +501,11 @@ footer{padding:23px 0 0;display:flex;justify-content:space-between;gap:15px;flex
             <span>◇ Crystal · ♧ Potions · △ Spikes · ▦ Cover</span>
           </div>
         </div>
+        <div class="quick-actions">
+          <button data-mode="move" aria-pressed="true">移動</button>
+          <div id="nearby"></div>
+          <button data-tool="game_end_turn" class="primary">結束回合</button>
+        </div>
         <div id="instruction" class="board-instruction" role="status"></div>
       </section>
 
@@ -465,8 +513,8 @@ footer{padding:23px 0 0;display:flex;justify-content:space-between;gap:15px;flex
         <div class="card-head"><h3>Tactical abilities</h3><span class="small muted">Each action costs 1 AP</span></div>
         <div id="abilities" class="abilities"></div>
         <div class="turn-actions">
-          <button data-tool="map_inspect" class="small">◎ Inspect map</button>
-          <button data-tool="exit_try_leave" class="gold small">◇ Leave floor / dungeon</button>
+          <button data-tool="map_inspect" class="small">查看地圖</button>
+          <button data-tool="exit_try_leave" class="gold small">嘗試離開樓層</button>
           <button data-tool="game_end_turn" class="primary small">End Turn →</button>
         </div>
       </section>
@@ -480,7 +528,7 @@ footer{padding:23px 0 0;display:flex;justify-content:space-between;gap:15px;flex
     <aside class="sidebar">
       <section class="card"><div id="character" class="card-body"></div></section>
       <section class="card mission">
-        <div class="card-body"><h3>Agent mission</h3><p id="mission-copy">Collect the Ancient Crystal and reach the exit without dying.</p><div id="checklist" class="checklist"></div><div id="reward-panel" class="reward-panel card-body" hidden></div></div>
+        <div class="card-body"><h3>Agent mission</h3><p id="mission-copy">Collect the Ancient Crystal and reach the exit without dying.</p><div id="checklist" class="checklist"></div></div>
       </section>
       <section class="card">
         <div class="card-head"><h3>Selected target</h3><span id="selected-coords" class="small mono muted"></span></div>

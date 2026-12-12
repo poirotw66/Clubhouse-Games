@@ -47,7 +47,15 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;ma
 .scene-wrap svg{width:100%;height:auto;aspect-ratio:900/520}
 .scene-layer{display:none!important;width:100%;height:auto}
 .scene-layer.is-active{display:block!important}
-.scene-overlay{position:absolute;top:16px;left:18px;pointer-events:none;max-width:70%}
+.scene-overlay{background:#141a23;padding:10px 14px;pointer-events:none;display:flex;align-items:center;gap:14px}
+.scene-wrap{aspect-ratio:auto}
+.scene-overlay h2{white-space:nowrap}
+.hotspot .prop{filter:drop-shadow(0 4px 3px #0006)}
+.hotspot.completed .signal{fill:var(--green)}
+.hotspot.selected .prop{filter:drop-shadow(0 0 6px #ebbc66)}
+.hotspot .done{stroke:#0d2727;stroke-width:2}
+.scene-layer .hotspot .label{font-size:13px;fill:#dce7f0;paint-order:stroke;stroke:#152333;stroke-width:3px}
+@media(max-width:560px){.scene-layer .hotspot .label{display:none}}
 .scene-overlay h2{font-size:18px;margin-top:4px}
 .scene-overlay p{font-size:11px;color:#aab4c5;margin-top:2px}
 .room-footer{display:flex;justify-content:space-between;gap:10px;padding:11px 16px;font-size:11px;color:var(--muted);background:#141a23;flex-wrap:wrap}
@@ -147,6 +155,45 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:20px;color
 [hidden]{display:none!important}
 @media(max-width:900px){.game-grid,.bottom-grid,.education,.pack-grid{grid-template-columns:1fr}.side{grid-template-columns:1fr}}
 @media(max-width:560px){.shell{padding:14px 12px 36px}h1{font-size:20px}.scene-overlay p{display:none}}
+#run-options summary{cursor:pointer;padding:10px 0;color:var(--gold);font-size:13px}
+#run-options[open]{margin-bottom:12px}
+.start-overlay{width:100%;height:100%;max-height:none;max-width:none;color:inherit;border:0;margin:0}
+.start-card{max-height:calc(100dvh - 32px);overflow:auto}
+#room-shortcuts{display:none}
+@media(max-width:900px){
+ #room-shortcuts{display:flex;gap:6px;align-items:center}
+ #room-shortcuts a{padding:10px 8px;color:var(--gold);font-size:12px;text-decoration:underline}
+ .panel-head{padding:8px 10px}
+ .game-grid,.side{gap:8px}
+ .interaction-body{min-height:0;padding:10px}
+ .object-description{min-height:0}
+ .object-strip{padding:6px;gap:5px}
+ .object-chip{padding:6px;flex:1 0 auto;min-height:42px}
+ .scene-overlay{position:static;max-width:none;display:flex;align-items:center;justify-content:space-between;gap:4px;background:#131b24;padding:8px}
+ .scene-overlay p{display:none}
+ .scene-overlay h2{font-size:14px;margin:0}
+ .scene-wrap{aspect-ratio:auto}
+ .scene-overlay .eyebrow{font-size:9px;letter-spacing:1px}
+ .room-footer{padding:6px;gap:4px}
+ .state-row:empty{display:none}
+}
+@media(max-width:560px){
+ .shell{padding:8px}
+ header{gap:6px;margin-bottom:0;padding-bottom:4px}
+ .logo,.subtitle,#new-run-button{display:none}
+ .header-actions{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:100%}
+ #connection{position:absolute;right:8px;top:10px;font-size:9px;padding:5px}
+ .header-actions button{padding:6px 3px;font-size:12px}
+ .timer-pill{position:static;padding:6px;grid-column:auto}
+ .header-actions{grid-template-columns:auto repeat(5,minmax(0,1fr))}
+ #connection{font-size:0;gap:0}
+ #connection::after{content:"WebMCP";font-size:9px;margin-left:4px}
+ #share-button{font-size:11px}
+ @media(max-width:350px){#connection::after{display:none}}
+ #run-options summary{padding-block:12px}
+ .start-card{padding:14px}
+ .object-title{font-size:18px}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -172,6 +219,8 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:20px;color
     </div>
   </header>
 
+  <details id="run-options">
+    <summary>Run settings &amp; records</summary>
   <div class="intro">
     <div>
       <div class="eyebrow">Depth 4+ · Multi-pack WebMCP demo</div>
@@ -200,6 +249,7 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:20px;color
     <button id="seed-start" class="primary">Start run</button>
   </div>
 
+  </details>
   <main>
     <div class="game-grid">
       <section class="panel" aria-label="Room scene">
@@ -219,7 +269,6 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:20px;color
   <rect width="900" height="520" fill="url(#wall-study)"/>
   <path d="M0 360H900V520H0Z" fill="url(#floor-study)"/>
   <path d="M0 350H900" stroke="#111b26" stroke-width="10"/>
-  <rect x="720" y="90" width="100" height="250" rx="4" fill="#293546"/><rect x="90" y="240" width="80" height="80" rx="4" fill="#3a4556"/><rect x="230" y="290" width="260" height="70" rx="4" fill="#5a4638"/>
   <g id="obj-clock" class="hotspot" data-object="clock" tabindex="0" role="button" aria-label="Clock">
   <rect class="hit" x="70" y="40" width="90" height="70" rx="6"/>
   <text class="label" x="78" y="36">CLOCK</text>
@@ -291,7 +340,6 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:20px;color
   <rect width="900" height="520" fill="url(#wall-archive)"/>
   <path d="M0 360H900V520H0Z" fill="url(#floor-archive)"/>
   <path d="M0 350H900" stroke="#111b26" stroke-width="10"/>
-  <rect x="410" y="120" width="140" height="150" rx="4" fill="#1a303f"/><rect x="750" y="100" width="100" height="240" rx="4" fill="#2c3a4a"/><rect x="70" y="70" width="140" height="90" fill="#2f3a2f"/>
   <g id="obj-chalkboard" class="hotspot" data-object="chalkboard" tabindex="0" role="button" aria-label="Chalk">
   <rect class="hit" x="60" y="50" width="160" height="120" rx="6"/>
   <text class="label" x="80" y="46">CHALK</text>
@@ -343,7 +391,6 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:20px;color
   <rect width="900" height="520" fill="url(#wall-vault)"/>
   <path d="M0 360H900V520H0Z" fill="url(#floor-vault)"/>
   <path d="M0 350H900" stroke="#111b26" stroke-width="10"/>
-  <rect x="720" y="90" width="110" height="260" rx="6" fill="#3d4a3a"/><rect x="310" y="200" width="100" height="130" rx="4" fill="#4a3f35"/><rect x="90" y="360" width="140" height="50" rx="4" fill="#2a3540"/>
   <g id="obj-vault_exit" class="hotspot" data-object="vault_exit" tabindex="0" role="button" aria-label="Vault exit">
   <rect class="hit" x="700" y="70" width="140" height="300" rx="6"/>
   <text class="label" x="715" y="66">VAULT EXIT</text>
@@ -433,6 +480,11 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:20px;color
           <span id="room-status">● Exit secured</span>
           <span id="room-hint-meta">Hints used: 0 · Inventory carries between rooms</span>
         </div>
+        <nav id="room-shortcuts" aria-label="Room sections">
+          <a href="#interaction-heading">Inspect</a>
+          <a href="#inventory-heading">Inventory</a>
+          <a href="#progress-heading">Progress</a>
+        </nav>
         <div id="object-strip" class="object-strip"></div>
       </section>
       <aside class="side">
@@ -504,7 +556,7 @@ exit_try_escape()</pre></div>
   </footer>
 </div>
 <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
-<div id="start-overlay" class="start-overlay" role="dialog" aria-modal="true" aria-labelledby="start-title" hidden>
+<dialog id="start-overlay" class="start-overlay" role="dialog" aria-modal="true" aria-labelledby="start-title" hidden>
   <div class="start-card">
     <div class="eyebrow">Choose your escape</div>
     <h2 id="start-title">Scenario packs</h2>
@@ -528,9 +580,10 @@ exit_try_escape()</pre></div>
       <button type="button" id="start-dismiss" class="quiet">Keep current run</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <script type="module">
+import { decorateRooms, syncClock } from "./room-art.mjs";
 import {
   GameEngine, TOOLS, FIXED_SEED, GREENHOUSE_FIXED_SEED, ROOM_META, ENDINGS, PACKS,
   STORAGE_KEY, META_KEY, validateState, migrateMeta, emptyMeta,
@@ -549,7 +602,7 @@ const $ = (id) => document.getElementById(id);
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const escapeHTML = (v) => String(v).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let selectedPackId = FACILITY_PACK_ID;
-let startMenuOpen = false;
+
 
 function loadMeta() {
   try {
@@ -600,6 +653,7 @@ function runSelfTests() {
 
 runSelfTests();
 
+decorateRooms();
 const restored = loadState();
 const gameEngine = new GameEngine(restored.state, loadMeta());
 const resultOverlay = createResultOverlay(document.body);
@@ -615,6 +669,7 @@ class RoomRenderer {
       layer.classList.toggle("is-active", active);
       layer.setAttribute("aria-hidden", active ? "false" : "true");
     }
+    if (s.puzzle.clockDisplay) syncClock(s.puzzle.clockDisplay);
     const meta = ROOM_META[s.currentRoom];
     $("room-eyebrow").textContent = meta.eyebrow;
     $("room-headline").textContent = meta.headline;
@@ -820,7 +875,7 @@ function renderLog() {
 function renderMeta() {
   const s = gameEngine.state;
   const packId = normalizePackId(s.packId);
-  selectedPackId = packId;
+  if (!$("start-overlay").open) selectedPackId = packId;
   $("seed-label").textContent = s.seed;
   $("seed-input").value = s.seed;
   $("pack-label").textContent = PACKS[packId]?.title || packId;
@@ -847,7 +902,7 @@ function renderMeta() {
     row.innerHTML = "";
   }
   document.querySelectorAll(".pack-card").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.pack === packId);
+    btn.classList.toggle("active", btn.dataset.pack === selectedPackId);
   });
 }
 
@@ -865,7 +920,7 @@ function startRunFromUi({ seed, packId, daily, noHintsChallenge } = {}) {
 }
 
 function openStartMenu(showDismiss = true) {
-  startMenuOpen = true;
+  selectedPackId = normalizePackId(gameEngine.state.packId);
   $("start-overlay").hidden = false;
   $("start-dismiss").hidden = !showDismiss;
   $("start-daily").checked = $("opt-daily").checked;
@@ -873,10 +928,12 @@ function openStartMenu(showDismiss = true) {
   document.querySelectorAll(".pack-card").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.pack === selectedPackId);
   });
+  $("start-overlay").showModal();
 }
 function closeStartMenu() {
-  startMenuOpen = false;
+  $("start-overlay").close();
   $("start-overlay").hidden = true;
+  selectedPackId = normalizePackId(gameEngine.state.packId);
 }
 
 function renderAll() {
@@ -893,7 +950,10 @@ function run(name, args = {}) {
 }
 
 gameEngine.subscribe((event) => {
-  if (event.name === "game_reset" || event.name === "game_new_run") selectedItem = null;
+  if (event.result.success && (event.name === "game_reset" || event.name === "game_new_run")) {
+    selectedItem = null;
+    $("run-options").open = false;
+  }
   if (event.source === "WebMCP" && event.name === "item_inspect" && event.result.success) selectedItem = event.args.itemId;
   renderAll();
   saveState(gameEngine.state);
@@ -919,19 +979,27 @@ gameEngine.subscribe((event) => {
   }
 });
 
+function inspectFromRoom(objectId) {
+  run("object_inspect", { objectId });
+  const panel = $("interaction");
+  if (matchMedia("(max-width:900px)").matches && panel.getBoundingClientRect().bottom > innerHeight) {
+    $("object-strip").scrollIntoView({block:"start"});
+  }
+}
+
 // Bindings
 document.querySelector(".scene-wrap").addEventListener("click", (ev) => {
   const node = ev.target.closest("[data-object]");
-  if (node) run("object_inspect", { objectId: node.dataset.object });
+  if (node) inspectFromRoom(node.dataset.object);
 });
 document.querySelector(".scene-wrap").addEventListener("keydown", (ev) => {
   if (ev.key !== "Enter" && ev.key !== " ") return;
   const node = ev.target.closest("[data-object]");
-  if (node) { ev.preventDefault(); run("object_inspect", { objectId: node.dataset.object }); }
+  if (node) { ev.preventDefault(); inspectFromRoom(node.dataset.object); }
 });
 $("object-strip").addEventListener("click", (ev) => {
   const node = ev.target.closest("[data-select]");
-  if (node) run("object_inspect", { objectId: node.dataset.select });
+  if (node) inspectFromRoom(node.dataset.select);
 });
 $("interaction").addEventListener("click", (ev) => {
   const button = ev.target.closest("button[data-tool]");
@@ -1008,15 +1076,21 @@ document.querySelectorAll(".pack-card").forEach((btn) => {
   });
 });
 $("start-confirm").addEventListener("click", () => {
+  const packId = selectedPackId;
+  if (!$("start-dismiss").hidden && !confirm("Replace current progress and begin a new escape?")) return;
   $("opt-daily").checked = $("start-daily").checked;
   $("opt-nohints").checked = $("start-nohints").checked;
   closeStartMenu();
   startRunFromUi({
-    packId: selectedPackId,
+    packId,
     daily: $("start-daily").checked,
     noHintsChallenge: $("start-nohints").checked,
-    seed: selectedPackId === GREENHOUSE_PACK_ID ? GREENHOUSE_FIXED_SEED : FIXED_SEED,
+    seed: packId === GREENHOUSE_PACK_ID ? GREENHOUSE_FIXED_SEED : FIXED_SEED,
   });
+});
+$("start-overlay").addEventListener("cancel", ev => {
+  ev.preventDefault();
+  if (!$("start-dismiss").hidden) closeStartMenu();
 });
 $("start-dismiss").addEventListener("click", () => closeStartMenu());
 
@@ -1141,8 +1215,6 @@ if (gameEngine.state.escaped) {
       isPersonalBest: false,
     });
   }
-} else if (!localStorage.getItem(STORAGE_KEY)) {
-  openStartMenu(false);
 }
 
 Object.defineProperty(window, "escapeRoom", {
