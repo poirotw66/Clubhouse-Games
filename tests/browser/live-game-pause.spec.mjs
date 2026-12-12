@@ -162,19 +162,33 @@ test('clockwork keep freezes prep while reading and ignores wave shortcuts while
   await page.getByRole('button', {name:'開始遊戲', exact:true}).click();
   const timer = page.getByText(/^準備中…/);
   await expect(timer).toBeVisible();
+  const canvas = page.locator('canvas').first();
+  await canvas.evaluate(el => {
+    const ctx = el.getContext('2d');
+    const original = ctx.setTransform.bind(ctx);
+    el.drawCount = 0;
+    ctx.setTransform = (...args) => { el.drawCount++; original(...args); };
+  });
+  const draws = () => canvas.evaluate(el => el.drawCount);
+  await expect.poll(draws).toBeGreaterThan(0);
   await page.locator('[title="快捷鍵小抄 (?)"]').click();
   const guide = page.getByRole('dialog', { name: '操作快捷鍵小抄' });
   await expect(guide).toBeVisible();
+  const atOpen = await draws();
   const before = await frozen(page, timer, 1400);
+  expect(await draws()).toBe(atOpen);
   await page.keyboard.press('Escape');
   await expect(guide).toBeHidden();
   await expect(timer).not.toHaveText(before);
+  await expect.poll(draws).toBeGreaterThan(atOpen);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   const pause = page.getByRole('dialog', {name: '已暫停'});
   await expect(pause).toBeVisible();
   await page.keyboard.press('t');
   await page.keyboard.press('1');
+  const atPause = await draws();
   await frozen(page, timer, 1200);
+  expect(await draws()).toBe(atPause);
   await pause.getByText('繼續遊戲').click();
   await page.getByRole('button', {name: '開始下一波'}).click();
   await expect(page.getByText(/戰鬥中…/)).toBeVisible();
@@ -192,7 +206,15 @@ test('cinder keep freezes waves during guide and requires resume after losing fo
   await page.locator('#ck-guide-btn').click();
   await expect(page.getByRole('dialog')).toBeVisible();
   const guideTime = await time();
+  const renders = () => page.evaluate(() => window.__cw.R.renderer.info.render.frame);
+  const before = await renders();
   await page.waitForTimeout(500);
+  expect(await renders()).toBe(before);
+  const original = page.viewportSize();
+  await page.setViewportSize({ width: original.height, height: original.width });
+  await expect.poll(renders).toBeGreaterThan(before);
+  await page.setViewportSize(original);
+  await page.waitForFunction(() => window.__cw.R.cssW === innerWidth);
   expect(await time()).toBe(guideTime);
   await page.keyboard.press('Escape');
   await expect.poll(time).toBeGreaterThan(guideTime);
@@ -215,6 +237,56 @@ test('cinder keep freezes waves during guide and requires resume after losing fo
     await tapControl('pause');
   } else await page.keyboard.press('p');
   await expect.poll(time).toBeGreaterThan(pausedTime);
+});
+
+test('cinder keep explains manual defeat and offers the same layout or automatic play', async ({page,isMobile}) => {
+  test.skip(!includes('Cinder-Keep'), 'selective CI');
+  await page.goto('./Games/Cinder-Keep/#seed=4&ff=25');
+  await page.waitForFunction(() => window.__cw?.G.phase === 'play');
+  const layout = () => page.evaluate(() => {
+    const { G } = window.__cw;
+    return [G.B.bio.key, G.B.pads.map(p => [p.x, p.z])];
+  });
+  const initial = await layout();
+  const lose = () => page.evaluate(() => {
+    const {G,UI,step} = window.__cw;
+    UI.setManual(true);
+    G.lives = 0;
+    G.leaks = 3;
+    G.leakTypes = {bat: 2, rat: 1};
+    step(1/30);
+    G.phaseT = 1.4;
+  });
+  const choose = id => isMobile ? page.locator(id).tap() : page.locator(id).click();
+  const result = page.getByRole('dialog', {name:'烽火失守'});
+  await lose();
+  await expect(result).toBeVisible({timeout:15000});
+  await expect(result).toContainText('蝙蝠造成最多損失，扣除 2 點生命');
+  await expect(page.locator('#ck-watch')).toBeInViewport({ratio:1});
+  await page.keyboard.press('p');
+  await expect(result).toBeVisible();
+  await choose('#ck-retry');
+  await expect(result).toBeHidden();
+  expect(await layout()).toEqual(initial);
+  expect(await page.evaluate(() => {
+    const {G,UI} = window.__cw;
+    return [G.phase,G.lives === G.maxLives,G.leaks,G.paused,UI.playerActive(),G.level];
+  })).toEqual(['play',true,0,false,true,0]);
+  await lose();
+  await expect(result).toBeVisible({timeout:15000});
+  await choose('#ck-watch');
+  await expect(result).toBeHidden();
+  await page.waitForFunction(() => window.__cw.G.phase !== 'defeat');
+  expect(await page.evaluate(() => window.__cw.UI.playerActive())).toBe(false);
+  await page.evaluate(() => {
+    const {G,UI,switchBiome,step} = window.__cw;
+    switchBiome('ashen');
+    G.lives = 0;
+    step(1/30);
+    G.phaseT = 4.4;
+    step(1/30);
+    if (G.phase !== 'crumble' || UI.resultOpen()) throw Error('Automatic play stopped after defeat');
+  });
 });
 
 test('switchpoint pauses the pursuit in the dispatch drawer and restores control', async ({ page, isMobile }) => {

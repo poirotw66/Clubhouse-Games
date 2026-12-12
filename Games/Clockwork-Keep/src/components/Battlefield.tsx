@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import {
   formatBiomeWaveRange,
   getBiomeForWave,
@@ -63,6 +63,7 @@ interface BattlefieldProps {
   onCellClick: (x: number, y: number) => void;
   previewDelta?: number | null;
   isSealed?: boolean;
+  frozen?: boolean;
   isAttract?: boolean;
 }
 
@@ -984,6 +985,7 @@ export function Battlefield({
   previewDelta,
   isSealed,
   isAttract = false,
+  frozen = false,
 }: BattlefieldProps): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [keyboardCell, setKeyboardCell] = useState<Cell>({ x: 1, y: 4 });
@@ -1053,8 +1055,10 @@ export function Battlefield({
     prevEnemiesRef.current = nextE;
   }, [state, isAttract]);
 
-  // Continuous animation loop for VFX and path pulses
-  useEffect(() => {
+  // Preserve the animation clock and particle lifetimes while reading or paused.
+  const animationMs = useRef(0);
+  useLayoutEffect(() => {
+    if (frozen) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     let raf = 0;
@@ -1078,7 +1082,8 @@ export function Battlefield({
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const dashOffset = (now / 35) % 20;
+      animationMs.current += dt * 1000;
+      const dashOffset = (animationMs.current / 35) % 20;
       draw(
         ctx,
         stateRef.current,
@@ -1093,7 +1098,7 @@ export function Battlefield({
 
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [frozen]);
 
   function cellFromEvent(e: { clientX: number; clientY: number }): Cell | null {
     const canvas = canvasRef.current;

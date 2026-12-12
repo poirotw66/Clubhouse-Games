@@ -186,7 +186,7 @@ function activateBoard(B, lit) {
   G.padCov = null;
   if (UI && UI.syncBiome) UI.syncBiome();
 }
-function switchBiome(target) {
+function switchBiome(target, replay = false) {
   const idx = typeof target === 'number'
     ? ((target % BIOMES.length) + BIOMES.length) % BIOMES.length
     : BIOMES.findIndex(b => b.key === target || b.name === target || (b.enName && b.enName.toLowerCase() === String(target).toLowerCase()));
@@ -210,6 +210,12 @@ function switchBiome(target) {
   UI.coins.length = 0; UI.tip = null; UI.tips.length = 0;
   camReset();
   G.level = 0; G.advance = false; G.paused = false;
+  if (replay) {
+    // Board creation advances both cursors. Reuse the layout, not the old battle state.
+    G.boardSeed--; G.boardIndex--;
+    G.press = 1; G.slowmo = 0; G.speed = 1; G.run++;
+    G.bossAlive = G.bossDown = false; G.waveKills = G.waveLeaks = 0;
+  }
   BIOME.start = idx - G.boardIndex;
   const B = G.B = buildBoard(G.boardSeed++, G.boardIndex++);
   R.scene.add(B.group);
@@ -227,6 +233,12 @@ function beginBattle(first) {
   for (let i = 0; i < n; i++) spawnMonster(i === n - 1 && G.level > 0 ? 'knight' : 'skel', { s: B.cave.s + 2.2 + i * 1.15, lat: rr(-.7, .7), hpMul: 1 + .22 * G.level });
   G.phase = 'play'; G.phaseT = 0;
 }
+function advanceAfterDefeat() {
+  G.level = 0;
+  G.press = Math.max(.8, G.press * .85);
+  G.run++;
+  setPhase('crumble');
+}
 function updatePhase(dt) {
   G.phaseT += dt; const B = G.B, t = G.phaseT;
   updateBiomeLook(dt); LT.envK = damp(LT.envK, G.phase === 'crumble' ? 0 : (G.phase === 'rise' && t < 2.4 ? 0 : 1), 2, dt); LT.beaconMul = damp(LT.beaconMul, B.bio.beacon || 1, 2, dt);
@@ -238,7 +250,8 @@ function updatePhase(dt) {
   if (G.phase === 'clear') { if (t > 2.6) setPhase('crumble'); }
   else if (G.phase === 'defeat') {
     for (const tw of G.towers) { tw.em.on = damp(tw.em.on, 0, 1.5 + tw.idx * .15, dt); if (tw.flame) tw.flame.on = tw.em.on; if (tw.flame2) tw.flame2.on = tw.em.on; }
-    if (t > 4.4) { G.level = 0; G.press = Math.max(.8, G.press * .85); G.run++; setPhase('crumble'); }
+    if (t > 1.4 && UI.playerActive()) { UI.showDefeat(); return; }
+    if (t > 4.4) advanceAfterDefeat();
   } else if (G.phase === 'crumble') {
     let done = true;
     for (const p of B.pieces) {

@@ -118,7 +118,31 @@ const UI = (() => {
     }
   }
 
+  const result = document.getElementById('ck-result');
+  U.resultOpen = () => result.open;
+  U.showDefeat = () => {
+    if (result.open) return;
+    U.keys.clear(); U.dropTouches(); setBiomeMenuOpen(false);
+    const most = Object.entries(G.leakTypes).sort((a, b) => b[1] - a[1])[0];
+    document.getElementById('ck-score').textContent =
+      G.B.bio.name + ' · 第 ' + waveNumber() + ' 波 · 最佳第 ' + G.best + ' 波';
+    const [name, tip] = most && I18N.monsters[most[0]] || [];
+    document.getElementById('ck-loss').textContent =
+      '本圖共有 ' + G.leaks + ' 名敵人突破防線。' +
+      (name ? name + '造成最多損失，扣除 ' + most[1] + ' 點生命。' + (tip || '') : '');
+    result.showModal();
+  };
   function initUI() {
+    result.addEventListener('cancel', e => e.preventDefault());
+    document.getElementById('ck-retry').onclick = () => {
+      result.close();
+      switchBiome(G.B.bio.key, true);
+    };
+    document.getElementById('ck-watch').onclick = () => {
+      result.close();
+      U.setManual(false);
+      advanceAfterDefeat();
+    };
     const cv = document.getElementById('hud'); U.ctx = cv.getContext('2d'); U.ctx.imageSmoothingEnabled = false;
     initDomControls();
     const mk = (seg, col) => {
@@ -182,6 +206,7 @@ const UI = (() => {
     window.addEventListener('keyup', e => { U.keys.delete(e.code); });
     window.addEventListener('contextmenu', e => e.preventDefault());
     window.addEventListener('keydown', e => {
+      if (U.resultOpen()) return;
       const k = e.key;
       if (k === 'Escape') {
         if (U.closeOverlay()) { e.preventDefault(); return; }
