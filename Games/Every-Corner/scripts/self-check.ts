@@ -1,3 +1,4 @@
+import { checkRoute } from '../src/game/route.js';
 import * as assert from 'node:assert/strict';
 import {
   applyClear,
@@ -1162,6 +1163,19 @@ function expectWaypointsAndStrictMode(): void {
   });
   assert.equal(s.solutions.length, 1, 'puzzle with waypoints must be uniquely solvable');
   assert.deepEqual(s.solutions[0], p.solution);
+
+  assert.equal(checkRoute(p, p.solution).message, null);
+  const sample = {
+    ...p, size: { rows: 2, cols: 3 }, walls: [], blocked: [],
+    checkpoints: { 0: 1, 2: 2, 3: 3 }, checkpointCount: 3,
+    solution: [0, 1, 2, 5, 4, 3], waypoints: { 1: 'straight' as const },
+  };
+  assert.equal(checkRoute(sample, sample.solution).message, null);
+  assert.equal(checkRoute(sample, [0, 3, 4, 5, 2, 1]).keep, 1);
+  assert.equal(checkRoute(sample, [0, 1, 4]).keep, 2);
+  assert.equal(checkRoute({ ...sample, waypoints: { 1: 'turn' } }, [0, 1, 2]).keep, 2);
+  assert.equal(checkRoute({ ...sample, checkpoints: { 0: 1, 1: 2, 2: 3 } }, [0, 1, 2]).keep, 2);
+  assert.equal(checkRoute(sample, [0, 1, 0]).keep, 2);
 
   // 4. Strict Mode storage contracts
   assert.equal(typeof loadStrictMode(), 'boolean');

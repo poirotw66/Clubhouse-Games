@@ -8,7 +8,7 @@ interface TargetAreaProps {
 
 export const TargetArea: React.FC<TargetAreaProps> = ({ orders }) => {
   return (
-    <div className="w-full flex flex-col items-center mb-2 md:mb-3 px-3 md:px-4">
+    <div className="mls-orders w-full flex flex-col items-center mb-2 md:mb-3 px-3 md:px-4">
       {/* Header - Unified Card Style */}
       <div className="w-full max-w-lg flex justify-between items-center mb-1.5 bg-white/10 backdrop-blur-xl rounded-xl px-3.5 py-1.5 border border-white/20 shadow-md">
         <span className="text-white/90 text-xs md:text-sm font-bold tracking-wider drop-shadow-md">顧客訂單</span>

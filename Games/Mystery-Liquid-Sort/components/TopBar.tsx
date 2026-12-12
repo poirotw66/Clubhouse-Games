@@ -89,7 +89,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <Settings size={18} className="md:w-5 md:h-5" />
           </button>
         )}
-        <div className="flex items-center gap-2 bg-white/10 backdrop-blur-xl rounded-2xl px-3 md:px-4 py-2 border border-white/20 shadow-lg">
+        <div className="mls-coins flex items-center gap-2 bg-white/10 backdrop-blur-xl rounded-2xl px-3 md:px-4 py-2 border border-white/20 shadow-lg">
           <div className="w-6 h-6 md:w-7 md:h-7 bg-gradient-to-br from-yellow-300 to-yellow-600 rounded-lg flex items-center justify-center shadow-inner border border-yellow-200/50">
             <Heart className="w-3 h-3 md:w-4 md:h-4 text-white fill-white drop-shadow-sm" />
           </div>

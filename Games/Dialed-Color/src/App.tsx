@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Play,
@@ -140,6 +140,9 @@ export default function App() {
   const [activeSlider, setActiveSlider] = useState<'h' | 's' | 'l'>('h');
   const [mobileTab, setMobileTab] = useState<MobileTab>('cockpit');
 
+  const [paused, setPaused] = useState(false);
+  const flashClock = useRef({ id: '', remaining: 0 });
+  const pausedAt = useRef<number | null>(null);
   const blitzEndRef = useRef(0);
   const blitzToastTimerRef = useRef<number | null>(null);
   const peekTimerRef = useRef<number | null>(null);
@@ -183,6 +186,7 @@ export default function App() {
   }, [gameState, targetColors, currentStep, currentColor.h]);
 
   const beginShowing = useCallback(() => {
+    setMobileTab('cockpit');
     setShowGen((g) => g + 1);
     setGameState('showing');
   }, []);
@@ -223,9 +227,8 @@ export default function App() {
     setSurvivalCleared(0);
     setCopied(false);
     finishedRef.current = false;
-    setMobileTab('cockpit');
     if (mode === 'blitz') {
-      blitzEndRef.current = Date.now() + BLITZ_DURATION_MS;
+      blitzEndRef.current = performance.now() + BLITZ_DURATION_MS;
       setBlitzLeftMs(BLITZ_DURATION_MS);
     }
     beginShowing();
@@ -252,39 +255,74 @@ export default function App() {
     savePrefs(next);
   };
 
-  // Showing timer
-  useEffect(() => {
-    if (gameState !== 'showing') return;
+  const live = gameState === 'showing' || gameState === 'guessing';
+  const resume = () => {
+    if (document.hidden || pausedAt.current === null) return;
+    if (gameMode === 'blitz') blitzEndRef.current += performance.now() - pausedAt.current;
+    pausedAt.current = null;
+    setPaused(false);
+  };
 
-    if (gameMode === 'challenge' || gameMode === 'daily') {
-      setCurrentStep(0);
-      let step = 0;
-      const timer = window.setInterval(() => {
-        step += 1;
-        if (step >= 5) {
-          window.clearInterval(timer);
-          setCurrentStep(0);
-          setGameState('guessing');
-          return;
-        }
-        setCurrentStep(step);
-      }, showDurationMs);
-      return () => window.clearInterval(timer);
-    }
-
-    const timer = window.setTimeout(() => setGameState('guessing'), showDurationMs);
-    return () => window.clearTimeout(timer);
-  }, [gameState, showGen, gameMode, showDurationMs]);
-
-  // Blitz countdown
-  useEffect(() => {
-    if (gameMode !== 'blitz' || gameState === 'landing' || gameState === 'results' || gameState === 'stats' || gameState === 'matrix')
+  useLayoutEffect(() => {
+    if (!live) {
+      pausedAt.current = null;
+      setPaused(false);
       return;
-    const id = window.setInterval(() => {
-      setBlitzLeftMs(Math.max(0, blitzEndRef.current - Date.now()));
-    }, 200);
-    return () => window.clearInterval(id);
-  }, [gameMode, gameState]);
+    }
+    const pause = () => {
+      if (pausedAt.current !== null) return;
+      const now = performance.now();
+      if (gameMode === 'blitz' && now >= blitzEndRef.current) {
+        setBlitzLeftMs(0);
+        return;
+      }
+      pausedAt.current = now;
+      setPaused(true);
+      setShowTarget(false);
+      if (peekTimerRef.current !== null) window.clearTimeout(peekTimerRef.current);
+    };
+    const check = () => { if (document.hidden) pause(); };
+    if (showLore || showModal || document.hidden) pause();
+    window.addEventListener('blur', pause);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.removeEventListener('blur', pause);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [live, gameMode, showLore, showModal]);
+
+  // Preserve unused viewing time only for the current swatch.
+  useLayoutEffect(() => {
+    if (gameState !== 'showing' || paused) return;
+    const id = showGen + ':' + currentStep;
+    if (flashClock.current.id !== id) flashClock.current = { id, remaining: showDurationMs };
+    const clock = flashClock.current;
+    const start = performance.now();
+    const sequence = gameMode === 'daily' || gameMode === 'challenge';
+    const timer = window.setTimeout(() => {
+      if (pausedAt.current !== null) return;
+      if (sequence && currentStep + 1 < totalColors) {
+        setCurrentStep(currentStep + 1);
+      } else {
+        if (sequence) setCurrentStep(0);
+        setGameState('guessing');
+      }
+    }, clock.remaining);
+    return () => {
+      window.clearTimeout(timer);
+      clock.remaining = Math.max(0, clock.remaining - ((pausedAt.current ?? performance.now()) - start));
+    };
+  }, [gameState, paused, showGen, currentStep, gameMode, totalColors, showDurationMs]);
+
+  useEffect(() => {
+    if (!live || paused || gameMode !== 'blitz') return;
+    const tick = () => {
+      if (pausedAt.current === null) setBlitzLeftMs(Math.max(0, blitzEndRef.current - performance.now()));
+    };
+    tick();
+    const timer = window.setInterval(tick, 100);
+    return () => window.clearInterval(timer);
+  }, [live, paused, gameMode]);
 
   const finishRun = useCallback(
     (guesses: Color[], scores: number[], failed: boolean) => {
@@ -373,9 +411,9 @@ export default function App() {
   // When blitz timer hits zero mid-round, finalize
   useEffect(() => {
     if (gameMode !== 'blitz' || blitzLeftMs > 0) return;
-    if (gameState === 'results' || gameState === 'landing' || gameState === 'matrix') return;
+    if (!live) return;
     finishRun(userGuesses, roundScores, false);
-  }, [blitzLeftMs, gameMode, gameState, userGuesses, roundScores, finishRun]);
+  }, [blitzLeftMs, gameMode, live, userGuesses, roundScores, finishRun]);
 
   const continueAfterFeedback = useCallback(() => {
     playMove();
@@ -451,6 +489,11 @@ export default function App() {
   ]);
 
   const handleGuess = useCallback(() => {
+    if (pausedAt.current !== null || finishedRef.current) return;
+    if (gameMode === 'blitz' && performance.now() >= blitzEndRef.current) {
+      setBlitzLeftMs(0);
+      return;
+    }
     playScore();
     const target = targetColors[currentStep];
     const newGuesses = [...userGuesses, currentColor];
@@ -540,7 +583,7 @@ export default function App() {
   // Keyboard navigation & controls
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (practiceRound !== null || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (pausedAt.current !== null || showLore || showModal || practiceRound !== null || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, button, [contenteditable="true"]')) return;
 
       if (gameState === 'results' && showResultOverlay) {
@@ -603,7 +646,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [practiceRound, showResultOverlay, gameState, activeSlider, gameMode, handleGuess, continueAfterFeedback, startGame, flashTarget]);
+  }, [showLore, showModal, practiceRound, showResultOverlay, gameState, activeSlider, gameMode, handleGuess, continueAfterFeedback, startGame, flashTarget]);
 
   return (
     <div
@@ -631,11 +674,19 @@ export default function App() {
       } : undefined} />
 
       {/* Main Cockpit Stage Container */}
-      <div ref={boardRef} className="stage-content w-full max-w-7xl flex flex-col items-center justify-center py-6 sm:py-10">
+      {paused && !showLore && !showModal && (
+        <section className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-5 bg-slate-950 text-white" role="dialog" aria-label="遊戲已暫停">
+          <h2 className="text-2xl font-bold">已暫停</h2>
+          <p className="text-sm text-slate-300">第 {currentStep + 1} 色 · {gameState === 'showing' ? '繼續記色' : '繼續調色'}</p>
+          <button type="button" autoFocus className="btn-primary" onClick={resume}>繼續遊戲</button>
+        </section>
+      )}
+      <div style={paused ? { visibility: 'hidden' } : undefined} ref={boardRef} className="stage-content w-full max-w-7xl flex flex-col items-center justify-center py-6 sm:py-10">
         {/* Mobile Tactical Bar (Visible < lg screens) */}
         <TacticalMobileBar
           activeTab={mobileTab}
           onTabChange={setMobileTab}
+          memorizing={gameState === 'showing'}
         />
 
         {/* Triple-Wing Cockpit Layout: Left Wing (Radar), Center Core, Right Wing (Star Map) */}
@@ -690,7 +741,7 @@ export default function App() {
                   <span className="text-cyan-300/80">{scoreBandLabel(blitzToast.score)}</span>
                 </div>
               )}
-            <AnimatePresence mode="wait">
+            <AnimatePresence key={gameState === 'showing' ? 'flash' : 'play'} mode="wait" initial={false}>
               {/* Matrix Mode */}
               {gameState === 'matrix' && (
                 <motion.div
@@ -951,9 +1002,7 @@ export default function App() {
               {gameState === 'showing' && (
                 <motion.div
                   key={`showing-${currentStep}-${gameMode}-${showGen}`}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
+                  initial={false}
                   className="flex flex-col items-center gap-8 w-full max-w-md"
                 >
                   <p className="kicker">
@@ -999,11 +1048,8 @@ export default function App() {
                   )}
 
                   <div className="progress-rail">
-                    <motion.div
-                      key={`bar-${currentStep}-${showDurationMs}-${showGen}`}
-                      initial={{ width: '0%' }}
-                      animate={{ width: '100%' }}
-                      transition={{ duration: showDurationMs / 1000, ease: 'linear' }}
+                    <div
+                      style={{ animation: 'swatch-progress ' + showDurationMs + 'ms linear forwards', animationPlayState: paused ? 'paused' : 'running' }}
                       className="progress-fill bg-gradient-to-r from-cyan-400 to-fuchsia-400"
                     />
                   </div>
@@ -1306,7 +1352,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {gameState !== 'landing' && (
+      {!paused && gameState !== 'landing' && (
         <button type="button" onClick={() => setShowLore(true)}
           className="stage-content link-quiet min-h-[44px]">
           由來與決策心法

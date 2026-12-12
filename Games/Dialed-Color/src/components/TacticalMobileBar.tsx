@@ -7,15 +7,16 @@ const tabs = [
 ] as const;
 export type MobileTab = typeof tabs[number]['id'];
 
-export function TacticalMobileBar({ activeTab, onTabChange }: {
+export function TacticalMobileBar({ activeTab, onTabChange, memorizing }: {
   activeTab: MobileTab;
+  memorizing: boolean;
   onTabChange: (tab: MobileTab) => void;
 }) {
   return (
     <nav aria-label="切換遊戲面板" className="mobile-panels lg:hidden w-full max-w-md mx-auto mb-3">
       {tabs.map(({ id, title, Icon }) => (
-        <button key={id} type="button" onClick={() => onTabChange(id)}
-          aria-pressed={activeTab === id} className="panel-switch">
+        <button disabled={memorizing && id !== 'cockpit'} key={id} type="button" onClick={() => onTabChange(id)}
+          aria-pressed={activeTab === id} className="panel-switch disabled:opacity-40">
           <Icon size={15} aria-hidden />{title}
         </button>
       ))}

@@ -63,8 +63,8 @@ export const OPPONENTS: readonly OpponentDef[] = [
       win: '還是輸了……',
       lose: '今天運氣好！',
     },
-    avatar: 'opponents/ronin.jpg',
-    sprite: 'opponents/ronin-sprite.jpg',
+    avatar: 'opponents/ronin-face.webp',
+    sprite: 'ronin.webp',
   },
   {
     id: 'bait',
@@ -82,8 +82,8 @@ export const OPPONENTS: readonly OpponentDef[] = [
       win: '耐性不夠呀。',
       lose: '……這次沒騙過你。',
     },
-    avatar: 'opponents/bait.jpg',
-    sprite: 'opponents/bait-sprite.jpg',
+    avatar: 'opponents/bait-face.webp',
+    sprite: 'opponents/bait.webp',
   },
   {
     id: 'twin',
@@ -101,8 +101,8 @@ export const OPPONENTS: readonly OpponentDef[] = [
       win: '第二刀才是重點。',
       lose: '連擊被看穿了……',
     },
-    avatar: 'opponents/twin.jpg',
-    sprite: 'opponents/twin-sprite.jpg',
+    avatar: 'opponents/twin-face.webp',
+    sprite: 'opponents/twin.webp',
   },
   {
     id: 'delay',
@@ -120,8 +120,8 @@ export const OPPONENTS: readonly OpponentDef[] = [
       win: '太早了。',
       lose: '……居然等得到。',
     },
-    avatar: 'opponents/delay.jpg',
-    sprite: 'opponents/delay-sprite.jpg',
+    avatar: 'opponents/delay-face.webp',
+    sprite: 'opponents/delay.webp',
   },
   {
     id: 'surge',
@@ -139,8 +139,8 @@ export const OPPONENTS: readonly OpponentDef[] = [
       win: '跟不上吧？',
       lose: '鴉羽被斬斷了……',
     },
-    avatar: 'opponents/surge.jpg',
-    sprite: 'opponents/surge-sprite.jpg',
+    avatar: 'opponents/surge-face.webp',
+    sprite: 'opponents/surge.webp',
   },
   {
     id: 'mirror',
@@ -158,8 +158,8 @@ export const OPPONENTS: readonly OpponentDef[] = [
       win: '邊都搞錯了。',
       lose: '幻影被識破了……',
     },
-    avatar: 'opponents/mirror.jpg',
-    sprite: 'opponents/mirror-sprite.jpg',
+    avatar: 'opponents/mirror-face.webp',
+    sprite: 'opponents/mirror.webp',
   },
   {
     id: 'chaos',
@@ -177,8 +177,8 @@ export const OPPONENTS: readonly OpponentDef[] = [
       win: '你的節奏亂了。',
       lose: '亂舞敗給了冷靜……',
     },
-    avatar: 'opponents/chaos.jpg',
-    sprite: 'opponents/chaos-sprite.jpg',
+    avatar: 'opponents/chaos-face.webp',
+    sprite: 'opponents/chaos.webp',
   },
   {
     id: 'master',
@@ -196,8 +196,8 @@ export const OPPONENTS: readonly OpponentDef[] = [
       win: '還不夠快。',
       lose: '……一閃，傳承給你。',
     },
-    avatar: 'opponents/master.jpg',
-    sprite: 'opponents/master-sprite.jpg',
+    avatar: 'opponents/master-face.webp',
+    sprite: 'opponents/master.webp',
   },
 ] as const;
 
@@ -226,11 +226,11 @@ export function getOpponent(idOrIndex: OpponentId | string | number): OpponentDe
 }
 
 export function opponentAvatar(opponent?: OpponentDef | null): string {
-  if (!opponent) return 'opponents/player.jpg';
-  return opponent.avatar ?? `opponents/${opponent.id}.jpg`;
+  if (!opponent) return 'opponents/player-face.webp';
+  return opponent.avatar ?? `opponents/${opponent.id}-face.webp`;
 }
 
 export function opponentSprite(opponent?: OpponentDef | null): string {
-  if (!opponent) return 'enemy.jpg';
-  return opponent.sprite ?? `opponents/${opponent.id}-sprite.jpg`;
+  if (!opponent) return 'opponents/wanderer.webp';
+  return opponent.sprite ?? `opponents/${opponent.id}.webp`;
 }
