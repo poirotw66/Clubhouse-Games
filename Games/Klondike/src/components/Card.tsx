@@ -103,7 +103,7 @@ export const Card: React.FC<CardProps> = ({
       } ${isHinted && !isSelected ? 'ring-4 ring-sky-400 shadow-[0_0_18px_rgba(56,189,248,0.7)] z-40' : ''} ${
         isSelected ? 'ring-4 ring-yellow-400 scale-105 -translate-y-1 shadow-2xl z-50' : ''
       } ${isDragging ? 'opacity-50 scale-105 rotate-1' : ''} ${className}`}
-      style={faceStyle}
+      style={isSelected ? { backgroundColor: '#fff4c7' } : faceStyle}
     >
       {/* 左上角 */}
       <div

@@ -331,3 +331,12 @@
     transform: none !important;
   }
 }
+
+/* Let the navigation scroll away before it can cover cards and controls. */
+.clubhouse-back-to-menu.solitaire-nav {
+  position: absolute;
+}
+
+.fc-tableau-col .fc-card-face[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #d59616;
+}

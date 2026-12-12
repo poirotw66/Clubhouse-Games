@@ -134,3 +134,14 @@
   .kl-waste-fan [data-waste-fan]:not(:last-child) .kl-card-face { padding-inline-start: 2px; }
   .kl-board .kl-card-face img { width: 35%; }
 }
+
+/* Let the navigation scroll away before it can cover cards and controls. */
+.clubhouse-back-to-menu.solitaire-nav {
+  position: absolute;
+}
+
+.kl-tableau-col .kl-card-face[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #d59616;
+  translate: none;
+  scale: none;
+}

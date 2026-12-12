@@ -1,7 +1,7 @@
 import React from "react";
 import { Card as CardType } from "../types";
 import { cn } from "../utils/cn";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import type { WorkshopTheme } from "../utils/theme";
 
 export interface PlayingCardProps {
@@ -55,6 +55,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
   onDragOver,
   onDrop,
 }) => {
+  const reduced = useReducedMotion();
   if (!card) {
     const slotStyles = {
       'royal-velvet': 'border-emerald-600/40 bg-emerald-950/40 text-emerald-300 shadow-[inset_0_2px_8px_rgba(0,0,0,0.5)]',
@@ -123,21 +124,21 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
 
   // Supermove wave tilt calculation for selected sequences
   const isWave = isSelected && waveTotal != null && waveTotal > 1 && waveIndex != null;
-  const waveTilt = isWave ? (waveIndex - (waveTotal - 1) / 2) * 3 : 0;
-  const waveY = isWave ? -12 - waveIndex * 2 : isSelected ? -12 : 0;
+  const waveTilt = isWave && !reduced ? Math.min(waveIndex, 3) * 0.25 : 0;
+  const waveY = isSelected && !reduced ? -2 : 0;
 
   return (
     <motion.div
-      layout
-      layoutId={card.id}
-      initial={{ opacity: 0, scale: 0.85 }}
+      layout={!reduced}
+      layoutId={reduced ? undefined : card.id}
+      initial={reduced ? false : { opacity: 0, scale: 0.85 }}
       animate={{
         opacity: 1,
-        scale: isSelected ? 1.02 : 1,
+        scale: 1,
         y: waveY,
         rotateZ: waveTilt,
       }}
-      transition={{ type: "spring", stiffness: 340, damping: 26 }}
+      transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 340, damping: 26 }}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
@@ -158,13 +159,13 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
       className={cn(
         "fc-card-face relative w-full aspect-[2/3] rounded-md sm:rounded-xl shadow-[0_3px_10px_rgba(0,0,0,0.18)] border border-stone-200/90 flex flex-col select-none cursor-pointer overflow-hidden bg-cover bg-center touch-manipulation transition-[box-shadow,border-color] duration-200",
         isRed ? "text-rose-600" : "text-stone-900",
-        isSelectable && "hover:-translate-y-2 hover:shadow-[0_8px_20px_rgba(0,0,0,0.22)]",
+        isSelectable && "hover:shadow-[0_8px_20px_rgba(0,0,0,0.22)]",
         isSelected && cn("z-50", themeRing),
         isHinted && !isSelected && "ring-4 ring-sky-400 shadow-[0_0_20px_rgba(56,189,248,0.65)] z-40",
         isMoveTarget && "fc-move-target",
         className,
       )}
-      style={faceStyle}
+      style={isSelected ? { backgroundColor: '#fff4c7' } : faceStyle}
     >
       <div
         data-card-corner="top"

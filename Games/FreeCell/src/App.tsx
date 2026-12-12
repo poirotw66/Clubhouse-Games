@@ -1,3 +1,5 @@
+import { LayoutGroup } from 'motion/react';
+import { useTableClock } from '@clubhouse/shared/useTableClock';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { ResultOverlay } from '@clubhouse/shared/ResultOverlay';
 import { ScoreFlash } from '@clubhouse/shared/ScoreFlash';
@@ -168,7 +170,6 @@ export default function App() {
   const [selectedPos, setSelectedPos] = useState<Position | null>(null);
   const [moveFeedback, setMoveFeedback] = useState('');
   const [hint, setHint] = useState<{ source: Position; dest: Position } | null>(null);
-  const [elapsedSec, setElapsedSec] = useState(0);
   const [hasWon, setHasWon] = useState(false);
   const [hasLost, setHasLost] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
@@ -193,7 +194,6 @@ export default function App() {
 
   const prevWonRef = useRef(false);
   const prevLostRef = useRef(false);
-  const timerActiveRef = useRef(true);
   const scoreRef = useRef(score);
   const moveRef = useRef(moveCount);
   const undoRef = useRef(undoCount);
@@ -211,6 +211,11 @@ export default function App() {
   const dailyStreak = computeStreak(dailyRecords, dateKey());
   const inputLocked = hasWon || timedOut || isBotPlaying || isSolving;
   const showLoss = (hasLost || timedOut) && !hasWon;
+  const { elapsedSec, paused, resetClock } = useTableClock(
+    hasWon || showLoss || isRulesOpen || isStatsOpen || isSpacePracticeOpen ||
+    isKeyboardHelpOpen || isFirstRunGuideOpen,
+  );
+  const [holdAfterUndo, setHoldAfterUndo] = useState(false);
   const modeBest = stats.byMode[`${playMode}-${freeCellSlots}`];
 
   useEffect(() => {
@@ -322,7 +327,8 @@ export default function App() {
     setTimedOut(false);
     setIsBotPlaying(false);
     setSolutionPath(null);
-    setElapsedSec(0);
+    resetClock();
+    setHoldAfterUndo(false);
     setScore(initialScore());
     setMoveCount(0);
     setUndoCount(0);
@@ -332,7 +338,6 @@ export default function App() {
     setResultRecorded(false);
     setFlights([]);
     metaHistory.current = [];
-    timerActiveRef.current = true;
     prevWonRef.current = false;
     prevLostRef.current = false;
   };
@@ -404,6 +409,7 @@ export default function App() {
   };
 
   const changeAutoMove = (enabled: boolean) => {
+    setHoldAfterUndo(false);
     persistSettings({ ...settings, autoMove: enabled });
   };
 
@@ -443,6 +449,7 @@ export default function App() {
     clearHint();
     if (dest.zone === 'freeCell' && isFreeCellLocked(dest.index)) return;
     if (!canMove(gameState, source, dest)) return;
+    setHoldAfterUndo(false);
     // With 2 free cells, also block moves into locked indices via canMove already
     // (empty locked cells look empty — enforce here).
     if (dest.zone === 'freeCell' && isFreeCellLocked(dest.index)) return;
@@ -473,7 +480,7 @@ export default function App() {
       const nextState = executeMove(prev, source, dest);
       return {
         ...nextState,
-        history: [...prev.history, prev],
+        history: [...prev.history, { ...prev, history: [] }],
       };
     });
 
@@ -502,6 +509,7 @@ export default function App() {
 
   const undo = () => {
     if (inputLocked || !gameState.history.length) return;
+    setHoldAfterUndo(true);
     playUndoSound();
     clearHint();
     setGameState((prev) => {
@@ -530,7 +538,6 @@ export default function App() {
     setIsBotPlaying(false);
     setHasWon(false);
     setHasLost(false);
-    timerActiveRef.current = true;
   };
 
   const showHint = () => {
@@ -835,23 +842,15 @@ export default function App() {
   }, [gameState]);
 
   useEffect(() => {
-    if (!timerActiveRef.current || hasWon || hasLost || timedOut || isSpacePracticeOpen) return;
-    const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [hasWon, hasLost, timedOut, dealSeed, isSpacePracticeOpen]);
-
-  useEffect(() => {
     if (playMode !== 'timed' || hasWon || hasLost || timedOut) return;
     if (elapsedSec >= TIMED_LIMIT_SEC) {
       setTimedOut(true);
       setIsBotPlaying(false);
-      timerActiveRef.current = false;
     }
   }, [elapsedSec, playMode, hasWon, hasLost, timedOut]);
 
   useEffect(() => {
     if (!hasWon || resultRecorded) return;
-    timerActiveRef.current = false;
 
     let finalScore = clampScore(scoreRef.current);
     const moveDelta = finishMoveDelta(moveRef.current, parMoves);
@@ -924,7 +923,6 @@ export default function App() {
 
   useEffect(() => {
     if ((!hasLost && !timedOut) || hasWon || resultRecorded) return;
-    timerActiveRef.current = false;
     setStats((prev) =>
       recordGameResult(prev, {
         won: false,
@@ -964,9 +962,9 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    if (hasWon || hasLost || timedOut || isSolving || isSpacePracticeOpen) return;
+    if (paused || isSolving) return;
 
-    if (autoMove && !isBotPlaying) {
+    if (autoMove && !holdAfterUndo && !isBotPlaying) {
       const safeMove = getSafeFoundationMoves(gameState);
       if (safeMove && !selectedPos && !hint) {
         const timer = setTimeout(() => {
@@ -1001,7 +999,8 @@ export default function App() {
     timedOut,
     isBotPlaying,
     isSolving,
-    isSpacePracticeOpen,
+    paused,
+    holdAfterUndo,
     solutionPath,
   ]);
 
@@ -1229,7 +1228,7 @@ export default function App() {
       className={`min-h-screen p-2 pt-14 sm:p-4 sm:pt-16 md:p-8 md:pt-14 font-sans select-none overflow-x-hidden bg-cover bg-center transition-colors duration-300 ${activeTheme.bgClass}`}
       style={activeTheme.feltStyle}
     >
-      <BackToMenu onBackToTitle={startNewGame} titleLabel="回到主選單" />
+      <BackToMenu className="solitaire-nav" />
       <div className="max-w-[1720px] mx-auto relative">
         {flash && (
           <div className="absolute left-1/2 top-20 -translate-x-1/2 z-30 w-40 h-20">
@@ -1376,12 +1375,15 @@ export default function App() {
             />
           </div>
 
-          {/* Center Arena */}
+          {/* Only animate moves within one deal. A redeal replaces every pile. */}
+          <LayoutGroup key={dealRevision} id={String(dealRevision)}>
           <div ref={boardRef} className="fc-main-board flex-1 min-w-0 max-w-5xl w-full">
             <p className="fc-board-status" role="status">
               {moveFeedback || (selectedPos
                 ? `已選 ${selectedCardCount} 張。${hasMoveTarget ? '選擇有外框的牌位，或按 Esc 取消。' : '目前沒有可放置的牌位。點原牌或按 Esc 取消。'}`
-                : '先選一張牌或一串牌，再選要移到的牌位。')}
+                : holdAfterUndo && autoMove
+                  ? '已復原。下一次移牌後會繼續自動收牌。'
+                  : '先選一張牌或一串牌，再選要移到的牌位。')}
             </p>
             <div className="grid grid-cols-2 gap-2 sm:gap-4 mb-4">
               <div>
@@ -1583,6 +1585,8 @@ export default function App() {
               ))}
             </div>
           </div>
+
+          </LayoutGroup>
 
           {/* Right Wing on Desktop */}
           <div className="hidden xl:block w-72 shrink-0 sticky top-4">

@@ -163,3 +163,82 @@ test('klondike: last lane and all three waste corners stay usable on a small pho
   expect(Math.min(...clearances)).toBeGreaterThanOrEqual(0);
   expect(await page.evaluate(() => scrollY)).toBe(0);
 });
+
+for (const game of ['FreeCell', 'Klondike']) {
+  test(game + ': reading the rules pauses the clock and closing them resumes it', async ({ page, isMobile }) => {
+    test.skip(!includesGame(game), 'selective CI');
+    await page.goto('./Games/' + game + '/');
+    const rules = page.getByRole('button', { name: '規則', exact: true });
+    if (isMobile) await rules.tap();
+    else await rules.click();
+    const time = () => page.locator('body').textContent().then(text => text.match(/時間\s*\d+:\d\d/)?.[0]);
+    const before = await time();
+    expect(before).toBeTruthy();
+    await page.waitForTimeout(1400);
+    expect(await time()).toBe(before);
+    await page.keyboard.press('Escape');
+    await expect.poll(time).not.toBe(before);
+    // Simulate the browser visibility event without moving focus to another window.
+    const hide = hidden => page.evaluate(value => {
+      if (value) Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      else delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await hide(true);
+    const background = await time();
+    await page.waitForTimeout(1200);
+    expect(await time()).toBe(background);
+    await hide(false);
+    await expect.poll(time).not.toBe(background);
+  });
+}
+
+test('FreeCell: undo leaves the returned ace playable until the next move', async ({ page, isMobile }) => {
+  test.skip(!includesGame('FreeCell'), 'selective CI');
+  await page.goto('./Games/FreeCell/');
+  const press = button => isMobile ? button.tap() : button.click();
+  await page.locator('#freecell-seed').fill('1');
+  await press(page.getByRole('button', { name: '發此局', exact: true }));
+  const slots = page.locator('[data-tableau-slot]');
+  await expect.poll(() => slots.count()).toBeLessThanOrEqual(49);
+  const undo = page.getByRole('button', { name: /^復原/ }).first();
+  for (let i = 0; i < 10 && await slots.count() < 52; i++) await press(undo);
+  await page.waitForTimeout(600);
+  await expect(slots).toHaveCount(52);
+  await expect(page.getByText(/下一次移牌後會繼續自動收牌/)).toBeVisible();
+  await press(page.locator('[data-tableau-col="0"] [data-tableau-slot]').last().getByRole('button'));
+  await press(page.getByRole('button', { name: /空牌位.*暫存格/ }).first());
+  await expect.poll(() => slots.count()).toBeLessThanOrEqual(48);
+});
+
+for (const [game, seed, dest, sources] of [
+  ['FreeCell', '2395', 2, [6, 0, 5, 1, 6, 1, 4]],
+  ['Klondike', '11964', 6, [4, 3, 2, 0, 2, 5]],
+]) {
+  test(game + ': build a long column, select a covered run and undo', async ({ page, isMobile }) => {
+    test.skip(!includesGame(game), 'selective CI');
+    if (isMobile) await page.setViewportSize({ width: 360, height: 780 });
+    const press = locator => isMobile ? locator.tap() : locator.click();
+    await page.goto('./Games/' + game + '/');
+    if (game === 'FreeCell') await press(page.getByRole('checkbox', { name: '自動收牌' }));
+    await page.locator('#' + game.toLowerCase() + '-seed').fill(seed);
+    await press(page.getByRole('button', { name: '發此局', exact: true }));
+    const column = i => page.locator('[data-tableau-col="' + i + '"] [data-tableau-slot]');
+    const last = i => column(i).last().getByRole('button');
+    let count = 7;
+    for (const source of sources) {
+      await press(last(source));
+      await press(last(dest));
+      await expect(column(dest)).toHaveCount(++count);
+    }
+    const clearance = async () => (await measureCornerOverlap(page)).minClearance;
+    await expect.poll(clearance).toBeGreaterThanOrEqual(-0.5);
+    const run = column(dest).nth(count - 4);
+    await press(run.locator('[data-card-corner="top"]'));
+    await expect(run.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(clearance).toBeGreaterThanOrEqual(-0.5);
+    await press(page.getByRole('button', { name: /^復原/ }).first());
+    await expect(column(dest)).toHaveCount(count - 1);
+    await expect(page.locator('[data-tableau-slot] [aria-pressed="true"]')).toHaveCount(0);
+  });
+}
