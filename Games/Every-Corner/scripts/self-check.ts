@@ -1241,3 +1241,32 @@ if (failed > 0) {
   process.exit(1);
 }
 console.log('\nAll self-checks passed.');
+
+import {buildOrbit, canVisit, departure, ledger, readChart, solutions, starsFor, validate} from '../src/game/orbit.js';
+for (const day of ['', '2026-12-13','2026-12-14','2027-01-01']) {
+  for (let world=0;world<3;world++) for(let i=0;i<(day?1:4);i++) {
+    const o=buildOrbit(world,day?world:i,day);
+    const p=o.puzzle;
+    const test=solutions(o);
+    assert.equal(test.exhausted,true);
+    assert.deepEqual(test.solutions,[p.solution]);
+    for(let n=1;n<=p.solution.length;n++) assert.equal(validate(o,p.solution.slice(0,n)).message,null);
+    if(world!==0) {
+      assert.ok(p.solution.indexOf(o.key)<p.solution.indexOf(o.lock));
+      assert.ok(departure(o,[],o.lock));
+      assert.equal(departure(o,[o.key],o.lock),null);
+    }
+    if(world!==1) for(const [cell,to] of Object.entries(o.wind)) {
+      assert.ok(departure(o,[+cell],to+1));
+    }
+    if(world===2) assert.equal(Object.keys(p.waypoints!).length,3);
+  }
+}
+assert.deepEqual(readChart('{"map/0":3,"map/1":8,"map/50":1}'),{'map/0':3});
+const dailyMap=ledger({},0,'2026-12-13',starsFor(0,0));
+assert.equal(canVisit(dailyMap,1,'2026-12-13'),true);
+assert.equal(canVisit(dailyMap,1,'2026-12-14'),false);
+assert.equal(canVisit(dailyMap,1,''),false);
+assert.deepEqual(ledger(dailyMap,0,'2026-12-13',starsFor(1,2)),dailyMap);
+assert.equal(starsFor(0,3),2);
+console.log('Orbit worlds and daily relay checks passed.');

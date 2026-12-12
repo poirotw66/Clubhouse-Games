@@ -36,6 +36,7 @@ export type ActivePowerHud = {
 };
 
 export interface HudSnapshot {
+  pursuit?: import('./pursuit.ts').PursuitHud;
   score: number;
   distance: number;
   combo: number;
@@ -58,6 +59,7 @@ export interface HudSnapshot {
 }
 
 export interface RunResult {
+  escape?: {stars: number; grazes: number; hits: number; gap: number};
   score: number;
   distance: number;
   avoids: number;
@@ -344,8 +346,9 @@ export function toHud(
 export function finalizeRun(
   state: ScoreState,
   creditsEarned: number,
+  classic = true,
 ): RunResult {
-  const isNewBest = persistBests(state.score, state.distance, state.difficulty);
+  const isNewBest = classic && persistBests(state.score, state.distance, state.difficulty);
   return {
     score: Math.floor(state.score),
     distance: Math.floor(state.distance),

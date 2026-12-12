@@ -1,3 +1,4 @@
+import { Arena } from './Arena';
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { ResultOverlay } from '@clubhouse/shared/ResultOverlay';
@@ -220,6 +221,7 @@ export default function App() {
   const saved = loadSeries();
   const initialStats = loadStats();
 
+  const [arena, setArena] = useState(false);
   const [screen, setScreen] = useState<'play' | 'puzzles'>('play');
   const [gameMode, setGameMode] = useState<GameMode>(saved?.gameMode ?? 'bot');
   const [playerSide, setPlayerSide] = useState<PieceColor>(
@@ -385,7 +387,7 @@ export default function App() {
 
   // Heartbeat pulse when immediate threats are active
   useEffect(() => {
-    if (state.phase !== 'playing' || screen !== 'play') {
+    if (arena || state.phase !== 'playing' || screen !== 'play') {
       arcadeAudio.stopHeartbeat();
       return;
     }
@@ -398,7 +400,7 @@ export default function App() {
     return () => {
       arcadeAudio.stopHeartbeat();
     };
-  }, [state.phase, screen, tactics.threatSegments]);
+  }, [arena, state.phase, screen, tactics.threatSegments]);
 
   const isBotTurn =
     state.phase === 'playing' &&
@@ -583,7 +585,7 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (draft || !isBotTurn || botScheduled.current) return;
+    if (arena || draft || !isBotTurn || botScheduled.current) return;
     botScheduled.current = true;
     const timer = setTimeout(() => {
       const botColor: PieceColor = state.currentTurn;
@@ -647,6 +649,7 @@ export default function App() {
     };
   }, [
     isBotTurn,
+    arena,
     draft,
     isDoubleThreatPractice,
     doubleThreatFork,
@@ -859,7 +862,7 @@ export default function App() {
   }, [screen, activePuzzle, series.seriesOver, openPuzzle, startNewSeries, resetBoard]);
 
   useEffect(() => {
-    if (state.phase !== 'playing' || !humanCanAct) return;
+    if (arena || state.phase !== 'playing' || !humanCanAct) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (settingsDialog.current?.open) return;
@@ -939,6 +942,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     state.phase,
+    arena,
     humanCanAct,
     rules.cols,
     rules.allowPopOut,
@@ -1035,7 +1039,7 @@ export default function App() {
     series.seriesOver, openPuzzle, startNewSeries, resetBoard]);
 
   useEffect(() => {
-    if (!showOverlay || showRules) return;
+    if (arena || !showOverlay || showRules) return;
     const handleOverlayKey = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLInputElement ||
@@ -1053,7 +1057,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleOverlayKey, true);
     return () => window.removeEventListener('keydown', handleOverlayKey, true);
-  }, [showOverlay, showRules, handleResultPrimary]);
+  }, [arena, showOverlay, showRules, handleResultPrimary]);
 
   const forkReview = isDoubleThreatPractice && puzzleStatus === 'won' ? doubleThreatFork : null;
   const reviewBoard = forkReview && activePuzzle
@@ -1289,6 +1293,11 @@ export default function App() {
           </div>
         </>}
       </dialog>
+
+      <button className="aurora-link" onClick={() => setArena(true)}>
+        <strong>極光競技場</strong><span>三關戰術賽 · AI 復盤 →</span>
+      </button>
+      {arena && <Arena onExit={() => setArena(false)} />}
 
       {/* Mode tabs */}
       <div className="flex flex-wrap items-center gap-1 sm:gap-2 mb-2 text-xs w-full max-w-lg justify-center">

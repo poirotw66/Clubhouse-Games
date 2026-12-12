@@ -1,3 +1,4 @@
+import { gameOutput } from '@clubhouse/shared/mix';
 /**
  * Dedicated Reversi Web Audio Synthesizer
  * Provides tactile drop impacts, domino cascade ascending arpeggios,
@@ -43,7 +44,7 @@ function playTone(
     osc.type = type;
     osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(gameOutput(ctx));
 
     const start = ctx.currentTime + delay;
     gain.gain.setValueAtTime(0, start);

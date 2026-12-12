@@ -346,7 +346,7 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-ac
   </footer>
 </dialog>
 <dialog id="ck-report" class="ck-atlas" data-ck-ui="1" aria-labelledby="ck-outcome">
-  <header><strong id="ck-stars"></strong><h2 id="ck-outcome"></h2><span id="ck-summary"></span></header>
+  <header><div class="club-report" aria-hidden="true"></div><strong id="ck-stars"></strong><h2 id="ck-outcome"></h2><span id="ck-summary"></span></header>
   <section>
     <ul id="ck-report-goals" class="ck-goals">
       <li>守住三波並擊敗首領</li>
@@ -364,6 +364,7 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-ac
 </dialog>
 
 <dialog id="ck-result" data-ck-ui="1" aria-labelledby="ck-result-title" aria-describedby="ck-score ck-loss">
+  <div class="club-report" aria-hidden="true"></div>
   <h2 id="ck-result-title">烽火失守</h2>
   <p id="ck-score"></p>
   <p id="ck-loss"></p>
@@ -418,6 +419,8 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-ac
 </div>
 
 <div id="load">燼火要塞<br><small>點燃烽火中…</small></div>
+<script>/*__COLLECTION__*/
+ClubEdition.presentGame('01', '燼火要塞', '五境遠征');</script>
 <script>/*__THREE__*/</script>
 <script>/*__GAME__*/</script>
 </body>

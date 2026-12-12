@@ -1,0 +1,387 @@
+.orbit-gate,
+.orbit-world,
+.orbit-scene {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #669bb5;
+  border-radius: 20px;
+  text-align: left;
+}
+.orbit-art {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.orbit-gate:before,
+.orbit-world:before,
+.orbit-scene:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #08152ef5, #08152ebf 43%, transparent 74%);
+  z-index: -1;
+}
+.orbit-gate {
+  padding: 18px 24px;
+  color: #eaffff;
+  font-size: 14px;
+  cursor: pointer;
+  min-height: 132px;
+}
+.orbit-gate:hover {
+  border-color: #a3efff;
+}
+.orbit-gate b {
+  display: block;
+  font-size: 26px;
+  padding-block: 6px;
+}
+.orbit-gate small,
+.atlas small {
+  font:
+    bold 12px/1.6 ui-monospace,
+    monospace;
+  color: #a6edfa;
+  letter-spacing: 0.17em;
+}
+.atlas {
+  min-height: 100dvh;
+  display: flex;
+  padding: 22px;
+  background:
+    radial-gradient(1px 1px at 17% 27%, #a5f0ff 0%, #849dea20 98%, transparent) 0 0/77px 153px,
+    radial-gradient(1.5px 1.5px at 72% 74%, #c7f3ff, transparent) 0 0/173px 127px,
+    radial-gradient(ellipse at center top, #1d4360, #0f1a37 54%, #0d1125);
+  font: 16px/1.5 system-ui;
+  color: #edf7ff;
+}
+.atlas button {
+  font: 700 15px/1.4 system-ui;
+  display: block;
+  border: 1px solid #82c2d4a6;
+  background: #11243deb;
+  cursor: pointer;
+  min-height: 44px;
+  border-radius: 12px;
+  padding: 9px 15px;
+  color: #fff;
+  touch-action: manipulation;
+}
+.atlas button:not(:disabled):hover {
+  background: #265467;
+  border-color: #8df3ed;
+}
+.atlas button:disabled {
+  opacity: 0.65;
+  color: #adb7ca;
+  cursor: default;
+  border-color: #65789582;
+}
+.atlas header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  font-weight: 700;
+}
+.atlas h1 {
+  font-size: 34px;
+  line-height: 1.4;
+  font-weight: 900;
+}
+.atlas h2 {
+  font-size: 23px;
+  font-weight: 850;
+}
+.atlas p {
+  color: #d0e1f5;
+  font-size: 15px;
+  margin-top: 4px;
+}
+.orbit-map {
+  margin: auto;
+  width: min(100%, 1040px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.orbit-map > header,
+.orbit-map > small,
+.orbit-map > h1,
+.orbit-map > p {
+  grid-column: 1/-1;
+  text-align: center;
+  margin: 0;
+}
+.orbit-map > h1 {
+  margin: -16px 0;
+}
+.orbit-map > header b,
+.orbit-earned {
+  color: #ffdf92;
+}
+.orbit-world,
+.orbit-relay {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px;
+  gap: 24px;
+}
+.orbit-world p {
+  max-width: 65%;
+  color: #faf9ff;
+  text-shadow: 0 1px 3px #000;
+}
+.orbit-steps {
+  display: flex;
+  gap: 8px;
+}
+.orbit-steps button {
+  flex: 1;
+  padding: 7px 0;
+  box-shadow: 0 5px 20px #11132f55;
+}
+.orbit-steps button span {
+  display: block;
+  color: #fcd786;
+  font-size: 12px;
+}
+.orbit-steps button:disabled span {
+  color: #adbed2;
+}
+.orbit-relay {
+  border: 1px solid #9f8ab9;
+  border-radius: 20px;
+  background:
+    repeating-radial-gradient(ellipse at top right, transparent 0 40px, #d9c5ff10 42px 44px),
+    linear-gradient(120deg, #2e2250, #663987);
+}
+.orbit-relay h2 {
+  margin-top: 10px;
+}
+.orbit-flight {
+  margin: auto;
+  width: min(100%, 960px);
+  --ink: #72ebec;
+  --used: #11556a;
+}
+.realm-1 {
+  --ink: #ffcd80;
+  --used: #813d35;
+}
+.realm-2 {
+  --ink: #ceadff;
+  --used: #4c3077;
+}
+.orbit-field {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 18px 40px;
+}
+.orbit-notes {
+  align-self: end;
+}
+.orbit-scene {
+  min-height: 140px;
+  display: flex;
+  align-items: center;
+  padding: 18px;
+}
+.orbit-notes > p {
+  margin: 16px auto;
+}
+.orbit-read,
+.orbit-earned {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 17px;
+  gap: 8px;
+}
+.orbit-read {
+  color: var(--ink);
+  font-weight: 800;
+}
+.orbit-earned {
+  padding-top: 9px;
+  letter-spacing: 0.12em;
+}
+.orbit-earned span {
+  color: #d0e1f5;
+  font-size: 14px;
+  letter-spacing: normal;
+}
+.orbit-tools {
+  align-self: start;
+}
+.orbit-tools p {
+  min-height: 44px;
+  color: #ffe3b6;
+}
+.orbit-tools > div {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.orbit-tools button {
+  flex: 1;
+  padding-inline: 3px;
+}
+.orbit-tools button:last-child {
+  background: var(--ink);
+  color: #10142b;
+}
+.orbit-grid {
+  grid-area: 1/2/3;
+  touch-action: none;
+  user-select: none;
+  width: min(100%, 78dvh);
+  justify-self: center;
+  cursor: crosshair;
+  box-shadow:
+    0 0 0 2px #598399a1,
+    0 0 0 8px #14223a,
+    0 16px 60px #01071fbf;
+  border-radius: 18px;
+  background: #071125;
+}
+.orbit-veil {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #060e24cf;
+  backdrop-filter: blur(7px);
+  overflow: auto;
+  padding: 12px;
+}
+.orbit-veil article {
+  padding: 24px;
+  border-radius: 24px;
+  text-align: center;
+  margin: auto;
+  width: min(100%, 390px);
+  background: linear-gradient(#1c3b5c, #121632);
+  border: 1px solid var(--ink);
+}
+.orbit-veil strong {
+  display: block;
+  color: #ffdf89;
+  font-size: 38px;
+  letter-spacing: 0.12em;
+}
+.orbit-veil button {
+  margin-top: 12px;
+  width: 100%;
+}
+.orbit-veil button:first-of-type {
+  background: var(--ink);
+  color: #10142b;
+}
+@media (max-width: 780px) {
+  .atlas {
+    padding: 15px;
+  }
+  .orbit-map {
+    display: flex;
+    flex-direction: column;
+    max-width: 520px;
+    gap: 14px;
+  }
+  .orbit-map > h1 {
+    margin: -12px auto;
+  }
+  .orbit-world,
+  .orbit-relay {
+    padding: 15px;
+    gap: 12px;
+  }
+  .orbit-world p,
+  .atlas p {
+    font-size: 14px;
+  }
+  .orbit-world .orbit-art,
+  .orbit-gate .orbit-art,
+  .orbit-scene .orbit-art {
+    object-position: right center;
+    width: 110%;
+    left: -10%;
+  }
+  .orbit-relay h2 {
+    margin: 0;
+  }
+  .orbit-world p {
+    max-width: 70%;
+  }
+  .orbit-flight {
+    max-width: 510px;
+  }
+  .orbit-field {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .orbit-scene {
+    min-height: 78px;
+    padding: 12px;
+  }
+  .orbit-notes,
+  .orbit-tools {
+    width: 100%;
+  }
+  .orbit-bonus {
+    display: none;
+  }
+  .orbit-notes > p {
+    margin: 8px auto;
+  }
+  .orbit-grid {
+    width: min(97%, 54dvh);
+  }
+  .orbit-tools > div {
+    margin-top: 4px;
+  }
+  .orbit-tools p {
+    min-height: 22px;
+  }
+  .atlas header {
+    margin-bottom: 8px;
+  }
+  .orbit-earned {
+    padding-top: 2px;
+  }
+  .orbit-gate {
+    padding: 12px;
+  }
+}
+@media (max-height: 640px) and (max-width: 780px) {
+  .atlas {
+    padding: 10px;
+  }
+  .orbit-grid {
+    width: min(95%, 48dvh);
+  }
+  .orbit-scene {
+    min-height: 45px;
+    padding: 6px 10px;
+  }
+  .orbit-scene h2 {
+    font-size: 18px;
+  }
+  .orbit-notes > p {
+    margin: 4px auto;
+  }
+  .orbit-read,
+  .orbit-earned {
+    font-size: 14px;
+  }
+  .orbit-field {
+    gap: 12px;
+  }
+}

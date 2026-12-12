@@ -1,3 +1,4 @@
+import { gameOutput } from '@clubhouse/shared/mix';
 /**
  * High-fidelity procedural Web Audio synthesizer for Connect Four Arcade Dropper.
  * Zero external audio files; 100% deterministic, ultra-low latency synthesis.
@@ -79,7 +80,7 @@ class ArcadeAudioManager {
     snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
 
     snapOsc.connect(snapGain);
-    snapGain.connect(ctx.destination);
+    snapGain.connect(gameOutput(ctx));
     snapOsc.start(now);
     snapOsc.stop(now + 0.055);
 
@@ -94,7 +95,7 @@ class ArcadeAudioManager {
     bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
 
     bodyOsc.connect(bodyGain);
-    bodyGain.connect(ctx.destination);
+    bodyGain.connect(gameOutput(ctx));
     bodyOsc.start(now);
     bodyOsc.stop(now + 0.15);
 
@@ -108,7 +109,7 @@ class ArcadeAudioManager {
     bounceGain.gain.exponentialRampToValueAtTime(0.001, bounceNow + 0.035);
 
     bounceOsc.connect(bounceGain);
-    bounceGain.connect(ctx.destination);
+    bounceGain.connect(gameOutput(ctx));
     bounceOsc.start(bounceNow);
     bounceOsc.stop(bounceNow + 0.04);
   }
@@ -132,7 +133,7 @@ class ArcadeAudioManager {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(gameOutput(ctx));
     osc.start(now);
     osc.stop(now + 0.13);
   }
@@ -156,7 +157,7 @@ class ArcadeAudioManager {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(gameOutput(ctx));
     osc.start(now);
     osc.stop(now + 0.19);
   }
@@ -178,7 +179,7 @@ class ArcadeAudioManager {
     gain1.gain.setValueAtTime(0.18, now);
     gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
     osc1.connect(gain1);
-    gain1.connect(ctx.destination);
+    gain1.connect(gameOutput(ctx));
     osc1.start(now);
     osc1.stop(now + 0.09);
 
@@ -191,7 +192,7 @@ class ArcadeAudioManager {
     gain2.gain.setValueAtTime(0.15, dubTime);
     gain2.gain.exponentialRampToValueAtTime(0.001, dubTime + 0.1);
     osc2.connect(gain2);
-    gain2.connect(ctx.destination);
+    gain2.connect(gameOutput(ctx));
     osc2.start(dubTime);
     osc2.stop(dubTime + 0.11);
   }
@@ -237,7 +238,7 @@ class ArcadeAudioManager {
           gain.gain.setValueAtTime(0.16, t);
           gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(gameOutput(ctx));
           osc.start(t);
           osc.stop(t + 0.3);
         });
@@ -254,7 +255,7 @@ class ArcadeAudioManager {
           gain.gain.setValueAtTime(0.14, t);
           gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(gameOutput(ctx));
           osc.start(t);
           osc.stop(t + 0.36);
         });
@@ -270,7 +271,7 @@ class ArcadeAudioManager {
         gain.gain.setValueAtTime(0.18, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(gameOutput(ctx));
         osc.start(now);
         osc.stop(now + 0.23);
         break;
@@ -285,7 +286,7 @@ class ArcadeAudioManager {
         gain.gain.setValueAtTime(0.12, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(gameOutput(ctx));
         osc.start(now);
         osc.stop(now + 0.17);
         break;
@@ -300,7 +301,7 @@ class ArcadeAudioManager {
         gain.gain.setValueAtTime(0.12, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(gameOutput(ctx));
         osc.start(now);
         osc.stop(now + 0.24);
         break;
@@ -314,7 +315,7 @@ class ArcadeAudioManager {
         gain.gain.setValueAtTime(0.08, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(gameOutput(ctx));
         osc.start(now);
         osc.stop(now + 0.13);
         break;
@@ -343,7 +344,7 @@ class ArcadeAudioManager {
     latchGain.gain.setValueAtTime(0.25, now);
     latchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
     latchOsc.connect(latchGain);
-    latchGain.connect(ctx.destination);
+    latchGain.connect(gameOutput(ctx));
     latchOsc.start(now);
     latchOsc.stop(now + 0.11);
 
@@ -358,7 +359,7 @@ class ArcadeAudioManager {
       gain.gain.setValueAtTime(0.12, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(gameOutput(ctx));
       osc.start(t);
       osc.stop(t + 0.07);
     });

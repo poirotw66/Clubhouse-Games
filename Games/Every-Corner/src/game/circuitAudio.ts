@@ -1,3 +1,4 @@
+import { gameOutput } from '@clubhouse/shared/mix';
 /**
  * Web Audio synthesizer for Every-Corner: Cyber Circuit Overdrive.
  * Generates dynamic pitch-scaled arpeggios, energy discharge glides,
@@ -89,7 +90,7 @@ export function playCircuitExtend(step: number, isCheckpoint = false): void {
   gain1.gain.exponentialRampToValueAtTime(0.001, now + (isCheckpoint ? 0.28 : 0.09));
 
   osc1.connect(gain1);
-  gain1.connect(ctx.destination);
+  gain1.connect(gameOutput(ctx));
 
   osc1.start(now);
   osc1.stop(now + (isCheckpoint ? 0.3 : 0.1));
@@ -107,7 +108,7 @@ export function playCircuitExtend(step: number, isCheckpoint = false): void {
     gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
 
     osc2.connect(gain2);
-    gain2.connect(ctx.destination);
+    gain2.connect(gameOutput(ctx));
 
     osc2.start(now);
     osc2.stop(now + 0.28);
@@ -134,7 +135,7 @@ export function playCircuitRetract(): void {
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(gameOutput(ctx));
 
   osc.start(now);
   osc.stop(now + 0.09);
@@ -170,7 +171,7 @@ export function playOverloadAlarm(): void {
 
   oscA.connect(gain);
   oscB.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(gameOutput(ctx));
 
   oscA.start(now);
   oscB.start(now);
@@ -201,7 +202,7 @@ export function playSafeRollback(): void {
     gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.24);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(gameOutput(ctx));
 
     osc.start(now + delay);
     osc.stop(now + delay + 0.26);
@@ -230,7 +231,7 @@ export function playFullGridDischarge(): void {
   subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
 
   subOsc.connect(subGain);
-  subGain.connect(ctx.destination);
+  subGain.connect(gameOutput(ctx));
   subOsc.start(now);
   subOsc.stop(now + 0.52);
 
@@ -249,7 +250,7 @@ export function playFullGridDischarge(): void {
     gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.35);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(gameOutput(ctx));
 
     osc.start(now + delay);
     osc.stop(now + delay + 0.38);

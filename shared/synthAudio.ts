@@ -1,3 +1,4 @@
+import { gameOutput } from './mix.ts';
 type ToneType = OscillatorType;
 
 const AudioContextCtor =
@@ -33,7 +34,7 @@ export function playTone(
   oscillator.type = type;
   oscillator.frequency.value = frequency;
   oscillator.connect(gain);
-  gain.connect(context.destination);
+  gain.connect(gameOutput(context));
 
   const start = context.currentTime + delay;
   gain.gain.setValueAtTime(0, start);

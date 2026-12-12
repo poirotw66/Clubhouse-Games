@@ -25,7 +25,7 @@ export function GameCanvas({
   onHudRef.current = onHud;
   onGameOverRef.current = onGameOver;
 
-  const configKey = `${config.difficulty}:${config.cosmeticId}:${JSON.stringify(config.upgrades)}`;
+  const configKey = `${config.pursuit}:${config.difficulty}:${config.cosmeticId}:${JSON.stringify(config.upgrades)}`;
 
   useEffect(() => {
     const host = hostRef.current;

@@ -815,3 +815,15 @@ body {
     transform: none;
   }
 }
+
+/* Keep the entire mode list reachable on short touch screens. */
+.cc-title-shell .cc-title-inner {
+  max-height: calc(100dvh - 3rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.cc-title-inner > * {
+  flex-shrink: 0;
+}

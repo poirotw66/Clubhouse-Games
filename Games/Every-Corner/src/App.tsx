@@ -1,3 +1,4 @@
+import { Atlas, OrbitGate } from './components/Orbit';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
@@ -56,7 +57,7 @@ import {
   weeklySeed,
 } from './game/weekly';
 
-type Screen = 'title' | 'play' | 'achievements' | 'weekly';
+type Screen = 'orbit' | 'title' | 'play' | 'achievements' | 'weekly';
 
 function seedFromUrl(): string {
   try {
@@ -643,6 +644,7 @@ export default function App(): React.ReactElement {
     );
   }
 
+  if (screen === 'orbit') return <Atlas today={today} exit={()=>setScreen('title')}/>;
   if (screen === 'title') {
     return (
       <div className="ec-title-shell min-h-screen">
@@ -661,6 +663,7 @@ export default function App(): React.ReactElement {
               {dailyStats.streak > 0 && `・連勝 ${dailyStats.streak} 天`}
             </p>
           </header>
+          <OrbitGate open={()=>setScreen('orbit')}/>
             {resumable && (
               <TouchButton
                 label={`繼續上次 · ${DIFFICULTIES[resumable.difficulty].label} · 已走 ${resumable.progress.path.length} 格`}

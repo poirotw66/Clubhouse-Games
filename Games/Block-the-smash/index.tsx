@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { presentGame } from '@clubhouse/shared/flagship';
+presentGame('11', '羽毛球接殺訓練', '六球診斷');
 import './index.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';

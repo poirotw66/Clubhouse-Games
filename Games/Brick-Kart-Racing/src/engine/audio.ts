@@ -1,3 +1,4 @@
+import { gameOutput } from '@clubhouse/shared/mix';
 import {
   playCapture,
   playCard,
@@ -52,7 +53,7 @@ export function startEngine(): void {
   filter.type = 'lowpass';
   filter.frequency.value = 900;
   engineGain.connect(filter);
-  filter.connect(c.destination);
+  filter.connect(gameOutput(c));
 
   engineOsc = c.createOscillator();
   engineOsc.type = 'sawtooth';
@@ -133,7 +134,7 @@ export function startDriftScreech(): void {
   screechOsc.connect(oscGain);
   oscGain.connect(screechFilter);
   screechFilter.connect(screechGain);
-  screechGain.connect(c.destination);
+  screechGain.connect(gameOutput(c));
 
   try {
     screechNoise.start();
@@ -212,7 +213,7 @@ function whoosh(duration = 0.35, startFreq = 320, endFreq = 900): void {
   gain.gain.setValueAtTime(0.14, c.currentTime);
   gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
   osc.connect(gain);
-  gain.connect(c.destination);
+  gain.connect(gameOutput(c));
   osc.start();
   osc.stop(c.currentTime + duration);
 }
@@ -227,7 +228,7 @@ function beep(freq: number, duration = 0.12, type: OscillatorType = 'square'): v
   gain.gain.setValueAtTime(0.12, c.currentTime);
   gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
   osc.connect(gain);
-  gain.connect(c.destination);
+  gain.connect(gameOutput(c));
   osc.start();
   osc.stop(c.currentTime + duration);
 }
@@ -255,7 +256,7 @@ export function playDriftSpark(tier: number): void {
   gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
 
   osc.connect(gain);
-  gain.connect(c.destination);
+  gain.connect(gameOutput(c));
   osc.start(t);
   osc.stop(t + duration);
 }
@@ -277,7 +278,7 @@ export function playMiniTurbo(tier: number): void {
     gain.gain.setValueAtTime(0.15, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
     osc.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(gameOutput(c));
     osc.start(t);
     osc.stop(t + duration);
 
@@ -302,7 +303,7 @@ export function playMiniTurbo(tier: number): void {
 
     osc1.connect(gain);
     osc2.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(gameOutput(c));
 
     osc1.start(t);
     osc2.start(t);
@@ -339,10 +340,10 @@ export function playMiniTurbo(tier: number): void {
 
     osc1.connect(gain);
     osc2.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(gameOutput(c));
 
     bass.connect(bassGain);
-    bassGain.connect(c.destination);
+    bassGain.connect(gameOutput(c));
 
     osc1.start(t);
     osc2.start(t);

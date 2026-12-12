@@ -48,6 +48,7 @@ export type Phase =
   | 'game_over';
 
 export interface GameState {
+  draw?: boolean;
   deck: Card[];
   field: Card[];
   playerHand: Card[];

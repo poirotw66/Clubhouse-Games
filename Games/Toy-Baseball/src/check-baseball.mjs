@@ -1,5 +1,6 @@
 // Assert pitching arsenal, fielding gaps, seeded RNG, difficulty order, stats,
 // season standings, named pitcher tendencies, park fence, and hit-feel grades.
+import {beginSeries, family, nextRound, readSeries, saveSeries, tieBreak, timingCorrection, trackCall} from './postseason.ts';
 import {
   DIFFICULTY,
   DIFFICULTY_BLURBS,
@@ -711,4 +712,36 @@ for (let mask = 0; mask < 8; mask++) {
   assert(!thirdOut.bases.some(Boolean) && thirdOut.runs === 0, 'third out ends the inning without scoring');
 }
 
+{
+  const run = beginSeries(0);
+  assert(run.calls === 0 && !run.read, 'The opening pitch must wait for a call');
+  run.read = 'heat';
+  trackCall(run, 'fastball');
+  assert(!run.counter, 'One correct call does not change the mix');
+  trackCall(run, 'sinker');
+  assert(run.counter === 'heat', 'Opponent adjusts after two successful reads of the same family');
+  trackCall(run, 'slider');
+  assert(!run.counter, 'A missed read clears the adjustment');
+  assert(family('sinker') === family('fastball') && family('slider') !== family('sinker'), 'Pitch families');
+  assert(timingCorrection('heat','fastball',.4) < .4, 'Correct anticipation broadens the sweet spot');
+  assert(timingCorrection('heat','curve',.4) > .4, 'A mistaken call has a cost');
+  assert(timingCorrection('watch','slider',.4) === .4, 'Neutral approach preserves timing');
+  assert(tieBreak(2,0,1,0) === 'play' && tieBreak(3,0,1,0) === 'defend', 'The defense must hold the lead');
+  assert(tieBreak(3,1,1,1) === 'extra' && tieBreak(3,1,2,1) === 'end', 'Tied games continue');
+  assert(nextRound(1,false) === 1 && nextRound(1,true) === 2 && nextRound(2,true) === 0, 'Bracket progression');
+  const store = new Map();
+  const previous = Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    setItem:(key,value) => store.set(key,value), getItem:key => store.get(key),
+  }});
+  try {
+    saveSeries('easy',0,true);
+    assert(readSeries('easy') === 1 && readSeries('normal') === 0, 'Separate playoff records');
+    saveSeries('easy',2,true);
+    assert(readSeries('easy') === 3,'Record a title');
+  } finally {
+    if (previous) Object.defineProperty(globalThis,'localStorage', previous);
+    else delete globalThis.localStorage;
+  }
+}
 console.log('check-baseball: ok');

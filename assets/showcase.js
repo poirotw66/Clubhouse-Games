@@ -30,6 +30,31 @@ function notify(message) {
   messageTimer = setTimeout(() => { notice.textContent = ''; }, 2000);
 }
 
+const volume = document.querySelector('.collection-volume input');
+if (volume) {
+  const displayVolume = () => {
+    document.querySelector('.collection-volume output').textContent = volume.value + '%';
+    volume.setAttribute('aria-valuetext', volume.value === '0' ? '靜音' : volume.value + '%');
+  };
+  function readVolume() {
+    let stored;
+    try { stored = localStorage.getItem('clubhouse:game-volume'); } catch { /* Private browsing. */ }
+    volume.value = stored?.trim() && Number.isFinite(Number(stored)) ? stored : '100';
+    displayVolume();
+  }
+  readVolume();
+  window.addEventListener('pageshow', readVolume);
+  window.addEventListener('storage', e => { if (!e.key || e.key === 'clubhouse:game-volume') readVolume(); });
+  volume.addEventListener('input', () => {
+    displayVolume();
+    try { localStorage.setItem('clubhouse:game-volume', volume.value); }
+    catch {
+      readVolume();
+      notify('瀏覽器無法儲存音量，已恢復原設定。');
+    }
+  });
+}
+
 function readFavorites() {
   try {
     const saved = JSON.parse(localStorage.getItem(favoritesKey));

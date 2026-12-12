@@ -1,3 +1,4 @@
+import { Festival, FestivalGate } from './components/Festival';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
@@ -84,7 +85,7 @@ import {
 } from './game/fever';
 import * as feverAudio from './feverAudio';
 
-type Screen = 'menu' | 'playing';
+type Screen = 'menu' | 'playing' | 'festival';
 type Special = PlayerInput['special'];
 type MenuPanel = null | 'modes' | 'tables' | 'collection' | 'daily';
 
@@ -719,6 +720,7 @@ export default function App(): React.ReactElement {
 
   // ── Screens ────────────────────────────────────────────────────────────
 
+  if (screen === 'festival') return <Festival exit={() => setScreen('menu')} />;
   if (screen === 'menu') {
     const stickerSrc = `${import.meta.env.BASE_URL}title-bg.jpg`;
     const marqueeBits = [
@@ -776,6 +778,7 @@ export default function App(): React.ReactElement {
             >
               投幣開始
             </button>
+            <FestivalGate open={() => setScreen('festival')} />
             <div className="cc-action-grid">
               <button type="button" onClick={() => setMenuPanel('tables')} className="cc-sheet cc-sheet--amber">
                 主題台面

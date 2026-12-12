@@ -14,14 +14,11 @@ import {
   playWin,
 } from '@clubhouse/shared/synthAudio';
 import { Card as CardComponent } from './components/Card';
-import { DecisionPractice } from './components/DecisionPractice';
 import { CharacterSelect } from './components/CharacterSelect';
 import { MatchScoreboard } from './components/MatchScoreboard';
 import { CapturedPanel } from './components/CapturedPanel';
 import { PlayerAvatar } from './components/PlayerAvatar';
-import { RulesModal } from './components/RulesModal';
 import { YakuCelebration, type YakuCelebrationPayload } from './components/YakuCelebration';
-import { YakuCodexModal } from './components/YakuCodexModal';
 import {
   FirstRunGuide,
   hasSeenFirstRunGuide,
@@ -31,7 +28,10 @@ import { TacticalRadarRightWing } from './components/TacticalRadarRightWing';
 import { TacticalMobileBrief } from './components/TacticalMobileBrief';
 import { KeyboardHud } from './components/KeyboardHud';
 import { analyzeTacticalRadar } from './utils/tacticalRadar';
-import { getCharacterImageUrl } from './characters';
+import { JourneyAtlas, JourneyHeader, JourneyResult } from './components/Journey';
+import { gradeJourney, restoreStamps, SEASONS, seasonDeal, STAMP_KEY, type Journey } from './utils/journey';
+import { getPersonality } from './utils/personalities';
+import { getCharacterById, getCharacterImageUrl } from './characters';
 import { getCardImageUrl } from './cardImages';
 import { useBgm } from './hooks/useBgm';
 import { useCharacterSelection } from './hooks/useCharacterSelection';
@@ -64,6 +64,9 @@ import {
 } from './utils/yakuCodex';
 import { motion, AnimatePresence } from 'motion/react';
 
+const RulesModal = React.lazy(() => import('./components/RulesModal').then(module => ({ default: module.RulesModal })));
+const DecisionPractice = React.lazy(() => import('./components/DecisionPractice').then(module => ({ default: module.DecisionPractice })));
+const YakuCodexModal = React.lazy(() => import('./components/YakuCodexModal').then(module => ({ default: module.YakuCodexModal })));
 type SfxKind = 'match' | 'yaku' | 'yaku_unlock' | 'win' | 'draw' | 'lose' | 'koikoi' | 'snap';
 
 /** Tatami table — juice particles / shake anchor (presentation only). */
@@ -130,7 +133,17 @@ const initialState: GameState = {
 };
 
 export default function App() {
+  const [atlas, setAtlas] = useState(false);
+  const [journey, setJourney] = useState<Journey | null>(null);
+  const [stamps, setStamps] = useState(() => {
+    try { return restoreStamps(localStorage.getItem(STAMP_KEY)); }
+    catch { return restoreStamps(null); }
+  });
+  const [saved, setSaved] = useState(true);
+  const [seasonPage, setSeasonPage] = useState<Journey>({ index: 0, oath: 'collect' });
   const [state, setState] = useState<GameState>(initialState);
+  const season = journey && SEASONS[journey.index];
+  const seasonEnded = !!season && (state.phase === 'round_end' || state.phase === 'game_over');
   const [history, setHistory] = useState<GameState[]>([]);
   const [showRules, setShowRules] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
@@ -151,16 +164,19 @@ export default function App() {
   const lockRef = useRef(false);
   const statsRecordedRef = useRef(false);
   const { schedule, cancel: cancelTurn, paused } = useTurnDelay(
-    showRules || showCodex || showPractice || showFirstRun,
+    showRules || showCodex || showPractice || showFirstRun || atlas || seasonEnded,
   );
   const difficultyRef = useRef(difficulty);
-  difficultyRef.current = difficulty;
+  difficultyRef.current = season?.difficulty ?? difficulty;
   const winScoreRef = useRef(winScore);
   winScoreRef.current = winScore;
   const sevenMonMultiplierRef = useRef(sevenMonMultiplier);
   sevenMonMultiplierRef.current = sevenMonMultiplier;
   const { character, characterId, setCharacterId } = useCharacterSelection();
-  const { opponentId, opponent, personality, setOpponentId } = useOpponentSelection();
+  const selectedFoe = useOpponentSelection();
+  const { opponentId, setOpponentId } = selectedFoe;
+  const opponent = season ? getCharacterById(season.host) : selectedFoe.opponent;
+  const personality = season ? getPersonality(season.host) : selectedFoe.personality;
   const personalityRef = useRef(personality.style);
   personalityRef.current = personality.style;
   const opponentNameRef = useRef(opponent.name);
@@ -192,7 +208,7 @@ export default function App() {
     : state.phase === 'player_turn_draw_match' ? state.drawnCard : null;
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [onSetupScreen]);
+  }, [onSetupScreen, atlas, seasonEnded]);
 
   useEffect(() => {
     if (isDecisionPhase) decisionHeadingRef.current?.focus();
@@ -229,6 +245,14 @@ export default function App() {
   }, [state.phase]);
 
   useEffect(() => {
+    if (journey && seasonEnded) {
+      const { marks } = gradeJourney(journey, state);
+      const next = stamps.map((n, i) => i === journey.index ? Math.max(n, marks) : n);
+      if (marks > stamps[journey.index]) setStamps(next);
+      try { localStorage.setItem(STAMP_KEY, JSON.stringify(next)); setSaved(true); }
+      catch { setSaved(false); }
+      return;
+    }
     if (state.phase !== 'game_over' || !state.winner || statsRecordedRef.current) return;
     statsRecordedRef.current = true;
     setStats(prev => {
@@ -236,9 +260,9 @@ export default function App() {
       saveStats(updated);
       return updated;
     });
-  }, [state.phase, state.winner]);
+  }, [state, journey, seasonEnded, stamps]);
 
-  const startGame = (isNextRound = false, resetMatch = false) => {
+  const startGame = (isNextRound = false, resetMatch = false, route?: Journey) => {
     if (lockRef.current) return;
     lockRef.current = true;
     cancelTurn();
@@ -247,7 +271,10 @@ export default function App() {
     setCursorIndex(0);
     setCursorMatchIndex(0);
     if (resetMatch || !isNextRound) statsRecordedRef.current = false;
-    const { deck, playerHand, botHand, field } = deal();
+    setAtlas(false);
+    setJourney(route ?? null);
+    if (route) setSeasonPage(route);
+    const { deck, playerHand, botHand, field } = route ? seasonDeal(route.index) : deal();
     setState(s => {
       const dealer = resetMatch ? 'player' : s.dealer;
       return {
@@ -274,6 +301,7 @@ export default function App() {
     setHint(null);
     clearHistory();
     setCelebration(null);
+    setJourney(null);
     setCursorIndex(0);
     setCursorMatchIndex(0);
     setState({
@@ -309,6 +337,7 @@ export default function App() {
         );
         return {
           ...s,
+          draw: true,
           phase: resolved.phase,
           winner: resolved.winner,
           playerScore: resolved.playerScore,
@@ -966,9 +995,15 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showRules, showCodex, showPractice, paused]);
 
+  if (atlas) return <JourneyAtlas stamps={stamps} initial={seasonPage} saved={saved}
+    onBegin={run => startGame(false, true, run)} onExit={() => setAtlas(false)} />;
+  if (journey && seasonEnded) return <JourneyResult run={journey} state={state} saved={saved}
+    retry={() => startGame(false, true, journey)}
+    atlas={() => { handleReturnToMenu(); setAtlas(true); }} />;
+
   return (
     <div
-      className="kk-shell"
+      className="kk-shell" data-season={season?.id}
       style={{
         backgroundColor: '#0f1828',
         backgroundImage: [
@@ -1010,7 +1045,8 @@ export default function App() {
             </button>
           </div>
         </div>
-        {!onSetupScreen && (
+        {journey && <JourneyHeader state={state} run={journey} />}
+        {!onSetupScreen && !journey && (
           <div className="kk-match-header wafu-panel">
             <div>
               <h1>花牌 <span>第 {state.round} 局</span></h1>
@@ -1046,6 +1082,9 @@ export default function App() {
                   <Scale size={18} aria-hidden="true" /> 來來決策練習
                 </button>
               </div>
+              <button type="button" className="kk-travel-ticket" onClick={() => setAtlas(true)}>
+                <b>四季花旅</b><span>四位牌友・蒐集花印　→</span>
+              </button>
               <p className="kk-hero-match">
                 {character.name} 對 {opponent.name} · {DIFFICULTY_LABELS[difficulty]} · {WIN_SCORE_LABELS[winScore]}
               </p>
@@ -1486,9 +1525,11 @@ export default function App() {
 
       <YakuCelebration payload={celebration} onDone={clearCelebration} />
 
-      {showRules && <RulesModal winScore={winScore} onClose={() => setShowRules(false)} />}
-      {showCodex && <YakuCodexModal codex={codex} onClose={() => setShowCodex(false)} />}
-      {showPractice && <DecisionPractice onClose={() => setShowPractice(false)} />}
+      <React.Suspense fallback={<p className="fixed inset-0 z-50 grid place-items-center bg-indigo-deep/90 text-cream" role="status">載入中…</p>}>
+        {showRules && <RulesModal journey={journey} winScore={winScore} onClose={() => setShowRules(false)} />}
+        {showCodex && <YakuCodexModal codex={codex} onClose={() => setShowCodex(false)} />}
+        {showPractice && <DecisionPractice onClose={() => setShowPractice(false)} />}
+      </React.Suspense>
 
       <footer className="mt-6 max-w-[1600px] text-center text-[10px] text-cream/40 px-4" inert={isDecisionPhase}>
         牌面圖素材：Louie Mantia ·{' '}

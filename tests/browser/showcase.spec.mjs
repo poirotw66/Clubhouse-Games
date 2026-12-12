@@ -9,8 +9,8 @@ async function navigate(page, path) {
 test('showcase details play a clip and persist a favorite across pages', {
   tag: ['@smoke', '@mobile-smoke'],
 }, async ({ page }) => {
-  await page.goto('./lab.html');
-  await page.locator('[data-preview="Koi-Koi"] .cover-link').click();
+  await page.goto('./');
+  await page.locator('[data-preview="Koi-Koi"] .flagship-spec').click();
   await expect(page.locator('#detail h1')).toContainText('花牌');
   const clip = page.locator('#detail video');
   await clip.evaluate((video) => video.play());
@@ -36,7 +36,7 @@ test('card previews load on demand and respect touch and reduced motion', async 
   page.on('request', (req) => { if (req.url().endsWith('.webm')) clips.push(req.url()); });
   await page.goto('./');
   await page.goto('./lab.html');
-  const card = page.locator('[data-preview="Koi-Koi"]');
+  const card = page.locator('[data-preview="Checkers"]');
   await card.scrollIntoViewIfNeeded();
   expect(clips).toEqual([]);
   if (!isMobile) {

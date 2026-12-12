@@ -196,6 +196,7 @@ export function OrbitPuzzles({ record, onRecord, onClose, effects }: OrbitProps)
           {sweep.map(row => <span key={`${history.length}-${row}`} aria-hidden="true" className="orbit-sweep"
             style={{ top: row * 100 / EDGE + '%' }} />)}
           {won && <div className="orbit-win">
+            <div className="club-report" aria-hidden="true" />
             <div aria-label={`本次獲得 ${stars} 星`}>
               {[1, 2, 3].map(n => <Star key={n} size={32} fill={n <= stars ? 'currentColor' : 'none'} />)}
             </div>

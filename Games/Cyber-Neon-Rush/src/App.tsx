@@ -1,3 +1,4 @@
+import {FINISH, GUIDES, pursuitRecord} from './engine/pursuit';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactElement } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { JuiceSettingsPanel } from '@clubhouse/shared/JuiceSettings';
@@ -92,6 +93,7 @@ export default function App(): ReactElement {
     bestDistance: modeBest.distance,
   }));
   const [result, setResult] = useState<RunResult | null>(null);
+  const [pursuit,setPursuit] = useState(false);
   const [runId, setRunId] = useState(0);
   const [showTip, setShowTip] = useState(false);
   const worldRef = useRef<GameWorld | null>(null);
@@ -102,10 +104,11 @@ export default function App(): ReactElement {
   const runConfig: RunConfig = useMemo(
     () => ({
       difficulty,
+      pursuit,
       upgrades: meta.upgrades,
       cosmeticId: meta.equippedCosmetic,
     }),
-    [difficulty, meta.upgrades, meta.equippedCosmetic],
+    [pursuit, difficulty, meta.upgrades, meta.equippedCosmetic],
   );
 
   const onHud = useCallback((next: HudSnapshot) => {
@@ -140,8 +143,10 @@ export default function App(): ReactElement {
     setResult(r);
     setScreen('gameover');
     setShowTip(false);
-    if (containerRef.current) shake(containerRef.current, 1.4);
-    playTone(80, 'sawtooth', 0.25, 0, 0.4);
+    if (!r.escape?.stars) {
+      if (containerRef.current) shake(containerRef.current, 1.4);
+      playTone(80, 'sawtooth', 0.25, 0, 0.4);
+    }
     setBests(loadBests());
     setMeta((prev) =>
       recordRunEnd(prev, {
@@ -156,7 +161,7 @@ export default function App(): ReactElement {
         creditsEarned: r.creditsEarned,
       }),
     );
-    if (r.isNewBest || r.score >= 5000) {
+    if (r.escape ? r.escape.stars : r.isNewBest || r.score >= 5000) {
       playWin();
       haptic('win');
     } else {
@@ -167,18 +172,19 @@ export default function App(): ReactElement {
   }, []);
 
   const dismissTip = useCallback(() => {
-    markTipSeen();
+    if (!pursuit) markTipSeen();
     setShowTip(false);
-  }, []);
+  }, [pursuit]);
 
-  const startRun = () => {
+  const startRun = (chase = screen === 'gameover' && pursuit) => {
+    setPursuit(chase);
     setResult(null);
     setPanel('none');
     const b = loadBests()[difficulty];
     setHud({ ...EMPTY_HUD, bestScore: b.score, bestDistance: b.distance });
     setRunId((n) => n + 1);
     setScreen('playing');
-    setShowTip(!hasSeenTip());
+    setShowTip(chase ? screen === 'menu' : !hasSeenTip());
   };
 
   const nudge = useCallback((dir: -1 | 1) => {
@@ -343,6 +349,7 @@ export default function App(): ReactElement {
   return (
     <div
       ref={containerRef}
+      data-pursuit={pursuit || undefined}
       className={`relative w-full h-dvh overflow-hidden select-none${shakeHard ? ' screen-shake-hard' : shakeSoft ? ' screen-shake' : ''}`}
       style={{ touchAction: canDrive ? 'none' : 'auto' }}
       onPointerDown={onSwipePointerDown}
@@ -373,7 +380,17 @@ export default function App(): ReactElement {
         />
       )}
 
-      <Scoreboard hud={hud} visible={showBoard} onOpenLore={canDrive ? () => setPanel('lore') : undefined} />
+      <Scoreboard hud={hud} visible={showBoard && !pursuit} onOpenLore={canDrive ? () => setPanel('lore') : undefined} />
+      {canDrive && hud.pursuit && <div className="chase-hud">
+        <div><span>{hud.pursuit.district}　{hud.distance} m</span><b>極限 × {hud.pursuit.grazes}</b>
+          <span style={{color:hud.pursuit.gap < 20 ? '#ff777f' : '#92fff2'}}>領先 {hud.pursuit.gap} m</span></div>
+        <progress max={FINISH} value={hud.distance} />
+        <strong className={hud.pursuit.signal ? 'signal' : ''}>
+          {hud.pursuit.mark ? GUIDES[hud.pursuit.mark.action] : '終點衝刺'}
+          <small>　{hud.pursuit.mark?.lane === hud.pursuit.lane ? '保持' : hud.pursuit.signal ? '現在' : hud.pursuit.seconds.toFixed(1)+' s'}</small>
+        </strong>
+        <output>{hud.pursuit.notice}</output>
+      </div>}
       {canDrive && (
         <button type="button" className="run-pause" aria-label="暫停疾馳" onClick={() => setScreen('paused')}>
           Ⅱ 暫停
@@ -435,8 +452,11 @@ export default function App(): ReactElement {
                     );
                   })}
                 </div>
-                <button type="button" className="cta" onClick={startRun}>
+                <button type="button" className="cta" onClick={() => startRun(false)}>
                   開始疾馳
+                </button>
+                <button type="button" className="pursuit-entry" onClick={() => startRun(true)}>
+                  <b>天際追逐</b><span>960 m　／　{'★'.repeat(pursuitRecord(difficulty))}{'☆'.repeat(3-pursuitRecord(difficulty))}</span>
                 </button>
                 <div className="menu-secondary-row">
                   <button type="button" className="cta-secondary min-h-[44px] touch-manipulation" onClick={() => setPanel('meta')}>
@@ -557,7 +577,16 @@ export default function App(): ReactElement {
         </div>
       )}
 
-      {showTip && screen === 'playing' && (
+      {showTip && screen === 'playing' && pursuit && <section className="chase-brief">
+        <small>01　夕照港　／　02　電波城　／　03　極光橋</small>
+        <h2>天際追逐</h2>
+        <p>在追兵趕上前穿越 960 公尺。見到黃燈就行動，撞上障礙會縮短 16 公尺的領先距離。</p>
+        <b>← → 切道　 ↑ 跳躍　 ↓ 衝刺</b>
+        <p>★ 逃離城市　★ 零碰撞　★ 極限閃避 8 次</p>
+        <p>越過矮障、衝過橫桿或最後半秒切入正確車道，能拉開 8 公尺。</p>
+        <button type="button" className="cta" onClick={dismissTip}>突圍出發</button>
+      </section>}
+      {showTip && !pursuit && screen === 'playing' && (
         <div className="run-tip" role="status">
           <p>
             矮障用<strong>跳躍</strong>，橫桿用<strong>衝刺</strong>，實心路障和無人機要<strong>切道</strong>。
@@ -582,15 +611,21 @@ export default function App(): ReactElement {
         <ResultOverlay
           compactStats
           hubHref="../../"
-          title="衝撞出局"
-          subtitle={
+          title={result.escape ? result.escape.stars ? '突破天際' : '追兵趕上了' : '衝撞出局'}
+          subtitle={result.escape ? result.escape.stars ? '★'.repeat(result.escape.stars)+'☆'.repeat(3-result.escape.stars)+'　成功逃離三座城區' : '黃燈亮起時跳躍或衝刺，過關就能拉開距離。' :
             result.isNewBest
               ? '新紀錄！霓虹幣已入庫，車庫等你升級。'
               : `本局賺取 ${result.creditsEarned} 霓虹幣。再來一趟，閃得更漂亮。`
           }
           badge={result.isNewBest ? '新紀錄' : undefined}
-          variant={result.isNewBest ? 'win' : 'lose'}
-          stats={[
+          variant={(result.escape ? result.escape.stars : result.isNewBest) ? 'win' : 'lose'}
+          stats={result.escape ? [
+            {label:'距離',value:result.distance+' m'},
+            {label:'領先',value:result.escape.gap+' m'},
+            {label:'極限閃避',value:String(result.escape.grazes)},
+            {label:'碰撞',value:String(result.escape.hits)},
+            {label:'霓虹幣',value:'+'+result.creditsEarned},
+          ] : [
             { label: '難度', value: RUSH_DIFFICULTY_LABELS[difficulty] },
             { label: '分數', value: result.score.toLocaleString('zh-Hant') },
             { label: '距離', value: `${result.distance} m` },
@@ -602,11 +637,11 @@ export default function App(): ReactElement {
             { label: '最高連擊', value: String(result.maxCombo) },
           ]}
           primaryLabel="再試一次 (Space / Enter / R)"
-          onPrimary={startRun}
-          secondaryLabel="回到車庫 (主選單)"
+          onPrimary={() => startRun()}
+          secondaryLabel={result.escape ? "回到主選單" : "回到車庫 (主選單)"}
           onSecondary={() => {
             setScreen('menu');
-            setPanel('meta');
+            setPanel(result.escape ? 'none' : 'meta');
           }}
         />
       )}

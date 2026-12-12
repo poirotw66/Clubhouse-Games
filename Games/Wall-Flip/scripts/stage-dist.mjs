@@ -1,3 +1,4 @@
+import { collectionScript } from '../../../shared/flagship-static.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,4 +16,10 @@ for (const entry of fs.readdirSync(gameDir).filter(shouldCopy)) {
     recursive: true,
     filter: shouldCopy,
   });
+}
+
+const edition = collectionScript();
+for (const name of ['index.html', 'index-3d.html']) {
+  const file = path.join(outDir, name);
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('/*__COLLECTION__*/', () => edition));
 }

@@ -166,6 +166,7 @@ export function ResultOverlay({
             emphasis === 'record' ? ' result-overlay__card--record' : ''
           }`}
         >
+          <div className="club-report" aria-hidden="true" />
           <div className="result-overlay__sheen" aria-hidden="true" />
           <div className="result-overlay__metal" aria-hidden="true" />
           <Stars lit={litStars} />

@@ -16,6 +16,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0c0d0f">
 <title>牆上翻滾 3D · Wall Flip</title>
+<script>/*__COLLECTION__*/</script>
 <script src="leaderboard-config.js"></script>
 <style>
   @font-face { font-family: "IBM Plex Sans"; src: url("fonts/IBMPlexSans-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
@@ -642,6 +643,7 @@
 <link rel="stylesheet" href="experience.css">
 </head>
 <body data-view-mode="3d">
+<script>window.ClubEdition?.presentGame('03', '牆上翻滾', '高空三連技');</script>
   <nav class="back-to-menu-nav" aria-label="導航選單">
     <button type="button" id="btnToTitle3d" class="wf-nav-btn" style="display:none;">⌂ 回到主選單</button>
     <a href="../../" id="backlink"></a>
@@ -928,6 +930,7 @@
 
 <div id="resultWrap" hidden>
   <div id="result">
+    <div class="club-report" aria-hidden="true"></div>
     <h2 id="resTitle"></h2>
     <p id="resReason"></p>
     <div id="resWin">
@@ -2282,7 +2285,7 @@ function ensureAudio() {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     aMaster = AC.createGain();
     aMaster.gain.value = .55;
-    aMaster.connect(AC.destination);
+    aMaster.connect(window.ClubEdition?.gameOutput(AC) ?? AC.destination);
     const o1 = AC.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 50;
     const o2 = AC.createOscillator(); o2.type = 'square'; o2.frequency.value = 25;
     const sub = AC.createGain(); sub.gain.value = .5;

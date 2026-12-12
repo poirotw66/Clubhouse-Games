@@ -38,6 +38,17 @@ export default defineConfig(({mode}) => {
       host: '0.0.0.0',
       hmr: process.env.DISABLE_HMR !== 'true',
     },
-    build: { outDir: 'dist', assetsDir: 'assets' },
+    build: {
+      outDir: 'dist',
+      assetsDir: 'assets',
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            motion: ['motion/react'],
+            react: ['react', 'react-dom'],
+          },
+        },
+      },
+    },
   };
 });

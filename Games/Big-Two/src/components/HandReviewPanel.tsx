@@ -74,6 +74,7 @@ export function HandReviewPanel({
       aria-label={title}
     >
       <div className="bt-review-panel w-full max-w-md rounded-2xl border border-white/10 bg-slate-900/95 p-5 shadow-2xl sm:p-6 max-h-[90vh] overflow-y-auto">
+        <div className="club-report" aria-hidden="true" />
         <p className="text-center text-xs font-bold tracking-[0.25em] text-indigo-300">
           {title}
         </p>

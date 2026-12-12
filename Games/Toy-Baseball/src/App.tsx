@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import {beginSeries, family, nextRound, READS, ROUNDS, readSeries, saveSeries, tieBreak, timingCorrection, trackCall, type Series, type Read} from './postseason';
+import {drawGrandstand, drawTurf} from './stadium';
 import React, { useEffect, useRef, useState } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { JuiceSettingsPanel } from '@clubhouse/shared/JuiceSettings';
@@ -281,9 +283,10 @@ const GRAVITY = 600;
 
 type GameMode = 'menu' | 'playing' | 'gameOver';
 type BallState = 'idle' | 'pitching' | 'flying';
-type MenuView = 'home' | 'season';
+type MenuView = 'home' | 'season' | 'postseason';
 
 interface GameState {
+  series?: Series;
   mode: GameMode;
   playMode: PlayMode;
   difficulty: Difficulty;
@@ -467,6 +470,7 @@ class GameEngine {
   }
 
   start(playMode?: PlayMode, difficulty?: Difficulty, inningsLength?: InningsLength) {
+    this.state.series = undefined;
     if (playMode) this.state.playMode = playMode;
     if (difficulty) this.state.difficulty = difficulty;
     if (inningsLength) this.state.inningsLength = inningsLength;
@@ -502,6 +506,29 @@ class GameEngine {
     this.refreshDefense();
     this.nextBatter();
     this.onStateChange(this.state);
+  }
+
+  startSeries(round: number) {
+    this.start('match', this.state.difficulty);
+    const team = getTeam(ROUNDS[round].team);
+    const state = this.state;
+    state.series = beginSeries(round);
+    state.inning = state.inningsLength;
+    state.opponentTeamId = team.id;
+    state.parkFenceDist = fenceDistanceForPark(team.park, FENCE_DIST);
+    state.parkGapMul = team.park.gapMul;
+    state.bases = [false,true,false];
+    state.outs = 1;
+    state.swingDir = 'center';
+    this.onStateChange(state);
+  }
+
+  callPitch(read: Read) {
+    const s = this.state;
+    if (!s.series || s.mode !== 'playing' || s.ballState !== 'idle' || s.resultTimer > 0 ||
+        s.series.read !== null || !this.isPlayerBatting) return;
+    s.series.read = read;
+    this.onStateChange(s);
   }
 
   /** Season match: player always bats first (away) at the opponent's park. */
@@ -607,6 +634,7 @@ class GameEngine {
   }
 
   readyNextPitch() {
+    if (this.state.series) this.state.series.read = null;
     this.state.ballPos = null;
     this.state.ballVel = null;
     this.state.ballState = 'idle';
@@ -658,6 +686,19 @@ class GameEngine {
     if (this.state.ballState !== 'idle' || this.state.ballPos) return;
     if (this.state.resultTimer > 0) return;
 
+    const series = this.state.series;
+    if (series) {
+      if (this.isPlayerBatting) {
+        trackCall(series, type);
+        if (series.read !== 'watch') {
+          series.calls++;
+          if (series.read === family(type)) series.correct++;
+        }
+      } else {
+        series.repeated = !!series.last && family(series.last) === family(type);
+        series.last = type;
+      }
+    }
     this.state.isPitching = true;
     this.state.ballState = 'pitching';
     this.state.pitchType = type;
@@ -734,6 +775,7 @@ class GameEngine {
 
     // CPU Pitching — sequenced arsenal.
     if (this.isPlayerBatting && this.state.ballState === 'idle' && this.state.resultTimer <= 0) {
+      if (this.state.series && !this.state.series.read) return;
       if (this.state.cpuPitchTimer === null) {
         const { cpuPitchDelayMin, cpuPitchDelayMax } = this.cfg;
         this.state.cpuPitchTimer =
@@ -750,6 +792,10 @@ class GameEngine {
             () => this.nextRoll(`cpuPitch:${this.pitchIndex++}`),
             this.cpuPitcherProfile(),
           );
+          const series = this.state.series;
+          if (series?.counter && family(choice.type) === series.counter && this.nextRoll('mix') < .7) {
+            choice.type = series.counter === 'heat' ? 'slider' : 'fastball';
+          }
           this.handlePitch(choice.type, choice.loc);
         }
       }
@@ -773,7 +819,7 @@ class GameEngine {
               () => this.nextRoll(`read:${this.pitchIndex}`),
             )
             : false;
-          const aimSkill = read ? Math.min(1, this.cfg.cpuAimSkill + 0.12) : this.cfg.cpuAimSkill * 0.85;
+          const aimSkill = this.state.series?.repeated ? .99 : read ? Math.min(1, this.cfg.cpuAimSkill + 0.12) : this.cfg.cpuAimSkill * 0.85;
           this.state.cpuSwingTargetY = cpuSwingTargetY(
             aimSkill,
             () => this.nextRoll(`aimY:${this.pitchIndex}`),
@@ -867,7 +913,15 @@ class GameEngine {
 
     // Plate-relative timing: 0 at the plate, early < 0, late > 0.
     const ballY = this.state.ballPos?.y ?? 450;
-    const timingError = (ballY - 450) / 90;
+    let timingError = (ballY - 450) / 90;
+    const series = this.state.series;
+    if (series && this.state.pitchType) {
+      if (this.isPlayerBatting) {
+        timingError = timingCorrection(series.read, this.state.pitchType, timingError);
+      } else if (series.repeated) {
+        timingError *= .4;
+      }
+    }
 
     if (this.state.isBunting) {
       const bunt = computeBuntLaunch({
@@ -1268,6 +1322,24 @@ class GameEngine {
 
   checkInningEnd() {
     if (this.state.mode === 'gameOver') return;
+    const s = this.state;
+    if (s.series) {
+      const next = tieBreak(s.outs, s.halfInning, s.score.away, s.score.home);
+      if (next === 'play') return;
+      if (next === 'end') {
+        s.mode = 'gameOver';
+        return;
+      }
+      if (next === 'extra') s.series.extra++;
+      s.halfInning = next === 'extra' ? 0 : 1;
+      s.bases = [false,true,false];
+      s.outs = s.series.extra ? 2 : 1;
+      s.strikes = 0;
+      s.balls = 0;
+      s.atBatOver = true;
+      s.swingDir = 'center';
+      return;
+    }
     if (this.state.outs >= 3) {
       if (this.state.inning === this.state.inningsLength &&
           (this.state.halfInning === 1 || this.state.score.home > this.state.score.away)) {
@@ -1349,6 +1421,11 @@ class GameEngine {
     ctx.beginPath();
     ctx.arc(400, 450, 655, Math.PI * 1.25, Math.PI * 1.75);
     ctx.stroke();
+
+    if (this.state.series) {
+      drawTurf(ctx);
+      drawGrandstand(ctx, this.state.series, this.state.crowdPulse, this.state.reducedMotion);
+    }
 
     fillDirt();
     ctx.beginPath();
@@ -1672,6 +1749,9 @@ export default function App() {
   const opponentTeam = gameState.opponentTeamId
     ? getTeam(gameState.opponentTeamId)
     : null;
+  const series = gameState.series;
+  const savedStage = menuView === 'postseason' ? readSeries(gameState.difficulty) : 0;
+  const seriesWon = gameState.score.away > gameState.score.home;
   const seasonStandings = season ? computeStandings(season.schedule) : [];
   const nextSeasonGame = season ? nextUnplayedPlayerGame(season) : null;
 
@@ -1739,7 +1819,12 @@ export default function App() {
       }
       if (state.mode === 'gameOver' && prevModeRef.current !== 'gameOver') {
         const diff = state.difficulty;
-        if (state.playMode === 'derby') {
+        if (state.series) {
+          const won = state.score.away > state.score.home;
+          saveSeries(diff, state.series.round, won);
+          if (won) playWin();
+          else playLose();
+        } else if (state.playMode === 'derby') {
           if (state.derbyHrs > 0) playWin();
           else playLose();
           const next = updateDerbyBests(loadBests(diff), state.derbyHrs, state.derbyBestDist);
@@ -1826,6 +1911,10 @@ export default function App() {
           return;
         }
       }
+      if (engine.state.mode === 'playing' && engine.state.series && ['Digit1','Digit2','Digit3'].includes(e.code)) {
+        engine.callPitch((['heat','break','watch'] as const)[Number(e.code.slice(-1))-1]);
+        return;
+      }
       if (engine.state.mode === 'playing' && e.code.startsWith('Arrow')) e.preventDefault();
       if (e.repeat && ['Space', 'KeyB', 'KeyS'].includes(e.code)) return;
       if (e.code === 'Space') {
@@ -1902,6 +1991,11 @@ export default function App() {
   const handleRematch = () => {
     const eng = engineRef.current;
     if (!eng) return;
+    if (eng.state.series) {
+      const round = nextRound(eng.state.series.round, eng.state.score.away > eng.state.score.home);
+      eng.startSeries(round);
+      return;
+    }
     if (eng.state.playMode === 'season') {
       eng.reset();
       setMenuView('season');
@@ -2081,8 +2175,13 @@ export default function App() {
 
           {/* Center Stadium Column */}
           <div className="w-full max-w-[800px] flex flex-col gap-3">
+        {series && <div className="cup-score">
+          <strong>猛虎　{gameState.score.away}　／　{gameState.score.home}　{opponentTeam?.shortName}</strong>
+          <span>{series.extra ? '延長 '+series.extra : '決勝局'} · {isPlayerBatting ? '打擊' : '投球'}</span>
+          <b>{gameState.balls} 壞　{gameState.strikes} 好　{gameState.outs} 出局</b>
+        </div>}
         <div className="relative w-full bg-zinc-900 rounded-3xl shadow-2xl overflow-hidden border border-white/10">
-          <div className="absolute top-0 left-0 right-0 p-3 sm:p-5 bg-gradient-to-b from-black/85 via-black/50 to-transparent z-10 flex justify-between items-start gap-2 pointer-events-none">
+          {!series && <div className="absolute top-0 left-0 right-0 p-3 sm:p-5 bg-gradient-to-b from-black/85 via-black/50 to-transparent z-10 flex justify-between items-start gap-2 pointer-events-none">
             {gameState.playMode === 'derby' ? (
               <div className="flex gap-4 sm:gap-6 min-w-0">
                 <div className="flex flex-col">
@@ -2211,7 +2310,7 @@ export default function App() {
                 </span>
               )}
             </div>
-          </div>
+          </div>}
 
           <canvas
             ref={canvasRef}
@@ -2263,8 +2362,27 @@ export default function App() {
                   讀球 · 控球 · 打向空檔
                 </p>
 
+                {menuView === 'postseason' && <div className="cup-board">
+                  <small>POSTSEASON　／　{DIFFICULTY_LABELS[gameState.difficulty]}</small>
+                  <h2>季後賽</h2>
+                  <p>決勝局從一出局、二壘有人開始。先攻再守，平手從兩出局、二壘有人延長再戰。每場勝利都會保存晉級進度。</p>
+                  {ROUNDS.map((r,i) => <section key={r.team} style={{borderLeftColor:r.color}}>
+                    <b>{r.name}　{getTeam(r.team).name}</b>
+                    <span>{savedStage > i ? '已勝出' : i === savedStage ? '下一戰' : '待晉級'}</span>
+                    <p>{r.hint}</p>
+                  </section>)}
+                  <p>每球出手前預判球系。猜中放寬擊球時機，猜錯縮小甜蜜點。投球時連投同系會被看穿。</p>
+                  <button type="button" onClick={() => engineRef.current?.startSeries(savedStage % 3)}>
+                    {savedStage === 3 ? '再拚冠軍' : savedStage ? '繼續挑戰' : '挑戰首戰'}
+                  </button>
+                  <button type="button" onClick={() => setMenuView('home')}>回主選單</button>
+                </div>}
+
                 {menuView === 'home' && (
                   <>
+                    <button type="button" className="cup-entry" onClick={() => setMenuView('postseason')}>
+                      <Trophy aria-hidden="true" /> 季後賽 <span>三場決勝局　›</span>
+                    </button>
                     <button
                       ref={practiceEntryRef}
                       type="button"
@@ -2586,7 +2704,7 @@ export default function App() {
 
             {gameState.mode === 'gameOver' && (
               <ResultOverlay
-                title={
+                title={series ? seriesWon ? series.round === 2 ? '猛虎封王！' : ROUNDS[series.round].name+'勝利！' : ROUNDS[series.round].name+'惜敗' :
                   gameState.playMode === 'derby'
                     ? gameState.derbyHrs > 0
                       ? `轟出 ${gameState.derbyHrs} 支全壘打！`
@@ -2612,7 +2730,12 @@ export default function App() {
                         ? 'lose'
                         : 'neutral'
                 }
-                stats={
+                stats={series ? [
+                  {label:'猛虎',value:gameState.score.away},
+                  {label:opponentTeam?.name ?? '對手',value:gameState.score.home},
+                  {label:'猜中球系',value:series.correct+' / '+series.calls},
+                  {label:'延長局',value:series.extra},
+                ] :
                   gameState.playMode === 'derby'
                     ? [
                         { label: '全壘打', value: gameState.derbyHrs },
@@ -2639,7 +2762,7 @@ export default function App() {
                       ]
                 }
                 onPrimary={handleRematch}
-                primaryLabel={gameState.playMode === 'season' ? '回戰績表 (Space / Enter / R)' : '再玩一局 (Space / Enter / R)'}
+                primaryLabel={series ? seriesWon ? series.round === 2 ? '再拚冠軍' : '下一戰' : '重新挑戰' : gameState.playMode === 'season' ? '回戰績表 (Space / Enter / R)' : '再玩一局 (Space / Enter / R)'}
                 onSecondary={handleReset}
                 secondaryLabel="回到主選單"
               />
@@ -2653,6 +2776,19 @@ export default function App() {
             animate={{ y: 0, opacity: 1 }}
             className="w-full flex flex-col gap-2"
           >
+            {series && <div className="cup-duel">
+              {isPlayerBatting ? <>
+                <p>{series.read && gameState.pitchType
+                  ? PITCH_DEFS[gameState.pitchType].label+' · '+(series.read === 'watch' ? '穩定揮擊' : family(gameState.pitchType) === series.read ? '猜中！擊球時機放寬' : '被騙了，等球進壘')
+                  : series.read ? READS[series.read]+' · 投手準備中' : series.counter ? '對手正在調整，可能改投'+(series.counter === 'heat' ? '變化系' : '速球系') : ROUNDS[series.round].hint}</p>
+                <div>{(Object.keys(READS) as Read[]).map((key,i) => <button type="button" key={key}
+                  disabled={!canBunt || !!series.read} aria-pressed={series.read === key}
+                  onClick={() => engineRef.current?.callPitch(key)}>{i+1}　{READS[key]}</button>)}</div>
+                <small>速球系含速球和伸卡，其餘為變化系。按 1、2、3 或點選後投球。</small>
+              </> : <p>{series.last
+                ? '上球 '+PITCH_DEFS[series.last].label+'　·　'+(family(gameState.selectedPitchType) === family(series.last) ? '同系連投容易被看穿' : '換球系擾亂打者')
+                : '投手上場　·　交替速球系和變化系，擾亂打者'}</p>}
+            </div>}
             {isPlayerBatting && (
               <div className="flex h-7 items-center justify-center gap-3 text-sm font-semibold text-zinc-200" role="status" data-testid="match-swing">
                 {gameState.swingFeedback && gameState.ballState !== 'pitching' ? (

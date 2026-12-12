@@ -6,7 +6,7 @@ const LT = {
 function initLights() {
   const S = R.scene;
   LT.hemi = new THREE.HemisphereLight(0x6d83bd, 0x1c1f2a, 1.15); S.add(LT.hemi);
-  const sm = window.matchMedia && matchMedia('(pointer: coarse)').matches ? .75 : 1;
+  const sm = window.matchMedia && matchMedia('(pointer: coarse)').matches && !HASH.noscale ? .5 : 1;
   const moon = LT.moon = new THREE.DirectionalLight(0xa9c0f6, 1.55); moon.castShadow = true; moon.shadow.mapSize.set(2048 * sm, 2048 * sm);
   const sc = moon.shadow.camera; sc.left = -31; sc.right = 31; sc.top = 31; sc.bottom = -31; sc.near = 5; sc.far = 130; moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.06;
   S.add(moon); S.add(moon.target);

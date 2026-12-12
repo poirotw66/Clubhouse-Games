@@ -1,5 +1,7 @@
 ## 幣潮（Coin Cascade）
 
+從主選單按「海神祭」，在三個港口各投八枚。瞄準亮槽、搭配兩次祝福選擇，挑戰 7,200 分。
+
 推幣機。投幣、推板往復、幣堆被推向前緣落下。
 
 規格文件：[`06-minigames/coin-cascade.md`](../../06-minigames/coin-cascade.md)

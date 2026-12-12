@@ -30,6 +30,12 @@ function seasonalTitle(folder) {
     href: './Games/' + folder + '/', image: 'assets/previews/' + folder };
 }
 export const BOUTIQUE_TITLES = [
+  seasonalTitle('Cyber-Neon-Rush'),
+  seasonalTitle('Toy-Baseball'),
+  seasonalTitle('Koi-Koi'),
+  seasonalTitle('Coin-Cascade'),
+  seasonalTitle('Connect-Four'),
+  seasonalTitle('Every-Corner'),
   seasonalTitle('Brick-Kart-Racing'),
   seasonalTitle('Roguelike-Snake'),
   seasonalTitle('Big-Two'),
@@ -200,22 +206,36 @@ ${thumbs.join('\n')}
       </div>`;
 }
 
+function generateReel() {
+  return BOUTIQUE_TITLES.filter(item => details[item.folder].clip).map(({ folder, name, genre }) => {
+    const { title, tip } = details[folder].clip;
+    return `        <button class="reel-shot" type="button" data-reel="${folder}" data-tip="${escapeHtml(tip)}"
+          aria-label="播放${escapeHtml(name)} · ${escapeHtml(title)}" aria-haspopup="dialog">
+          <span class="reel-frame">
+            <img src="assets/previews/${folder}.webp" alt="" width="960" height="540" loading="lazy" decoding="async" />
+            <svg aria-hidden="true"><use href="#play" /></svg>
+          </span>
+          <strong>${escapeHtml(title)}</strong><small>${escapeHtml(genre)}</small>
+        </button>`;
+  }).join('\n');
+}
+
 function generateBoutiqueShowcaseHtml() {
-  return BOUTIQUE_TITLES.map((item) => {
+  return BOUTIQUE_TITLES.map((item, index) => {
     const name = escapeHtml(item.name);
-    return `        <article class="flagship-card" data-flagship="${item.folder}" data-preview="${item.folder}" data-still="${item.image}.webp" role="listitem">
+    return `        <article class="flagship-card" data-edition="${Math.ceil((BOUTIQUE_TITLES.length - index) / 6)}" data-flagship="${item.folder}" data-preview="${item.folder}" data-still="${item.image}.webp" role="listitem">
           <button type="button" class="flagship-media" aria-label="預覽${name}實機畫面" aria-haspopup="dialog">
             <picture>
               <source type="image/webp" srcset="assets/covers/optimized/${item.folder}-640.webp" />
-              <img src="assets/covers/optimized/${item.folder}-640.jpg" alt="${name}封面" width="640" height="360" decoding="async" />
+              <img src="assets/covers/optimized/${item.folder}-640.jpg" alt="${name}封面" width="640" height="360" loading="lazy" decoding="async" />
             </picture>
             <span class="flagship-genre">${escapeHtml(item.genre)}</span>
             <svg aria-hidden="true"><use href="#expand" /></svg>
           </button>
           ${favoriteButton(item.folder, name)}
           <div class="flagship-body">
-            <h3 class="flagship-name"><a href="game.html?id=${item.folder}">${name}</a></h3>
-            <p class="flagship-en" lang="en">${escapeHtml(item.en)}</p>
+            <h3 class="flagship-name"><a href="game.html?id=${item.folder}">${name}</a></h3>${item.name.endsWith(' ' + item.en) ? '' : `
+            <p class="flagship-en" lang="en">${escapeHtml(item.en)}</p>`}
             <p class="flagship-pitch">${escapeHtml(item.pitch)}</p>
             <div class="flagship-foot">
               <a href="${escapeHtml(item.href)}" class="flagship-play" data-game="${name}">
@@ -438,6 +458,7 @@ const labTotalGames = labCategories.reduce((sum, cat) => sum + cat.games.length,
 // 2. Update index.html (boutique titles)
 const boutiqueShowcaseHtml = generateBoutiqueShowcaseHtml();
 let indexContent = fs.readFileSync(INDEX_PATH, 'utf8');
+indexContent = replaceBetween(indexContent, '<!-- GENERATED_REEL -->', '<!-- /GENERATED_REEL -->', generateReel());
 
 indexContent = replaceBetween(
   indexContent,

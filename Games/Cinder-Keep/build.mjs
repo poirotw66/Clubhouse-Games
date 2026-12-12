@@ -4,6 +4,7 @@
  * and vendored three.module.min.js (Node ESM equivalent of upstream tools/build.py).
  */
 import fs from 'node:fs';
+import { collectionScript } from '../../shared/flagship-static.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -75,6 +76,7 @@ export function build(root = GAME_ROOT) {
 
   // Use replacer callbacks so '$' sequences inside minified code are never interpreted.
   const html = shell
+    .replace('/*__COLLECTION__*/', collectionScript)
     .replace('/*__EXPEDITION_CSS__*/', () => fs.readFileSync(path.join(root, 'src', 'expedition.css'), 'utf8'))
     .replace('/*__THREE__*/', () => threeCode)
     .replace('/*__GAME__*/', () => gameCode);

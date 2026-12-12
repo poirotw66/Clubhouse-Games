@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0c0d0f">
 <title>牆上翻滾 2D · Wall Flip</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏎️</text></svg>">
+<script>/*__COLLECTION__*/</script>
 <script src="leaderboard-config.js"></script>
 <script src="leaderboard.js"></script>
 <script src="origin-lore.js"></script>
@@ -53,6 +54,7 @@
 <link rel="stylesheet" href="experience.css">
 </head>
 <body data-view-mode="2d">
+<script>window.ClubEdition?.presentGame('03', '牆上翻滾', '高空三連技');</script>
 <canvas id="c"></canvas>
 <nav class="back-to-menu-nav" aria-label="導航選單">
   <button type="button" id="btnToTitle" class="wf-nav-btn" style="display:none;">⌂ 回到主選單</button>
@@ -798,7 +800,7 @@ function ensureAudio() {
   if (AC || muted) return;
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    aM = AC.createGain(); aM.gain.value = 0.55; aM.connect(AC.destination);
+    aM = AC.createGain(); aM.gain.value = 0.55; aM.connect(window.ClubEdition?.gameOutput(AC) ?? AC.destination);
     // motor: saw + a sub square an octave down, through a lowpass
     const o1 = AC.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 50;
     const o2 = AC.createOscillator(); o2.type = 'square'; o2.frequency.value = 25;
@@ -2367,7 +2369,7 @@ function drawResult() {
     [t('rowSoft'), stats.soft + ' / 30'],
     [t('rowLevel'), stats.level + ' / 20'],
   ] : [];
-  const ph = 24 + 28 + subLines.length * 18 + (stats.win ? 36 + 16 + rows.length * 28 + 28 : 56) + 20;
+  const ph = 44 + 28 + subLines.length * 18 + (stats.win ? 36 + 16 + rows.length * 28 + 28 : 56) + 20;
   const py = -ph + (Math.max(64, H() * 0.12) + ph) * slide;
   ctx.fillStyle = UI.sheet;
   roundRect(px, py, pw, ph, 20);
@@ -2377,6 +2379,11 @@ function drawResult() {
   ctx.clip();
   ctx.textBaseline = 'alphabetic';
   let y = py + pad + 6;
+  ctx.font = '700 11px ' + SANS;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffdb98';
+  ctx.fillText(lang === 'tc' ? '◆　03　／　賽後戰報　◆' : '◆  03  /  RESULTS  ◆', cx, y - 5);
+  y += 20;
   ctx.font = `600 22px ${SANS}`;
   ctx.fillStyle = UI.text;
   ctx.textAlign = 'left';

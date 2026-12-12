@@ -1,5 +1,7 @@
 // 海灣帆航 — entry point: boot WebGL, run the race loop, drive the HUD.
 
+import { presentGame } from '@clubhouse/shared/flagship';
+presentGame('10', '海灣帆航', '群島探險');
 import { ISLANDS, VOYAGES, makeVoyage, tideAt, carryBoat, LOG_KEY, readLog, logVoyage } from './archipelago.js';
 import { createIslands } from './islands.js';
 import { buildChart } from './chart.js';
@@ -1323,12 +1325,14 @@ function startGame(gl, canvas) {
     }
     if (luffSfxCooldown > 0) luffSfxCooldown -= dt;
 
-    const aspect = resize(gl, canvas, resolution);
+    // The chart and dock controls are DOM elements. Save the full buffer for sailing.
+    const docked = phase === 'menu' && matchMedia('(pointer: coarse)').matches;
+    const aspect = resize(gl, canvas, docked ? Math.min(1, resolution) : resolution);
     camera.resize(aspect);
 
     if (phase === 'menu') {
       now += dt * 1000;
-      // Idle bob on the title — keep GPU warm and show the bay.
+      // Idle bob on the title keeps the harbor in motion.
       // Cap title redraws (~20fps) so the main thread stays responsive for chrome
       // (返回總覽) and mobile CI Playwright, instead of a full-rate WebGL spin.
       wind.update(now * 0.001);

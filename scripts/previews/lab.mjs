@@ -38,42 +38,6 @@ async function play(page, game) {
       begin();
       await keys(['1', '2', '1', '1'], 980);
       break;
-    case 'Big-Two':
-      await page.getByText('更多賽制', { exact: true }).click();
-      await click(/打固定局數/);
-      await page.getByPlaceholder(/例如/).fill('abc');
-      await click('開始系列賽');
-      await center(button('♣3'));
-      begin();
-      await wait(320);
-      await click('♣3');
-      await wait(620);
-      await click('出牌');
-      break;
-    case 'Block-the-smash': {
-      await click(/10 球/);
-      const court = page.locator('iframe[src*="game.html"]');
-      await court.contentFrame().locator('#tell-banner').filter({ hasText: /.+/ }).waitFor({ state: 'attached', timeout: 15000 });
-      const { x, y, width, height } = await court.boundingBox();
-      begin();
-      for (let i = 0; i < 19; i++) {
-        await page.mouse.click(x + width / 2, y + height / 2);
-        await wait(205);
-      }
-      break;
-    }
-    case 'Brick-Kart-Racing':
-      await click('開始比賽');
-      await page.locator('.kart-speed strong').waitFor({ timeout: 15000 });
-      await page.keyboard.down('ArrowUp');
-      await wait(2750);
-      begin(1450);
-      await wait(760);
-      for (let i = 0; i < 10; i++) {
-        await hold('ArrowLeft', 89);
-        await wait(280);
-      }
-      break;
     case 'Checkers':
       await click(/對戰・/);
       await click('雙人');
@@ -83,51 +47,6 @@ async function play(page, game) {
         await click(name);
         await wait(530);
       }
-      break;
-    case 'Clockwork-Keep': {
-      await click('窄廊');
-      await click('開始遊戲');
-      await click(/發條弩台/);
-      const canvas = page.locator('canvas').first();
-      await center(canvas);
-      const box = await canvas.boundingBox();
-      for (const [x, y] of [[4, 6], [5, 6], [7, 6], [8, 6], [9, 6]]) {
-        await page.mouse.click(box.x + box.width * (x + 0.5) / 12, box.y + box.height * (y + 0.5) / 8);
-      }
-      await click('開始下一波');
-      await center(canvas);
-      await wait(2100);
-      begin(1870);
-      break;
-    }
-    case 'Coin-Cascade': {
-      await click('投幣開始');
-      const table = page.locator('canvas[aria-label="幣潮台面"]');
-      await center(table);
-      const box = await table.boundingBox();
-      begin();
-      for (const pos of [0.3, 0.4, 0.5, 0.6, 0.7, 0.55, 0.35]) {
-        await page.mouse.click(box.x + box.width * pos, box.y + box.height / 2);
-        await wait(515);
-      }
-      break;
-    }
-    case 'Connect-Four':
-      await click('雙人對戰');
-      await center(page.locator('[data-c4-board]'));
-      for (const col of [3, 5, 5, 4, 3, 4, 2, 6, 4, 6, 3]) {
-        if (col === 4 && !start) begin();
-        await click('投入第 ' + col + ' 欄');
-        await wait(360);
-      }
-      break;
-    case 'Cyber-Neon-Rush':
-      await click('悠閒');
-      await click('開始疾馳');
-      await click('知道了');
-      begin(2850);
-      await wait(1350);
-      await keys(['ArrowUp', 'ArrowDown', 'ArrowUp'], 1170);
       break;
     case 'Danmaku-Abyss':
       await click(/開啟模式關卡包/);
@@ -167,17 +86,6 @@ async function play(page, game) {
       begin();
       await keys(['1', '2', '1', '1'], 960);
       break;
-    case 'Every-Corner':
-      await click(/輕鬆/);
-      await page.locator('#seed-input').fill('pw1');
-      await click('用這組種子碼開始');
-      await center(page.getByRole('img', { name: /的盤面/ }));
-      begin();
-      await keys([
-        'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowUp', 'ArrowLeft',
-        'ArrowUp', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowRight',
-      ], 306);
-      break;
     case 'Fifteen-Puzzle': {
       await click('經典模式');
       await center(page.getByRole('grid'));
@@ -207,16 +115,6 @@ async function play(page, game) {
       await wait(1550);
       begin(530);
       await keys(['ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight'], 1070);
-      break;
-    case 'Koi-Koi':
-      await page.getByRole('dialog').getByRole('button', { name: '開始對局' }).click();
-      await click('開始對局');
-      await page.locator('.kk-hand-cards button').first().waitFor();
-      begin();
-      await page.locator('.kk-hand-cards button').first().click();
-      await wait(350);
-      const target = page.locator('.kk-field-cards button:enabled').first();
-      if (await target.isVisible()) await target.click();
       break;
     case 'Memory-Match': {
       const cards = page.locator('[data-mm-grid] .mm-card');
@@ -256,23 +154,6 @@ async function play(page, game) {
       begin();
       await keys(['x', 'ArrowRight', 'Space', 'ArrowLeft', 'Space', 'x', 'Space', 'ArrowLeft', 'Space', 'ArrowRight', 'Space'], 335);
       break;
-    case 'Roguelike-Snake':
-      await click('開始探索');
-      await center(page.locator('[data-seed]'));
-      begin();
-      await keys(['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'], 600);
-      break;
-    case 'Sailing':
-      await page.locator('#btn-start').click();
-      await page.locator('#btn-tutorial-ok').click();
-      await page.locator('#countdown').waitFor({ state: 'hidden', timeout: 15000 });
-      await page.keyboard.down('ArrowUp');
-      await wait(2000);
-      begin();
-      await hold('ArrowLeft', 520);
-      await wait(1200);
-      await hold('ArrowRight', 810);
-      break;
     case 'Switchpoint-Run':
       await page.getByText('進入調度指揮中心').click();
       await page.getByPlaceholder(/自訂種子/).fill('SPEED0');
@@ -281,13 +162,6 @@ async function play(page, game) {
       await keys(['ArrowLeft', 'ArrowRight', 'ArrowRight', 'ArrowLeft'], 470);
       await wait(1150);
       await page.keyboard.press('ArrowUp');
-      break;
-    case 'Toy-Baseball':
-      await click('開始比賽');
-      await button('揮棒').waitFor();
-      begin();
-      await wait(2350);
-      await click('揮棒');
       break;
     case 'Toy-Boxing':
       await click('自由對戰');
@@ -306,10 +180,8 @@ async function play(page, game) {
 }
 
 const games = [
-  'Baseball-Life', 'Big-Two', 'Block-the-smash', 'Brick-Kart-Racing', 'Checkers', 'Clockwork-Keep',
-  'Coin-Cascade', 'Connect-Four', 'Cyber-Neon-Rush', 'Danmaku-Abyss', 'Dialed-Color', 'Dominoes',
-  'Dynasty', 'Every-Corner', 'Fifteen-Puzzle', 'FreeCell', 'Instant-Flash', 'Klondike', 'Koi-Koi',
-  'Memory-Match', 'Mystery-Liquid-Sort', 'Pick-Red', 'Puyo-Puyo', 'Roguelike-Snake', 'Sailing',
-  'Switchpoint-Run', 'Toy-Baseball', 'Toy-Boxing',
+  'Baseball-Life', 'Checkers', 'Danmaku-Abyss', 'Dialed-Color', 'Dominoes',
+  'Dynasty', 'Fifteen-Puzzle', 'FreeCell', 'Instant-Flash', 'Klondike', 'Memory-Match',
+  'Mystery-Liquid-Sort', 'Pick-Red', 'Puyo-Puyo', 'Switchpoint-Run', 'Toy-Boxing',
 ];
 await record(games, play, (game) => 'Games/' + game + '/');

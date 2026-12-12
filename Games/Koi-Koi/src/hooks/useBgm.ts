@@ -1,15 +1,24 @@
+import { currentVolume, volumeKey } from '@clubhouse/shared/mix';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BGM_TRACKS, getBgmUrl, pickRandomTrackIndex } from '../bgm';
 
 const BGM_MUTED_KEY = 'koi-koi-bgm-muted';
 const BGM_VOLUME = 0.35;
 
+function syncLevel(audio: HTMLAudioElement, muted: boolean) {
+  const level = currentVolume();
+  audio.muted = muted || level === 0;
+  try { audio.volume = BGM_VOLUME * level; } catch { /* System-controlled media volume. */ }
+}
+
 export function useBgm() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const trackIndexRef = useRef(pickRandomTrackIndex(-1));
   const unlockedRef = useRef(false);
-  const mutedRef = useRef(localStorage.getItem(BGM_MUTED_KEY) === 'true');
-  const [muted, setMutedState] = useState(mutedRef.current);
+  const [muted, setMutedState] = useState(() => {
+    try { return localStorage.getItem(BGM_MUTED_KEY) === 'true'; } catch { return false; }
+  });
+  const mutedRef = useRef(muted);
   const [currentTitle, setCurrentTitle] = useState(BGM_TRACKS[trackIndexRef.current].title);
 
   const playTrack = useCallback((index: number) => {
@@ -21,7 +30,6 @@ export function useBgm() {
     if (!audio) {
       audio = new Audio();
       audio.loop = false;
-      audio.volume = BGM_VOLUME;
       audioRef.current = audio;
 
       audio.addEventListener('ended', () => {
@@ -30,7 +38,7 @@ export function useBgm() {
     }
 
     audio.src = getBgmUrl(track.file);
-    audio.muted = mutedRef.current;
+    syncLevel(audio, mutedRef.current);
     if (!mutedRef.current && unlockedRef.current) {
       void audio.play().catch(() => {});
     }
@@ -38,7 +46,14 @@ export function useBgm() {
 
   useEffect(() => {
     playTrack(trackIndexRef.current);
+    function updateVolume(event: StorageEvent) {
+      if (audioRef.current && (!event.key || event.key === volumeKey)) {
+        syncLevel(audioRef.current, mutedRef.current);
+      }
+    }
+    window.addEventListener('storage', updateVolume);
     return () => {
+      window.removeEventListener('storage', updateVolume);
       audioRef.current?.pause();
       audioRef.current = null;
     };
@@ -57,12 +72,12 @@ export function useBgm() {
     const next = !mutedRef.current;
     mutedRef.current = next;
     setMutedState(next);
-    localStorage.setItem(BGM_MUTED_KEY, String(next));
+    try { localStorage.setItem(BGM_MUTED_KEY, String(next)); } catch { /* Session only. */ }
 
     const audio = audioRef.current;
     if (!audio) return;
 
-    audio.muted = next;
+    syncLevel(audio, next);
     if (!next) {
       unlockedRef.current = true;
       void audio.play().catch(() => {});

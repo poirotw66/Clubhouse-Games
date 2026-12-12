@@ -1,0 +1,161 @@
+[data-season=spring] { --sky:#f5beae; --moon:#fff3c8; --lake:#8db6ac; --ridge:#b76e73; --ink:#3e3443; --leaf:#cc4960; --bloom:#ffe1d4; }
+[data-season=summer] { --sky:#84c6b4; --moon:#ffedae; --lake:#1b8884; --ridge:#328483; --ink:#0d3744; --leaf:#177054; --bloom:#99bf68; }
+[data-season=autumn] { --sky:#f4ad57; --moon:#fff6cf; --lake:#b45638; --ridge:#ab3f30; --ink:#3b2330; --leaf:#9b2320; --bloom:#eb5526; }
+[data-season=winter] { --sky:#6989b2; --moon:#fdf5cf; --lake:#8aadc6; --ridge:#3e5f8d; --ink:#1c304a; --leaf:#679ab5; --bloom:#f5faff; }
+.kk-travel-ticket {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 1em;
+  justify-content: space-between;
+  padding: 12px 16px;
+  margin: 0 0 12px;
+  border-radius: 5px;
+  background: repeating-radial-gradient(circle at 74% 50%, #ffdba811 0 1px, transparent 1px 6px), linear-gradient(105deg,#832c39,#371e30);
+  color: #ffe9be;
+  border: 1px solid #dea466;
+  font-size: 14px;
+  cursor: pointer;
+}
+.kk-travel-ticket b { font: 800 21px var(--font-display); white-space: nowrap; }
+.kk-atlas {
+  color: #fcebd4;
+  display: grid;
+  width: min(960px, 96vw);
+  margin: clamp(8px, 4vh, 44px) auto;
+  background: #121e2d;
+  border: 1px solid #977a4e;
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: 0 25px 70px #03080d70;
+}
+.kk-atlas header, .kk-atlas footer, .kk-vows, .kk-atlas nav, .kk-season-bar, .kk-vows section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.kk-atlas header, .kk-atlas footer, .kk-vows, .kk-atlas nav { padding: 16px clamp(12px,3vw,28px); }
+.kk-atlas header b { font-size: 14px; color: #efc982; }
+.kk-atlas h1, .kk-atlas h2, .kk-atlas h3, .kk-season-bar b { font: 750 26px/1.45 var(--font-display); letter-spacing: .11em; }
+.kk-atlas button, .kk-atlas label {
+  cursor: pointer;
+  padding: 6px 14px;
+  min-height: 44px;
+  border: 1px solid #887254;
+  border-radius: 6px;
+  font-size: 14px;
+  touch-action: manipulation;
+}
+.kk-atlas button:focus-visible, .kk-travel-ticket:focus-visible { outline: 3px solid #ffeab6; outline-offset: 2px; }
+.kk-atlas button:hover { background-color: #60404e; }
+.kk-landscape, .kk-season-bar { position: relative; isolation: isolate; }
+.kk-garden {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--sky), #ffe7c0);
+  z-index: -1;
+}
+.kk-garden::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #11111de0, #11111d70 27%, transparent 60%),
+    repeating-linear-gradient(0deg, #ffffff09 0 1px, transparent 1px 3px);
+}
+.kk-garden svg { width: 100%; height: 100%; }
+.kk-garden i {
+  position: absolute;
+  top: -10%;
+  width: 8px;
+  height: 13px;
+  border-radius: 100% 5%;
+  background: var(--bloom);
+  z-index: 1;
+}
+[data-season=winter] .kk-garden i { height: 8px; border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .kk-garden i { animation: kk-drift 9s infinite linear; }
+  @keyframes kk-drift {
+    from { top: -10%; transform: rotate(-30deg); }
+    55% { transform: translateX(-38px) rotate(175deg); }
+    to { top: 105%; transform: translateX(16px) rotate(315deg); }
+  }
+}
+.kk-landscape {
+  display: grid;
+  align-items: center;
+  height: clamp(175px, 33vh, 328px);
+  padding-left: 6%;
+  border-block: 1px solid #d8a268;
+}
+.kk-landscape h2 { font-size: clamp(36px,4.5vw,65px); letter-spacing: .06em; margin: 10px 0; }
+.kk-landscape small { letter-spacing: .24em; }
+.kk-landscape p { font-weight: 700; letter-spacing: .08em; }
+.kk-atlas nav button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-color: #96765260;
+  color: #f3dcc1;
+  font: 700 24px var(--font-display);
+}
+.kk-atlas nav button[aria-pressed=true] { background: #792c37; border-color: #ffd592; color: #fff0c5; }
+.kk-atlas nav img { width: 42px; border-radius: 3px; box-shadow: 0 4px 5px #0005; }
+.kk-atlas nav small { display: block; color: #ffcb7f; font: 13px system-ui; letter-spacing: .18em; }
+.kk-vows { padding-top: 4px; }
+.kk-vows section { flex: 1; justify-content: flex-start; }
+.kk-vows h3 { font-size: 22px; }
+.kk-vows h3 small { font: 600 14px var(--font-body); color: #efc982; letter-spacing: 0; }
+.kk-vows img, .kk-season-bar img { width: 98px; border-radius: 50%; border: 2px solid #e6b66d; }
+.kk-vows p, .kk-atlas footer p { color: #d7d1c7; font-size: 14px; line-height: 1.7; }
+.kk-vows fieldset { display: grid; gap: 6px; width: 36%; }
+.kk-vows legend { margin-bottom: 4px; font-size: 13px; color: #efc982; }
+.kk-vows label { display: flex; align-items: center; gap: 9px; border-color: #88725480; }
+.kk-vows input { accent-color: #e5a857; }
+.kk-vows label:has(:checked) { background: #3a3536; border-color: #ffd592; }
+.kk-atlas footer { border-top: 1px solid #b284493b; }
+.kk-atlas footer button:last-child { color: #392224; background: #f6ce8d; font-weight: 800; padding-inline: 25px; white-space: nowrap; }
+.kk-season-bar { min-height: 84px; justify-content: flex-start; padding: 8px 20px; overflow: hidden; border: 1px solid #dfbd86; border-radius: 8px; }
+.kk-season-bar .kk-garden::after { background: linear-gradient(90deg, #161925 8%, #161925b5 40%, transparent 85%); }
+.kk-season-bar img { width: 64px; }
+.kk-season-bar b { font-size: 21px; }
+.kk-season-bar p { font-size: 14px; }
+.kk-season-end { max-width: 680px; text-align: center; gap: 14px; }
+.kk-season-end .kk-landscape { text-align: left; }
+.kk-season-end .kk-landscape h2 { font-size: clamp(28px, 5vw, 42px); }
+.kk-season-end .kk-landscape p { font-size: 25px; color: #ffda8a; }
+.kk-season-end footer { justify-content: center; }
+@media (max-width: 700px) {
+  .kk-atlas { margin: 8px auto; }
+  .kk-atlas header, .kk-atlas nav, .kk-vows, .kk-atlas footer { padding: 10px; gap: 6px; }
+  .kk-atlas h1 { font-size: 20px; }
+  .kk-atlas header b { font-size: 12px; }
+  .kk-atlas header button { padding-inline: 7px; font-size: 12px; }
+  .kk-landscape { height: clamp(130px, 44vw, 220px); }
+  .kk-landscape h2 { font-size: 28px; }
+  .kk-landscape small { font-size: 10px; }
+  .kk-atlas nav img { width: 28px; }
+  .kk-atlas nav button { font-size: 19px; gap: 5px; padding: 6px 2px; }
+  .kk-atlas nav small { font-size: 9px; letter-spacing: 0; }
+  .kk-vows { flex-direction: column; padding-top: 0; }
+  .kk-vows section { width: 100%; gap: 10px; }
+  .kk-vows img { width: 65px; }
+  .kk-vows h3 { font-size: 18px; }
+  .kk-vows h3 small, .kk-vows p, .kk-atlas footer p { font-size: 12px; }
+  .kk-vows fieldset { width: 100%; }
+  .kk-atlas footer:not(.kk-season-end footer) { flex-wrap: wrap; }
+  .kk-atlas footer button { flex: 1; }
+  .kk-atlas footer button:last-child { padding-inline: 8px; }
+  .kk-season-bar { min-height: 60px; padding: 4px 8px; gap: 8px; }
+  .kk-season-bar img { width: 46px; }
+  .kk-season-bar b { font-size: 16px; }
+  .kk-season-bar p { font-size: 12px; }
+  .kk-season-bar .kk-garden::after { background: linear-gradient(90deg,#161925 2%,#16192598 75%,#16192522); }
+  .kk-travel-ticket { padding: 8px; gap: 5px; font-size: 12px; }
+  .kk-travel-ticket b { font-size: 17px; }
+}

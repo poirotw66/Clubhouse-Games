@@ -14,6 +14,8 @@ export interface SolveInput {
   prune?: boolean;
   /** Abort after this many nodes; the result is then not exhaustive. */
   nodeLimit?: number;
+  /** An optional departure rule for themed boards, evaluated before the move. */
+  allows?: (path: readonly CellId[], next: CellId) => boolean;
   /** Optional structural waypoint constraints on the path traversal: 'turn' or 'straight'. */
   waypoints?: Record<CellId, WaypointKind>;
 }
@@ -148,7 +150,7 @@ export function solve(input: SolveInput): SolveResult {
     }
 
     for (const next of input.neighbours[current]) {
-      if (visited[next]) continue;
+      if (visited[next] || (input.allows && !input.allows(path, next))) continue;
       const number = input.checkpoints[next];
       if (number !== undefined && number !== expected) continue;
       // Reaching the final number early would strand the remaining cells.

@@ -156,6 +156,7 @@ export function GoldfinchCup({ onExit }: { onExit: () => void }) {
       </div>
       {failure && <p role="alert">本機無法儲存，離開後將失去進度。</p>}
       {result ? <section className="finch-final">
+        <div className="club-report" aria-hidden="true" />
         <Finch/>
         <small>{final ? 'GOLDFINCH CUP' : ROUNDS[index] + ' · 本局戰報'}</small>
         <h2>{final ? leaders.map(r => r.name).join('、') + (leaders.length > 1 ? '並列冠軍' : '奪冠') : names[result.winner] + '先出完！'}</h2>

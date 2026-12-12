@@ -53,6 +53,7 @@ export default function DecisionPractice({ spots, onClose }: Props) {
         </div>
         <button type="button" aria-label="關閉決策練習" onClick={onClose}><X size={20} /></button>
       </header>
+      {done && <div className="club-report" aria-hidden="true" />}
       <div className="bj-practice-score">
         <span>第 {index + 1} / {round.length} 手</span>
         <div aria-hidden="true">

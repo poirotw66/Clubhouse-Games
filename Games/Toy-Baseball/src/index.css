@@ -50,3 +50,44 @@ canvas {
   background: #f5ca69;
   color: #252011;
 }
+
+.cup-entry, .cup-board, .cup-duel, .cup-score {
+  background:linear-gradient(114deg,#103a3b,#0c2231 66%,#172b47);
+  border:1px solid #5bd3bf;
+  border-radius:14px;
+  color:#f7fffd;
+}
+.cup-entry {
+  width:min(100%,448px); margin-bottom:12px; padding:16px; gap:12px; font-size:20px;
+  display:flex; align-items:center; font-weight:900; cursor:pointer; text-align:left;
+}
+.cup-entry span {margin-left:auto; font-size:15px; color:#92f6e2}
+.cup-entry svg {color:#ffd781}
+.cup-entry:hover, .cup-board button:hover, .cup-duel button:enabled:hover {filter:brightness(1.3)}
+.cup-board {width:min(480px,100%); padding:18px; display:grid; gap:10px}
+.cup-board h2 {font-size:28px; font-weight:900}
+.cup-board p {font-size:14px; color:#d5efec}
+.cup-board small {color:#ffd881; letter-spacing:.14em}
+.cup-board section {background:#071927a6; border-left:4px solid; padding:10px}
+.cup-board section span {float:right; font-size:13px; color:#ffdc7a}
+.cup-board button, .cup-duel button {
+  cursor:pointer; font-weight:800; min-height:44px;
+  border-radius:9px; background:#174754; padding:4px; font-size:15px;
+}
+.cup-board button:first-of-type,.cup-duel button[aria-pressed=true] {color:#06221e; background:#89f1cc}
+.cup-score {display:flex; justify-content:space-between; align-items:center; gap:4px; padding:10px 14px; font-size:16px}
+.cup-score span {font-weight:700; color:#ffdc7a}
+.cup-duel {text-align:center; font-size:14px; font-weight:700; padding:8px}
+.cup-duel div {display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin:6px auto; max-width:460px}
+.cup-duel button:disabled {cursor:default}
+.cup-duel small {display:block; font-weight:normal; color:#bfdad5}
+.cup-score + div canvas {image-rendering:auto}
+@media(min-width:768px){
+  div:has(> .cup-score){max-width:min(800px,max(450px,calc((100dvh - 425px) * 1.333)));gap:6px}
+  .cup-duel + [data-testid=match-swing] + div {display:none}
+}
+@media(max-width:600px){
+  .cup-score {padding:8px 6px;font-size:12px;flex-wrap:wrap}
+  .cup-duel {font-size:13px}
+  .cup-duel button {font-size:13px}
+}

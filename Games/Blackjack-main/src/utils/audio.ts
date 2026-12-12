@@ -1,3 +1,4 @@
+import { gameOutput } from '@clubhouse/shared/mix';
 import { playCard, playMove } from '@clubhouse/shared/synthAudio';
 
 /** Suspense pause duration in milliseconds for dealer hole card peek/reveal. */
@@ -70,7 +71,7 @@ function playClayClink(
   clickGain.gain.exponentialRampToValueAtTime(0.0005, when + 0.022);
 
   clickOsc.connect(clickGain);
-  clickGain.connect(ctx.destination);
+  clickGain.connect(gameOutput(ctx));
   clickOsc.start(when);
   clickOsc.stop(when + 0.026);
 
@@ -86,7 +87,7 @@ function playClayClink(
   bodyGain.gain.exponentialRampToValueAtTime(0.0005, when + 0.05);
 
   bodyOsc.connect(bodyGain);
-  bodyGain.connect(ctx.destination);
+  bodyGain.connect(gameOutput(ctx));
   bodyOsc.start(when);
   bodyOsc.stop(when + 0.055);
 
@@ -106,7 +107,7 @@ function playClayClink(
 
   noiseSource.connect(noiseFilter);
   noiseFilter.connect(noiseGain);
-  noiseGain.connect(ctx.destination);
+  noiseGain.connect(gameOutput(ctx));
   noiseSource.start(when);
   noiseSource.stop(when + 0.018);
 }
@@ -175,7 +176,7 @@ export function playSuspenseBeat(): void {
     gain.gain.exponentialRampToValueAtTime(0.0005, time + 0.075);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(gameOutput(ctx));
     osc.start(time);
     osc.stop(time + 0.08);
   };

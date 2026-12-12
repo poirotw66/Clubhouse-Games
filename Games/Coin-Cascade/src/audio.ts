@@ -1,3 +1,4 @@
+import { gameOutput } from '@clubhouse/shared/mix';
 /**
  * Local layered synth for Coin Cascade. Reuses shared/synthAudio's tone
  * primitives are not enough here — a metallic coin impact needs a short
@@ -55,7 +56,7 @@ function metalClink(c: AudioContext, when: number, freq: number, gainScale: numb
   gain.gain.linearRampToValueAtTime(0.1 * gainScale, when + 0.004);
   gain.gain.exponentialRampToValueAtTime(0.001, when + 0.16);
   osc.connect(gain);
-  gain.connect(c.destination);
+  gain.connect(gameOutput(c));
   osc.start(when);
   osc.stop(when + 0.2);
 
@@ -72,7 +73,7 @@ function metalClink(c: AudioContext, when: number, freq: number, gainScale: numb
   gain2.gain.linearRampToValueAtTime(0.045 * gainScale, when + 0.003);
   gain2.gain.exponentialRampToValueAtTime(0.001, when + 0.09);
   osc2.connect(gain2);
-  gain2.connect(c.destination);
+  gain2.connect(gameOutput(c));
   osc2.start(when);
   osc2.stop(when + 0.12);
 
@@ -86,7 +87,7 @@ function metalClink(c: AudioContext, when: number, freq: number, gainScale: numb
   noiseGain.gain.exponentialRampToValueAtTime(0.001, when + 0.05);
   noise.connect(noiseFilter);
   noiseFilter.connect(noiseGain);
-  noiseGain.connect(c.destination);
+  noiseGain.connect(gameOutput(c));
   noise.start(when);
   noise.stop(when + 0.06);
 }
@@ -124,7 +125,7 @@ export function playDrop(): void {
   gain.gain.setValueAtTime(0.06, c.currentTime);
   gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.09);
   osc.connect(gain);
-  gain.connect(c.destination);
+  gain.connect(gameOutput(c));
   osc.start();
   osc.stop(c.currentTime + 0.1);
 }
@@ -145,7 +146,7 @@ export function playCascade(size: number): void {
     gain.gain.linearRampToValueAtTime(0.09, when + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.001, when + 0.22);
     osc.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(gameOutput(c));
     osc.start(when);
     osc.stop(when + 0.24);
   }
@@ -175,7 +176,7 @@ export function playJackpot(tideBonus = false): void {
   gain.gain.linearRampToValueAtTime(0.08, c.currentTime + 0.08);
   gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + rise + 0.12);
   osc.connect(gain);
-  gain.connect(c.destination);
+  gain.connect(gameOutput(c));
   osc.start();
   osc.stop(c.currentTime + rise + 0.15);
 
@@ -189,7 +190,7 @@ export function playJackpot(tideBonus = false): void {
     boomGain.gain.setValueAtTime(0.12, c.currentTime);
     boomGain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.45);
     boom.connect(boomGain);
-    boomGain.connect(c.destination);
+    boomGain.connect(gameOutput(c));
     boom.start();
     boom.stop(c.currentTime + 0.5);
   }
@@ -211,7 +212,7 @@ export function playShake(): void {
   gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.3);
   noise.connect(filter);
   filter.connect(gain);
-  gain.connect(c.destination);
+  gain.connect(gameOutput(c));
   noise.start();
   noise.stop(c.currentTime + 0.32);
 }
@@ -227,7 +228,7 @@ export function playReject(): void {
   gain.gain.setValueAtTime(0.04, c.currentTime);
   gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.1);
   osc.connect(gain);
-  gain.connect(c.destination);
+  gain.connect(gameOutput(c));
   osc.start();
   osc.stop(c.currentTime + 0.11);
 }
@@ -247,7 +248,7 @@ export function playBonus(): void {
     gain.gain.linearRampToValueAtTime(0.07, when + i * 0.04 + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.001, when + i * 0.04 + 0.14);
     osc.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(gameOutput(c));
     osc.start(when + i * 0.04);
     osc.stop(when + i * 0.04 + 0.16);
   }
@@ -268,7 +269,7 @@ export function playUnlock(): void {
     gain.gain.linearRampToValueAtTime(0.07, when + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.001, when + 0.2);
     osc.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(gameOutput(c));
     osc.start(when);
     osc.stop(when + 0.22);
   }
@@ -295,7 +296,7 @@ export function playAvalancheRoar(scale = 1): void {
   gain.gain.exponentialRampToValueAtTime(0.001, when + 0.38);
 
   osc.connect(gain);
-  gain.connect(c.destination);
+  gain.connect(gameOutput(c));
   osc.start(when);
   osc.stop(when + 0.4);
 
@@ -338,7 +339,7 @@ export function playHeavyCascadeRumble(intensity = 1.6): void {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(gameOutput(c));
 
     osc.start(when);
     osc.stop(when + duration + 0.05);
@@ -360,7 +361,7 @@ export function playHeavyCascadeRumble(intensity = 1.6): void {
 
   noise.connect(bandpass);
   bandpass.connect(noiseGain);
-  noiseGain.connect(c.destination);
+  noiseGain.connect(gameOutput(c));
   noise.start(when);
   noise.stop(when + duration * 0.8);
 
@@ -388,7 +389,7 @@ export function playEdgeDangerAlert(): void {
     gain.gain.linearRampToValueAtTime(0.05, when + i * 0.045 + 0.005);
     gain.gain.exponentialRampToValueAtTime(0.001, when + i * 0.045 + 0.08);
     osc.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(gameOutput(c));
     osc.start(when + i * 0.045);
     osc.stop(when + i * 0.045 + 0.09);
   }

@@ -229,7 +229,7 @@
     const tileCandidates = getVisibleTiles().filter((tile) => tile.querySelector('a.tile-play[href]'));
     if (tileCandidates.length > 0) return tileCandidates;
     const flagshipCards = [...document.querySelectorAll('.flagship-card')].filter((card) =>
-      card.querySelector('a.flagship-play[href]')
+      !card.hidden && card.querySelector('a.flagship-play[href]')
     );
     return flagshipCards;
   }
@@ -443,10 +443,30 @@
       thumbs[current].focus({ preventScroll: true });
     });
 
+    const cards = [...document.querySelectorAll('.flagship-card')];
+    const shelves = [...document.querySelectorAll('[data-shelf]')];
+    for (const shelf of shelves) {
+      shelf.addEventListener('click', () => {
+        clearMatrixFocus();
+        for (const tab of shelves) tab.setAttribute('aria-pressed', String(tab === shelf));
+        for (const card of cards) card.hidden = shelf.dataset.shelf !== 'all' && card.dataset.edition !== shelf.dataset.shelf;
+        updateLuckyButtons();
+      });
+    }
+
+    const shots = [...document.querySelectorAll('[data-reel]')];
+    const controls = preview.querySelector('.reel-controls');
+    let index = -1;
+    let continuous = false;
     const clip = preview.querySelector('video');
     const fallback = preview.querySelector('img');
     clip.addEventListener('error', () => {
-      if (!preview.open) return;
+      if (!preview.open || !clip.error) return;
+      if (continuous && index < shots.length - 1 && !document.hidden) {
+        playShot(index + 1, true);
+        return;
+      }
+      continuous = false;
       clip.hidden = true;
       fallback.hidden = false;
     });
@@ -457,7 +477,14 @@
       clip.load();
     });
 
-    function showPreview(card) {
+    function showPreview(card, shot = null) {
+      controls.hidden = !shot;
+      if (!shot) continuous = false;
+      clip.loop = !continuous;
+      if (shot) {
+        controls.querySelector('span').textContent = (index + 1) + ' / ' + shots.length + '　' +
+          shot.querySelector('strong').textContent + ' · ' + shot.querySelector('small').textContent;
+      }
       const play = card.querySelector('.flagship-alternate') || card.querySelector('.flagship-play');
       preview.querySelector('.preview-details').href = card.querySelector('.flagship-spec').href;
       const name = play.dataset.game;
@@ -469,15 +496,34 @@
       clip.poster = card.dataset.still;
       clip.setAttribute('aria-label', name + '實機短片');
       clip.src = 'assets/previews/' + card.dataset.flagship + '.webm';
-      preview.querySelector('p').textContent = card.querySelector('.flagship-pitch').textContent;
+      preview.querySelector('p').textContent = shot?.dataset.tip || card.querySelector('.flagship-pitch').textContent;
       const launch = preview.querySelector('.hall-play');
       launch.href = play.getAttribute('href');
       launch.dataset.game = name;
-      preview.showModal();
-      if (lobbyFxMultiplier === 1 && !navigator.connection?.saveData) {
+      if (!preview.open) preview.showModal();
+      if (shot || (lobbyFxMultiplier === 1 && !navigator.connection?.saveData)) {
         clip.play().catch(() => { /* Native controls remain available if autoplay is blocked. */ });
       }
     }
+
+    function playShot(position, autoplay) {
+      index = (position + shots.length) % shots.length;
+      continuous = autoplay;
+      const shot = shots[index];
+      showPreview(cards.find(card => card.dataset.flagship === shot.dataset.reel), shot);
+    }
+    shots.forEach((shot, i) => shot.addEventListener('click', () => playShot(i, false)));
+    document.querySelector('.reel-all').addEventListener('click', () => playShot(0, true));
+    controls.querySelector('[data-prev]').addEventListener('click', () => playShot(index - 1, continuous));
+    controls.querySelector('[data-next]').addEventListener('click', () => playShot(index + 1, continuous));
+    clip.addEventListener('ended', () => {
+      if (!preview.open || !continuous || document.hidden) return;
+      if (index < shots.length - 1) playShot(index + 1, true);
+      else continuous = false;
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && preview.open) clip.pause();
+    });
 
     document.querySelectorAll('.flagship-card').forEach((card) => {
       card.querySelector('.flagship-media').addEventListener('click', () => showPreview(card));
@@ -500,7 +546,7 @@
   function getVisibleTiles() {
     const visible = tiles.filter((tile) => !tile.hidden);
     if (visible.length > 0) return visible;
-    return [...document.querySelectorAll('.flagship-card')];
+    return [...document.querySelectorAll('.flagship-card:not([hidden])')];
   }
 
   function setMatrixFocus(index) {

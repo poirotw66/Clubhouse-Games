@@ -36,7 +36,7 @@ test('hub fonts stay offline, retain all weights and fit the transfer budget', {
   await expect(page.locator('#empty-state')).toBeVisible();
   await page.locator('#search-clear').click();
   await page.locator('[data-filter="board"]').click();
-  await expect(page.locator('.game-tile:visible')).toHaveCount(2);
+  await expect(page.locator('.game-tile:visible .tile-name')).toHaveText(['西洋跳棋']);
   const uniqueFonts = [...new Map(fonts.map((r) => [new URL(r.url()).pathname, r])).values()];
   const sizes = await Promise.all(uniqueFonts.map(async (response) => (await response.body()).length));
   expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(420 * 1024);

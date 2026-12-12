@@ -1,3 +1,6 @@
+import { gameOutput } from '@clubhouse/shared/mix';
+import { presentGame } from '@clubhouse/shared/flagship';
+presentGame('02', '達達馬蹄', '暮光五欄盃');
 import * as THREE from 'three';
 import {
   setupPaddock,
@@ -535,7 +538,7 @@ class Sfx {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
         this.masterGain = this.ctx.createGain();
         this.masterGain.gain.setValueAtTime(this.getGain(), this.ctx.currentTime);
-        this.masterGain.connect(this.ctx.destination);
+        this.masterGain.connect(gameOutput(this.ctx));
 
         // Generate 2.5s high-quality pink noise buffer for natural foley & crowd
         const len = Math.floor(this.ctx.sampleRate * 2.5);
@@ -1019,8 +1022,10 @@ const sfx = new Sfx();
 /* ================================================================
    Three.js scene / world
 ================================================================ */
-const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const touchDisplay = matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGLRenderer({antialias: !touchDisplay || devicePixelRatio < 1.5});
+const highPixelRatio = () => Math.min(devicePixelRatio, touchDisplay ? 1.5 : 2);
+renderer.setPixelRatio(highPixelRatio());
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1421,7 +1426,7 @@ function perfInit(){   // lazy: `store` is defined further down the module
 function applyPerfLevel(lvl, persist = true){
   PERF.lvl=lvl;
   if (persist && PERF.mode === 'auto') store.set('cc_perf_lvl',lvl);
-  renderer.setPixelRatio(lvl===0?Math.min(devicePixelRatio,2):1);
+  renderer.setPixelRatio(lvl===0?highPixelRatio():1);
   if(lvl<=1){
     sun.castShadow=true;
     const size=lvl===0?2048:1024;
@@ -3297,7 +3302,7 @@ function tick(dt, noRender, frameTime = dt){
       weatherMod: MOD,
     });
   }
-  if (!noRender) perfTick(frameTime);
+  if (!noRender && !(touchDisplay && G.state === 'title')) perfTick(frameTime);
   syncVisuals(dt);
   if(!noRender){
     const speedKmh = (G.state === 'run' && !G.fallPose) ? Math.max(0, G.vx * 3.6) : 0;
@@ -3306,9 +3311,15 @@ function tick(dt, noRender, frameTime = dt){
     postfx.render(scene, camera, { dt, speedFocus, aeroSheen, focusY: 0.48 });
   }
 }
-function loop(){
+let lastBackdrop = -Infinity;
+function loop(now){
   requestAnimationFrame(loop);
-  if(window.__manual) return;
+  if(window.__manual || document.hidden) return;
+  // The paddock is HTML. Limit the 3D backdrop behind it without slowing race input.
+  if (touchDisplay && G.state === 'title' && Number.isFinite(now)) {
+    if (now - lastBackdrop < 100) return;
+    lastBackdrop = now;
+  }
   // Measure actual frame time separately from the capped physics step.
   const elapsed = Math.min(clock.getDelta(), 0.5);
   tick(Math.min(elapsed, 0.05), false, elapsed);

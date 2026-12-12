@@ -1,3 +1,4 @@
+import { gameOutput } from '@clubhouse/shared/mix';
 /**
  * Web Audio Fever BGM & dynamic arcade arpeggiator synthesizer for Coin Cascade.
  * Synthesizes a driving 132 BPM arcade casino bassline + sparkling 16th-note
@@ -118,7 +119,7 @@ export function startFeverMusic(): void {
   masterGain = c.createGain();
   masterGain.gain.setValueAtTime(0, c.currentTime);
   masterGain.gain.linearRampToValueAtTime(isMuted ? 0 : 0.08, c.currentTime + 0.3);
-  masterGain.connect(c.destination);
+  masterGain.connect(gameOutput(c));
 
   const stepDuration = 60 / 132 / 4; // ~0.1136 sec per 16th note
   let nextTime = c.currentTime + 0.05;
@@ -184,7 +185,7 @@ export function playFeverFanfare(): void {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(gameOutput(c));
 
     osc.start(when + i * 0.02);
     osc.stop(when + 0.5);
@@ -204,7 +205,7 @@ export function playFeverFanfare(): void {
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
 
     osc.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(gameOutput(c));
     osc.start(t);
     osc.stop(t + 0.2);
   }

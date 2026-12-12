@@ -99,7 +99,8 @@ export function ResultScreen({
       aria-modal="true"
       aria-label={title}
     >
-      <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-slate-900/95 p-6 shadow-2xl sm:p-8">
+      <div className="kart-report w-full max-w-sm rounded-2xl border border-white/10 bg-slate-900/95 p-6 shadow-2xl sm:p-8">
+        <div className="club-report" aria-hidden="true" />
         <p className="mb-2 text-center text-sm font-semibold tracking-wide text-amber-300">
           {badge}
         </p>
@@ -159,7 +160,7 @@ export function ResultScreen({
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-6 py-3 font-semibold text-white transition-colors hover:bg-emerald-500"
+          className="club-primary inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-6 py-3 font-semibold text-white transition-colors hover:bg-emerald-500"
         >
           再玩一局 (Space / Enter / R)
         </button>

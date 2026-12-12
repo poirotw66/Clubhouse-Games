@@ -3,12 +3,15 @@ import { JuiceSettingsPanel } from '@clubhouse/shared/JuiceSettings';
 import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
 import { KOI_KOI_LORE } from '@clubhouse/shared/originLoreData';
 
+import { OATHS, type Journey } from '../utils/journey';
+
 interface RulesModalProps {
+  journey: Journey | null;
   onClose: () => void;
   winScore: number;
 }
 
-export const RulesModal: React.FC<RulesModalProps> = ({ onClose, winScore }) => {
+export const RulesModal: React.FC<RulesModalProps> = ({ onClose, winScore, journey }) => {
   return (
     <OriginLoreModal
       dossier={KOI_KOI_LORE}
@@ -21,7 +24,10 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose, winScore }) => 
             <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4 sm:p-5">
               <h3 className="text-base font-bold text-amber-300 mb-2">當前對局目標</h3>
               <p className="text-sm text-slate-300 leading-relaxed">
-                本場勝負目標：先累積 <strong className="text-amber-400 font-bold">{winScore} 分</strong> 者獲勝。流局時莊家得 1 分親權。
+                {journey
+                  ? <>四季花旅只打一局。誓願為「{OATHS[journey.oath]}」。勝出、達願各得一印，達願並成役收分再得一印。</>
+                  : <>先累積 <strong className="text-amber-400 font-bold">{winScore} 分</strong> 者獲勝。</>}
+                流局時莊家得 1 分。
               </p>
             </div>
             <div className="rounded-2xl border border-slate-800 bg-slate-900/75 p-4 sm:p-5">

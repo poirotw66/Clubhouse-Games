@@ -1716,3 +1716,25 @@ for (const seed of LANE_SEEDS) {
 
 console.log(`\nself-check: ok (${passed} checks${HEAVY ? ', heavy' : ''})`);
 
+
+import {voyage, sail, choose, goal} from '../src/game/regatta.js';
+for (const track of [true,false]) {
+  let v=voyage();
+  for(let tick=0;tick<1700 && v.phase!=='done';tick++){
+    if(v.phase==='event') {
+      assert.equal(sail(v,210),v);
+      v=choose(v,0);
+    }
+    v=sail(v,track?70+v.active*140:210);
+  }
+  assert.equal(v.phase,'done');
+  assert.equal(v.run.creditsSpent,24);
+  assert.equal(v.score>=goal,track);
+  assert.equal(sail(v,210),v);
+  assert.equal(v.choice.length,2);
+}
+let idle=voyage();
+for(let i=0;i<180;i++)idle=sail(idle);
+assert.equal(idle.score,0);
+assert.equal(idle.run.creditsSpent,0);
+console.log('Festival checks passed.');

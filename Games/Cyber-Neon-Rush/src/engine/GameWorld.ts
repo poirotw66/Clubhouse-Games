@@ -1,3 +1,5 @@
+import {startPursuit, pursuitHud, advancePursuit, pursuitStars, pursuitRecord, MARKS, FINISH} from './pursuit.ts';
+import {officeBlock, skyRail} from './nightCity.ts';
 import * as THREE from 'three';
 import { haptic } from '@clubhouse/shared/juice';
 import {
@@ -88,6 +90,7 @@ import { trackCurvature, trackHeading, trackOffset, trackSlope } from './trackPa
 export type GamePhase = 'running' | 'paused' | 'over';
 
 export interface RunConfig {
+  pursuit?: boolean;
   difficulty: RushDifficulty;
   upgrades: UpgradeLevels;
   cosmeticId: CosmeticId;
@@ -144,9 +147,10 @@ export function createGameWorld(config: RunConfig): GameWorld {
   const dashCdMax = dashCooldownSec(upgrades.dashCooldown);
 
   const hasDom = typeof document !== 'undefined' && typeof window !== 'undefined';
+  const compact = hasDom && window.matchMedia?.('(pointer: coarse) and (max-width: 900px)').matches;
   const renderer = hasDom
     ? new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !compact || window.devicePixelRatio < 1.5,
         powerPreference: 'high-performance',
       })
     : ({
@@ -159,7 +163,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
       } as unknown as THREE.WebGLRenderer);
 
   if (hasDom) {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1.5 : 2));
     renderer.setClearColor(0x050816, 1);
     renderer.shadowMap.enabled = false;
   }
@@ -169,6 +173,8 @@ export function createGameWorld(config: RunConfig): GameWorld {
 
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
   const clock = new THREE.Clock();
+  let pursuit = config.pursuit ? startPursuit() : null;
+  const skyline = pursuit ? skyRail(scene) : null;
 
   scene.add(new THREE.HemisphereLight(0x67e8f9, 0x1e1b4b, 0.95));
   const key = new THREE.DirectionalLight(0xf0abfc, 1.45);
@@ -223,7 +229,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
   let jumpBufferT = 0;
   let dashBufferT = 0;
   let nearMissSpeed = 0;
-  let shieldCharges = upgrades.startShield > 0 ? 1 : 0;
+  let shieldCharges = !pursuit && upgrades.startShield > 0 ? 1 : 0;
   let magnetT = 0;
   let multiplierT = 0;
   let slowmoT = 0;
@@ -245,6 +251,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
   let overCb: ((result: RunResult) => void) | null = null;
   let lastHudEmit = 0;
   let tickErrorLogged = false;
+  let needsDraw = true;
 
   const resizeObserver =
     typeof ResizeObserver !== 'undefined'
@@ -256,6 +263,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
     const w = Math.max(1, mountedEl.clientWidth || 800);
     const h = Math.max(1, mountedEl.clientHeight || 600);
     renderer.setSize(w, h, false);
+    needsDraw = true;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -294,7 +302,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
 
   function rebuildCity(): void {
     while (cityCursor < z + TRACK_AHEAD) {
-      cityGroup.add(createCityBlocks(cityCursor));
+      cityGroup.add(pursuit ? officeBlock(cityCursor) : createCityBlocks(cityCursor));
       cityCursor += 80;
     }
     cullGroup(cityGroup, z - TRACK_BEHIND - 40);
@@ -342,6 +350,16 @@ export function createGameWorld(config: RunConfig): GameWorld {
 
   /** Wave patterns that force reading ahead: gate / zigzag / profile mix / bait. */
   function spawnObstacles(): void {
+    if (pursuit) {
+      while (patternStep < MARKS.length && MARKS[patternStep].z < z + OBSTACLE_SPAWN_AHEAD) {
+        const mark = MARKS[patternStep++];
+        for (let lane = 0; lane < 3; lane++) {
+          if (lane === mark.lane) continue;
+          addObstacle(mark.z, lane, mark.action === 'jump' ? 'lowBarrier' : mark.action === 'dash' ? 'slideBar' : 'barrier');
+        }
+      }
+      return;
+    }
     while (nextObstacleZ < z + OBSTACLE_SPAWN_AHEAD) {
       const progress = Math.min(1, nextObstacleZ / 700);
       const kind = pickObstacleKind(Math.random, progress);
@@ -435,6 +453,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
   }
 
   function resetRun(): void {
+    if (config.pursuit) pursuit = startPursuit();
     z = 0;
     speed = baseSpeed;
     boostT = 0;
@@ -447,7 +466,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
     jumpBufferT = 0;
     dashBufferT = 0;
     nearMissSpeed = 0;
-    shieldCharges = upgrades.startShield > 0 ? 1 : 0;
+    shieldCharges = !pursuit && upgrades.startShield > 0 ? 1 : 0;
     magnetT = 0;
     multiplierT = 0;
     slowmoT = 0;
@@ -457,6 +476,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
     score.scorePowerMul = 1;
     result = null;
     phase = 'running';
+    needsDraw = true;
     nextObstacleZ = FIRST_OBSTACLE_Z;
     patternStep = 0;
     roadCursor = -TRACK_BEHIND;
@@ -663,7 +683,14 @@ export function createGameWorld(config: RunConfig): GameWorld {
         const carX = trackOffset(z) + laneBody.x;
         const obsX = trackOffset(obs.z) + laneToX(obs.lane);
         if (Math.abs(carX - obsX) < 1.15 && hitsObstacle(obs)) {
-          if (!absorbsHit(obs.kind)) {
+          if (pursuit && !(dashCanBypassObstacle(obs.kind) && dashIframeT > 0)) {
+            if (!pursuit.contact) {
+              pursuit.contact = true;
+              breakCombo(score);
+              shake = .35;
+              haptic('impact', .7);
+            }
+          } else if (!absorbsHit(obs.kind)) {
             triggerCrash();
             return;
           }
@@ -761,21 +788,28 @@ export function createGameWorld(config: RunConfig): GameWorld {
     }
   }
 
-  function triggerCrash(): void {
+  function triggerCrash(escaped = false): void {
     if (phase !== 'running') return;
     phase = 'over';
-    shake = 0.55;
-    boostT = 0;
-    hitstopT = HITSTOP_DURATION;
-    haptic('error');
-    breakCombo(score);
+    if (!escaped) {
+      shake = 0.55;
+      boostT = 0;
+      hitstopT = HITSTOP_DURATION;
+      haptic('error');
+      breakCombo(score);
+    }
     const credits = creditsFromRun({
       score: score.score,
       avoids: score.avoids,
       pickups: score.pickups,
       powerups: score.powerups,
     });
-    result = finalizeRun(score, credits);
+    result = finalizeRun(score, credits, !pursuit);
+    if (pursuit) {
+      const stars = escaped ? pursuitStars(pursuit) : 0;
+      result.escape = {stars, grazes: pursuit.grazes, hits: pursuit.hits, gap: Math.ceil(pursuit.gap)};
+      if (stars) pursuitRecord(difficulty, stars);
+    }
     overCb?.(result);
     emitHud(true);
   }
@@ -794,6 +828,12 @@ export function createGameWorld(config: RunConfig): GameWorld {
     registerDash(score);
     shake = Math.max(shake, 0.12);
     haptic('tap', 0.4);
+  }
+
+  function snapshot() {
+    const hud = toHud(score, speed, boostT, hudExtras());
+    if (pursuit) hud.pursuit = pursuitHud(pursuit, z, speed, laneBody.targetLane);
+    return hud;
   }
 
   function hudExtras() {
@@ -815,7 +855,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
     const now = performance.now();
     if (!force && now - lastHudEmit < 50) return;
     lastHudEmit = now;
-    hudCb?.(toHud(score, speed, boostT, hudExtras()));
+    hudCb?.(snapshot());
   }
 
   function tickPowers(dt: number): void {
@@ -877,13 +917,20 @@ export function createGameWorld(config: RunConfig): GameWorld {
           nearMissSpeed +
           dashBonus,
       );
-      const step = speed * dt;
+      const step = pursuit ? Math.min(FINISH - z, speed * dt) : speed * dt;
       z += step;
       addDistanceScore(score, step);
       tickScoreTimers(score, slice);
       updateCar(dt);
       updateObstacles(dt);
       if (phase !== 'running') break;
+      if (pursuit) {
+        advancePursuit(pursuit, z, step, speed);
+        if (pursuit.gap <= 0 || z >= FINISH) {
+          triggerCrash(pursuit.gap > 0);
+          break;
+        }
+      }
       updatePickups(dt);
       spawnObstacles();
     }
@@ -891,6 +938,9 @@ export function createGameWorld(config: RunConfig): GameWorld {
 
   function tick(): void {
     raf = requestAnimationFrame(tick);
+    // Keep the briefing and pause screen still until a resize invalidates the frame.
+    if (phase === 'paused' && !needsDraw) return;
+    needsDraw = false;
     try {
       const rawDt = Math.min(0.05, clock.getDelta());
       if (hitstopT > 0) {
@@ -904,6 +954,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
       const dt = slowmoT > 0 ? rawDt * SLOWMO_SCALE : rawDt;
       if (phase === 'running') {
         advanceRun(rawDt);
+        if (pursuit) skyline?.update(z, pursuit.gap);
         updateTrails(rawDt);
         rebuildRoad();
         rebuildCity();
@@ -937,12 +988,9 @@ export function createGameWorld(config: RunConfig): GameWorld {
       }
       resize();
       resizeObserver.observe(el);
-      rebuildRoad();
-      rebuildCity();
       updateCar(0);
       updateCamera(0);
-      renderer.render(scene, camera);
-      if (!raf && typeof requestAnimationFrame === 'function') tick();
+      if (!raf && typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(tick);
     },
     unmount() {
       if (raf && typeof cancelAnimationFrame === 'function') {
@@ -967,6 +1015,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
         disposeObject(p.mesh);
       }
       pickups.length = 0;
+      if (skyline) disposeObject(skyline.group);
       renderer.dispose();
     },
     start() {
@@ -979,7 +1028,9 @@ export function createGameWorld(config: RunConfig): GameWorld {
     },
     nudgeLane(dir: -1 | 1) {
       if (phase !== 'running') return;
-      laneBody.targetLane = clampLane(laneBody.targetLane + dir);
+      const target = clampLane(laneBody.targetLane + dir);
+      if (pursuit && target !== laneBody.targetLane) pursuit.changeAt = z;
+      laneBody.targetLane = target;
     },
     jump() {
       if (phase !== 'running') return;
@@ -1003,7 +1054,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
       if (Number.isFinite(dt) && dt > 0) advanceRun(dt);
     },
     getHud() {
-      return toHud(score, speed, boostT, hudExtras());
+      return snapshot();
     },
     getPhase() {
       return phase;

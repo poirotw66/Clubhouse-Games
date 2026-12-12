@@ -550,7 +550,7 @@ const AU = (function () {
     sr = ctx.sampleRate;
     const lim = ctx.createDynamicsCompressor();
     lim.threshold.value = -8; lim.knee.value = 4; lim.ratio.value = 16; lim.attack.value = 0.002; lim.release.value = 0.18;
-    lim.connect(ctx.destination);
+    lim.connect(ClubEdition.gameOutput(ctx, true));
     const sh = (dest, type, f, g, q) => { const b = flt(dest, type, f, q); b.gain.value = g; return b; };
     nMaster = gn(sh(sh(sh(flt(flt(lim, 'highpass', 32, 0.7), 'highpass', 32, 0.7), 'highshelf', 3000, 6), 'peaking', 1200, 3, 0.7), 'lowshelf', 180, -10), 0); nMaster.gain.setValueAtTime(0.0001, ctx.currentTime); nMaster.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 0.6);
     nMute = gn(nMaster, api.muted ? 0 : 1);

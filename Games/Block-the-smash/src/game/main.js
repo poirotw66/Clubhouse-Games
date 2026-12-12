@@ -1,3 +1,6 @@
+import { gameOutput } from '@clubhouse/shared/mix';
+import { presentGame } from '@clubhouse/shared/flagship';
+presentGame('11', '羽毛球接殺訓練', '六球診斷', true);
 /**
  * Block the Smash — Three.js court inside the iframe.
  * Depth: readable smash tells/fakes, timing grades, waves, CPU styles, modes + juice.
@@ -122,7 +125,7 @@ const AudioSys = {
     gain.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(gameOutput(this.ctx));
     noise.start();
   },
 
@@ -147,7 +150,7 @@ const AudioSys = {
       g2.gain.setValueAtTime(0.35, t);
       g2.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
       osc2.connect(g2);
-      g2.connect(this.ctx.destination);
+      g2.connect(gameOutput(this.ctx));
       osc2.start();
       osc2.stop(t + 0.22);
 
@@ -160,7 +163,7 @@ const AudioSys = {
       subGain.gain.setValueAtTime(0.75, t);
       subGain.gain.exponentialRampToValueAtTime(0.01, t + 0.18);
       subOsc.connect(subGain);
-      subGain.connect(this.ctx.destination);
+      subGain.connect(gameOutput(this.ctx));
       subOsc.start();
       subOsc.stop(t + 0.2);
     } else if (kind === 'good' || kind === 'smash') {
@@ -177,7 +180,7 @@ const AudioSys = {
       gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
     }
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(gameOutput(this.ctx));
     osc.start();
     osc.stop(t + 0.22);
   },
@@ -193,7 +196,7 @@ const AudioSys = {
     gain.gain.setValueAtTime(0.35, t);
     gain.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(gameOutput(this.ctx));
     osc.start();
     osc.stop(t + 0.22);
   },
@@ -209,7 +212,7 @@ const AudioSys = {
     gain.gain.setValueAtTime(0.2, t);
     gain.gain.exponentialRampToValueAtTime(0.01, t + 0.14);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(gameOutput(this.ctx));
     osc.start();
     osc.stop(t + 0.16);
   },
@@ -225,7 +228,7 @@ const AudioSys = {
     gain.gain.setValueAtTime(0.55, t);
     gain.gain.exponentialRampToValueAtTime(0.01, t + 0.28);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(gameOutput(this.ctx));
     osc.start();
     osc.stop(t + 0.3);
   },
@@ -241,7 +244,7 @@ const AudioSys = {
     gain.gain.setValueAtTime(0.4, t);
     gain.gain.exponentialRampToValueAtTime(0.01, t + 0.16);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(gameOutput(this.ctx));
     osc.start();
     osc.stop(t + 0.18);
   },
@@ -258,7 +261,7 @@ const AudioSys = {
     gain.gain.setValueAtTime(0.3, t);
     gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(gameOutput(this.ctx));
     osc.start();
     osc.stop(t + 0.18);
   },
@@ -273,7 +276,7 @@ const AudioSys = {
     gain.gain.setValueAtTime(0.2, t);
     gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(gameOutput(this.ctx));
     osc.start();
     osc.stop(t + 0.12);
   },
@@ -289,7 +292,7 @@ const AudioSys = {
     gain.gain.setValueAtTime(0.2, t);
     gain.gain.exponentialRampToValueAtTime(0.01, t + 0.06);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(gameOutput(this.ctx));
     osc.start();
     osc.stop(t + 0.08);
   },

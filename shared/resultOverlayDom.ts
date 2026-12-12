@@ -123,6 +123,7 @@ export function createResultOverlay(parent: HTMLElement = document.body): Result
       <h2 class="${ROOT_CLASS}__billboard" data-part="title"></h2>
       <p class="${ROOT_CLASS}__subtitle" data-part="subtitle" hidden></p>
       <div class="${ROOT_CLASS}__card ${ROOT_CLASS}__card--neutral" data-part="card">
+        <div class="club-report" aria-hidden="true"></div>
         <div class="${ROOT_CLASS}__sheen" aria-hidden="true"></div>
         <div class="${ROOT_CLASS}__metal" aria-hidden="true"></div>
         <div class="${ROOT_CLASS}__stars" data-part="stars" aria-hidden="true"></div>

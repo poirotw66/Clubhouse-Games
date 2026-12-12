@@ -62,7 +62,9 @@ test('artifact preview returns real 404s and survives malformed paths', { tag: '
   expect((await request.get('./')).status()).toBe(200);
 });
 
-const BOUTIQUE_FOLDERS = new Set(['Cinder-Keep', 'Clip-Clop', 'Wall-Flip', 'Blackjack-main', 'Reversi', 'Tetris',
+const BOUTIQUE_FOLDERS = new Set([
+  'Cyber-Neon-Rush', 'Toy-Baseball', 'Koi-Koi', 'Coin-Cascade', 'Connect-Four', 'Every-Corner',
+  'Cinder-Keep', 'Clip-Clop', 'Wall-Flip', 'Blackjack-main', 'Reversi', 'Tetris',
   'Brick-Kart-Racing', 'Roguelike-Snake', 'Big-Two', 'Sailing', 'Block-the-smash', 'Clockwork-Keep']);
 const labGames = games.filter((g) => !BOUTIQUE_FOLDERS.has(g.gameFolder));
 

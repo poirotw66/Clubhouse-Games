@@ -14,7 +14,14 @@ Omitting the game folders refreshes the entire group.
 
 ```sh
 node scripts/previews/flagship.mjs Cinder-Keep
-node scripts/previews/lab.mjs Koi-Koi
+node scripts/previews/wave2-racing.mjs
+node scripts/previews/wave2-night.mjs
+node scripts/previews/wave2-cup.mjs
+node scripts/previews/wave2-smash.mjs
+node scripts/previews/wave3-sports.mjs
+node scripts/previews/wave3-table.mjs
+node scripts/previews/wave3-puzzle.mjs
+node scripts/previews/lab.mjs Checkers
 node scripts/previews/astra.mjs Astra-train
 ```
 
@@ -37,3 +44,16 @@ covers, font subsets and combined catalogue are generated during the build.
 Run `npm run check:showcase` for content, media and save fixtures.
 Rebuild with `npm run build:pages` before running
 `npm run test:browser -- showcase lobby-mist-neon hub-fonts`.
+
+## Verify the featured collection
+
+The six `clip` entries in `data/showcase.json` supply the homepage reel.
+The order follows the gallery. The player loads only the selected movie,
+and continuous playback starts only when requested.
+
+Use `PREVIEW_BASE=http://127.0.0.1:3000/Clubhouse-Games/ AUDIT_OUTPUT=/tmp/club-audit node scripts/audit-flagships.mjs`
+to exercise the featured modes on a 375 × 812 emulated touch viewport.
+Optional exact game folder arguments select a subset. The script writes
+screenshots and timing samples to the output directory. It checks the
+entry control, touch response and overflow. The frame intervals include
+main thread and host contention and do not measure physical GPU throughput.

@@ -19,6 +19,7 @@ import {
   NEAR_MISS_WINDOW,
   PERFECT_MISS_WINDOW,
 } from './constants.ts';
+import { pursuitRecord } from './pursuit.ts';
 import { createGameWorld } from './GameWorld.ts';
 import { loadBests, persistBests } from './scoreSystem.ts';
 import {
@@ -332,6 +333,9 @@ assert.equal(collisionProfile('drone'), 'solid');
   const store = new Map();
   globalThis.window = { localStorage: { getItem: key => store.get(key), setItem: (key, value) => store.set(key, value) } };
   try {
+    assert.equal(pursuitRecord('rush',3),3);
+    assert.equal(pursuitRecord('rush',1),3,'a weaker escape cannot overwrite a three-star run');
+    assert.equal(pursuitRecord('normal'),0,'difficulty records must be isolated');
     assert.equal(persistBests(177.82, 70.4, 'rush'), true);
     assert.equal(persistBests(177.82, 70.4, 'rush'), false, 'fractional remainder must not break a tie');
     assert.equal(persistBests(177.94, 71.3, 'rush'), false);
@@ -340,6 +344,33 @@ assert.equal(collisionProfile('drone'), 'solid');
   } finally {
     delete globalThis.window;
   }
+}
+
+
+
+for (const difficulty of ['chill','normal','rush']) {
+  const world = createGameWorld({ difficulty, upgrades: defaultMeta().upgrades, cosmeticId: 'cyan', pursuit:true });
+  world.start();
+  world.step(60);
+  assert.equal(world.getResult().escape.stars,0,'idling loses the chase');
+  world.start();
+  let done = -1;
+  for (let i=0; i<3000 && world.getPhase()==='running'; i++) {
+    const {mark, seconds, lane} = world.getHud().pursuit;
+    if (mark && mark.z !== done && seconds < (mark.lane >= 0 ? .43 : .23)) {
+      done = mark.z;
+      if (mark.action === 'jump') world.jump();
+      if (mark.action === 'dash') world.dash();
+      if (mark.lane >= 0 && mark.lane !== lane) world.nudgeLane(Math.sign(mark.lane - lane));
+    }
+    world.step(.05);
+  }
+  const result = world.getResult();
+  assert.equal(result.distance,960);
+  assert.equal(result.escape.stars,3,difficulty);
+  assert.equal(result.escape.hits,0);
+  assert.equal(result.isNewBest,false);
+  world.unmount();
 }
 
 console.log('check-depth: ok');

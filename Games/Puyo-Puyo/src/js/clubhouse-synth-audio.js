@@ -37,6 +37,52 @@ var ClubhouseSynthAudio = (() => {
     playTone: () => playTone,
     playWin: () => playWin
   });
+
+  // ../../shared/mix.ts
+  var volumeKey = "clubhouse:game-volume";
+  var outputs = /* @__PURE__ */ new WeakMap();
+  function volumeFrom(value) {
+    if (!(value == null ? void 0 : value.trim())) return 1;
+    const level = Number(value);
+    return Number.isFinite(level) ? Math.max(0, Math.min(100, level)) / 100 : 1;
+  }
+  function currentVolume() {
+    try {
+      return volumeFrom(localStorage.getItem(volumeKey));
+    } catch (e) {
+      return 1;
+    }
+  }
+  function gameOutput(context, alreadyLimited = false) {
+    if (typeof document === "undefined" || !document.documentElement.dataset.collection) {
+      return context.destination;
+    }
+    const existing = outputs.get(context);
+    if (existing) return existing;
+    const master = context.createGain();
+    master.gain.value = currentVolume();
+    master.connect(context.destination);
+    window.addEventListener("storage", (event) => {
+      if (event.key === volumeKey || event.key === null) {
+        master.gain.setTargetAtTime(volumeFrom(event.newValue), context.currentTime, 0.015);
+      }
+    });
+    let input = master;
+    if (!alreadyLimited && typeof context.createDynamicsCompressor === "function") {
+      const compressor = context.createDynamicsCompressor();
+      compressor.threshold.value = -14;
+      compressor.knee.value = 12;
+      compressor.ratio.value = 5;
+      compressor.attack.value = 3e-3;
+      compressor.release.value = 0.14;
+      compressor.connect(master);
+      input = compressor;
+    }
+    outputs.set(context, input);
+    return input;
+  }
+
+  // ../../shared/synthAudio.ts
   var AudioContextCtor = typeof window !== "undefined" ? window.AudioContext || window.webkitAudioContext : void 0;
   var audioContext = null;
   function getContext() {
@@ -57,7 +103,7 @@ var ClubhouseSynthAudio = (() => {
     oscillator.type = type;
     oscillator.frequency.value = frequency;
     oscillator.connect(gain);
-    gain.connect(context.destination);
+    gain.connect(gameOutput(context));
     const start = context.currentTime + delay;
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(volume, start + 0.01);
