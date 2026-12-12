@@ -80,7 +80,7 @@ export function parseDailyProgress(raw: unknown): DailyProgress {
       if (typeof r.dateKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.dateKey)) continue;
       records.push({
         dateKey: r.dateKey,
-        bestScore: asFiniteInt(r.bestScore, 0),
+        bestScore: Number.isFinite(r.bestScore) && Number(r.bestScore) > 0 ? Number(r.bestScore) : 0,
         cleared: Boolean(r.cleared),
         attempts: asFiniteInt(r.attempts, 0),
       });

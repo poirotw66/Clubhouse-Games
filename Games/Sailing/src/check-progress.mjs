@@ -9,7 +9,7 @@ import {
   recordRegatta,
   saveProgress,
 } from './progress.js';
-import { createGhostRecorder, loadGhost, saveGhost } from './ghost.js';
+import { createGhostPlayback, createGhostRecorder, loadGhost, saveGhost } from './ghost.js';
 import { createWind } from './sailing.js';
 import { createCourse } from './courses.js';
 
@@ -67,6 +67,15 @@ saveGhost('harbor', 'easy', rec.samples(), 12.5);
 const tape = loadGhost('harbor', 'easy');
 assert(tape && tape.samples.length >= 2, 'ghost tape saved');
 assert(tape.time === 12.5, 'ghost time stored');
+
+// A perfect gate changes the score, not the monotonic sailing clock.
+rec.reset();
+rec.push(0, 0, { ...boat, x: 0 });
+rec.push(1.5, 1.5, { ...boat, x: 3 });
+rec.push(0, 1.55, { ...boat, x: 4 }, true);
+const playback = createGhostPlayback({ time: 1.55 - 1.2, samples: rec.samples() });
+assert(!playback.sample(1).done, 'bonus must not end the ghost early');
+assert(playback.sample(1.55).x === 4 && playback.sample(1.55).done, 'keep exact finish pose');
 
 // Wind profile apply + gust edge.
 {

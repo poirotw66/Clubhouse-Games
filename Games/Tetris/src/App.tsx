@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { JuiceSettingsPanel } from '@clubhouse/shared/JuiceSettings';
 import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
@@ -303,7 +303,14 @@ export default function App() {
   const isVersus = isVersusMode(mode);
   const isDaily = isDailyMode(mode);
   const isPractice = isPracticeMode(mode);
-  const today = todayKeyUTC8();
+  const [today, setRunDay] = useState(() => todayKeyUTC8());
+  const suspended = screen !== 'play' || player.paused || drawerOpen || showLore;
+  const suspendedAt = useRef<number | null>(null);
+  const releaseInputs = useCallback(() => {
+    held.current = { left: false, right: false, down: false };
+    shift.current.dir = 0;
+    setPressedKeys(new Set());
+  }, []);
   const todayDaily = getDayRecord(dailyMeta, today);
   const dailyKind: DailyKind | null =
     mode === 'dailySprint' ? 'sprint' : mode === 'dailyUltra' ? 'ultra' : null;
@@ -352,10 +359,10 @@ export default function App() {
   }, []);
 
   const buildPlayerField = useCallback(
-    (nextMode: Mode, puzzle: TSpinPuzzle): FieldState => {
+    (nextMode: Mode, puzzle: TSpinPuzzle, day: string): FieldState => {
       if (nextMode === 'dailySprint' || nextMode === 'dailyUltra') {
         const kind: DailyKind = nextMode === 'dailySprint' ? 'sprint' : 'ultra';
-        const pieces = generateSeededPieces(dailySeed(todayKeyUTC8(), kind));
+        const pieces = generateSeededPieces(dailySeed(day, kind));
         return createInitialField({ pieces, refillBags: false });
       }
       if (nextMode === 'cheese') {
@@ -404,7 +411,13 @@ export default function App() {
       softDropRowsRef.current = 0;
       cpuSoftDropRef.current = 0;
       cpuPlanRef.current = null;
-      setPlayer(buildPlayerField(nextMode, puzzle));
+      const day = todayKeyUTC8();
+      setRunDay(day);
+      releaseInputs();
+      lock.current = { groundedAt: null, resets: 0 };
+      suspendedAt.current = drawerOpen ? performance.now() : null;
+      if (!drawerOpen) boardRef.current?.focus({ preventScroll: true });
+      setPlayer(buildPlayerField(nextMode, puzzle, day));
       setCpu(createInitialField());
       if (nextMode === 'versus' && !options.keepSeries) {
         setVersusMeta((prev) => {
@@ -418,7 +431,7 @@ export default function App() {
       cpuDropTimeRef.current = now;
       runStartRef.current = now;
     },
-    [difficulty, puzzleIndex, buildPlayerField],
+    [difficulty, puzzleIndex, buildPlayerField, releaseInputs, drawerOpen],
   );
 
   const handleRestart = () => startRun(mode, difficulty, { keepSeries: true });
@@ -462,10 +475,25 @@ export default function App() {
     wasGameOverRef.current = ended;
   }, [player.gameOver, player.cleared, cpu.gameOver, isVersus, versusWinner]);
 
+  // Freeze the remaining gravity, lock and CPU delays while reading a panel.
+  useLayoutEffect(() => {
+    const now = performance.now();
+    if (suspended) {
+      suspendedAt.current = now;
+      releaseInputs();
+    } else if (suspendedAt.current !== null) {
+      const gap = now - suspendedAt.current;
+      runStartRef.current += gap;
+      lastDropTimeRef.current += gap;
+      if (lock.current.groundedAt !== null) lock.current.groundedAt += gap;
+      if (cpuPlanRef.current) cpuPlanRef.current.readyAt += gap;
+      suspendedAt.current = null;
+    }
+  }, [suspended, releaseInputs]);
+
   // Solo run timer.
   useEffect(() => {
-    if (isVersus || player.gameOver || player.paused) return;
-    runStartRef.current = performance.now() - player.elapsedMs;
+    if (isVersus || player.gameOver || suspended) return;
     const id = window.setInterval(() => {
       setPlayer((prev) => {
         if (prev.gameOver || prev.paused) return prev;
@@ -484,8 +512,7 @@ export default function App() {
       });
     }, 100);
     return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [player.gameOver, player.paused, mode, isVersus]);
+  }, [player.gameOver, suspended, mode, isVersus]);
 
   // Solo personal bests (classic modes only — daily/practice use their own stores).
   useEffect(() => {
@@ -737,6 +764,7 @@ export default function App() {
   );
 
   const hardDrop = useCallback(() => {
+    if (suspended || isGameOver || player.clearing) return;
     playImpact(0.45);
     haptic('impact');
     shake(boardRef.current, 1.25);
@@ -785,6 +813,9 @@ export default function App() {
     });
     lastDropTimeRef.current = performance.now();
   }, [
+    suspended,
+    isGameOver,
+    player.clearing,
     mode,
     resetLock,
     showPlayerFlash,
@@ -865,19 +896,29 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (screen !== 'play' || showLore) return;
+      if (drawerOpen) {
+        if (event.key === 'Escape') {
+          setDrawerOpen(false);
+          boardRef.current?.focus({ preventScroll: true });
+        }
+        return;
+      }
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.defaultPrevented) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (event.key === ' ' && target?.closest('button, a, [role="button"]')) return;
       const key = event.key;
 
+      if (event.repeat && isRapidRetryKey(event)) return;
       if (isGameOverRef.current && isRapidRetryKey(event)) {
         event.preventDefault();
         triggerRapidRetryRef.current();
         return;
       }
 
-      if (!isGameOverRef.current && (mode === 'sprint' || mode === 'dailySprint') && (key === 'r' || key === 'R')) {
+      if (isGameOverRef.current || (player.paused && key.toLowerCase() !== 'p')) return;
+      if ((mode === 'sprint' || mode === 'dailySprint') && (key === 'r' || key === 'R')) {
         event.preventDefault();
         triggerRapidRetryRef.current();
         return;
@@ -962,34 +1003,34 @@ export default function App() {
       }
     };
 
-    const clearHeld = () => {
-      held.current = { left: false, right: false, down: false };
-      shift.current.dir = 0;
-      setPressedKeys(new Set());
-    };
-
     const pauseOnLeave = () => {
-      clearHeld();
+      releaseInputs();
       setPlayer((prev) => (prev.gameOver || prev.paused ? prev : { ...prev, paused: true }));
     };
     const onVisibilityChange = () => {
       if (document.hidden) pauseOnLeave();
     };
+    // The result dialog handles Enter and Space locally and traps bubbling keys.
+    const captureRetry = (event: KeyboardEvent) => {
+      if (isGameOverRef.current && event.code === 'KeyR') handleKeyDown(event);
+    };
+    window.addEventListener('keydown', captureRetry, true);
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('blur', pauseOnLeave);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      window.removeEventListener('keydown', captureRetry, true);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', pauseOnLeave);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [startShift, applyMove, applyRotate, hardDrop, holdPiece]);
+  }, [startShift, applyMove, applyRotate, hardDrop, holdPiece, mode, screen, showLore, drawerOpen, player.paused, releaseInputs]);
 
   // Player clear animation finish.
   useEffect(() => {
-    if (!player.clearing || player.paused) return;
+    if (!player.clearing || suspended) return;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const timer = window.setTimeout(
       () => {
@@ -1005,11 +1046,11 @@ export default function App() {
       reduceMotion ? 0 : CLEAR_ANIM_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [player.clearing, player.paused, mode, isVersus, maybeDropGarbage]);
+  }, [player.clearing, suspended, mode, isVersus, maybeDropGarbage]);
 
   // CPU clear animation finish.
   useEffect(() => {
-    if (!isVersus || !cpu.clearing || player.paused) return;
+    if (!isVersus || !cpu.clearing || suspended) return;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const timer = window.setTimeout(
       () => {
@@ -1026,11 +1067,11 @@ export default function App() {
       reduceMotion ? 0 : CLEAR_ANIM_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [cpu.clearing, player.paused, isVersus, maybeDropGarbage, preset.garbageDropCap]);
+  }, [cpu.clearing, suspended, isVersus, maybeDropGarbage, preset.garbageDropCap]);
 
   // Player frame loop.
   useEffect(() => {
-    if (player.gameOver || player.paused || (isVersus && versusWinner)) return;
+    if (player.gameOver || suspended || (isVersus && versusWinner)) return;
     let frame = 0;
 
     const step = () => {
@@ -1097,7 +1138,7 @@ export default function App() {
     return () => cancelAnimationFrame(frame);
   }, [
     player.gameOver,
-    player.paused,
+    suspended,
     mode,
     applyMove,
     showPlayerFlash,
@@ -1109,7 +1150,7 @@ export default function App() {
 
   // CPU think + act loop (versus only).
   useEffect(() => {
-    if (!isVersus || player.paused || player.gameOver || cpu.gameOver || versusWinner) {
+    if (!isVersus || suspended || player.gameOver || cpu.gameOver || versusWinner) {
       return;
     }
     let frame = 0;
@@ -1243,7 +1284,7 @@ export default function App() {
     return () => cancelAnimationFrame(frame);
   }, [
     isVersus,
-    player.paused,
+    suspended,
     player.gameOver,
     cpu.gameOver,
     versusWinner,
@@ -1254,6 +1295,7 @@ export default function App() {
   ]);
 
   const handleTogglePause = () => {
+    if (player.paused) boardRef.current?.focus({ preventScroll: true });
     setPlayer((prev) => ({ ...prev, paused: !prev.paused }));
   };
 
@@ -1419,6 +1461,7 @@ export default function App() {
   };
 
   const pressLeft = () => {
+    if (suspended || gameOver) return;
     held.current.left = true;
     startShift(-1);
   };
@@ -1430,6 +1473,7 @@ export default function App() {
     }
   };
   const pressRight = () => {
+    if (suspended || gameOver) return;
     held.current.right = true;
     startShift(1);
   };
@@ -1441,6 +1485,7 @@ export default function App() {
     }
   };
   const pressSoft = () => {
+    if (suspended || gameOver) return;
     held.current.down = true;
     softDropAt.current = performance.now() + SOFT_DROP_MS;
     applyMove(1, 0);
@@ -1500,13 +1545,13 @@ export default function App() {
 
   return (
     <div className="tetris-studio h-[100dvh] md:h-auto md:min-h-screen overflow-hidden md:overflow-visible flex flex-col items-center pt-3 pb-0 md:pb-4 min-w-0">
-      <BackToMenu
+      {!drawerOpen && !gameOver && <BackToMenu
         onBackToTitle={() => {
           setPlayer((p) => ({ ...p, paused: true }));
           setScreen('menu');
         }}
         titleLabel="回到主選單"
-      />
+      />}
 
       {/* Quiet Single-Row Tabletop Studio Bar */}
       <header className="w-full max-w-[1220px] px-2.5 sm:px-6 sm:pl-[252px] shrink-0 flex flex-col gap-1.5 mb-1.5 md:mb-3">
@@ -1760,6 +1805,7 @@ export default function App() {
             <div
               ref={boardRef}
               data-tetris-board="1"
+              tabIndex={-1}
               className={`tetris-cabinet-frame relative inline-block rounded-2xl p-1.5 sm:p-3 transition-shadow duration-200 ${
                 isPlayerGoldenClear
                   ? 'ring-2 ring-[#dfc181] shadow-[0_0_28px_rgba(212,160,44,0.45)]'
@@ -1984,7 +2030,10 @@ export default function App() {
         key={drawerTab}
         open={drawerOpen}
         initialTab={drawerTab}
-        onClose={() => setDrawerOpen(false)}
+        onClose={() => {
+          setDrawerOpen(false);
+          boardRef.current?.focus({ preventScroll: true });
+        }}
         mode={mode}
         difficulty={difficulty}
         versusWins={versusStats.wins}
@@ -2005,6 +2054,8 @@ export default function App() {
 
       {gameOver && (
         <ResultOverlay
+          compactStats
+          hubHref="../../"
           title={
             isVersus
               ? versusWinner === 'player'
@@ -2098,34 +2149,23 @@ export default function App() {
                       },
                     ]
           }
-          onPrimary={
-            isVersus && versusMeta.bo3 && !seriesComplete(versusMeta)
-              ? () => startRun('versus', difficulty, { keepSeries: true })
-              : handleRestart
-          }
+          onPrimary={triggerRapidRetry}
           primaryLabel={
-            isVersus && versusMeta.bo3 && !seriesComplete(versusMeta)
-              ? '下一局'
+            isVersus && versusMeta.bo3
+              ? seriesComplete(versusMeta) ? '新系列賽' : '下一局'
               : undefined
           }
-          onSecondary={
-            isDaily
-              ? () => {
-                  void handleShareDaily();
-                }
-              : isVersus && versusMeta.bo3 && seriesComplete(versusMeta)
-                ? () => startRun('versus', difficulty)
-                : () => setScreen('menu')
-          }
-          secondaryLabel={
-            isDaily
-              ? shareCopied
-                ? '已複製分享文字'
-                : '複製分享'
-              : isVersus && versusMeta.bo3 && seriesComplete(versusMeta)
-                ? '新系列賽'
-                : '回到主選單'
-          }
+          onSecondary={() => setScreen('menu')}
+          secondaryLabel="回到主選單"
+          extraAction={isDaily && (
+            <button
+              type="button"
+              className="min-h-[44px] rounded-xl border border-white/30 px-4 font-semibold text-white"
+              onClick={() => void handleShareDaily()}
+            >
+              {shareCopied ? '已複製分享文字' : '複製分享'}
+            </button>
+          )}
         />
       )}
       {showLore && (

@@ -236,7 +236,7 @@ export function loadModeProgress(): ModeProgress {
     if (parsed.bestScore && typeof parsed.bestScore === 'object') {
       for (const [id, score] of Object.entries(parsed.bestScore)) {
         if (modeById(id) && typeof score === 'number' && score > 0) {
-          bestScore[id] = Math.floor(score);
+          bestScore[id] = score;
         }
       }
     }

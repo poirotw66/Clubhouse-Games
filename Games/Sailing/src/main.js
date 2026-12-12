@@ -66,8 +66,9 @@ function $(sel) {
 
 function formatTime(sec) {
   if (sec == null || Number.isNaN(sec)) return '—';
-  const m = Math.floor(sec / 60);
-  const s = sec - m * 60;
+  const tenths = Math.round(sec * 10);
+  const m = Math.floor(tenths / 600);
+  const s = (tenths % 600) / 10;
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
 }
 
@@ -168,6 +169,7 @@ function startGame(gl, canvas) {
   let phase = 'menu';
   let countdown = 3.2;
   let raceTime = 0;
+  let elapsed = 0; // Physical time never rewinds when a perfect gate reduces the score.
   /** @type {{ name: string, time: number }[]} */
   let splits = [];
   let toastTimer = 0;
@@ -245,6 +247,7 @@ function startGame(gl, canvas) {
     for (const g of course.gates) {
       if (g._half != null) g.halfWidth = easy ? g._half * 1.25 : g._half;
     }
+    marks.refreshPosts();
     if (hud.goBtn) hud.goBtn.hidden = !easy;
     if (hud.tackBtn) hud.tackBtn.hidden = !easy;
     document.querySelectorAll('[data-hold="trimIn"], [data-hold="trimOut"]').forEach((el) => {
@@ -366,7 +369,6 @@ function startGame(gl, canvas) {
       applyCourse(courseId);
     }
     if (hud.modeLabel) hud.modeLabel.textContent = modeLabelText();
-    setupGhost();
     setupRivals();
     resetRace();
     phase = 'countdown';
@@ -459,7 +461,7 @@ function startGame(gl, canvas) {
       const cz = tz(g.z);
 
       if (markKind(g) === 'gate') {
-        const p = gatePosts(g);
+        const p = gatePosts(finishNext && i === 0 ? marks.nextGate : g);
         ctx.strokeStyle = tint;
         ctx.lineWidth = isNext ? 3 : 2;
         ctx.beginPath();
@@ -491,7 +493,7 @@ function startGame(gl, canvas) {
     }
 
     if (ghostPlayback && phase === 'racing') {
-      const g = ghostPlayback.sample(raceTime);
+      const g = ghostPlayback.sample(elapsed);
       markerPath(ctx, tx(g.x), tz(g.z), g.heading, 6, 4);
       ctx.fillStyle = 'rgba(180,220,255,0.55)';
       ctx.fill();
@@ -619,8 +621,10 @@ function startGame(gl, canvas) {
     boat.z = course.start.z;
     boat.surge = course.start.surge ?? 9.0;
     boat.speed = boat.surge;
+    elapsed = 0;
+    now = 0;
+    wind.applyProfile(course.wind);
     if (isPractice()) {
-      wind.applyProfile(course.wind);
       boat.vz = boat.surge;
       boat.awa = Math.atan2(Math.sin(wind.from) * wind.speed, Math.cos(wind.from) * wind.speed + boat.surge);
       practiceTrack = createPracticeTrack(boat);
@@ -640,7 +644,7 @@ function startGame(gl, canvas) {
     splits = [];
     wake.length = 0;
     ghostRecorder.reset();
-    ghostPlayback?.reset();
+    setupGhost();
     for (const rival of rivals) rival.reset(course.start, wind);
     camera.snap(boat);
     resultOverlay.hide();
@@ -974,7 +978,7 @@ function startGame(gl, canvas) {
       marks,
       rivals,
       ghostPlayback,
-      raceTime,
+      raceTime: elapsed,
       playMode,
       easy: input.easy,
       dt,
@@ -1081,6 +1085,7 @@ function startGame(gl, canvas) {
     progress = result.progress;
     const isRecord = result.isRecord;
     if (isRecord) {
+      ghostRecorder.push(0, elapsed, boat, true);
       bestTime = raceTime;
       saveGhost(courseId, mode, ghostRecorder.samples(), raceTime);
     } else {
@@ -1123,7 +1128,6 @@ function startGame(gl, canvas) {
         onPrimary: () => {
           regattaIndex += 1;
           applyCourse(regattaQueue[regattaIndex]);
-          setupGhost();
           setupRivals();
           resetRace();
         },
@@ -1319,10 +1323,11 @@ function startGame(gl, canvas) {
     } else if (phase === 'racing') {
       controls = applyEasyHelms(input.sample(dt), dt);
       stepSailing(boat, wind, controls, dt, now * 0.001, waves, easyHelm());
+      elapsed += dt;
       raceTime += dt;
       if (isPractice()) practiceTrack.record(boat, raceTime, dt);
       else {
-        ghostRecorder.push(dt, raceTime, boat);
+        ghostRecorder.push(dt, elapsed, boat);
         updateCoach(dt);
       }
 
@@ -1334,13 +1339,11 @@ function startGame(gl, canvas) {
       }
 
       for (const rival of rivals) {
-        rival.step(wind, dt, now * 0.001, waves, raceTime, input.easy, course.gates.length);
+        rival.step(wind, dt, now * 0.001, waves, elapsed, input.easy, course.gates.length);
       }
 
       const cleared = marks.tryClear(boat);
       if (cleared) {
-        splits.push({ name: cleared.cleared.name, time: raceTime });
-        renderSplits();
         const left = course.gates.length - marks.nextIndex;
         const isRound = markKind(cleared.cleared) === 'round';
         if (cleared.perfect && !isPractice()) {
@@ -1362,6 +1365,8 @@ function startGame(gl, canvas) {
           else sfxGateClear(false);
           showToast(`${cleared.cleared.name} · ${formatTime(raceTime)} · 剩 ${left}`);
         }
+        splits.push({ name: cleared.cleared.name, time: raceTime });
+        renderSplits();
         if (cleared.cleared.isFinish || marks.nextIndex >= course.gates.length) {
           finishRace();
         }
@@ -1378,7 +1383,7 @@ function startGame(gl, canvas) {
         input.easy
       );
       for (const rival of rivals) {
-        rival.step(wind, dt, now * 0.001, waves, raceTime, input.easy, course.gates.length);
+        rival.step(wind, dt, now * 0.001, waves, elapsed, input.easy, course.gates.length);
       }
     }
 
@@ -1392,7 +1397,7 @@ function startGame(gl, canvas) {
       pushWake(boat, 1.15);
       for (const rival of rivals) pushWake(rival.boat, 0.85);
       if (ghostPlayback && phase === 'racing') {
-        const g = ghostPlayback.sample(raceTime);
+        const g = ghostPlayback.sample(elapsed);
         wake.unshift({ x: g.x, z: g.z, strength: 0.35 });
       }
       while (wake.length > 32) wake.pop();
@@ -1439,7 +1444,7 @@ function startGame(gl, canvas) {
 
     let ghostPose = null;
     if (ghostPlayback && (phase === 'racing' || phase === 'countdown')) {
-      ghostPose = ghostPlayback.sample(phase === 'countdown' ? 0 : raceTime);
+      ghostPose = ghostPlayback.sample(elapsed);
       ghostMesh.update({
         position: [ghostPose.x, boat.waterY, ghostPose.z],
         heading: ghostPose.heading,

@@ -140,6 +140,14 @@ export function grazeRadius(s: RunState): number {
   return r;
 }
 
+export function computeSteering(shipX: number, shipY: number, targetX: number, targetY: number) {
+  const dx = targetX - shipX;
+  const dy = targetY - shipY;
+  const targetDistance = Math.hypot(dx, dy);
+  if (targetDistance <= 1.5) return { dx: 0, dy: 0, targetDistance };
+  return { dx: dx / targetDistance, dy: dy / targetDistance, targetDistance };
+}
+
 export function moveSpeed(s: RunState): number {
   const craft = craftOf(s);
   let speed = s.focus
@@ -318,6 +326,7 @@ export function createRun(
     nextId: 1,
     grazeCount: 0,
     grazeMult: 1,
+    peakGrazeMult: 1,
     score: 0,
     captures: 0,
     upgrades: [],
@@ -700,8 +709,10 @@ export function step(state: RunState, input: PlayerInput, dt: number): RunState 
   const dashSlide = s.specialLeft > 0 && craft.special.kind === 'dash';
   const mx = dashSlide ? s.facingX : moving ? input.dx / len : 0;
   const my = dashSlide ? s.facingY : moving ? input.dy / len : 0;
-  s.px = Math.min(FIELD_W - 8, Math.max(8, s.px + mx * sp * dt));
-  s.py = Math.min(FIELD_H - 8, Math.max(8, s.py + my * sp * dt));
+  // A final short pointer step must land on the target, not oscillate across it.
+  const distance = dashSlide ? sp * dt : Math.min(sp * dt, input.targetDistance ?? Infinity);
+  s.px = Math.min(FIELD_W - 8, Math.max(8, s.px + mx * distance));
+  s.py = Math.min(FIELD_H - 8, Math.max(8, s.py + my * distance));
 
   // 3) Bomb.
   if (input.bomb && s.bombs > 0 && s.invuln <= 0) {
@@ -851,6 +862,7 @@ export function step(state: RunState, input: PlayerInput, dt: number): RunState 
   }
   s.bullets = kept;
   s.grazeMult = Math.max(1, s.grazeMult - GRAZE_DECAY_PER_SEC * dt);
+  s.peakGrazeMult = Math.max(s.peakGrazeMult, state.grazeMult, s.grazeMult);
   if (died) killPlayer(s);
   if (s.phase !== 'playing') return s;
 

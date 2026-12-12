@@ -183,8 +183,7 @@ export function parseMetaProgress(raw: unknown): MetaProgress {
   if (obj.tableBest && typeof obj.tableBest === 'object') {
     for (const [id, score] of Object.entries(obj.tableBest as Record<string, unknown>)) {
       if (TABLE_PACK.some((t) => t.id === id)) {
-        const n = asFiniteInt(score, 0);
-        if (n > 0) tableBest[id] = n;
+        if (typeof score === 'number' && Number.isFinite(score) && score > 0) tableBest[id] = score;
       }
     }
   }
@@ -239,13 +238,14 @@ export function applyRunToMeta(
   meta: MetaProgress,
   state: RunState,
   modeClears: number,
+  feverCascades = 0,
 ): { meta: MetaProgress; earned: number; newlyUnlocked: string[] } {
   if (state.phase !== 'ended') {
     return { meta, earned: 0, newlyUnlocked: [] };
   }
 
-  const earned = tokensFromRun(state);
-  let tokens = meta.tokens + earned;
+  const earned = tokensFromRun(state) + feverCascades * 3;
+  const tokens = meta.tokens + earned;
   const lifetimeTokens = meta.lifetimeTokens + earned;
   const unlockedTables = [...meta.unlockedTables];
   const unlockedSpecials = [...meta.unlockedSpecials];

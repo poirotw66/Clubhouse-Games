@@ -649,8 +649,7 @@ export function GameCanvas({
     const floatingTexts: FloatingText[] = [];
     let jackpotFlash: JackpotFlash | null = null;
     let lastTeeterIds = new Set<number>();
-    let lastJackpotBursts = -1;
-    let lastRecovered = -1;
+    let previousRun: RunState | null = null;
     let lastCascadeEventTick = -1;
     let shakeAmount = 0;
     let prevFever = false;
@@ -763,10 +762,11 @@ export function GameCanvas({
       }
 
       // Jackpot celebration: detect burst count rise (render-only).
-      if (lastJackpotBursts < 0) lastJackpotBursts = s.jackpotBursts;
-      if (s.jackpotBursts > lastJackpotBursts) {
+      const previous = previousRun && previousRun.tick <= s.tick ? previousRun : s;
+      previousRun = s;
+      const amount = s.potAwarded - previous.potAwarded;
+      if (amount > 0) {
         shakeAmount = 18;
-        const amount = s.events.jackpotBurst;
         const tide = s.events.jackpotTideBonus;
         jackpotFlash = { life: reducedMotion ? 0.55 : 1, amount, tide };
         floatingTexts.push({
@@ -780,12 +780,11 @@ export function GameCanvas({
           burstSparks(SHELF_W * 0.5, SHELF_LEN * 0.52, tide ? 42 : 28, s.tick, tide ? 160 : 320, 5.2);
         }
       }
-      lastJackpotBursts = s.jackpotBursts;
 
       // Coin falls / cascades — louder particle juice without touching sim rules.
-      if (lastRecovered < 0) lastRecovered = s.coinsRecovered;
-      if (!reducedMotion && s.coinsRecovered > lastRecovered) {
-        const diff = s.coinsRecovered - lastRecovered;
+      const diff = s.coinsRecovered - previous.coinsRecovered;
+      const points = s.score - previous.score - amount;
+      if (!reducedMotion && (diff > 0 || points > 0.001)) {
         const n = Math.min(14, diff);
         shakeAmount = Math.min(15, shakeAmount + n * 1.5);
         burstSparks(
@@ -799,12 +798,11 @@ export function GameCanvas({
         floatingTexts.push({
           x: SHELF_W * 0.5 + Math.sin(s.tick) * 35,
           y: SHELF_LEN - 10,
-          text: feverOn ? `+${diff * 2} 狂熱雙倍` : `+${diff}`,
+          text: points > 0.001 ? `+${points.toLocaleString("zh-Hant")} 分` : `回收 ${diff} 枚`,
           life: 1.0,
           color: feverOn ? '#fde047' : '#fef08a',
         });
       }
-      lastRecovered = s.coinsRecovered;
 
       if (
         !reducedMotion &&

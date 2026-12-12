@@ -571,8 +571,11 @@ export function step(state: RunState, input: PlayerInput, _dt: number): RunState
   let jackpotTideBonus = false;
   let timingBonuses = 0;
 
-  // Count non-trigger falls this tick for cascade_bonus jackpot rule.
-  const companionFalls = fallen.filter((f) => f.kind !== 'trigger').length;
+  // Keep all physical falls for rendering. Side losses cannot complete a cascade
+  // or boost a jackpot, and the unattended opening pile cannot clear a goal.
+  const companionFalls = fallen.filter((f) =>
+    f.kind !== 'trigger' && !(isFiend && isGutterLoss(f.x)) && (!f.prefilled || creditsSpent > 0)
+  ).length;
   // Stroke companions already fallen this forward stroke (before this tick's tally).
   const strokeCompanionsSoFar = state.strokeWasForward ? state.strokeFallen : 0;
 
@@ -630,10 +633,10 @@ export function step(state: RunState, input: PlayerInput, _dt: number): RunState
   let strokeWasForward = tickWasForward;
 
   if (tickWasForward) {
-    strokeFallen = (state.strokeWasForward ? state.strokeFallen : 0) + fallen.length;
+    strokeFallen = (state.strokeWasForward ? state.strokeFallen : 0) + companionFalls;
   } else {
     if (state.strokeWasForward) {
-      const total = state.strokeFallen + fallen.length;
+      const total = state.strokeFallen + companionFalls;
       if (total >= CASCADE_MIN) {
         score += (total - (CASCADE_MIN - 1)) * CASCADE_BONUS_PER_EXTRA * valueMult;
         cascadeCount += 1;

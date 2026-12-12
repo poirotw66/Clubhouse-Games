@@ -29,6 +29,7 @@ import {
 import {
   activeConditions,
   allEmitters,
+  computeSteering,
   createRun,
   emitterActive,
   fireRate,
@@ -462,9 +463,27 @@ const IDLE: PlayerInput = { dx: 0, dy: 0, focus: false, bomb: false, special: fa
   assert.equal(after.lives, livesBefore - 1, 'a hit must cost a life');
   assert.ok(after.powerTier < 3, 'a death must drop a power tier');
   assert.equal(after.grazeMult, 1, 'a death must reset the graze multiplier');
+  assert.equal(after.peakGrazeMult, 3, 'a death cannot erase the recorded peak');
+  const last = step({ ...s, lives: 1 }, IDLE, FIXED_DT);
+  assert.equal(last.phase, 'lost');
+  assert.equal(last.peakGrazeMult, 3);
+  assert.equal(step(last, IDLE, FIXED_DT), last, 'no extra scoring after the final hit');
+  const repeated = step({ ...after, bullets: s.bullets.map(b => ({ ...b, x: after.px, y: after.py })) }, IDLE, FIXED_DT);
+  assert.equal(repeated.lives, after.lives, 'a hit during respawn cannot cost a second life');
   assert.ok(after.fragments.length > 0, 'a death must scatter recoverable power fragments');
   assert.ok(after.invuln > 0, 'respawning must grant mercy time');
   ok('death costs a life, a power tier and the multiplier, and scatters fragments to go back for');
+}
+
+{
+  const initial = createRun('FINE');
+  const close = step(initial, { ...IDLE, dx: 1, targetDistance: 2 }, FIXED_DT);
+  assert.equal(close.px, initial.px + 2, 'do not overshoot a close steering target');
+  const far = step(initial, { ...IDLE, dx: 1, targetDistance: 100 }, FIXED_DT);
+  assert.equal(far.px, initial.px + moveSpeed(initial) * FIXED_DT);
+  const dash = step(initial, { ...IDLE, dx: 1, targetDistance: 2, special: true }, FIXED_DT);
+  assert.ok(dash.px > far.px, 'a deliberate dash carries past the pointer');
+  ok('steering lands on close targets, preserves movement speed and keeps dash distance');
 }
 
 // ── 9) The upgrade pool is large enough relative to the picks ────────────────
@@ -1626,16 +1645,6 @@ const IDLE: PlayerInput = { dx: 0, dy: 0, focus: false, bomb: false, special: fa
   assert.equal(p2.y, 300 - TOUCH_LIFT_OFFSET_Y, 'retina scale 2.0 must apply exact -46px offset');
 
   // 23.2 Steering vector physics: normalized direction and 1.5px deadzone
-  const computeSteering = (shipX: number, shipY: number, targetX: number, targetY: number) => {
-    const ddx = targetX - shipX;
-    const ddy = targetY - shipY;
-    const d = Math.hypot(ddx, ddy);
-    if (d > 1.5) {
-      return { dx: ddx / d, dy: ddy / d, dist: d };
-    }
-    return { dx: 0, dy: 0, dist: d };
-  };
-
   // Far target: must produce unit vector
   const far = computeSteering(200, 300, 260, 380);
   assert.ok(Math.abs(Math.hypot(far.dx, far.dy) - 1.0) < 1e-5, 'steering vector must be normalized to unit length');
@@ -1655,7 +1664,7 @@ const IDLE: PlayerInput = { dx: 0, dy: 0, focus: false, bomb: false, special: fa
   // Step 10 frames
   for (let f = 0; f < 10; f++) {
     const steer = computeSteering(sMove.px, sMove.py, touchTarget.x, touchTarget.y);
-    sMove = step(sMove, { ...IDLE, dx: steer.dx, dy: steer.dy }, FIXED_DT);
+    sMove = step(sMove, { ...IDLE, ...steer }, FIXED_DT);
   }
   const expectedDistMoved = spd * (10 * FIXED_DT);
   assert.ok(

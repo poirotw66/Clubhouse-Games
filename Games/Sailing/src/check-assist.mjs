@@ -196,6 +196,10 @@ const assist = createAssist();
 {
   const boat = at(0, -150, Math.PI);
   assist.reset(boat, wind);
+  const beat = assist.recommend(boat, wind, { x: 0, z: -200 }, true);
+  assert(beat.beating && Math.abs(wrap(beat.heading - wind.from)) > Math.PI / 5,
+    'guide must not point into irons 50 metres short of an upwind gate');
+  boat.z = -195;
   const rec = assist.recommend(boat, wind, { x: 0, z: -200 }, true);
   assert(rec.approach, 'arcade should enter final approach near the mark');
   assert(Math.abs(wrap(rec.heading - Math.atan2(0, -50))) < 0.05,

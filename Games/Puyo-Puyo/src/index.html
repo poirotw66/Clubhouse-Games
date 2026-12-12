@@ -240,7 +240,7 @@
           <div class="ojama-tray" id="p1-ojama" aria-label="1P 垃圾預告"></div>
           <div class="field-wrap">
             <div class="field-frame">
-              <canvas id="p1-field" aria-label="1P 場地" role="img"></canvas>
+              <canvas id="p1-field" tabindex="-1" aria-label="1P 場地" role="img"></canvas>
               <div id="p1-chain-popup" class="chain-popup" aria-live="polite"></div>
             </div>
           </div>
@@ -476,7 +476,8 @@
         <p class="career-stats result-career" id="result-career" hidden>對 CPU：0 勝 · 0 敗 · 連勝 0 · 最高連鎖 0</p>
         <div class="result-actions" style="display:flex;flex-direction:column;gap:8px;width:100%;margin-top:12px;">
           <button type="button" id="result-restart" class="primary-button">再玩一局</button>
-          <button type="button" id="result-to-title" class="ghost-button" style="width:100%;">回到主選單</button>
+          <button type="button" id="result-next" class="ghost-button" hidden>下一關</button>
+          <button type="button" id="result-to-title" class="ghost-button">返回對局設定</button>
         </div>
       </div>
     </div>

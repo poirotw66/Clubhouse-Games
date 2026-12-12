@@ -122,11 +122,12 @@ export function TabletopDrawer({
         <div className="px-4 py-3.5 border-b border-[#dfd4c2] flex items-center justify-between bg-[#efe8da]">
           <div>
             <h2 className="text-sm font-bold text-[#2b221a]">牌局統計與設定</h2>
-            <p className="text-[11px] text-[#6a5b4c]">預設收納，保持桌面專注與留白</p>
+            <p className="text-[11px] text-[#6a5b4c]">查看面板時停表。切換模式或難度會重新開局。</p>
           </div>
           <button
             type="button"
             onClick={onClose}
+            autoFocus
             aria-label="關閉牌局統計"
             className="min-h-[44px] min-w-[44px] rounded-xl border border-[#d6c8b2] bg-[#faf6ee] hover:bg-[#ece2d0] inline-flex items-center justify-center text-[#4a3121] touch-manipulation cursor-pointer"
           >

@@ -249,6 +249,12 @@ function runQuickChecks(): void {
   const edge = step({ ...initial, tick: initial.config.physics.pusherPeriodTicks / 2,
     pusherTick: initial.config.physics.pusherPeriodTicks / 2,
     coins: edgeCoins, strokeWasForward: true, strokeFallen: 0, score: 0 }, IDLE, FIXED_DT);
+  const sideLoss = step({ ...initial, coins: edgeCoins.map((coin, i) => ({ ...coin, x: i === 0 ? WALL_X0 : coin.x })),
+    pusherTick: initial.config.physics.pusherPeriodTicks / 2, strokeWasForward: true, strokeFallen: 0, score: 0 },
+    { ...IDLE, fiendPush: true }, FIXED_DT);
+  assert.equal(sideLoss.events.fallen.length, 3);
+  assert.equal(sideLoss.events.cascadeFinalized, 0, 'two recoveries and a gutter loss cannot make a cascade');
+  assert.equal(sideLoss.score, 4);
   assert.equal(edge.events.fallen.length, 3);
   assert.equal(edge.events.cascadeFinalized, CASCADE_MIN);
   assert.equal(edge.longestCascade, CASCADE_MIN);
@@ -287,6 +293,12 @@ function runQuickChecks(): void {
   assert.ok(earned > 0);
   assert.equal(rewarded.meta.tokens, earned);
   assert.equal(rewarded.meta.lifetimeTokens, earned);
+  const feverReward = applyRunToMeta({ ...EMPTY_META, lifetimeTokens: 50 - earned - 3 }, rewardRun, 0, 1);
+  assert.equal(feverReward.meta.lifetimeTokens, 50);
+  assert.equal(feverReward.meta.milestones['tokens-50'], true);
+  assert.equal(activateFever({ ...INITIAL_FEVER_STATE, feverCascades: 2 }).feverCascades, 2);
+  assert.equal(parseMetaProgress({ tableBest: { classic: 70.35 } }).tableBest.classic, 70.35);
+  assert.equal(parseDailyProgress({ records: [{ dateKey: '2026-10-20', bestScore: 70.35 }] }).records[0].bestScore, 70.35);
   const daily = dailyChallengeFor('2026-10-20');
   assert.deepEqual(daily, dailyChallengeFor('2026-10-20'));
   assert.notEqual(daily.seedCode, dailyChallengeFor('2026-10-21').seedCode);
@@ -1028,7 +1040,7 @@ for (const seed of LANE_SEEDS) {
   assert.equal(valid.activeCoinSet, 'jade');
   assert.equal(valid.milestones['first-cascade'], true);
   assert.equal(valid.milestones['fake'], undefined);
-  assert.equal(valid.tableBest.classic, 88);
+  assert.equal(valid.tableBest.classic, 88.7, 'reload must preserve fractional cascade scores');
   assert.equal(valid.tableBest.nope, undefined);
 
   let ended = createRun('META-REWARD', { startingCredits: 20 });
