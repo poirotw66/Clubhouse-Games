@@ -2,6 +2,7 @@
  * Daily duel — same challenger seed for everyone on the same Taipei calendar day.
  */
 
+import type { ReactionRank } from './ranks.ts';
 import { hashString } from './rng.ts';
 import { opponentCount, getOpponent, OPPONENTS, type OpponentDef } from './opponents.ts';
 
@@ -33,8 +34,8 @@ function previousDay(key: string): string {
 export type DailyRecord = {
   date: string;
   won: boolean;
-  bestReactionMs: number;
-  rank: string;
+  bestReactionMs: number | null;
+  rank: ReactionRank;
 };
 
 /** Consecutive wins ending today, or yesterday (streak survives until a day is missed). */

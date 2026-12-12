@@ -53,7 +53,7 @@ import { resolveCounter, resolveVersusRelease, BASELINE_WINDOWS } from './resolv
 import { createPatternState, nextAttackEvent } from './patterns.ts';
 import { dailySeedNumber, dailyOpponent, dailyOpponentIndex, dateKey, computeStreak } from './daily.ts';
 import { CounterResult } from './types.ts';
-import { isOpponentUnlocked, applyLadderResult, mergeLadder, EMPTY_LADDER } from './storage.ts';
+import { isOpponentUnlocked, applyLadderResult, applyDailyResult, mergeLadder, EMPTY_LADDER } from './storage.ts';
 
 console.log('--- 1. Real Constants & Timing Window Scaling Across Tiers 0-6 ---');
 
@@ -538,6 +538,15 @@ assert.equal(
   2,
   'Streak persists if yesterday was won and today has not yet been played',
 );
+
+const victory = { date: '2026-11-18', won: true, bestReactionMs: 48, rank: 'A' };
+const afterWin = applyDailyResult(EMPTY_LADDER, victory);
+const afterLoss = applyDailyResult(afterWin, { ...victory, won: false, bestReactionMs: null, rank: 'C' });
+assert.deepEqual(mergeLadder(afterLoss).dailyRecords, [victory]);
+const improved = applyDailyResult(afterLoss, { ...victory, bestReactionMs: 0, rank: 'B' });
+assert.deepEqual(improved.dailyRecords, [{ ...victory, bestReactionMs: 0 }]);
+const missed = applyLadderResult(EMPTY_LADDER, 0, { won: false, bestReactionMs: null, rank: 'C' });
+assert.equal(mergeLadder(missed.progress).opponentBests[OPPONENTS[0].id].bestReactionMs, null);
 
 // Broken streak due to missed calendar day
 assert.equal(

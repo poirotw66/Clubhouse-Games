@@ -83,13 +83,7 @@
     });
     review.addEventListener('click', event => event.stopPropagation());
     review.querySelector('button').addEventListener('click', () => { onRetry(); review.querySelector('button').blur(); });
-    window.addEventListener('keydown', (e) => {
-      if (!review.hidden && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyR')) {
-        e.preventDefault();
-        onRetry();
-        review.querySelector('button')?.blur();
-      }
-    });
+    // Each view owns its retry shortcuts and leaves focused controls to the browser.
     function begin(record=true) {
       club?.begin(record);
       result = null;

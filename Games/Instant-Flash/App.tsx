@@ -54,7 +54,8 @@ export default function App() {
   const [showLore, setShowLore] = useState(false);
   const previousStateRef = useRef<GameState>(GameState.MENU);
 
-  const today = dateKey();
+  const [dailyDate, setDailyDate] = useState(() => dateKey());
+  const today = playMode === 'daily' && gameState !== GameState.MENU ? dailyDate : dateKey();
   const streak = dailyStreakFrom(ladder, today);
   const dailyIdx = dailyOpponentIndex(today);
   const dailyOpp = opponentByIndex(dailyIdx);
@@ -95,12 +96,15 @@ export default function App() {
   };
 
   const startDaily = () => {
-    const opp = opponentByIndex(dailyIdx);
+    const day = dateKey();
+    const index = dailyOpponentIndex(day);
+    const opp = opponentByIndex(index);
     if (!opp) return;
+    setDailyDate(day);
     setPlayMode('daily');
-    setLadderIndex(dailyIdx);
+    setLadderIndex(index);
     setActiveOpponent(opp);
-    setRunSeed(dailySeedNumber(today));
+    setRunSeed(dailySeedNumber(day));
     setLastStats(null);
     setGameState(GameState.PLAYING);
   };
@@ -151,7 +155,7 @@ export default function App() {
       progress = applyDailyResult(progress, {
         date: today,
         won: Boolean(stats.duelWon),
-        bestReactionMs: stats.bestReactionMs ?? 0,
+        bestReactionMs: stats.bestReactionMs,
         rank: stats.rank ?? 'C',
       });
       setLadder(saveLadder(progress));
@@ -223,7 +227,8 @@ export default function App() {
           playMode === 'daily'
             ? `每日對決 · ${today} · 連勝 ${dailyStreakFrom(ladder, today)}`
             : activeOpponent?.catchphrases[won ? 'lose' : 'win'] ?? '',
-        primary: won ? '下一位' : '再挑戰',
+        primary: won && playMode === 'duel' && ladderIndex + 1 < OPPONENTS.length &&
+          isOpponentUnlocked(ladderIndex + 1, ladder.clearedCount) ? '下一位' : '再挑戰',
       };
     }
     return {
@@ -267,13 +272,15 @@ export default function App() {
   useEffect(() => {
     if (gameState !== GameState.GAMEOVER || !lastStats) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.code !== 'KeyR' && e.target instanceof Element && e.target.closest('a, button')) return;
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyR') {
         e.preventDefault();
         resultPrimary();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [gameState, lastStats, resultPrimary]);
 
   return (
@@ -730,6 +737,7 @@ export default function App() {
                   { label: '最高連段', value: lastStats.maxCombo },
                   { label: 'Perfect', value: lastStats.perfects },
                   { label: 'Good', value: lastStats.goods },
+                  { label: '失誤', value: lastStats.misses },
                 ]),
             ...(lastStats.bestReactionMs != null
               ? [{ label: '最快反應', value: `${lastStats.bestReactionMs} ms` }]

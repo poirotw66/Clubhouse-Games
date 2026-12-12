@@ -119,20 +119,19 @@ export function loadDaily(): DailyRecord[] {
   }
 }
 
+// Time and hints must describe the same run. Break time ties with fewer hints.
+function bestRun<T extends DailyRecord | WeeklyDayRecord>(previous: T, next: T): T {
+  return next.elapsedMs < previous.elapsedMs ||
+    (next.elapsedMs === previous.elapsedMs && next.hintsUsed < previous.hintsUsed)
+    ? next : previous;
+}
+
 /** One record per day; a repeat solve keeps the better time. */
 export function recordDaily(record: DailyRecord): DailyRecord[] {
   const existing = loadDaily();
   const previous = existing.find((r) => r.date === record.date);
   const merged = previous
-    ? existing.map((r) =>
-        r.date === record.date
-          ? {
-              ...r,
-              elapsedMs: Math.min(r.elapsedMs, record.elapsedMs),
-              hintsUsed: Math.min(r.hintsUsed, record.hintsUsed),
-            }
-          : r,
-      )
+    ? existing.map((r) => r.date === record.date ? bestRun(r, record) : r)
     : [...existing, record];
 
   const trimmed = merged.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 400);
@@ -194,15 +193,7 @@ export function recordWeeklyDay(
   const existing = loadWeekly(weekKey);
   const previous = existing.days.find((d) => d.dayIndex === day.dayIndex);
   const days = previous
-    ? existing.days.map((d) =>
-        d.dayIndex === day.dayIndex
-          ? {
-              ...d,
-              elapsedMs: Math.min(d.elapsedMs, day.elapsedMs),
-              hintsUsed: Math.min(d.hintsUsed, day.hintsUsed),
-            }
-          : d,
-      )
+    ? existing.days.map((d) => d.dayIndex === day.dayIndex ? bestRun(d, day) : d)
     : [...existing.days, day];
 
   const cleared = new Set(days.map((d) => d.dayIndex));

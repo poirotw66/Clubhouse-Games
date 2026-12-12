@@ -666,6 +666,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => [...a].sort(() => Math.random() - .5);
 
+const pending = [];
 let meta = loadMeta();
 save(); // persist v3 migration / legacy % refund
 let selectedMode = MODES[meta.lastMode] ? meta.lastMode : "normal";
@@ -691,8 +692,31 @@ function loadMeta() {
 }
 
 function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(meta)); }
-  catch (_) {}
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(meta));
+    pending.length = 0;
+  } catch (_) {}
+}
+
+// Rebase only outstanding actions so resuming an old tab keeps newer records.
+function refreshMeta() {
+  meta = loadMeta();
+  for (const action of pending) meta = action(meta).meta;
+}
+
+function commit(action) {
+  refreshMeta();
+  const result = action(meta);
+  if (result.ok !== false) {
+    meta = result.meta;
+    pending.push(action);
+    save();
+  }
+  return result;
+}
+
+function saveNotice() {
+  return pending.length ? '<p role="status">無法寫入本機，進度暫存於此分頁。返回營地時會再試。</p>' : '';
 }
 
 function modeBest(id = selectedMode) {
@@ -803,6 +827,8 @@ function hidePanel() {
 
 function lobby({ preserveMode = false } = {}) {
   state = "lobby";
+  refreshMeta();
+  if (pending.length) save();
   if (!preserveMode && MODES[meta.lastMode]) selectedMode = meta.lastMode;
   if (selectedMode !== "daily" && !visibleModes(meta).includes(selectedMode)) {
     selectedMode = "normal";
@@ -855,6 +881,7 @@ function lobby({ preserveMode = false } = {}) {
     </div>
     <p>手機：拖曳移動，放開射擊<br>
        電腦：WASD / 方向鍵移動，Esc 暫停</p>
+    ${saveNotice()}
     <div class="meta">
       <span class="gold">◆ ${meta.gold} 金幣</span>
       ｜全域最遠 ${meta.best} 房
@@ -885,14 +912,12 @@ function lobby({ preserveMode = false } = {}) {
 }
 
 function buyMeta(unlockId) {
-  const result = purchaseUnlock(meta, unlockId);
-  if (!result.ok) return;
-  meta = result.meta;
-  save();
+  commit(current => purchaseUnlock(current, unlockId));
   lobby({ preserveMode: true });
 }
 
-function startRun(modeId = selectedMode) {
+function startRun(modeId = selectedMode, replay = null) {
+  refreshMeta();
   const wantDaily = modeId === "daily";
   runMode = wantDaily ? "daily" : getMode(modeId).id;
   selectedMode = runMode;
@@ -901,7 +926,7 @@ function startRun(modeId = selectedMode) {
     save();
   }
 
-  dailyPlan = wantDaily ? dailyChallenge() : null;
+  dailyPlan = wantDaily ? (replay ?? dailyChallenge()) : null;
   bannedAbilityIds = new Set(dailyPlan?.bannedAbilityIds || []);
 
   build = { ...startingBuildFromMeta(meta) };
@@ -1098,7 +1123,7 @@ function pause() {
   showPanel(`
     <div class="eyebrow">TAKE A BREATH</div>
     <h2>冒險暫停</h2>
-    <p>${mode.label} · 第 ${room}/${mode.roomCap} 房 · 等級 ${level}<br>
+    <p>${mode.label}${dailyPlan ? " · " + dailyPlan.dateKey : ""} · 第 ${room}/${mode.roomCap} 房 · 等級 ${level}<br>
     本局金幣 <span class="gold">${runGold}</span></p>
     <p>${abilities.filter(a => n(a.id)).map(a =>
       `${a.icon} ${a.name} ${n(a.id)}`).join(" · ") || "尚未獲得能力"}</p>
@@ -1117,7 +1142,7 @@ function resume() {
 }
 
 function finish(win, retired = false) {
-  if (settled) return;
+  if (settled || state === "lobby") return;
   settled = true;
   state = win ? "victory" : "dead";
   const mode = getMode(runMode);
@@ -1127,15 +1152,14 @@ function finish(win, retired = false) {
   } else if (!retired) {
     playArcherDeath();
   }
-  meta.gold += runGold;
-  const recorded = recordRun(meta, {
+  const gold = runGold;
+  const outcome = {
     mode: runMode,
     room,
     win,
     dateKey: runMode === "daily" ? (dailyPlan?.dateKey || localDateKey()) : undefined,
-  });
-  meta = recorded.meta;
-  save();
+  };
+  const recorded = commit(current => recordRun({ ...current, gold: current.gold + gold }, outcome));
   burst(player.x, player.y, win ? "#ffe79b" : "#87dfff", 30);
   const badges = [
     `<span class="badge">${mode.label}</span>`,
@@ -1163,11 +1187,13 @@ function finish(win, retired = false) {
       本模式最遠 ${modeBest(runMode)} / ${mode.roomCap}<br>
       <span class="gold">保留 ${runGold} 金幣${win ? "（含通關獎勵）" : ""}</span>
     </div>
-    <button id="again">再來一局 · ${mode.label}</button>
+    ${saveNotice()}
+    <button id="again">${dailyPlan ? "重玩 · " + dailyPlan.dateKey : "再來一局 · " + mode.label}</button>
     <button id="modes" class="secondary">換模式</button>
     <button id="home" class="secondary">回營地 · 永久成長</button>
   `);
-  document.getElementById("again").onclick = () => startRun(runMode);
+  document.getElementById("again").onclick = () => startRun(runMode, dailyPlan);
+  document.getElementById("again").focus();
   document.getElementById("modes").onclick = () => lobby({ preserveMode: true });
   document.getElementById("home").onclick = () => lobby();
 }
@@ -3044,7 +3070,7 @@ window.__ASTRA_ARCHER__ = {
   get state() { return state; },
   get selectedMode() { return selectedMode; },
   get muted() { return isSfxMuted(); },
-  get daily() { return dailyChallenge(); },
+  get daily() { return state !== "lobby" && dailyPlan ? dailyPlan : dailyChallenge(); },
   get unlocks() { return { ...meta.unlocked }; },
   selectMode(id) {
     if (id === "daily" || MODES[id]) {

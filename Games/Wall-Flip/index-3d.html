@@ -2752,7 +2752,7 @@ function copyResult() {
   if (!sc || !st.land) return;
   let rank = RANKS[RANKS.length - 1][1];
   for (const r of RANKS) if (sc.total >= r[0]) { rank = r[1]; break; }
-  const text = t('shareText', st.land.rolls, Math.round(Math.abs(st.x - launchX)),
+  const text = t('shareText', st.land.rolls, Math.round(Math.abs(st.land.x - launchX)),
     Math.round(sc.soft), Math.round(sc.level), sc.total, rank, COURSE_LABEL + ' / ' + garage.active.name);
   const done = () => popAt(st.x, st.y + 2.5, st.z, t('copied'), 'hsl(200 90% 55%)');
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -3250,7 +3250,7 @@ function landFx(ev, st) {
   game.squashV = clamp(.48 + st.land.fall * .45, .48, 2.7);
   game.shake = Math.max(game.shake, clamp(st.land.fall / 9, 0.28, 0.65));
   // run timer: s.time accumulates from the fresh sim created at resetRun
-  game.runTime = st.time;
+  game.runTime = ev.time;
   if (!DEMO) {
     let bestTime = 0;
     try { bestTime = +localStorage.getItem(vehicleRecordKey('wallflip3.bestTime')) || 0; } catch (e) {}
@@ -3305,7 +3305,11 @@ function processEvents() {
     } else if (ev.type === 'land') {
       landFx(ev, st);
     }
-    if (ev.type === 'crash' || ev.type === 'land') { game.playing = false; game.endAt = DELAYS[st.mode]; }
+    if (ev.type === 'crash' || ev.type === 'land') {
+      game.playing = false;
+      game.endAt = DELAYS[st.mode];
+      settleRun(st);
+    }
   }
   st.events.length = 0;
   if (st.mode === 'air') {
@@ -3333,7 +3337,23 @@ function countUp(node, target, dur = 900) {
   };
   requestAnimationFrame(tick);
 }
-function showResult(settle=true) {
+// Score the terminal event once, even if the player retries during rollout.
+function settleRun(st) {
+  const win = st.mode === 'landed';
+  if (win && !DEMO) {
+    const sc = game.score;
+    if (sc.total > best) {
+      best = sc.total; newBest = true;
+      try { localStorage.setItem(vehicleRecordKey('wallflip3.best'), String(best)); } catch {}
+      sfx.best();
+    }
+    if (sc.total > 0) boardAddLocal();
+    if (ghostOn && sc.total > ghostBest) saveGhost();
+  }
+  flightCoach.finish({win:!!win,reason:st.crash,rolls:st.land?.rolls || 0,soft:Math.round(game.score?.soft || 0),level:Math.round(game.score?.level || 0),air:st.air}, !DEMO);
+}
+
+function showResult(animate=true) {
   game.endAt = Infinity;
   const st = sim.state;
   const win = st.mode === 'landed' && st.land;
@@ -3342,25 +3362,17 @@ function showResult(settle=true) {
   el.resWin.hidden = !win;
   if (win) {
     const sc = game.score, land = st.land;
-    if (!DEMO && settle) { // UI translation must not settle the same run again
-      if (sc.total > best) {
-        best = sc.total; newBest = true;
-        try { localStorage.setItem(vehicleRecordKey('wallflip3.best'), String(best)); } catch {}
-        sfx.best();
-      }
-      if (sc.total > 0) boardAddLocal();
-      if (ghostOn && sc.total > ghostBest) saveGhost();
-    }
+
     let rank = RANKS[RANKS.length - 1];
     for (const r of RANKS) if (sc.total >= r[0]) { rank = r; break; }
     el.resRank.textContent = rank[1];
     el.resRank.style.color = '';
-    el.resReason.textContent = t('rWin', land.rolls, Math.round(Math.abs(st.x - launchX)));
+    el.resReason.textContent = t('rWin', land.rolls, Math.round(Math.abs(st.land.x - launchX)));
     el.resRolls.textContent = land.rolls;
     el.resRollPts.textContent = `+${Math.round(sc.roll)}`;
     el.resSoft.textContent = `${Math.round(sc.soft)} / 30`;
     el.resLevel.textContent = `${Math.round(sc.level)} / 20`;
-    countUp(el.resTotal, sc.total);
+    if (animate) countUp(el.resTotal, sc.total);
     el.resTime.hidden = false;
     el.resTime.textContent = t('timeLine', game.runTime.toFixed(1), game.newTimeRec);
     el.resTime.className = game.newTimeRec ? 'rec' : '';
@@ -3380,9 +3392,9 @@ function showResult(settle=true) {
   el.resBest.className = win && newBest ? 'newbest' : '';
   el.shareBtn.hidden = !win;
   updateBestLabels();
-  flightCoach.finish({win:!!win,reason:st.crash,rolls:st.land?.rolls || 0,soft:Math.round(game.score?.soft || 0),level:Math.round(game.score?.level || 0),air:st.air}, !DEMO);
+
   screen = 'result';
-  game.reviewStarted = performance.now();
+  if (animate) game.reviewStarted = performance.now();
   if (el.stuntCockpit) el.stuntCockpit.hidden = true;
   if (el.manualModal) el.manualModal.hidden = true;
   el.resultWrap.hidden = false;
