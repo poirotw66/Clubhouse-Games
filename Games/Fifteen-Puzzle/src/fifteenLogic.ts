@@ -396,14 +396,13 @@ export function hintTileIndex(
   size: BoardSize,
   options?: { maxNodes?: number; timeMs?: number; obstacleIndex?: number | null },
 ): number | null {
-  if (isSolved(board, size, options?.obstacleIndex)) return null;
+  const obstacleIndex = options?.obstacleIndex ?? board.indexOf(OBSTACLE_TILE);
+  if (isSolved(board, size, obstacleIndex)) return null;
   const opts = neighborsOfEmpty(board, size);
   if (opts.length === 0) return null;
 
-  const hasObstacle = board.includes(OBSTACLE_TILE);
-
-  // Route 3x3 and 4x4 boards without obstacle through IDA* solver with bounded budget
-  if (!hasObstacle && (size === 3 || size === 4)) {
+  // Try to find a proven solution before falling back to a distance estimate.
+  if (size === 3 || size === 4) {
     try {
       const timeBudget = options?.timeMs ?? (size === 3 ? 120 : 60);
       const nodeBudget = options?.maxNodes ?? (size === 3 ? 150_000 : 60_000);
@@ -416,13 +415,13 @@ export function hintTileIndex(
     }
   }
 
-  // Fallback: evaluate Manhattan + LinearConflict (or Manhattan for obstacle)
+  // Prefer placing a tile into its goal.
   for (const idx of opts) {
     const tile = board[idx];
     if (
       tile !== null &&
       !isObstacle(tile) &&
-      goalIndex(tile, options?.obstacleIndex) === emptyIndex(board)
+      goalIndex(tile, obstacleIndex) === emptyIndex(board)
     ) {
       return idx;
     }
@@ -433,9 +432,7 @@ export function hintTileIndex(
   for (const idx of opts) {
     const next = slide(board, idx, size);
     if (!next) continue;
-    const score = hasObstacle
-      ? manhattanSum(next, size, options?.obstacleIndex)
-      : heuristic(next, size);
+    const score = heuristic(next, size);
     if (score < bestScore || (score === bestScore && idx < best)) {
       bestScore = score;
       best = idx;

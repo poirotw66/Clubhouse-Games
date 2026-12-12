@@ -6,6 +6,8 @@
 
 import {
   emptyIndex,
+  goalIndex,
+  OBSTACLE_TILE,
   isSolved,
   manhattanSum,
   neighborsOfEmpty,
@@ -35,51 +37,32 @@ export type SolveOptions = {
 const DEFAULT_MAX_NODES = 250_000;
 const DEFAULT_TIME_MS = 80;
 
-/** Linear conflicts: two tiles in the same row/col that must swap past each other (+2 each). */
+// A tile that leaves its goal line can resolve several inversions at once.
+// Count the minimum number that must leave, using the longest increasing subsequence.
 export function linearConflict(board: Board, size: BoardSize): number {
-  let conflicts = 0;
-
-  for (let row = 0; row < size; row++) {
-    for (let c1 = 0; c1 < size; c1++) {
-      const i1 = row * size + c1;
-      const t1 = board[i1];
-      if (t1 === null || t1 <= 0) continue;
-      const g1 = t1 - 1;
-      if (Math.floor(g1 / size) !== row) continue;
-      for (let c2 = c1 + 1; c2 < size; c2++) {
-        const i2 = row * size + c2;
-        const t2 = board[i2];
-        if (t2 === null || t2 <= 0) continue;
-        const g2 = t2 - 1;
-        if (Math.floor(g2 / size) !== row) continue;
-        if (g1 > g2) conflicts++;
+  const obstacle = board.indexOf(OBSTACLE_TILE);
+  const tails: number[] = [];
+  let extra = 0;
+  for (let axis = 0; axis < 2; axis++) {
+    for (let line = 0; line < size; line++) {
+      tails.length = 0;
+      for (let pos = 0; pos < size; pos++) {
+        const tile = board[axis ? pos * size + line : line * size + pos];
+        if (tile === null || tile === OBSTACLE_TILE) continue;
+        const goal = goalIndex(tile, obstacle);
+        if ((axis ? goal % size : Math.floor(goal / size)) !== line) continue;
+        let i = 0;
+        while (i < tails.length && tails[i] < goal) i++;
+        if (i < tails.length) extra += 2;
+        tails[i] = goal;
       }
     }
   }
-
-  for (let col = 0; col < size; col++) {
-    for (let r1 = 0; r1 < size; r1++) {
-      const i1 = r1 * size + col;
-      const t1 = board[i1];
-      if (t1 === null || t1 <= 0) continue;
-      const g1 = t1 - 1;
-      if (g1 % size !== col) continue;
-      for (let r2 = r1 + 1; r2 < size; r2++) {
-        const i2 = r2 * size + col;
-        const t2 = board[i2];
-        if (t2 === null || t2 <= 0) continue;
-        const g2 = t2 - 1;
-        if (g2 % size !== col) continue;
-        if (g1 > g2) conflicts++;
-      }
-    }
-  }
-
-  return conflicts * 2;
+  return extra;
 }
 
 export function heuristic(board: Board, size: BoardSize): number {
-  return manhattanSum(board, size) + linearConflict(board, size);
+  return manhattanSum(board, size, board.indexOf(OBSTACLE_TILE)) + linearConflict(board, size);
 }
 
 function encode(board: Board): string {
@@ -96,7 +79,8 @@ export function solvePuzzle(
   size: BoardSize,
   options: SolveOptions = {},
 ): SolveResult {
-  if (isSolved(board, size)) {
+  const obstacle = board.indexOf(OBSTACLE_TILE);
+  if (isSolved(board, size, obstacle)) {
     return { moves: 0, exact: true, path: [] };
   }
 
@@ -132,7 +116,7 @@ export function solvePuzzle(
     nodes++;
     const f = g + heuristic(state, size);
     if (f > boundNow) return f;
-    if (isSolved(state, size)) {
+    if (isSolved(state, size, obstacle)) {
       bestPath = path.slice();
       bestLen = g;
       return -1;

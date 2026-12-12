@@ -1,3 +1,4 @@
+import { usePlayClock } from './usePlayClock.ts';
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { ResultOverlay } from '@clubhouse/shared/ResultOverlay';
@@ -16,7 +17,6 @@ import {
   moveLimitFor,
   stageSeed,
   type CampaignProgress,
-  type CampaignStage,
 } from './campaign.ts';
 import {
   computeStreak,
@@ -31,8 +31,9 @@ import {
   SPRINT_LIMIT_SEC,
   THEME_CONFIGS,
   cellCount,
+  solvedBoard,
+  OBSTACLE_TILE,
   countInPlace,
-  defaultObstacleIndex,
   harmonyPct,
   hintTileIndex,
   isSolved,
@@ -62,8 +63,7 @@ import {
   triggerHaptic,
 } from './mechanicalAudio.ts';
 import { PuzzleBoard } from './PuzzleBoard.tsx';
-import { hashString } from './rng.ts';
-import { optimalMoves } from './solver.ts';
+import { buildSession, loadProgress, saveProgress, type Progress, type Session } from './session.ts';
 import {
   loadBestMoves,
   loadBestSprintSec,
@@ -89,65 +89,6 @@ const TIER_OPTIONS: { id: ScrambleTier; label: string }[] = [
 const THEME_CYCLE: ThemeId[] = ['walnut', 'obsidian', 'cyber'];
 
 type Screen = 'title' | 'play' | 'campaign' | 'lesson';
-
-type Session = {
-  mode: PlayMode;
-  size: BoardSize;
-  tier: ScrambleTier;
-  style: VisualStyle;
-  board: Board;
-  scrambleMoves: number | null;
-  optimal: number;
-  optimalExact: boolean;
-  stageIndex: number | null;
-  moveLimit: number | null;
-  timeLimitSec: number | null;
-  seed: number;
-  hasObstacle?: boolean;
-  obstacleIndex?: number | null;
-};
-
-function buildSession(opts: {
-  mode: PlayMode;
-  size: BoardSize;
-  tier: ScrambleTier;
-  style: VisualStyle;
-  seed: number;
-  stageIndex?: number | null;
-  stage?: CampaignStage | null;
-  hasObstacle?: boolean;
-}): Session {
-  const hasObstacle = Boolean(opts.stage?.hasObstacle || opts.hasObstacle);
-  const obstacleIndex = hasObstacle ? defaultObstacleIndex(opts.size) : null;
-  const { board, scrambleMoves } = scrambleFromSeed(opts.size, opts.tier, opts.seed, obstacleIndex);
-  const solved = optimalMoves(board, opts.size, scrambleMoves);
-  let moveLimit: number | null = null;
-  let timeLimitSec: number | null = null;
-  if (opts.mode === 'sprint') timeLimitSec = SPRINT_LIMIT_SEC;
-  if (opts.stage) {
-    if (opts.stage.limit.kind === 'moves') {
-      moveLimit = moveLimitFor(solved.moves, opts.stage.limit.slack);
-    } else {
-      timeLimitSec = opts.stage.limit.seconds;
-    }
-  }
-  return {
-    mode: opts.mode,
-    size: opts.size,
-    tier: opts.tier,
-    style: opts.style,
-    board,
-    scrambleMoves,
-    optimal: solved.moves,
-    optimalExact: solved.exact,
-    stageIndex: opts.stageIndex ?? null,
-    moveLimit,
-    timeLimitSec,
-    seed: opts.seed,
-    hasObstacle,
-    obstacleIndex,
-  };
-}
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('title');
@@ -178,7 +119,7 @@ export default function App() {
   const [lost, setLost] = useState(false);
   const [loseReason, setLoseReason] = useState<'time' | 'moves'>('time');
   const puzzleAreaRef = useRef<HTMLDivElement>(null);
-  const [elapsed, setElapsed] = useState(0);
+
   const [bestMoves, setBestMoves] = useState<number | null>(() => loadBestMoves(4, 'normal'));
   const [bestSprint, setBestSprint] = useState<number | null>(() => loadBestSprintSec(4, 'normal'));
   const [newRecord, setNewRecord] = useState(false);
@@ -188,6 +129,56 @@ export default function App() {
   const [dailyRecords, setDailyRecords] = useState<DailyRecord[]>(() => loadDaily());
   const [campaign, setCampaign] = useState<CampaignProgress>(() => loadCampaignProgress());
   const settleRef = useRef(false);
+  const [saved, setSaved] = useState(() => loadProgress(campaign.clearedCount));
+  const [memoryOnly, setMemoryOnly] = useState(false);
+  const [overBudget, setOverBudget] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [pending, setPending] = useState<Session | null>(null);
+  const playing = screen === 'play' && !!session && !won && !lost;
+  const blocked = paused || showLore || !!pending;
+  const {seconds: elapsed, read, stop, reset} = usePlayClock(playing && !blocked, session);
+
+  useEffect(() => {
+    if (screen !== 'play' || !session) return;
+    if (won || lost) {
+      setSaved(null);
+      saveProgress(null);
+      return;
+    }
+    const checkpoint = () => {
+      const current = {session, board, history, moves, ms: read()};
+      setSaved(current);
+      setMemoryOnly(!saveProgress(current));
+    };
+    const away = () => {
+      stop();
+      checkpoint();
+      setPaused(true);
+    };
+    const visibility = () => { if (document.hidden) away(); };
+    checkpoint();
+    window.addEventListener('blur', away);
+    window.addEventListener('pagehide', away);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      window.removeEventListener('blur', away);
+      window.removeEventListener('pagehide', away);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [screen, session, board, history, moves, won, lost, elapsed, read, stop, blocked]);
+
+  function leaveBoard() {
+    if (playing && session) {
+      stop();
+      const current = {session, board, history, moves, ms: read()};
+      setSaved(current);
+      setMemoryOnly(!saveProgress(current));
+    }
+    setPaused(false);
+    setPending(null);
+    setShowLore(false);
+    setScreen('title');
+  }
 
   const today = dateKey();
   const streak = computeStreak(dailyRecords, today);
@@ -225,15 +216,19 @@ export default function App() {
     setHapticsEnabled(next);
   };
 
-  const begin = useCallback((next: Session) => {
+  const begin = useCallback((next: Session, progress?: Progress) => {
+    setOverBudget(false);
+    reset(progress?.ms ?? 0);
+    setPaused(false);
+    setPending(null);
+    setMobileHudOpen(false);
     settleRef.current = false;
-    setSession(next);
-    setBoard(next.board);
-    setHistory([]);
-    setMoves(0);
+    setSession({...next});
+    setBoard(progress?.board ?? next.board);
+    setHistory(progress?.history ?? []);
+    setMoves(progress?.moves ?? 0);
     setWon(false);
     setLost(false);
-    setElapsed(0);
     setNewRecord(false);
     setHintIndex(null);
     setGrade(null);
@@ -246,11 +241,16 @@ export default function App() {
     setBestSprint(loadBestSprintSec(next.size, next.tier));
     setMaxSps(loadMaxSps());
     setScreen('play');
-  }, []);
+  }, [reset]);
+
+  function requestStart(next: Session) {
+    if (screen !== 'play' && saved) setPending(next);
+    else begin(next);
+  }
 
   const startClassicOrSprint = (mode: 'classic' | 'sprint') => {
     const seed = (Math.random() * 0xffffffff) >>> 0;
-    begin(
+    requestStart(
       buildSession({
         mode,
         size,
@@ -263,14 +263,15 @@ export default function App() {
   };
 
   const startDaily = () => {
-    const cfg = dailyConfig(today);
-    begin(
+    const key = dateKey();
+    const cfg = dailyConfig(key);
+    requestStart(
       buildSession({
         mode: 'daily',
         size: cfg.size,
         tier: cfg.tier,
         style: cfg.style,
-        seed: dailySeedNumber(today),
+        seed: dailySeedNumber(key),
       }),
     );
   };
@@ -278,7 +279,7 @@ export default function App() {
   const startCampaignStage = (index: number) => {
     const stage = CAMPAIGN_STAGES[index];
     if (!stage || !isStageUnlocked(index, campaign.clearedCount)) return;
-    begin(
+    requestStart(
       buildSession({
         mode: 'campaign',
         size: stage.size,
@@ -293,31 +294,14 @@ export default function App() {
 
   const restartSame = () => {
     if (!session) return;
-    if (session.mode === 'daily') {
-      startDaily();
-      return;
-    }
-    if (session.mode === 'campaign' && session.stageIndex != null) {
-      startCampaignStage(session.stageIndex);
-      return;
-    }
-    begin(
-      buildSession({
-        mode: session.mode,
-        size: session.size,
-        tier: session.tier,
-        style: session.style,
-        seed: hashString(`reroll-${session.seed}-${Date.now()}`),
-        hasObstacle: session.hasObstacle,
-      }),
-    );
+    if (playing && moves > 0) setPending(session);
+    else begin(session);
   };
 
-  useEffect(() => {
-    if (screen !== 'play' || won || lost) return;
-    const id = window.setInterval(() => setElapsed((s) => s + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [screen, won, lost]);
+  const afterWin = () => {
+    if (session?.mode === 'classic' || session?.mode === 'sprint') startClassicOrSprint(session.mode);
+    else restartSame();
+  };
 
   // Periodic SPS decay when idle
   useEffect(() => {
@@ -371,7 +355,7 @@ export default function App() {
     } else if (session.mode === 'daily') {
       setDailyRecords(
         recordDaily({
-          date: today,
+          date: session.dailyDate ?? today,
           moves,
           elapsedSec: elapsed,
           optimal: session.optimal,
@@ -385,10 +369,16 @@ export default function App() {
 
   const onSlide = useCallback(
     (next: Board, _tileIndex: number, movedCount = 1) => {
-      if (!session || won || lost) return;
+      if (!session || won || lost || blocked) return;
+      if (session.timeLimitSec != null && read() >= session.timeLimitSec * 1000) return;
+      if (session.moveLimit != null && moves + movedCount > session.moveLimit) {
+        setOverBudget(true);
+        return;
+      }
+      setOverBudget(false);
 
-      const prevInPlace = countInPlace(board, session.size);
-      const nextInPlace = countInPlace(next, session.size);
+      const prevInPlace = countInPlace(board, session.size, session.obstacleIndex);
+      const nextInPlace = countInPlace(next, session.size, session.obstacleIndex);
 
       // Play rich mechanical audio & haptics
       playMechanicalSlide(movedCount);
@@ -446,18 +436,19 @@ export default function App() {
         shake(puzzleAreaRef.current, 0.4);
       }
     },
-    [board, comboCount, moves, session, won, lost],
+    [board, comboCount, moves, session, won, lost, blocked, read],
   );
 
   const handleUndo = useCallback(() => {
-    if (won || lost || history.length === 0) return;
+    if (won || lost || blocked || history.length === 0) return;
+    setOverBudget(false);
     const prev = history[history.length - 1];
     setHistory((h) => h.slice(0, -1));
     setBoard(prev.board);
     setMoves(prev.moves);
     setHintIndex(null);
     playMechanicalSlide(1);
-  }, [history, won, lost]);
+  }, [history, won, lost, blocked]);
 
   const slideDir = useCallback(
     (dir: SlideDir) => {
@@ -480,7 +471,7 @@ export default function App() {
   }, [board, session, won, lost]);
 
   useEffect(() => {
-    if (screen !== 'play' || !session) return;
+    if (screen !== 'play' || !session || blocked) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       // Preserve browser shortcuts and native form/button keyboard controls.
@@ -490,6 +481,7 @@ export default function App() {
       if ((e.key === 'Enter' || e.key === ' ') && target?.closest('button, a, [role="button"]')) return;
 
       if (won || lost) {
+        if (e.repeat) return;
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'r' || e.key === 'R') {
           e.preventDefault();
           if (won && session.mode === 'campaign' && session.stageIndex != null) {
@@ -501,7 +493,7 @@ export default function App() {
             setScreen('campaign');
             return;
           }
-          restartSame();
+          if (won) afterWin(); else restartSame();
           return;
         }
         return;
@@ -524,9 +516,12 @@ export default function App() {
       } else if (e.key === 'h' || e.key === 'H') {
         e.preventDefault();
         handleHint();
+      } else if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        if (!e.repeat) setPaused(true);
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
-        restartSame();
+        if (!e.repeat) restartSame();
       } else if (e.key === 'g' || e.key === 'G') {
         e.preventDefault();
         setShowGhost((prev) => !prev);
@@ -548,6 +543,7 @@ export default function App() {
     session,
     won,
     lost,
+    blocked,
     slideDir,
     handleUndo,
     handleHint,
@@ -556,6 +552,16 @@ export default function App() {
     startCampaignStage,
     restartSame,
   ]);
+
+  const confirmation = pending && (
+    <PuzzleDialog title={playing ? '重開原題？' : '取代未完成的盤面？'} onCancel={() => setPending(null)}>
+      <p>{playing ? '步數和時間將歸零，保留相同的開局排列。' : '開始新局後，將無法回到目前的進度。'}</p>
+      <button type="button" className={secondaryBtn} onClick={() => setPending(null)}>取消</button>
+      <button type="button" className={secondaryBtn} onClick={() => begin(pending)}>
+        {playing ? '確定重開' : '開始新局'}
+      </button>
+    </PuzzleDialog>
+  );
 
   const canUndo = !won && !lost && history.length > 0;
   const remain =
@@ -574,11 +580,21 @@ export default function App() {
     const cfg = dailyConfig(today);
     return (
       <Shell modal={showLore && <OriginLoreModal dossier={FIFTEEN_PUZZLE_LORE} onClose={() => setShowLore(false)} />}>
+        {confirmation}
         <header className="w-full max-w-md text-center">
           <h1 className="text-3xl font-bold text-white">數字推盤</h1>
           <p className="mt-2 text-sm text-slate-300">滑動空格旁的方塊，{style === 'picture' ? '還原完整圖片。' : '將數字依序排好。'}</p>
         </header>
 
+        {saved && (
+          <div className="w-full max-w-md">
+            <button type="button" onClick={() => begin(saved.session, saved)}
+              className="w-full min-h-[58px] py-2 px-4 rounded-xl text-left bg-teal-950 border border-teal-400 text-teal-50">
+              <strong>繼續上局 · {modeLabel(saved.session.mode)} {sizeLabel(saved.session.size)}</strong>
+              <span className="block text-sm text-teal-100">{saved.moves} 步 · 已用 {Math.floor(saved.ms / 1000)} 秒{memoryOnly && ' · 僅本頁保留'}</span>
+            </button>
+          </div>
+        )}
         <div className="w-full max-w-md text-center">
           <button
             type="button"
@@ -754,6 +770,7 @@ export default function App() {
   if (screen === 'campaign') {
     return (
       <Shell onBackToTitle={() => setScreen('title')}>
+        {confirmation}
         <h1 className="text-2xl font-bold">闖關階梯</h1>
         <p className="text-sm text-slate-300">依序通關解鎖・步數或限時挑戰</p>
         <ul className="w-full max-w-md flex flex-col gap-2">
@@ -777,7 +794,9 @@ export default function App() {
                       {i + 1}. {stage.name}
                     </span>
                     <span className="text-xs text-slate-400">
-                      {sizeLabel(stage.size)}
+                      {stage.limit.kind === 'moves'
+                        ? '限 ' + moveLimitFor(stage.limit.par, stage.limit.slack) + ' 步'
+                        : '限 ' + stage.limit.seconds + ' 秒'}
                       {stage.style === 'picture' ? '・圖' : ''}
                     </span>
                   </div>
@@ -816,10 +835,18 @@ export default function App() {
 
   return (
     <Shell
-      onBackToTitle={() => setScreen('title')}
+      onBackToTitle={leaveBoard}
       modal={showLore && <OriginLoreModal dossier={FIFTEEN_PUZZLE_LORE} onClose={() => setShowLore(false)} />}
     >
       <div className="w-full flex flex-col items-center gap-3">
+        {confirmation}
+        {paused && playing && !showLore && !pending && (
+          <PuzzleDialog title="推盤已暫停" onCancel={() => setPaused(false)}>
+            <p>{modeLabel(s.mode)} · {moves} 步 · {remain == null ? '已用 ' + elapsed : '剩餘 ' + remain} 秒</p>
+            <button type="button" className={secondaryBtn} onClick={() => setPaused(false)}>繼續遊戲</button>
+            <button type="button" className={secondaryBtn} onClick={leaveBoard}>回主選單保留進度</button>
+          </PuzzleDialog>
+        )}
         {/* Header Title & Tag */}
         <div className="text-center">
           <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold uppercase tracking-wider mb-1">
@@ -848,13 +875,13 @@ export default function App() {
           </div>
         </div>
 
+        {memoryOnly && <p role="status" className="text-sm text-amber-200">瀏覽器無法存檔，僅本頁保留進度。</p>}
         {/* Mobile HUD Toggle & Bar (Visible under 1024px) */}
         <div className="lg:hidden w-full max-w-[440px] flex flex-col gap-2">
-          <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs">
+          <div className="flex items-center justify-between px-1 py-1 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs">
             <div className="flex items-center gap-3">
-              <span className="text-slate-300">
-                步數: <strong className="text-emerald-400 font-mono text-sm">{moves}</strong>
-              </span>
+              <button type="button" className="min-h-[44px] min-w-[54px] rounded-lg bg-slate-700 font-medium"
+                onClick={() => setPaused(true)}>暫停</button>
               <span className="text-amber-300 font-mono font-bold">
                 ⚡ {currentSps} SPS
               </span>
@@ -867,9 +894,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobileHudOpen((v) => !v)}
-              className="px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-[11px] text-slate-200 font-medium touch-manipulation"
+              aria-expanded={mobileHudOpen}
+              className="min-h-[44px] px-2 rounded-lg border border-slate-600 bg-slate-800 text-xs text-slate-200 font-medium touch-manipulation"
             >
-              {mobileHudOpen ? '收起戰術盤 ▲' : '戰術儀表 ▼'}
+              {mobileHudOpen ? '收起 ▲' : '盤面分析 ▼'}
             </button>
           </div>
 
@@ -1052,6 +1080,7 @@ export default function App() {
               </span>
             </div>
 
+            {overBudget && <p role="status" className="mb-2 text-amber-200">剩下 {(s.moveLimit ?? 0) - moves} 步，請減少一次推動的格數。</p>}
             {/* Luxury Mechanical Board */}
             <PuzzleBoard
               board={board}
@@ -1061,7 +1090,7 @@ export default function App() {
               showHeatmap={showHeatmap}
               highlightedTile={highlightedTile}
               hintIndex={hintIndex}
-              disabled={won || lost}
+              disabled={won || lost || blocked}
               onSlide={onSlide}
               pictureUrl={s.style === 'picture' ? pictureUrl : tileFaceUrl}
               showGhost={showGhost}
@@ -1074,7 +1103,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowGhost((g) => !g)}
-                className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold touch-manipulation border transition-all ${
+                className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold touch-manipulation border transition-all ${
                   showGhost
                     ? 'border-emerald-400/90 bg-emerald-500/25 text-emerald-200 shadow-[0_0_10px_rgba(16,185,129,0.3)]'
                     : 'border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/80'
@@ -1087,7 +1116,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleHeatmap}
-                className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold touch-manipulation border transition-all ${
+                className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold touch-manipulation border transition-all ${
                   showHeatmap
                     ? 'border-amber-400/90 bg-amber-500/25 text-amber-200 shadow-[0_0_10px_rgba(245,158,11,0.3)]'
                     : 'border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700/80'
@@ -1103,7 +1132,7 @@ export default function App() {
                   const curIdx = THEME_CYCLE.indexOf(theme);
                   handleSetTheme(THEME_CYCLE[(curIdx + 1) % THEME_CYCLE.length]);
                 }}
-                className="min-h-[40px] px-3 rounded-xl text-xs font-semibold touch-manipulation border border-slate-700 bg-slate-800/80 text-amber-300 hover:bg-slate-700/80"
+                className="hidden lg:block min-h-[44px] px-3 rounded-xl text-xs font-semibold touch-manipulation border border-slate-700 bg-slate-800/80 text-amber-300 hover:bg-slate-700/80"
                 title="鍵盤快捷鍵: T"
               >
                 🎨 {THEME_CONFIGS[theme].name}
@@ -1125,7 +1154,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleHint}
-                disabled={won || lost}
+                disabled={won || lost || blocked}
                 className={toolBtnAmber}
                 title="鍵盤快捷鍵: H"
                 aria-label="提示"
@@ -1143,8 +1172,15 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setScreen('title')}
-                className={toolBtn}
+                onClick={() => setPaused(true)}
+                className={toolBtn + ' hidden lg:block'}
+              >
+                暫停
+              </button>
+              <button
+                type="button"
+                onClick={leaveBoard}
+                className={toolBtn + ' hidden lg:block'}
               >
                 選單
               </button>
@@ -1179,12 +1215,12 @@ export default function App() {
                   height: '144px',
                 }}
               >
-                {Array.from({ length: s.size * s.size }).map((_, slot) => {
-                  const targetNum = slot + 1;
-                  const isLast = slot === s.size * s.size - 1;
+                {solvedBoard(s.size, s.obstacleIndex).map((targetNum, slot) => {
+                  if (targetNum === OBSTACLE_TILE) return <span key={slot} title="釘死石柱" className="grid place-items-center bg-slate-700 rounded">◆</span>;
+                  const isLast = targetNum === null;
                   const isLocked = board[slot] === targetNum;
                   const isHovered = highlightedTile === targetNum;
-                  const dist = !isLast ? tileManhattan(targetNum, board.indexOf(targetNum), s.size) : 0;
+                  const dist = !isLast ? tileManhattan(targetNum, board.indexOf(targetNum), s.size, s.obstacleIndex) : 0;
 
                   return (
                     <button
@@ -1316,7 +1352,7 @@ export default function App() {
               setScreen('campaign');
               return;
             }
-            restartSame();
+            afterWin();
           }}
           secondaryLabel="回到主選單"
           onSecondary={() => setScreen('title')}
@@ -1335,13 +1371,31 @@ export default function App() {
             { label: '步數', value: moves },
             { label: '標準桿', value: optimalLabel },
           ]}
-          primaryLabel="再玩一局 (Space / Enter / R)"
+          primaryLabel="原題再試 (Space / Enter / R)"
           onPrimary={restartSame}
           secondaryLabel="回到主選單"
           onSecondary={() => setScreen('title')}
         />
       )}
     </Shell>
+  );
+}
+
+function PuzzleDialog({title, onCancel, children}: {title: string; onCancel: () => void; children: ReactNode}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog ref={ref} aria-label={title} onCancel={onCancel}
+      className="m-auto w-[min(21rem,90vw)] rounded-2xl border border-teal-700 bg-slate-900 text-slate-100 p-5 shadow-xl backdrop:bg-slate-950/80">
+      <div className="flex flex-col gap-3 text-center">
+        <h2 className="text-xl font-bold">{title}</h2>
+        {children}
+      </div>
+    </dialog>
   );
 }
 
