@@ -106,10 +106,12 @@ function clonePiles(state: GameState): Omit<GameState, 'history'> {
   };
 }
 
-function dealForSettings(settings: KlondikeSettings): GameState {
+type Opening = GameState & { dailyDate?: string };
+
+function dealForSettings(settings: KlondikeSettings): Opening {
   if (settings.playDaily) {
-    const seed = dailyBaseSeed(dateKey());
-    return dealDailySolvable(seed, settings.drawCount);
+    const dailyDate = dateKey();
+    return { ...dealDailySolvable(dailyBaseSeed(dailyDate), settings.drawCount), dailyDate };
   }
   if (settings.solvableOnly) {
     return dealSolvableGame(settings.drawCount);
@@ -119,7 +121,8 @@ function dealForSettings(settings: KlondikeSettings): GameState {
 
 export default function App() {
   const [settings, setSettings] = useState<KlondikeSettings>(loadSettings);
-  const [gameState, setGameState] = useState<GameState>(() => dealForSettings(loadSettings()));
+  const [opening, setOpening] = useState(() => dealForSettings(settings));
+  const [gameState, setGameState] = useState<GameState>(opening);
   const [stats, setStats] = useState<KlondikeStats>(loadStats);
   const [dailyRecords, setDailyRecords] = useState(loadDaily);
   const [score, setScore] = useState(() => initialScore(loadSettings().scoreMode));
@@ -136,7 +139,7 @@ export default function App() {
   const [isRulesOpen, setIsRulesOpen] = useState(false);
   const [rulesInitialTab, setRulesInitialTab] = useState<'origin' | 'rules'>('origin');
   const [isStatsOpen, setIsStatsOpen] = useState(false);
-  const [seedDraft, setSeedDraft] = useState(() => String(dealForSettings(loadSettings()).seed));
+  const [seedDraft, setSeedDraft] = useState(String(opening.seed));
   const [flash, setFlash] = useState<{ text: string; tone: 'good' | 'bad' | 'neutral'; key: number } | null>(
     null,
   );
@@ -170,9 +173,9 @@ export default function App() {
     const limit = maxRecycles(scoreMode, drawCount);
     return canFinishWithCollector(gameState, drawCount, limit === null ? null : Math.max(0, limit - recycleCount));
   }, [gameState, drawCount, recycleCount, scoreMode]);
-  const todayKey = dateKey();
-  const dailyStreak = computeStreak(dailyRecords, todayKey);
-  const todayBest = todaysBest(dailyRecords, todayKey);
+  const dealDate = opening.dailyDate ?? dateKey();
+  const dailyStreak = computeStreak(dailyRecords, dealDate);
+  const dealBest = todaysBest(dailyRecords, dealDate);
 
   useEffect(() => {
     scoreRef.current = score;
@@ -204,8 +207,10 @@ export default function App() {
     playError();
   };
 
-  const resetRuntime = (next: GameState, mode: ScoreMode = scoreMode) => {
+  const resetRuntime = (next: Opening, mode: ScoreMode = scoreMode) => {
     klondikeAudio.playRiffleShuffle();
+    setOpening(next);
+    setShareCopied(false);
     setGameState(next);
     setSeedDraft(String(next.seed));
     setScore(initialScore(mode));
@@ -238,18 +243,7 @@ export default function App() {
     resetRuntime(dealForSettings(settings), settings.scoreMode);
   }, [settings]);
 
-  const redealSame = () => {
-    if (settings.solvableOnly || settings.playDaily) {
-      resetRuntime(
-        settings.playDaily
-          ? dealDailySolvable(dailyBaseSeed(dateKey()), drawCount)
-          : dealSolvableGame(drawCount, gameState.seed),
-        scoreMode,
-      );
-      return;
-    }
-    resetRuntime(dealGame(gameState.seed), scoreMode);
-  };
+  const redealSame = () => resetRuntime(opening);
 
   const dealSeedInput = () => {
     const n = Number(seedDraft.trim());
@@ -633,9 +627,9 @@ export default function App() {
 
   const copyDailyShare = async () => {
     const record =
-      todaysBest(dailyRecords, todayKey) ??
+      todaysBest(dailyRecords, dealDate) ??
       ({
-        date: todayKey,
+        date: dealDate,
         won: isGameWon,
         score: scoreRef.current,
         elapsedSec,
@@ -644,12 +638,12 @@ export default function App() {
         scoreMode,
       } as const);
     const streakRecords =
-      record.won && !dailyRecords.some((r) => r.date === todayKey && r.won)
+      record.won && !dailyRecords.some((r) => r.date === dealDate && r.won)
         ? [...dailyRecords, { ...record, won: true }]
         : dailyRecords;
     const text = buildDailyShareText({
       ...record,
-      streak: computeStreak(streakRecords, todayKey),
+      streak: computeStreak(streakRecords, dealDate),
     });
     const ok = await copyText(text);
     setShareCopied(ok);
@@ -784,7 +778,7 @@ export default function App() {
     if (settings.playDaily) {
       setDailyRecords(
         recordDaily({
-          date: dateKey(),
+          date: dealDate,
           won: true,
           score: finalScore,
           elapsedSec,
@@ -803,6 +797,7 @@ export default function App() {
     drawCount,
     usedUndo,
     settings.playDaily,
+    dealDate,
   ]);
 
   useEffect(() => {
@@ -828,7 +823,7 @@ export default function App() {
       if (settings.playDaily) {
         setDailyRecords(
           recordDaily({
-            date: dateKey(),
+            date: dealDate,
             won: false,
             score: scoreRef.current,
             elapsedSec,
@@ -849,6 +844,7 @@ export default function App() {
     scoreMode,
     elapsedSec,
     settings.playDaily,
+    dealDate,
   ]);
 
   useEffect(() => {
@@ -1055,17 +1051,7 @@ export default function App() {
       }
       if (isRulesOpen || isStatsOpen || isBusy) return;
 
-      if (isGameWon || isGameOverNoMoves) {
-        if (e.key === ' ' || e.key === 'Enter' || e.key === 'r' || e.key === 'R') {
-          e.preventDefault();
-          if (isGameWon) {
-            startNewGame();
-          } else {
-            reshuffleBoard();
-          }
-          return;
-        }
-      }
+      if (isGameWon || isGameOverNoMoves) return;
 
       const notifyKey = (name: string) => {
         setLastKeyPressed(name);
@@ -1195,6 +1181,13 @@ export default function App() {
 
   return (
     <div
+      onKeyDownCapture={(event) => {
+        if (!(isGameWon || isGameOverNoMoves) || event.key.toLowerCase() !== 'r') return;
+        if (event.repeat || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        if (isGameWon) startNewGame();
+        else reshuffleBoard();
+      }}
       className="min-h-screen text-white p-4 md:p-8 font-sans select-none bg-cover bg-center"
       style={{
         backgroundColor: '#064e3b',
@@ -1205,7 +1198,7 @@ export default function App() {
         ].join(', '),
       }}
     >
-      <BackToMenu className="solitaire-nav" />
+      {!(isGameWon || isGameOverNoMoves) && <BackToMenu className="solitaire-nav" />}
       <div className="max-w-[1540px] mx-auto relative">
         {flash && (
           <div className="absolute left-1/2 top-24 -translate-x-1/2 z-30 w-40 h-20">
@@ -1242,8 +1235,8 @@ export default function App() {
               {' · '}
               純技連勝 {stats.pureStreak ?? stats.currentStreak}
               {usedReshuffle ? ' · ⚠️ 本局已重洗' : ''}
-              {settings.playDaily && todayBest
-                ? ` · 今日最佳 ${todayBest.won ? `${todayBest.score} 分` : '未過關'}`
+              {settings.playDaily && dealBest
+                ? ` · 本日最佳 ${dealBest.won ? `${dealBest.score} 分` : '未過關'}`
                 : ''}
             </p>
           </div>
@@ -1302,7 +1295,7 @@ export default function App() {
             >
               <Calendar size={18} /> 每日
             </button>
-            {settings.playDaily && todayBest && (
+            {settings.playDaily && dealBest && (
               <button
                 type="button"
                 onClick={() => void copyDailyShare()}
@@ -1455,7 +1448,7 @@ export default function App() {
             重新發同局
           </button>
           {settings.playDaily && (
-            <span className="text-sky-200/90">今日挑戰（台北時間）· {dateKey()}</span>
+            <span className="text-sky-200/90">{dealDate === dateKey() ? '今日挑戰' : '每日挑戰'}（台北時間）· {dealDate}</span>
           )}
         </div>
 
@@ -1708,6 +1701,8 @@ export default function App() {
 
       {isGameWon && (
         <ResultOverlay
+          compactStats
+          hubHref="../../"
           title="你贏了！"
           variant="win"
           subtitle={
@@ -1717,7 +1712,7 @@ export default function App() {
                   .filter(Boolean)
                   .join('、')}`
               : settings.playDaily
-                ? `每日挑戰完成 · 連續 ${computeStreak(dailyRecords, todayKey)} 天`
+                ? `每日挑戰完成 · 連續 ${computeStreak(dailyRecords, dealDate)} 天`
                 : '恭喜完成接龍'
           }
           stats={[
@@ -1731,7 +1726,7 @@ export default function App() {
             },
           ]}
           onPrimary={startNewGame}
-          primaryLabel={settings.playDaily ? '再挑戰今日 (Space / Enter / R)' : '新局 (Space / Enter / R)'}
+          primaryLabel={settings.playDaily ? '挑戰今日 (R)' : '新局 (R)'}
           secondaryLabel={
             settings.playDaily
               ? shareCopied
@@ -1745,6 +1740,8 @@ export default function App() {
 
       {isGameOverNoMoves && !isGameWon && (
         <ResultOverlay
+          compactStats
+          hubHref="../../"
           title="無法再移動"
           variant="lose"
           subtitle={
@@ -1757,10 +1754,10 @@ export default function App() {
             { label: '步數', value: moveCount },
             { label: '純技連勝', value: usedReshuffle ? '已中斷' : `${stats.pureStreak ?? stats.currentStreak} 連勝` },
           ]}
-          primaryLabel="重新洗牌 (Space / Enter / R)"
+          primaryLabel="重新洗牌 (R)"
           onPrimary={reshuffleBoard}
-          secondaryLabel="回到主選單"
-          onSecondary={startNewGame}
+          secondaryLabel="重新發同局"
+          onSecondary={redealSame}
         />
       )}
 

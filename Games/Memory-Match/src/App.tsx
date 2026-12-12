@@ -313,6 +313,8 @@ export default function App() {
 
   const feverState = useMemo(() => computeFeverState(combo), [combo]);
   const cols = useMemo(() => getBoardCols(cards.length), [cards.length]);
+  const sprintLimit = sprintLimitSec(pairCount);
+  const effectiveLimit = timeLimitSec ?? (mode === 'sprint' ? sprintLimit : null);
 
   const phosphorCells = useMemo(
     () =>
@@ -486,13 +488,10 @@ export default function App() {
             : opts.nextMode === 'sprint'
               ? 'sprint'
               : 'classic';
-      setBestMoves(
-        loadBestMoves(displayCount, opts.nextTheme, freeMode === 'special' ? 'special' : 'classic'),
-      );
+      const movesMode = freeMode === 'special' || freeMode === 'deduction' ? freeMode : 'classic';
+      setBestMoves(loadBestMoves(displayCount, opts.nextTheme, movesMode));
       setBestSprint(loadBestSprintSec(displayCount, opts.nextTheme));
-      setBestTime(
-        loadBestTimeSec(displayCount, opts.nextTheme, freeMode === 'special' ? 'special' : 'classic'),
-      );
+      setBestTime(loadBestTimeSec(displayCount, opts.nextTheme, movesMode));
       setBestScore(
         loadBestScore(opts.nextMode === 'versus' ? 'classic' : freeMode, displayCount, opts.nextTheme),
       );
@@ -617,25 +616,22 @@ export default function App() {
   useEffect(() => {
     if (screen !== 'play' || won || lost || versusOutcome) return;
     const id = window.setInterval(() => {
+      if (endedRef.current || (effectiveLimit != null && elapsedRef.current >= effectiveLimit)) return;
       elapsedRef.current += 1;
       setElapsed(elapsedRef.current);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [screen, won, lost, versusOutcome, boardRound]);
+  }, [screen, won, lost, versusOutcome, boardRound, effectiveLimit]);
 
   useEffect(() => {
-    if (won || lost || versusOutcome) return;
-    const limit =
-      timeLimitSec != null
-        ? timeLimitSec
-        : mode === 'sprint'
-          ? sprintLimitSec(pairCount)
-          : null;
-    if (limit != null && elapsed >= limit) {
+    // Count a pair submitted before time ran out, then show a single settled result.
+    if (locks || won || lost || versusOutcome || endedRef.current) return;
+    if (effectiveLimit != null && elapsed >= effectiveLimit) {
+      endedRef.current = true;
       setLost(true);
       playLose();
     }
-  }, [elapsed, mode, pairCount, won, lost, versusOutcome, timeLimitSec]);
+  }, [elapsed, effectiveLimit, locks, won, lost, versusOutcome]);
 
   // Campaign swap mechanic — periodically swap two face-down cards and invalidate stale memory sightings.
   useEffect(() => {
@@ -737,15 +733,15 @@ export default function App() {
       if (mode === 'sprint') {
         const saved = saveBestSprintSec(pairCount, finalElapsed, themeId);
         setBestSprint(saved);
-        record = saved === finalElapsed;
+        record = bestSprint == null || finalElapsed < bestSprint;
       } else {
         const movesMode: PlayMode = mode === 'special' ? 'special' : mode === 'deduction' ? 'deduction' : 'classic';
         const savedMoves = saveBestMoves(pairCount, finalMoves, themeId, movesMode);
         setBestMoves(savedMoves);
-        if (savedMoves === finalMoves) record = true;
+        if (bestMoves == null || finalMoves < bestMoves) record = true;
         const savedTime = saveBestTimeSec(pairCount, finalElapsed, themeId, movesMode);
         setBestTime(savedTime);
-        if (savedTime === finalElapsed) record = true;
+        if (bestTime == null || finalElapsed < bestTime) record = true;
       }
       const scoreMode: PlayMode =
         mode === 'versus' || mode === 'campaign'
@@ -759,10 +755,10 @@ export default function App() {
                 : 'classic';
       const savedScore = saveBestScore(scoreMode, pairCount, finalScore, themeId);
       setBestScore(savedScore);
-      if (savedScore === finalScore) record = true;
+      if (bestScore == null || finalScore > bestScore) record = true;
       setNewRecord(record);
     },
-    [mode, pairCount, themeId, today, todayRecord, stageIndex, campaign.stars],
+    [mode, pairCount, themeId, today, todayRecord, stageIndex, campaign.stars, bestSprint, bestMoves, bestTime, bestScore],
   );
 
   const finishVersus = useCallback(
@@ -796,10 +792,13 @@ export default function App() {
 
   // Resolve a completed flip group (pair or triple).
   useEffect(() => {
-    if (flipped.length !== flipNeed || resolvingRef.current) return;
+    if (flipped.length !== flipNeed || resolvingRef.current || endedRef.current) return;
     resolvingRef.current = true;
     const indices = flipped.slice();
     const match = isMatchGroup(cards, indices);
+    // Stop the clock on the winning flip, before the reveal animation can cross zero.
+    const finalMatch = match && cards.every((card, i) => card.matched || indices.includes(i));
+    if (finalMatch) endedRef.current = true;
     const actor = mode === 'versus' ? turnOwner : 'player';
     setLocks(true);
     movesRef.current += 1;
@@ -813,7 +812,6 @@ export default function App() {
 
     const delay = match ? FLIP_RESOLVE_MATCH_MS : FLIP_RESOLVE_MISS_MS;
     const t = window.setTimeout(() => {
-      let nextCards = cards;
       if (match) {
         playScore();
         const newCombo = nextCombo(comboRef.current, true);
@@ -839,8 +837,7 @@ export default function App() {
         else showFlash(`配對 +${gained}`, 'good');
 
         const matchedSet = new Set(indices);
-        nextCards = cards.map((c, i) => (matchedSet.has(i) ? { ...c, matched: true } : c));
-        setCards(nextCards);
+        setCards(cards.map((c, i) => (matchedSet.has(i) ? { ...c, matched: true } : c)));
 
         if (mode === 'versus') {
           if (actor === 'player') {
@@ -938,8 +935,7 @@ export default function App() {
       resolvingRef.current = false;
       cpuScheduledRef.current = false;
 
-      if (!endedRef.current && allMatched(nextCards)) {
-        endedRef.current = true;
+      if (finalMatch) {
         // Juice: clear board → confetti + shake grid
         particles('confetti', { el: gridRef.current, strength: 1.1 });
         shake(gridRef.current, 0.95);
@@ -1043,7 +1039,8 @@ export default function App() {
   ]);
 
   const onCard = (index: number) => {
-    if (locks || won || lost || versusOutcome) return;
+    if (locks || won || lost || versusOutcome || endedRef.current) return;
+    if (effectiveLimit != null && elapsedRef.current >= effectiveLimit) return;
     if (hintFlash.length > 0 || peekFlash.length > 0) return;
     if (mode === 'versus' && turnOwner !== 'player') return;
 
@@ -1133,7 +1130,7 @@ export default function App() {
 
   const handleHint = () => {
     if (mode === 'versus') return;
-    if (locks || won || lost || flipped.length > 0 || hintFlash.length > 0) return;
+    if (!canHint) return;
     const group = hintPairIndices(cards, flipNeed);
     if (!group) return;
     runAssistedRef.current = true;
@@ -1193,9 +1190,6 @@ export default function App() {
 
   const themeMax = THEME_OPTIONS.find((t) => t.id === themeId)?.faces.length ?? 24;
   const pairChoices = PAIR_OPTIONS.filter(({ count }) => count <= themeMax);
-  const sprintLimit = sprintLimitSec(pairCount);
-  const effectiveLimit =
-    timeLimitSec != null ? timeLimitSec : mode === 'sprint' ? sprintLimit : null;
   const remain = effectiveLimit != null ? Math.max(0, effectiveLimit - elapsed) : null;
   const canHint =
     mode !== 'versus' &&
@@ -1203,7 +1197,10 @@ export default function App() {
     !won &&
     !lost &&
     flipped.length === 0 &&
-    hintFlash.length === 0;
+    hintFlash.length === 0 &&
+    peekFlash.length === 0 &&
+    !scanArmed &&
+    !peekArmed;
   const themeLabel = THEME_OPTIONS.find((t) => t.id === themeId)?.label ?? themeId;
   const faceLike = Math.ceil(cards.length / flipNeed);
   const boardWide =
@@ -1234,7 +1231,7 @@ export default function App() {
     .join(' · ');
 
   useEffect(() => {
-    if (screen !== 'play') return;
+    if (screen !== 'play' || showLore) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       // Preserve browser shortcuts and native form/button keyboard controls.
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented) return;
@@ -1243,7 +1240,8 @@ export default function App() {
       if ((e.key === 'Enter' || e.key === ' ') && target?.closest('button, a, [role="button"]')) return;
       const key = e.key;
 
-      if ((overlayOpen && (won || lost)) || versusOutcome) {
+      if (overlayOpen) {
+        if (e.repeat) return;
         if (key === ' ' || key === 'Enter' || key === 'r' || key === 'R') {
           e.preventDefault();
           if (versusOutcome) {
@@ -1268,8 +1266,8 @@ export default function App() {
             return;
           }
           restart();
-          return;
         }
+        return;
       }
 
       if (key === 'h' || key === 'H') {
@@ -1286,11 +1284,9 @@ export default function App() {
         }
         return;
       }
-      if (key === 's' || key === 'S') {
-        if (mode === 'special' && scanCharges > 0 && !scanArmed) {
-          e.preventDefault();
-          armScan();
-        }
+      if ((key === 's' || key === 'S') && mode === 'special' && scanCharges > 0 && !scanArmed) {
+        e.preventDefault();
+        armScan();
         return;
       }
       if (key === 'r' || key === 'R') {
@@ -1333,23 +1329,24 @@ export default function App() {
         if (countCols > 0) cols = countCols;
       }
 
-      let nextIndex = focusedIndex ?? 0;
-      if (key === 'ArrowLeft' || key === 'a' || key === 'A') {
+      const delta = key === 'ArrowLeft' || key === 'a' || key === 'A' ? -1
+        : key === 'ArrowRight' || key === 'd' || key === 'D' ? 1
+        : key === 'ArrowUp' || key === 'w' || key === 'W' ? -cols
+        : key === 'ArrowDown' || key === 's' || key === 'S' ? cols : 0;
+      if (delta && gridRef.current) {
         e.preventDefault();
-        nextIndex = (nextIndex - 1 + total) % total;
-        setFocusedIndex(nextIndex);
-      } else if (key === 'ArrowRight' || key === 'd' || key === 'D') {
-        e.preventDefault();
-        nextIndex = (nextIndex + 1) % total;
-        setFocusedIndex(nextIndex);
-      } else if (key === 'ArrowUp' || key === 'w' || key === 'W') {
-        e.preventDefault();
-        nextIndex = (nextIndex - cols + total) % total;
-        setFocusedIndex(nextIndex);
-      } else if (key === 'ArrowDown' || key === 's' || key === 'S') {
-        e.preventDefault();
-        nextIndex = (nextIndex + cols) % total;
-        setFocusedIndex(nextIndex);
+        const buttons = Array.from(gridRef.current.querySelectorAll<HTMLButtonElement>('.mm-card'));
+        const current = buttons.findIndex(button => button === target);
+        let nextIndex = current >= 0 ? current : (focusedIndex ?? 0);
+        for (let i = 0; i < total; i++) {
+          nextIndex = (nextIndex + delta + total) % total;
+          const next = buttons[nextIndex];
+          if (next && !next.disabled) {
+            setFocusedIndex(nextIndex);
+            next.focus();
+            break;
+          }
+        }
       } else if (key === 'Enter' || key === ' ') {
         e.preventDefault();
         if (focusedIndex !== null && focusedIndex >= 0 && focusedIndex < total) {
@@ -1361,31 +1358,11 @@ export default function App() {
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    screen,
-    cards.length,
-    focusedIndex,
-    canHint,
-    mode,
-    peekCharges,
-    peekArmed,
-    locks,
-    won,
-    lost,
-    restart,
-    themeId,
-    cpuDifficulty,
-    overlayOpen,
-    versusOutcome,
-    opponentId,
-    roster,
-    stageIndex,
-    campaign,
-    startCampaignStage,
-    startVersusOpponent,
-  ]);
+    // Result dialogs contain bubbling events. Capture only while the dialog is open
+    // so R works and Space/Enter still activate the user's focused button.
+    window.addEventListener('keydown', handleKeyDown, overlayOpen);
+    return () => window.removeEventListener('keydown', handleKeyDown, overlayOpen);
+  });
 
   const gameNav = (
     <nav className="mm-play-nav" aria-label="記憶配對選單">

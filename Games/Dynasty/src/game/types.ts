@@ -71,6 +71,7 @@ export interface SeasonLedger {
   merch: number;
   broadcast: number;
   sponsor: number;
+  boardBonus: number;
   salaries: number;
   luxuryTax: number;
   spending: number;

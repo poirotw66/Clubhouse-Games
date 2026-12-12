@@ -15,7 +15,7 @@ import {
 } from './utils/gameLogic.ts';
 import { createDeck, dealForDifficulty, dealGame, VERIFIED_DIFFICULTY_SEEDS } from './utils/deck.ts';
 import { spaceAssessment, spaceLesson } from './utils/spacePractice.ts';
-import { classifyDifficulty, estimateParMoves, solveSync } from './utils/solver.ts';
+import { classifyDifficulty, estimateParMoves, solveGame, solveSync } from './utils/solver.ts';
 import { computeStreak, dailyBaseSeed, dailySeedCode, dateKey } from './utils/daily.ts';
 import { evaluateChallenges, isChallengeCleared, CHALLENGES } from './utils/challenges.ts';
 import {
@@ -850,6 +850,20 @@ function emptyState(overrides = {}) {
 // 8. Solvability Heuristics, Solver Bounds & Par Estimation
 // ============================================================================
 {
+  // The old solver exhausted 15,000 nodes on all five. Replay against the
+  // original column indices to catch mistakes in symmetric state pruning.
+  for (const day of ['04', '05', '06', '07', '08']) {
+    const deal = dealGame(dailyBaseSeed('2026-12-' + day));
+    let board = emptyState({ tableaus: deal.tableaus });
+    const path = await solveGame(board, () => {});
+    assert.ok(path, 'daily solution for ' + day);
+    for (const { source, dest } of path) {
+      assert.ok(canMove(board, source, dest), 'legal move for ' + day);
+      board = executeMove(board, source, dest);
+    }
+    assert.ok(checkWin(board), 'complete daily board for ' + day);
+  }
+
   // Near-won board with 1 card remaining
   const almost = emptyState({
     foundations: { spades: 12, hearts: 13, diamonds: 13, clubs: 13 },

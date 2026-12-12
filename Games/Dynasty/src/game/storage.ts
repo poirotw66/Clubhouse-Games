@@ -4,7 +4,7 @@ import {
   challengeById,
 } from './challenges';
 import type { ChallengeProgress } from './challenges';
-import { STORAGE_KEY } from './config';
+import { STORAGE_KEY, TRUST_DANGER } from './config';
 import {
   EMPTY_RECORDS,
   mergeArchiveIntoRecords,
@@ -56,6 +56,17 @@ export function loadGame(): GameState | null {
       !!parsed.board &&
       !!parsed.finance;
     if (!intact) return null;
+    // Earlier versions counted every mid-season trust change as another year.
+    if (!parsed.over) {
+      const latest = parsed.history[parsed.history.length - 1];
+      parsed.board.dangerYears = latest && latest.trust < TRUST_DANGER ? 1 : 0;
+    }
+    // Old ledgers included the bonus in net income without listing it.
+    const ledgers = parsed.report?.ledger ? [...parsed.ledgers, parsed.report.ledger] : parsed.ledgers;
+    for (const row of ledgers) {
+      row.boardBonus ??= row.net + row.salaries + row.luxuryTax + row.spending + row.upkeep
+        - row.tickets - row.merch - row.broadcast - row.sponsor;
+    }
     // Older saves predate challengeId — treat missing as free play.
     if (parsed.challengeId === undefined) {
       parsed.challengeId = null;

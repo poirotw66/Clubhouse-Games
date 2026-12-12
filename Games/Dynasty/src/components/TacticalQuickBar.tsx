@@ -5,6 +5,7 @@ import type { GameState } from '../game/types';
 import { getSeasonPhaseLabel } from '../game/warRoomStats';
 
 interface Props {
+  barRef: React.Ref<HTMLElement>;
   state: GameState;
   onOpenWarRoom: () => void;
   onToggleRoster: () => void;
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export function TacticalQuickBar({
+  barRef,
   state,
   onOpenWarRoom,
   onToggleRoster,
@@ -26,7 +28,7 @@ export function TacticalQuickBar({
   const isTrustDanger = state.board.trust < TRUST_DANGER;
 
   return (
-    <header className="sticky top-0 z-30 mb-4 w-full rounded-2xl border border-slate-700/80 bg-slate-950/90 backdrop-blur-md shadow-xl px-3 py-2 sm:px-4 sm:py-2.5">
+    <header ref={barRef} className="sticky top-0 z-30 mb-4 w-full rounded-2xl border border-slate-700/80 bg-slate-950/90 backdrop-blur-md shadow-xl px-3 py-2 sm:px-4 sm:py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         {/* Left: Club & Year status */}
         <div className="flex items-center gap-2.5">

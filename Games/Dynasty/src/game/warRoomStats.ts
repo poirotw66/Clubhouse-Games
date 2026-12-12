@@ -167,9 +167,11 @@ export function getBoardTrustStatus(state: GameState): BoardTrustStatus {
   if (isDanger) {
     threatLevel = 'danger';
     threatDescription =
-      dangerYears > 0
-        ? `🚨 解僱防線警報：連續 ${dangerYears + 1} 年信任過低，再低於 20 即遭解僱！`
-        : '⚠️ 信任跌入危險區（<20），連續兩年將直接解僱！';
+      dangerYears >= 2
+        ? '連續兩季結算時信任低於 20，董事會已決定解僱。'
+        : dangerYears === 1
+          ? '上季信任低於 20，本季結算時必須回到 20，否則將被解僱。'
+          : '本季結算若信任低於 20，將列入觀察。';
   } else if (trust < 40) {
     threatLevel = 'warning';
     threatDescription = '董事會缺乏耐心，若本季績效不佳恐跌入解僱危險區。';

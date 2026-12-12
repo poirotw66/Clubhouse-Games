@@ -258,6 +258,8 @@ export default function Game() {
         };
     });
 
+    const pours = useMemo(() => gameState.history.filter(step => !step.item).length, [gameState.history]);
+
     // --- Daily Missions State ---
     const [showSettingsModal, setShowSettingsModal] = useState(false);
     const { missions, hasNotifications, trackMissionProgress, claimMission } = useDailyMissions({
@@ -266,9 +268,10 @@ export default function Game() {
     const { isOpen: isMissionModalOpen, open: openMissionModal, close: closeMissionModal } = useDailyMissionsModal();
 
     // Intelligent Warning System
-    const [warningState, setWarningState] = useState<{ type: 'deadlock' | 'loop' | null, message: string }>({ type: null, message: '' });
+    const [warningState, setWarningState] = useState<{ type: 'deadlock' | 'loop' | 'item' | null, message: string }>({ type: null, message: '' });
 
     const [hintIds, setHintIds] = useState<{ sourceId: string; targetId: string } | null>(null);
+    const showingHint = hintIds && gameState.selectedBottleId === hintIds.sourceId;
     const [mixFlashId, setMixFlashId] = useState<string | null>(null);
     const [celebrateId, setCelebrateId] = useState<string | null>(null);
     const [pourAnim, setPourAnim] = useState<{
@@ -277,7 +280,6 @@ export default function Game() {
       tilt: 'left' | 'right';
       streamColor?: string;
     } | null>(null);
-    const [mechStars, setMechStars] = useState<number | null>(null);
     const [showMixGuidance, setShowMixGuidance] = useState(() => {
         if (initialMode === 'mix_challenge') return true;
         if (initialMode === 'adventure' && !hasSeenMixIntro()) {
@@ -322,6 +324,10 @@ export default function Game() {
         if (gameState.mode !== 'mechanism_pack') return undefined;
         return getMechStage(gameState.level)?.minSteps;
     }, [gameState.mode, gameState.level]);
+
+    const mechStars = gameState.isWin && mechMinSteps != null
+      ? starsForMoves(pours, mechMinSteps, gameState.undoCount ?? 0)
+      : null;
 
     const mixingOnBoard = useMemo(
       () => gameState.bottles.some((b) => b.mixingEnabled),
@@ -419,6 +425,9 @@ export default function Game() {
             if (remainingMs.current <= 0) {
                 window.clearInterval(timer);
                 setIsLose(true);
+                if (pourTimerRef.current !== null) window.clearTimeout(pourTimerRef.current);
+                pourTimerRef.current = null;
+                setPourAnim(null);
                 setLoseReason('時間到！訂單還沒交完');
             }
         }, 100);
@@ -430,40 +439,36 @@ export default function Game() {
 
     useEffect(() => {
         if (gameState.isWin && !celebratedWin) {
+            trackMissionProgress('WIN_LEVEL');
             sounds.win();
             juice.haptic('win');
             juice.particles('confetti', { count: 48, strength: 1.5 });
             juice.shake(document.getElementById('cockpit-stage'), 0.8);
             setCelebratedWin(true);
             if (gameState.mode === 'quick_play' && gameState.difficultyLabel) {
-              const moves = gameState.history.length;
-              const best = persistQpBestMoves(gameState.difficultyLabel, moves);
+              const best = persistQpBestMoves(gameState.difficultyLabel, pours);
               setQpBestMoves(best);
             }
             if (gameState.mode === 'puzzle_pack') {
-              const moves = gameState.history.length;
-              const next = persistPackStageClear(gameState.level, moves);
+              const next = persistPackStageClear(gameState.level, pours);
               const stage = getPackStage(gameState.level);
               if (stage) {
-                setPackBestMoves(next.bestMoves[stage.id] ?? moves);
+                setPackBestMoves(next.bestMoves[stage.id] ?? pours);
               }
             }
             if (gameState.mode === 'mix_challenge') {
-              const moves = gameState.history.length;
-              const next = persistMixStageClear(gameState.level, moves);
+              const next = persistMixStageClear(gameState.level, pours);
               const stage = getMixStage(gameState.level);
               if (stage) {
-                setPackBestMoves(next.bestMoves[stage.id] ?? moves);
+                setPackBestMoves(next.bestMoves[stage.id] ?? pours);
               }
             }
             if (gameState.mode === 'mechanism_pack') {
-              const moves = gameState.history.length;
               const undoCount = gameState.undoCount ?? 0;
-              const next = persistMechStageClear(gameState.level, moves, undoCount);
+              const next = persistMechStageClear(gameState.level, pours, undoCount);
               const stage = getMechStage(gameState.level);
               if (stage) {
-                setPackBestMoves(next.bestMoves[stage.id] ?? moves);
-                setMechStars(next.bestStars[stage.id] ?? starsForMoves(moves, stage.minSteps, undoCount));
+                setPackBestMoves(next.bestMoves[stage.id] ?? pours);
               }
             }
             if (gameState.mode === 'daily') {
@@ -474,9 +479,8 @@ export default function Game() {
         }
         if (!gameState.isWin && celebratedWin) {
             setCelebratedWin(false);
-            setMechStars(null);
         }
-    }, [gameState.isWin, celebratedWin, gameState.mode, gameState.difficultyLabel, gameState.history.length, gameState.level]);
+    }, [gameState.isWin, celebratedWin, gameState.mode, gameState.difficultyLabel, pours, gameState.level]);
 
     // Clear mix flash / bottle celebrate
     useEffect(() => {
@@ -577,6 +581,9 @@ export default function Game() {
         setWarningState({ type: null, message: '' });
     }, [gameState.bottles, gameState.history, gameState.isWin, isLose, processingMatch]);
 
+    const moveLimit = gameState.mode === 'mechanism_pack' ? mechMoveLimit
+      : gameState.mode === 'quick_play' && initialQpVariant === 'moves' ? initialMoveLimit : undefined;
+
     // --- 1. DETECTION EFFECT ---
     useEffect(() => {
         if (gameState.isWin || isLose || processingMatch) return;
@@ -585,29 +592,30 @@ export default function Game() {
 
         if (match) {
             setProcessingMatch(match);
-            // Order delivery sting only — level win fanfare plays once via isWin effect.
-            setTimeout(() => sounds.score(), 100);
+            return;
         }
-    }, [gameState.bottles, gameState.orders, gameState.isWin, isLose, processingMatch]);
+        // Resolve every delivery (including newly unlocked orders) before
+        // deciding whether the last permitted pour was a win.
+        if (moveLimit != null && pours >= moveLimit) {
+            setIsLose(true);
+            setLoseReason(`已用完 ${moveLimit} 步`);
+        }
+    }, [gameState.bottles, gameState.orders, gameState.isWin, isLose, processingMatch, moveLimit, pours]);
 
     // --- 2. EXECUTION EFFECT ---
     useEffect(() => {
         if (!processingMatch) return;
 
         const { bottleId, orderIndex } = processingMatch;
+        const soundTimer = window.setTimeout(() => sounds.score(), 100);
 
         const timer = setTimeout(() => {
             setGameState(prev => {
                 const bottleExists = prev.bottles.some(b => b.id === bottleId);
                 if (!bottleExists) return prev;
 
-                // SNAPSHOT BEFORE DELIVERY: Add current state to history so Undo can bring the bottle back
-                const historySnapshot = {
-                    bottles: JSON.parse(JSON.stringify(prev.bottles)),
-                    orders: JSON.parse(JSON.stringify(prev.orders))
-                };
-                const newHistory = [...prev.history, historySnapshot];
-
+                // Delivery belongs to the pour that filled this bottle. Undo must
+                // restore the board before that pour, including any sealed tubes.
                 let currentBottles = [...prev.bottles];
                 let currentOrders = [...prev.orders];
 
@@ -626,16 +634,10 @@ export default function Game() {
 
                 const isWin = checkLevelComplete(currentBottles, currentOrders);
 
-                if (isWin) {
-                    // TRACK MISSION: WIN_LEVEL
-                    trackMissionProgress('WIN_LEVEL');
-                }
-
                 return {
                     ...prev,
                     bottles: currentBottles,
                     orders: currentOrders,
-                    history: newHistory,
                     isWin
                 };
             });
@@ -643,10 +645,13 @@ export default function Game() {
             setProcessingMatch(null);
         }, 800);
 
-        return () => clearTimeout(timer);
+        return () => {
+            window.clearTimeout(soundTimer);
+            clearTimeout(timer);
+        };
     }, [processingMatch]);
 
-    const findMatch = (bottles: BottleData[], orders: any[]) => {
+    const findMatch = (bottles: BottleData[], orders: GameState['orders']) => {
         for (let i = 0; i < orders.length; i++) {
             const order = orders[i];
             if (!order.isCompleted && !order.isLocked) {
@@ -687,6 +692,7 @@ export default function Game() {
                 },
                 selectedBottleId: null,
                 history: [],
+                undoCount: 0,
                 isWin,
             }));
             setProcessingMatch(null);
@@ -711,6 +717,7 @@ export default function Game() {
                 },
                 selectedBottleId: null,
                 history: [],
+                undoCount: 0,
                 isWin,
             }));
             setProcessingMatch(null);
@@ -736,11 +743,11 @@ export default function Game() {
                 },
                 selectedBottleId: null,
                 history: [],
+                undoCount: 0,
                 isWin,
             }));
             setProcessingMatch(null);
             setWarningState({ type: null, message: '' });
-            setMechStars(null);
             const best = loadMechProgress().bestMoves[stage.id];
             setPackBestMoves(best ?? null);
             return;
@@ -762,6 +769,7 @@ export default function Game() {
                 },
                 selectedBottleId: null,
                 history: [],
+                undoCount: 0,
                 isWin,
             }));
             setProcessingMatch(null);
@@ -782,6 +790,7 @@ export default function Game() {
             },
             selectedBottleId: null,
             history: [],
+            undoCount: 0,
             isWin: isWin
         }));
         setProcessingMatch(null);
@@ -828,36 +837,38 @@ export default function Game() {
         setPourAnim(null);
     };
 
-    const handleRestart = () => {
-        if (window.confirm("重新開始本關卡?")) {
-            cancelPour();
-            setIsLose(false);
-            setLoseReason('');
-            setHintIds(null);
-            if (initialQpVariant === 'timed' && initialTimeLimitSec) {
-                remainingMs.current = initialTimeLimitSec * 1000;
-                setTimeLeftSec(initialTimeLimitSec);
-            }
-            if (gameState.initialBoardState) {
-                const resetBottles = JSON.parse(JSON.stringify(gameState.initialBoardState.bottles));
-                const resetOrders = JSON.parse(JSON.stringify(gameState.initialBoardState.orders));
-                const isWin = checkLevelComplete(resetBottles, resetOrders);
-
-                setGameState(prev => ({
-                    ...prev,
-                    bottles: resetBottles,
-                    orders: resetOrders,
-                    selectedBottleId: null,
-                    history: [],
-                    isWin
-                }));
-                setProcessingMatch(null);
-                setWarningState({ type: null, message: '' });
-                return;
-            }
-            startLevel(gameState.level);
+    const resetBoard = () => {
+        cancelPour();
+        setProcessingMatch(null);
+        setIsLose(false);
+        setLoseReason('');
+        setHintIds(null);
+        setMixFlashId(null);
+        setCelebrateId(null);
+        setWarningState({ type: null, message: '' });
+        if (initialQpVariant === 'timed' && initialTimeLimitSec) {
+            remainingMs.current = initialTimeLimitSec * 1000;
+            setTimeLeftSec(initialTimeLimitSec);
         }
-    }
+        const initial = gameState.initialBoardState;
+        if (!initial) {
+            startLevel(gameState.level);
+            return;
+        }
+        setGameState(prev => ({
+            ...prev,
+            bottles: structuredClone(initial.bottles),
+            orders: structuredClone(initial.orders),
+            selectedBottleId: null,
+            history: [],
+            undoCount: 0,
+            isWin: false,
+        }));
+    };
+
+    const handleRestart = () => {
+        if (isLose || window.confirm("重新開始本關卡?")) resetBoard();
+    };
 
     const commitPour = (sourceId: string, targetId: string) => {
         setGameState(prev => {
@@ -906,28 +917,6 @@ export default function Game() {
             }
 
             const isWin = checkLevelComplete(currentBottles, prev.orders);
-            if (isWin) {
-                trackMissionProgress('WIN_LEVEL');
-            }
-
-            if (
-              !isWin &&
-              prev.mode === 'quick_play' &&
-              initialQpVariant === 'moves' &&
-              initialMoveLimit != null &&
-              newHistory.length >= initialMoveLimit
-            ) {
-                setIsLose(true);
-                setLoseReason(`已用完 ${initialMoveLimit} 步`);
-            }
-
-            const stageLimit = prev.mode === 'mechanism_pack'
-              ? getMechStage(prev.level)?.moveLimit
-              : undefined;
-            if (!isWin && stageLimit != null && newHistory.length >= stageLimit) {
-                setIsLose(true);
-                setLoseReason(`已用完 ${stageLimit} 步`);
-            }
 
             return {
                 ...prev,
@@ -950,7 +939,6 @@ export default function Game() {
             const bottle = bottles.find(b => b.id === bottleId);
             if (!bottle || bottle.layers.length === 0 || bottle.isCompleted || bottle.isBlocked) return;
             sounds.pop();
-            setHintIds(null);
             setGameState(prev => ({ ...prev, selectedBottleId: bottleId }));
             return;
         }
@@ -1013,7 +1001,7 @@ export default function Game() {
             setGameState(prev => ({ ...prev, selectedBottleId: null }));
             return;
         }
-        if (processingMatch || isLose) return;
+        if (processingMatch || isLose || gameState.isWin) return;
         setGameState(prev => {
             if (prev.history.length === 0) {
                 sounds.error();
@@ -1044,7 +1032,7 @@ export default function Game() {
     };
 
     const handleAddBottle = () => {
-        if (pourAnim || processingMatch || isLose) return;
+        if (pourAnim || processingMatch || isLose || gameState.isWin) return;
         setGameState(prev => {
             if (prev.coins < COST_ADD_BOTTLE) {
                 sounds.error();
@@ -1053,6 +1041,7 @@ export default function Game() {
             sounds.magic();
             trackMissionProgress('USE_ITEM'); // TRACK MISSION
 
+            setHintIds(null);
             const capacity =
               prev.mode === 'puzzle_pack'
                 ? (getPackStage(prev.level)?.capacity ?? 4)
@@ -1080,7 +1069,7 @@ export default function Game() {
     };
 
     const handleShuffle = () => {
-        if (pourAnim || processingMatch || isLose) return;
+        if (pourAnim || processingMatch || isLose || gameState.isWin) return;
 
         setGameState(prev => {
             if (prev.coins < COST_SHUFFLE) {
@@ -1093,6 +1082,7 @@ export default function Game() {
             setHintIds(null);
 
             const historySnapshot = {
+                item: true,
                 bottles: JSON.parse(JSON.stringify(prev.bottles)),
                 orders: JSON.parse(JSON.stringify(prev.orders))
             };
@@ -1111,7 +1101,11 @@ export default function Game() {
     };
 
     const handleReveal = () => {
-        if (pourAnim || processingMatch || isLose) return;
+        if (pourAnim || processingMatch || isLose || gameState.isWin) return;
+        if (!gameState.bottles.some(b => b.layers.some(layer => layer.isHidden))) {
+            setWarningState({ type: 'item', message: '沒有隱藏液體，未扣金幣' });
+            return;
+        }
 
         setGameState(prev => {
             if (prev.coins < COST_REVEAL) {
@@ -1123,11 +1117,13 @@ export default function Game() {
             trackMissionProgress('USE_ITEM'); // TRACK MISSION
 
             const historySnapshot = {
+                item: true,
                 bottles: JSON.parse(JSON.stringify(prev.bottles)),
                 orders: JSON.parse(JSON.stringify(prev.orders))
             };
             const newHistory = [...prev.history, historySnapshot];
 
+            setHintIds(null);
             const revealedBottles = revealHiddenLayers(prev.bottles);
 
             return {
@@ -1142,8 +1138,14 @@ export default function Game() {
 
     const handleHint = () => {
         if (pourAnim || processingMatch || gameState.isWin || isLose) return;
+        if (hintIds) {
+            // Re-open the same paid hint for free until the board changes.
+            setGameState(prev => ({ ...prev, selectedBottleId: hintIds.sourceId }));
+            return;
+        }
         if (gameState.coins < COST_HINT) {
             sounds.error();
+            setWarningState({ type: 'item', message: `提示需要 ${COST_HINT} 金幣` });
             return;
         }
         const hint = findHintMove(gameState.bottles, gameState.orders);
@@ -1154,6 +1156,7 @@ export default function Game() {
         }
         sounds.pop();
         trackMissionProgress('USE_ITEM');
+        setWarningState({ type: null, message: '' });
         setHintIds(hint);
         setGameState((prev) => ({
           ...prev,
@@ -1168,25 +1171,18 @@ export default function Game() {
     };
 
     const challengeStatus = useMemo(() => {
-        if (gameState.mode === 'mechanism_pack' && mechMoveLimit != null) {
-            const used = gameState.history.length;
-            return `剩餘步數 ${Math.max(0, mechMoveLimit - used)}`;
-        }
+        if (moveLimit != null) return `剩餘步數 ${Math.max(0, moveLimit - pours)}`;
         if (gameState.mode === 'mechanism_pack' && mechMinSteps != null) {
             return `3★ ≤ ${mechMinSteps} 步`;
         }
         if (gameState.mode !== 'quick_play') return undefined;
-        if (initialQpVariant === 'moves' && initialMoveLimit != null) {
-            const used = gameState.history.length;
-            return `剩餘步數 ${Math.max(0, initialMoveLimit - used)}`;
-        }
         if (initialQpVariant === 'timed' && timeLeftSec != null) {
             const m = Math.floor(timeLeftSec / 60);
             const s = timeLeftSec % 60;
             return `剩餘 ${m}:${s.toString().padStart(2, '0')}`;
         }
         return undefined;
-    }, [gameState.mode, gameState.history.length, initialQpVariant, initialMoveLimit, timeLeftSec, mechMoveLimit, mechMinSteps]);
+    }, [gameState.mode, pours, initialQpVariant, timeLeftSec, moveLimit, mechMinSteps]);
 
     const stageCount =
       gameState.mode === 'mix_challenge'
@@ -1210,14 +1206,15 @@ export default function Game() {
       [gameState.bottles],
     );
 
+    const startingBoard = gameState.initialBoardState ?? gameState;
     const parSteps = useMemo(
-      () => calculateParSteps(gameState.bottles, gameState.orders, mechMinSteps),
-      [gameState.bottles, gameState.orders, mechMinSteps],
+      () => calculateParSteps(startingBoard.bottles, startingBoard.orders, mechMinSteps),
+      [startingBoard, mechMinSteps],
     );
 
     const stepRating = useMemo(
-      () => calculateStepRating(gameState.history.length, parSteps),
-      [gameState.history.length, parSteps],
+      () => calculateStepRating(pours, parSteps),
+      [pours, parSteps],
     );
 
     // Full Keyboard Numeric Direct Pouring & Tactical Hotkeys
@@ -1249,7 +1246,7 @@ export default function Game() {
                 }
             }
 
-            if (processingMatch) return;
+            if (processingMatch || gameState.isWin || isLose || e.repeat) return;
 
             const key = e.key;
 
@@ -1317,7 +1314,7 @@ export default function Game() {
     ]);
 
     return (
-        <div className="mls-play relative w-full h-screen flex flex-col items-center justify-between text-white overflow-hidden font-sans">
+        <div data-mode={gameState.mode} className="mls-play relative w-full h-screen flex flex-col items-center justify-between text-white overflow-hidden font-sans">
 
             {/* Dynamic Background */}
             <Background background={currentBackground} />
@@ -1374,7 +1371,7 @@ export default function Game() {
                 <div className="hidden lg:flex flex-col justify-center h-full max-h-[82vh]">
                     <CockpitLeftWing
                         purity={puritySummary}
-                        moves={gameState.history.length}
+                        moves={pours}
                         parSteps={parSteps}
                         rating={stepRating}
                     />
@@ -1399,7 +1396,7 @@ export default function Game() {
                         purity={puritySummary}
                         legalMovesCount={legalPours.count}
                         bufferTubesCount={bufferTubes.emptyCount}
-                        moves={gameState.history.length}
+                        moves={pours}
                         parSteps={parSteps}
                         rating={stepRating}
                         onOpenLeftWing={() => setShowLeftWingModal(true)}
@@ -1408,7 +1405,12 @@ export default function Game() {
                     />
 
                     {/* Dynamic Hint / Warning Notification */}
-                    {warningState.type && !gameState.isWin && !isLose && (
+                    {showingHint && !pourAnim && !gameState.isWin && !isLose && (
+                        <div role="status" className="mb-1 rounded-xl bg-sky-950/90 border border-sky-300/50 px-3 py-1 text-xs font-bold text-sky-100">
+                            已選試管 {gameState.bottles.findIndex(b => b.id === hintIds.sourceId) + 1}，請點試管 {gameState.bottles.findIndex(b => b.id === hintIds.targetId) + 1}
+                        </div>
+                    )}
+                    {warningState.type && !showingHint && !gameState.isWin && !isLose && (
                         <div className={`
                         animate-bounce-short mb-2 backdrop-blur-xl border px-3 py-2 rounded-2xl flex items-center gap-2 shadow-lg transition-all mx-2
                         ${warningState.type === 'deadlock'
@@ -1448,7 +1450,7 @@ export default function Game() {
                                             isMixTarget={mixTargets.has(bottle.id)}
                                             isMixingFlash={mixFlashId === bottle.id}
                                             isHinted={
-                                              hintIds != null &&
+                                              showingHint &&
                                               (hintIds.sourceId === bottle.id || hintIds.targetId === bottle.id)
                                             }
                                             isFlying={processingMatch?.bottleId === bottle.id}
@@ -1487,6 +1489,7 @@ export default function Game() {
                 onShuffle={handleShuffle}
                 onAddBottle={handleAddBottle}
                 onReveal={handleReveal}
+                hintAvailable={!!hintIds}
                 onHint={handleHint}
             />
 
@@ -1536,7 +1539,7 @@ export default function Game() {
                         </button>
                         <CockpitLeftWing
                             purity={puritySummary}
-                            moves={gameState.history.length}
+                            moves={pours}
                             parSteps={parSteps}
                             rating={stepRating}
                             isCompact
@@ -1636,6 +1639,7 @@ export default function Game() {
 
             {gameState.isWin && (
                 <ResultOverlay
+                    compactStats
                     title="完成訂單！"
                     subtitle={
                       gameState.mode === 'adventure'
@@ -1678,8 +1682,8 @@ export default function Game() {
                                 : gameState.level,
                         },
                         { label: '金幣', value: gameState.coins },
-                        { label: '瓶子數', value: gameState.bottles.length },
-                        { label: '倒次', value: gameState.history.length },
+                        { label: '已交訂單', value: gameState.orders.length },
+                        { label: '倒次', value: pours },
                         ...(gameState.mode === 'quick_play' && qpBestMoves != null
                           ? [{ label: '最佳倒次', value: qpBestMoves }]
                           : []),
@@ -1690,8 +1694,8 @@ export default function Game() {
                           ? [{ label: '最佳倒次', value: packBestMoves }]
                           : []),
                         ...(gameState.mode === 'mechanism_pack' && mechMinSteps != null
-                          ? [{ label: '3★標準', value: mechMinSteps }]
-                          : []),
+                          ? [{ label: '3★標準', value: `${mechMinSteps} 步內且不復原` }]
+                          : [{ label: '步數評級', value: stepRating.label }]),
                     ]}
                     primaryLabel={
                       (gameState.mode === 'adventure'
@@ -1719,7 +1723,7 @@ export default function Game() {
                     badge="加油！"
                     variant="lose"
                     stats={[
-                        { label: '倒次', value: gameState.history.length },
+                        { label: '倒次', value: pours },
                         ...(initialMoveLimit != null
                           ? [{ label: '步數上限', value: initialMoveLimit }]
                           : []),
@@ -1731,29 +1735,7 @@ export default function Game() {
                           : []),
                     ]}
                     primaryLabel="再來一局 (Space / Enter / R)"
-                    onPrimary={() => {
-                      setIsLose(false);
-                      setLoseReason('');
-                      setPourAnim(null);
-                      if (gameState.initialBoardState) {
-                        const resetBottles = JSON.parse(JSON.stringify(gameState.initialBoardState.bottles));
-                        const resetOrders = JSON.parse(JSON.stringify(gameState.initialBoardState.orders));
-                        setGameState((prev) => ({
-                          ...prev,
-                          bottles: resetBottles,
-                          orders: resetOrders,
-                          selectedBottleId: null,
-                          history: [],
-                          isWin: false,
-                        }));
-                        if (initialQpVariant === 'timed' && initialTimeLimitSec) {
-                          remainingMs.current = initialTimeLimitSec * 1000;
-                          setTimeLeftSec(initialTimeLimitSec);
-                        }
-                      } else {
-                        startLevel(gameState.level);
-                      }
-                    }}
+                    onPrimary={resetBoard}
                     secondaryLabel="回到主選單"
                     onSecondary={() => navigate('/')}
                 />

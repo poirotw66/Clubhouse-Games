@@ -26,11 +26,17 @@ function emptyState(tableaus: Card[][]): GameState {
   };
 }
 
-function hashState(state: GameState): string {
-  const fc = state.freeCells.map((c) => (c ? c.id : '')).join(',');
+function hashState(state: GameState, symmetric: boolean): string {
+  const fc = state.freeCells.map((c) => c?.id ?? '');
+  const tab = state.tableaus.map((col) => col.map((c) => c.id).join(','));
+  // Slot and column permutations have identical continuations. Only sort the
+  // search key so returned moves still refer to the player's actual columns.
+  if (symmetric) {
+    fc.sort();
+    tab.sort();
+  }
   const fd = `${state.foundations.spades},${state.foundations.hearts},${state.foundations.diamonds},${state.foundations.clubs}`;
-  const tab = state.tableaus.map((col) => col.map((c) => c.id).join(',')).join('|');
-  return `${fc}#${fd}#${tab}`;
+  return `${fc.join(',')}#${fd}#${tab.join('|')}`;
 }
 
 function getAllValidMoves(state: GameState): { source: Position; dest: Position }[] {
@@ -86,159 +92,77 @@ function getHeuristic(state: GameState): number {
   return score;
 }
 
-/**
- * Best-first search for a solution path. Sync; used for par / difficulty.
- */
-export function solveSync(
-  initialState: GameState,
-  options: SolveOptions = {},
-): SolveResult | null {
-  const maxNodes = options.maxNodes ?? 8_000;
-  const visited = new Set<string>();
-
-  interface Node {
-    state: GameState;
-    path: { source: Position; dest: Position }[];
-    score: number;
+// Prefer uncovering cards that can go home next.
+function buriedCost(state: GameState): number {
+  let cost = 0;
+  for (const column of state.tableaus) {
+    for (let i = 0; i < column.length; i++) {
+      const card = column[i]!;
+      if (card.rank === state.foundations[card.suit] + 1) cost += column.length - 1 - i;
+    }
   }
+  return cost;
+}
 
-  const queue: Node[] = [
-    {
-      state: initialState,
-      path: [],
-      score: getHeuristic(initialState),
-    },
-  ];
+// Bucket equal heuristic scores in insertion order. The rating search keeps
+// its original tie order and node budget, even on deals with a wide frontier.
+function* search(initialState: GameState, maxNodes: number, symmetric: boolean): Generator<number, SolveResult | null> {
+  type Node = { state: GameState; path: SolveResult['path'] };
+  const buckets = new Map<number, Node[]>();
+  const seen = new Set<string>();
+  const enqueue = (node: Node) => {
+    const score = getHeuristic(node.state) - (symmetric ? 12 * buriedCost(node.state) : 0);
+    const bucket = buckets.get(score);
+    if (bucket) bucket.push(node);
+    else buckets.set(score, [node]);
+  };
+  enqueue({ state: initialState, path: [] });
+  if (symmetric) seen.add(hashState(initialState, true));
 
-  let nodesExplored = 0;
+  for (let nodes = 1; nodes <= maxNodes && buckets.size; nodes++) {
+    if (nodes % 100 === 0) yield nodes;
+    const score = Math.max(...buckets.keys());
+    const bucket = buckets.get(score)!;
+    const { state, path } = bucket.shift()!;
+    if (!bucket.length) buckets.delete(score);
+    if (checkWin(state)) return { path, nodes };
 
-  while (queue.length > 0) {
-    let bestIdx = 0;
-    let bestScore = -Infinity;
-    for (let i = 0; i < queue.length; i++) {
-      if (queue[i]!.score > bestScore) {
-        bestScore = queue[i]!.score;
-        bestIdx = i;
-      }
+    if (!symmetric) {
+      const key = hashState(state, false);
+      if (seen.has(key)) continue;
+      seen.add(key);
     }
-
-    const current = queue[bestIdx]!;
-    queue.splice(bestIdx, 1);
-
-    nodesExplored += 1;
-    if (nodesExplored > maxNodes) return null;
-
-    if (checkWin(current.state)) {
-      return { path: current.path, nodes: nodesExplored };
-    }
-
-    const hash = hashState(current.state);
-    if (visited.has(hash)) continue;
-    visited.add(hash);
-
-    const safeMove = getSafeFoundationMoves(current.state);
-    if (safeMove) {
-      const nextState = executeMove(current.state, safeMove.source, safeMove.dest);
-      queue.push({
-        state: nextState,
-        path: [...current.path, safeMove],
-        score: getHeuristic(nextState),
-      });
-      continue;
-    }
-
-    const moves = getAllValidMoves(current.state);
-    for (const move of moves) {
-      const nextState = executeMove(current.state, move.source, move.dest);
-      const nextHash = hashState(nextState);
-      if (!visited.has(nextHash)) {
-        queue.push({
-          state: nextState,
-          path: [...current.path, move],
-          score: getHeuristic(nextState),
-        });
-      }
+    const safe = getSafeFoundationMoves(state);
+    for (const move of safe ? [safe] : getAllValidMoves(state)) {
+      const next = executeMove(state, move.source, move.dest);
+      const key = hashState(next, symmetric);
+      if ((symmetric || !safe) && seen.has(key)) continue;
+      if (symmetric) seen.add(key);
+      enqueue({ state: next, path: [...path, move] });
     }
   }
   return null;
 }
 
-/** Async wrapper for the in-game auto-solver (yields periodically). */
+export function solveSync(initialState: GameState, options: SolveOptions = {}): SolveResult | null {
+  const steps = search(initialState, options.maxNodes ?? 8_000, false);
+  let step = steps.next();
+  while (step.done !== true) step = steps.next();
+  return step.value;
+}
+
 export async function solveGame(
   initialState: GameState,
   onProgress: (nodes: number) => void,
-): Promise<{ source: Position; dest: Position }[] | null> {
-  const maxNodes = 15_000;
-  const visited = new Set<string>();
-
-  interface Node {
-    state: GameState;
-    path: { source: Position; dest: Position }[];
-    score: number;
+): Promise<SolveResult['path'] | null> {
+  const steps = search(initialState, 15_000, true);
+  let step = steps.next();
+  while (step.done !== true) {
+    onProgress(step.value);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    step = steps.next();
   }
-
-  const queue: Node[] = [
-    {
-      state: initialState,
-      path: [],
-      score: getHeuristic(initialState),
-    },
-  ];
-
-  let nodesExplored = 0;
-
-  while (queue.length > 0) {
-    let bestIdx = 0;
-    let bestScore = -Infinity;
-    for (let i = 0; i < queue.length; i++) {
-      if (queue[i]!.score > bestScore) {
-        bestScore = queue[i]!.score;
-        bestIdx = i;
-      }
-    }
-
-    const current = queue[bestIdx]!;
-    queue.splice(bestIdx, 1);
-
-    nodesExplored += 1;
-    if (nodesExplored % 200 === 0) {
-      onProgress(nodesExplored);
-      await new Promise((r) => setTimeout(r, 0));
-    }
-
-    if (nodesExplored > maxNodes) return null;
-
-    if (checkWin(current.state)) return current.path;
-
-    const hash = hashState(current.state);
-    if (visited.has(hash)) continue;
-    visited.add(hash);
-
-    const safeMove = getSafeFoundationMoves(current.state);
-    if (safeMove) {
-      const nextState = executeMove(current.state, safeMove.source, safeMove.dest);
-      queue.push({
-        state: nextState,
-        path: [...current.path, safeMove],
-        score: getHeuristic(nextState),
-      });
-      continue;
-    }
-
-    const moves = getAllValidMoves(current.state);
-    for (const move of moves) {
-      const nextState = executeMove(current.state, move.source, move.dest);
-      const nextHash = hashState(nextState);
-      if (!visited.has(nextHash)) {
-        queue.push({
-          state: nextState,
-          path: [...current.path, move],
-          score: getHeuristic(nextState),
-        });
-      }
-    }
-  }
-  return null;
+  return step.value?.path ?? null;
 }
 
 /**

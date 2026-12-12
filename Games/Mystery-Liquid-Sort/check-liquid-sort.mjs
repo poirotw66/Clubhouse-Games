@@ -544,6 +544,23 @@ function isSolvable(bottles, orders, maxNodes = 200000, maxMs = 5000) {
   return curOrders.every((o) => o.isCompleted) ? 'solvable' : 'unsolvable';
 }
 
+// Keep each independently solved board reproducible, without changing the
+// game's RNG or borrowing randomness from earlier samples. Set MLS_CHECK_SEED
+// to exercise another set of boards with the same search and time limits.
+function sampleLevel(level, sample) {
+  let seed = (Number(process.env.MLS_CHECK_SEED ?? 0) + level * 65536 + sample) >>> 0;
+  const random = Math.random;
+  try {
+    Math.random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    return generateLevel(level);
+  } finally {
+    Math.random = random;
+  }
+}
+
 // generateLevel: every sampled level, across every difficulty tier, must be
 // solvable — and fast to generate, with no bottle starting mid-run (hidden top).
 {
@@ -556,7 +573,7 @@ function isSolvable(bottles, orders, maxNodes = 200000, maxMs = 5000) {
   for (const level of TIERS) {
     for (let i = 0; i < SAMPLES_PER_TIER; i++) {
       const t0 = performance.now();
-      const { bottles, orders } = generateLevel(level);
+      const { bottles, orders } = sampleLevel(level, i);
       const genMs = performance.now() - t0;
 
       assert.ok(

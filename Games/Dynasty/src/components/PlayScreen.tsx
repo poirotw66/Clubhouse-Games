@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { haptic, shake } from '@clubhouse/shared/juice';
 import { TouchButton } from '@clubhouse/shared/TouchButton';
 import type { CareerChallenge } from '../game/challenges';
@@ -26,6 +26,7 @@ function Ledger({ ledger }: { ledger: NonNullable<Report['ledger']> }): React.Re
     ['週邊', ledger.merch],
     ['轉播與分潤', ledger.broadcast],
     ['贊助', ledger.sponsor],
+    ['董事會獎金', ledger.boardBonus ?? 0],
     ['球員薪資', -ledger.salaries],
     ['奢侈稅', -ledger.luxuryTax],
     ['訓練・球探・行銷', -ledger.spending],
@@ -112,6 +113,17 @@ export function PlayScreen({
   };
 
   const ended = state.over;
+  const barRef = useRef<HTMLElement>(null);
+  const reportRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    // A tap at the bottom of a long decision can leave the new report behind the sticky bar.
+    if (!reportRef.current || !barRef.current) return;
+    const top = reportRef.current.getBoundingClientRect().top;
+    const inset = barRef.current.offsetHeight + 12;
+    if (top < inset || top > window.innerHeight * 0.65) {
+      window.scrollBy({ top: top - inset, behavior: 'instant' });
+    }
+  }, [state.decisions.length]);
   const pickable = ended ? [] : (decision?.options ?? []).filter((o) => !o.disabled);
 
   useEffect(() => {
@@ -131,13 +143,14 @@ export function PlayScreen({
         setShowWarRoomModal((v) => !v);
         return;
       }
-      if (event.key === 'Backspace' && canUndo) {
+      if (!ended && event.key === 'Backspace' && canUndo) {
         event.preventDefault();
         haptic('tap');
         onUndo();
         return;
       }
       if (ended) {
+        if (event.repeat || target?.closest('button,a')) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           haptic('impact');
@@ -162,6 +175,7 @@ export function PlayScreen({
     <div className={`mx-auto w-full px-3 sm:px-4 pb-16 pt-12 transition-all ${viewMode === 'dual' ? 'max-w-[100rem]' : 'max-w-5xl'}`}>
       {/* Top Tactical Status Bar */}
       <TacticalQuickBar
+        barRef={barRef}
         state={state}
         onOpenWarRoom={() => setShowWarRoomModal(true)}
         onToggleRoster={() => setShowRoster((v) => !v)}
@@ -205,12 +219,14 @@ export function PlayScreen({
               <span>圖鑑</span>
             </button>
           )}
-          <TouchButton
-            label="放棄任期"
-            ariaLabel="放棄目前進度並回到標題"
-            onClick={onQuit}
-            className="rounded-lg border border-slate-700 bg-slate-800/70 px-3 text-xs font-semibold text-slate-400 hover:text-rose-300 hover:border-rose-500/50"
-          />
+          {!ended && (
+            <TouchButton
+              label="放棄任期"
+              ariaLabel="放棄目前進度並回到標題"
+              onClick={onQuit}
+              className="rounded-lg border border-slate-700 bg-slate-800/70 px-3 text-xs font-semibold text-slate-400 hover:text-rose-300 hover:border-rose-500/50"
+            />
+          )}
         </div>
       </header>
 
@@ -229,6 +245,7 @@ export function PlayScreen({
               <section
                 className="dy-card p-4 sm:p-5 shadow-xl"
                 style={{ borderColor: TONE_RING[report.tone] }}
+                ref={reportRef}
                 aria-live="polite"
               >
                 <div className="flex items-center justify-between">
@@ -444,6 +461,7 @@ export function PlayScreen({
               <section
                 className="dy-card p-4"
                 style={{ borderColor: TONE_RING[report.tone] }}
+                ref={reportRef}
                 aria-live="polite"
               >
                 <p className="text-[11px] tracking-wider text-slate-500">{report.label}</p>

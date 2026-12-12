@@ -14,6 +14,7 @@ export const CLUBS: { id: string; name: string; blurb: string; strength: number;
 
 export const LEAGUE_BASELINE = 52;
 export const GAMES = 120;
+export const HOLD_WIN_RATE = 0.45;
 export const BLOCKS = 4;
 export const HOME_GAMES = 60;
 export const SALARY_CAP = 18000;
@@ -119,7 +120,7 @@ export const EXPECTATIONS: Record<Expectation, ExpectationInfo> = {
   rebuild: {
     id: 'rebuild',
     label: '重建',
-    demand: '三年內讓 3 名自家新秀成為一軍主力',
+    demand: '季末有 3 名能力至少 50 的自家培養球員在一軍',
     reward: 12,
     penalty: -6,
     bonus: 0,
@@ -128,7 +129,7 @@ export const EXPECTATIONS: Record<Expectation, ExpectationInfo> = {
   hold: {
     id: 'hold',
     label: '站穩',
-    demand: '勝率 .500 以上',
+    demand: `勝率 ${HOLD_WIN_RATE.toFixed(3).slice(1)} 以上（至少 ${Math.ceil(GAMES * HOLD_WIN_RATE)} 勝）`,
     reward: 10,
     penalty: -12,
     bonus: 0,

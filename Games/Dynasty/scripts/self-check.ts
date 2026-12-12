@@ -62,6 +62,7 @@ import {
   NEGOTIATION_COST,
   NEGOTIATION_GAIN,
   applyTrust,
+  reviewTrust,
   defaultExpectation,
   negotiable,
   review,
@@ -1300,6 +1301,21 @@ function expectBoardExpectationsNegotiationAndCrisisResolution(): void {
 
   // 3. Review scoring and crisis paths.
   // Rebuild mandate: requires homegrown regulars >= 3.
+  const hold = {
+    expectation: 'hold' as const, games: 120, madePlayoffs: false,
+    wonTitle: false, homegrownRegulars: 0, net: 0, heat: 50,
+  };
+  assert.equal(review({ ...hold, wins: 53 }).met, false);
+  assert.equal(review({ ...hold, wins: 54 }).met, true);
+  // Two titles and multiple bad news events in one season must not cause early dismissal.
+  const dismissed = playTenure('loss1002', 'dolphins', (decision, step) => {
+    const ids = enabled(decision);
+    return ids[(step + 2) % ids.length];
+  });
+  assert.equal(dismissed.summary?.fired, true);
+  assert.equal(dismissed.board.dangerYears, 2);
+  assert.ok(dismissed.history.slice(-2).every(year => year.trust < TRUST_DANGER));
+
   const metRebuild = review({
     expectation: 'rebuild',
     wins: 50, games: 120,
@@ -1342,13 +1358,16 @@ function expectBoardExpectationsNegotiationAndCrisisResolution(): void {
   assert.equal(shouldFire(crisisState), false);
 
   // Plunge into crisis: trust drops below TRUST_DANGER (20).
-  applyTrust(crisisState, -35); // 50 - 35 = 15
+  reviewTrust(crisisState, -35); // 50 - 35 = 15
   assert.equal(crisisState.board.trust, 15);
   assert.equal(crisisState.board.dangerYears, 1, 'trust below 20 must mark danger year 1');
   assert.equal(shouldFire(crisisState), false, 'first year in danger must give GM one crisis season');
 
   // Crisis Resolution Path A: Successful turnaround clears danger.
-  applyTrust(crisisState, 15); // 15 + 15 = 30 >= 20
+  applyTrust(crisisState, -2);
+  assert.equal(crisisState.board.dangerYears, 1, 'mid-season events must not count as years');
+  applyTrust(crisisState, 2);
+  reviewTrust(crisisState, 15); // 15 + 15 = 30 >= 20
   assert.equal(crisisState.board.trust, 30);
   assert.equal(crisisState.board.dangerYears, 0, 'recovering above 20 must clear danger counter');
   assert.equal(shouldFire(crisisState), false);
@@ -1356,22 +1375,22 @@ function expectBoardExpectationsNegotiationAndCrisisResolution(): void {
   // Crisis Resolution Path B: Edge boundary at exactly 20 trust.
   crisisState.board.trust = 15;
   crisisState.board.dangerYears = 1;
-  applyTrust(crisisState, 5); // 15 + 5 = 20
+  reviewTrust(crisisState, 5); // 15 + 5 = 20
   assert.equal(crisisState.board.trust, 20);
   assert.equal(crisisState.board.dangerYears, 0, 'trust exactly at 20 is safe');
 
   // Crisis Resolution Path C: Terminal crisis (consecutive danger years).
-  applyTrust(crisisState, -5); // 20 - 5 = 15
+  reviewTrust(crisisState, -5); // 20 - 5 = 15
   assert.equal(crisisState.board.dangerYears, 1);
-  applyTrust(crisisState, -2); // 15 - 2 = 13 (second consecutive danger year)
+  reviewTrust(crisisState, -2); // 15 - 2 = 13 (second consecutive danger year)
   assert.equal(crisisState.board.trust, 13);
   assert.equal(crisisState.board.dangerYears, 2, 'second consecutive danger year tracked');
   assert.equal(shouldFire(crisisState), true, 'two consecutive danger years must trigger firing');
 
   // Clamping: trust is bounded [0, 100].
-  applyTrust(crisisState, -200);
+  reviewTrust(crisisState, -200);
   assert.equal(crisisState.board.trust, 0, 'trust must not drop below 0');
-  applyTrust(crisisState, 200);
+  reviewTrust(crisisState, 200);
   assert.equal(crisisState.board.trust, 100, 'trust must not exceed 100');
 }
 

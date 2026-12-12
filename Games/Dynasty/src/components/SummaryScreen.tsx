@@ -36,11 +36,12 @@ export function SummaryScreen({
 
   useEffect(() => {
     if (!summary) return;
-    if (challengeCleared || summary.score >= 1900 || summary.titles > 0) {
+    const failed = challengeCleared === false || summary.fired;
+    if (!failed && (challengeCleared || summary.score >= 1900 || summary.titles > 0)) {
       haptic('win');
       shake(document.body, 0.65);
       particles('confetti');
-    } else if (summary.fired) {
+    } else if (failed) {
       haptic('error');
       shake(document.body, 0.45);
     } else {
@@ -51,9 +52,10 @@ export function SummaryScreen({
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if ((e.key === ' ' || e.key === 'Enter') && target?.closest('button,a')) return;
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         if (onRetryChallenge) onRetryChallenge();
@@ -188,7 +190,7 @@ export function SummaryScreen({
           />
         ) : null}
         <TouchButton
-          label="再接一次任期 (Space / Enter / R)"
+          label={onRetryChallenge ? '回到標題畫面' : '再接一次任期 (Space / Enter / R)'}
           ariaLabel="回到標題畫面重新開始"
           onClick={onRestart}
           className="flex-1 rounded-xl bg-emerald-500 px-4 text-base font-black text-slate-950"
