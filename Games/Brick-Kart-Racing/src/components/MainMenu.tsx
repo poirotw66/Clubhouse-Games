@@ -11,6 +11,7 @@ import {
   type KartProgress,
 } from '../engine/progress';
 import {bestLapKey, formatTime, type RaceMode, type RaceOptions} from '../engine/race';
+import {readStormBests} from '../engine/storm';
 import {BrickPreview} from './BrickPreview';
 import {hasSeenHowTo, HowToOverlay} from './HowToOverlay';
 
@@ -91,9 +92,10 @@ export function MainMenu({
 }: Props) {
   const character = CHARACTERS.find((c) => c.id === charId) ?? CHARACTERS[0];
   const bricks = useMemo(() => kartBricks(character), [character]);
+  const storm = options.mode === 'storm';
   const timeTrial = options.mode === 'timeTrial';
   const grandPrix = options.mode === 'grandPrix';
-  const itemsOn = !timeTrial && options.itemsEnabled;
+  const itemsOn = !storm && !timeTrial && options.itemsEnabled;
   const mirrorOk = isMirrorUnlocked(progress);
   const [showHowTo, setShowHowTo] = useState(() => !hasSeenHowTo());
   const startButton = useRef<HTMLButtonElement>(null);
@@ -102,7 +104,8 @@ export function MainMenu({
   const courseName = grandPrix ? CUPS.find(c => c.id === cupId)?.name : track.name;
   const ghostCount = Object.keys(progress.ghosts).length;
 
-  const modeBlurb = timeTrial
+  const stormStars = storm ? readStormBests(bestLapKey(trackId, options)).stars : 0;
+  const modeBlurb = storm ? '細雨起跑，穿過暴雨，在夕陽下衝線。' : timeTrial
     ? '獨自刷新單圈 — 幽靈車挑戰最佳紀錄'
     : grandPrix
       ? '三場連跑積分稱霸，對手各有個性'
@@ -139,12 +142,25 @@ export function MainMenu({
         </header>
         <div className="kart-launch">
           <div className="min-w-0">
-            <p className="text-xs font-bold text-cyan-200">{grandPrix ? '大獎賽' : timeTrial ? '計時賽' : '對戰賽'} · {character.name}</p>
+            <p className="text-xs font-bold text-cyan-200">{storm ? '風暴單圈' : grandPrix ? '大獎賽' : timeTrial ? '計時賽' : '對戰賽'} · {character.name}</p>
             <p className="mt-1 text-base font-black leading-tight">{courseName}{options.mirror ? ' · 鏡像' : ''}</p>
           </div>
           <button type="button" ref={startButton} onClick={onStart} className="kart-start">
-            {timeTrial ? '開始計時' : grandPrix ? '開始大獎賽' : '開始比賽'}
+            {storm ? '挑戰風暴' : timeTrial ? '開始計時' : grandPrix ? '開始大獎賽' : '開始比賽'}
           </button>
+        </div>
+        <div className="storm-feature" data-active={storm}>
+          <button type="button" onClick={() => onOptions({mode: storm ? 'versus' : 'storm'})} aria-pressed={storm}>
+            <span><b>風暴單圈</b><small>單人計時賽 · 三段天候</small></span>
+            <span>{storm ? '返回對戰' : '選擇輪胎 →'}</span>
+          </button>
+          {storm && <>
+            <div role="group" aria-label="選擇輪胎">
+              <ToggleChip active={options.tire !== 'slick'} label="雨胎 · 濕地穩定" onClick={() => onOptions({tire:'rain'})}/>
+              <ToggleChip active={options.tire === 'slick'} label="競速胎 · 乾地更快" onClick={() => onOptions({tire:'slick'})}/>
+            </div>
+            <p>{stormStars > 0 && <b>本賽道最佳　{'★'.repeat(stormStars)}</b>}每段離開賽道少於 0.5 秒可得一星。選好輪胎後，按上方「挑戰風暴」起跑。</p>
+          </>}
         </div>
         <div className="mb-5">
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -281,7 +297,7 @@ export function MainMenu({
             <ToggleChip
               label={itemsOn ? '道具 ON' : '道具 OFF'}
               active={itemsOn}
-              disabled={timeTrial || grandPrix}
+              disabled={storm || timeTrial || grandPrix}
               onClick={() => onOptions({itemsEnabled: !options.itemsEnabled})}
             />
           </div>
@@ -405,7 +421,7 @@ export function MainMenu({
           </section>
         )}
 
-        {!timeTrial && (
+        {!storm && !timeTrial && (
           <section className="mb-8">
             <h2 className="mb-3 text-sm font-bold tracking-widest text-slate-400">難度</h2>
             <div className="flex gap-3">

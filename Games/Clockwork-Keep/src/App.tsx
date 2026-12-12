@@ -13,6 +13,9 @@ import { continueMissionIndex, missionById } from './game/missions';
 import { useGameHotkeys } from './hooks/useGameHotkeys';
 import { useGameStateSession } from './hooks/useGameStateSession';
 
+import { Midnight } from './components/Midnight';
+import { ledgerKey, readLedger, starCount } from './game/campaign';
+
 type Screen = 'setup' | 'playing';
 
 export default function App(): ReactElement {
@@ -32,9 +35,23 @@ export default function App(): ReactElement {
   const [showLore, setShowLore] = useState(false);
   const [showMissions, setShowMissions] = useState(false);
 
-  const reading = showFirstRun || showCodex || showHotkeys || showLore || showMissions;
+  const [midnight, setMidnight] = useState(false);
+  const [saved, setSaved] = useState(true);
+  const [ledger,setLedger] = useState(() => {
+    try { return readLedger(localStorage.getItem(ledgerKey)); } catch { return readLedger(null); }
+  });
+  const reading = midnight || showFirstRun || showCodex || showHotkeys || showLore || showMissions;
   const session = useGameStateSession({
     reading,
+    onClear: state => {
+      if (!state.campaign) return;
+      const index = state.campaign.chapter;
+      const next = ledger.slice();
+      next[index] = Math.max(next[index], starCount(state));
+      setLedger(next);
+      try { localStorage.setItem(ledgerKey, JSON.stringify(next)); setSaved(true); }
+      catch { setSaved(false); }
+    },
     difficulty,
     mapId,
     endless,
@@ -88,6 +105,7 @@ export default function App(): ReactElement {
           bestScore={bestScore}
           bestTime={bestTime}
           onStartGame={session.startGame}
+          onMidnight={() => setMidnight(true)}
           onStartPractice={() => setPractice(true)}
           onStartDaily={session.startDaily}
           onOpenGuide={() => setShowFirstRun(true)}
@@ -129,13 +147,16 @@ export default function App(): ReactElement {
           handleWindMainspring={session.handleWindMainspring}
           flashMessage={session.flashMessage}
           backToSetup={session.backToSetup}
-          retryGame={activeMission ? session.retryMission : session.state.dailyDate ? session.startDaily : session.startGame}
+          viewCampaign={() => { session.backToSetup(); setMidnight(true); }}
+          retryGame={session.state.campaign ? session.retryMission : activeMission ? session.retryMission : session.state.dailyDate ? session.startDaily : session.startGame}
           onOpenHotkeys={() => setShowHotkeys(true)}
           onOpenCodex={() => setShowCodex(true)}
           onOpenLore={() => setShowLore(true)}
         />
       )}
 
+      {midnight && <Midnight ledger={ledger} saved={saved} onClose={() => setMidnight(false)}
+        onStart={run => { setMidnight(false); session.startCampaign(run); }} />}
       <MissionsModal
         isOpen={showMissions}
         onClose={() => setShowMissions(false)}

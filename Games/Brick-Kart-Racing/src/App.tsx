@@ -5,6 +5,8 @@ import {BRICK_KART_LORE} from '@clubhouse/shared/lore/sportsArcade';
 import {Hud, type HudSnapshot} from './components/Hud';
 import {MainMenu} from './components/MainMenu';
 import {CornerPractice} from './components/CornerPractice';
+import {readStormBests, saveStormBests} from './engine/storm';
+import {StormBar, StormReport, StormPit} from './components/Storm';
 import {ResultScreen} from './components/ResultScreen';
 import {CupStandingsOverlay} from './components/CupStandings';
 import {TouchControls, type ControlKey} from './components/TouchControls';
@@ -333,6 +335,7 @@ export default function App() {
     let lastSteer = 0;
     let lastBrake = false;
     const recordKey = bestLapKey(tid, opts, diff);
+    if (state.storm) state.storm.previous = readStormBests(recordKey).times;
     const cup = session ? cupDef(session) : null;
     const cupLabel =
       opts.mode === 'grandPrix' && cup
@@ -476,10 +479,11 @@ export default function App() {
           const record = best > 0 && (!prev[recordKey] || best < prev[recordKey]);
           if (record) {
             const next = {...prev, [recordKey]: best};
-            localStorage.setItem(BEST_KEY, JSON.stringify(next));
+            try { localStorage.setItem(BEST_KEY, JSON.stringify(next)); } catch { /* Keep session data. */ }
             setBestTimes(next);
           }
 
+          if (state.storm) saveStormBests(recordKey, state.storm);
           let ghostSaved = false;
           let nextProgress = recordRaceFinished(
             progressRef.current,
@@ -612,7 +616,8 @@ export default function App() {
           lapFlash: Math.max(0, lapFlashRef.current),
           lapNote: lapNoteRef.current,
           itemsEnabled: state.itemsEnabled,
-          timeTrial: state.mode === 'timeTrial',
+          timeTrial: state.mode === 'timeTrial' || !!state.storm,
+          storm: state.storm,
           slipstream: player.slipstream,
           cupLabel,
           ghostDelta: state.ghostLap && state.phase === 'racing' ? ghostDelta : null,
@@ -767,13 +772,16 @@ export default function App() {
         {/* Center Area: Game Viewport + Esports Keyboard HUD */}
         <main className="flex h-full flex-1 flex-col items-center justify-center max-h-[min(94vh,780px)] w-full max-w-[min(100vw,177.78vh)] lg:max-w-[min(65vw,1120px)] gap-1.5">
           {/* Mobile Tactical Bar */}
-          <MobileTacticalBar
+          {hud.storm ? <div className="storm-mobile lg:hidden">
+            <span>{hud.storm.tire === 'rain' ? '雨胎' : '競速胎'}　·　離開賽道 {hud.storm.current.offRoad.toFixed(2)} 秒</span>
+            <button onClick={() => setShowMobileDossier(true)}>分段計時</button>
+          </div> : <MobileTacticalBar
             place={hud.place}
             lap={hud.lap}
             laps={hud.laps}
             telemetry={hud.telemetry}
             onOpenDossier={() => setShowMobileDossier(true)}
-          />
+          />}
 
           {/* 16:9 Canvas Frame */}
           <div className="relative aspect-video w-full max-h-full overflow-hidden rounded-xl border border-white/10 shadow-2xl bg-black">
@@ -783,6 +791,7 @@ export default function App() {
               style={{imageRendering: 'pixelated', display: 'block'}}
             />
 
+            {hud.storm && !result && <StormBar run={hud.storm} />}
             {loading ? (
               <div className="absolute inset-0 grid place-items-center bg-slate-950 text-slate-300">
                 <div className="text-center">
@@ -858,7 +867,9 @@ export default function App() {
               />
             )}
 
-            {result && !cupOverlay && (
+            {result?.state.storm && <StormReport run={result.state.storm} record={result.record}
+              onRetry={startRace} onMenu={backToMenu} />}
+            {result && !result.state.storm && !cupOverlay && (
               <ResultScreen
                 racers={result.state.racers}
                 playerIndex={result.state.playerIndex}
@@ -898,12 +909,12 @@ export default function App() {
 
         {/* Right Cockpit Wing: Pit Wall Dossier */}
         <aside className="hidden lg:flex w-72 xl:w-80 2xl:w-88 h-[min(88vh,720px)] shrink-0">
-          <PitWallRightWing
+          {hud.storm ? <StormPit run={hud.storm} /> : <PitWallRightWing
             telemetry={hud.telemetry}
             time={hud.time}
             bestLap={hud.bestLap}
             ghostDelta={hud.ghostDelta}
-          />
+          />}
         </aside>
       </div>
 
@@ -923,12 +934,12 @@ export default function App() {
             >
               關閉情資 ✕
             </button>
-            <PitWallRightWing
+            {hud.storm ? <StormPit run={hud.storm} /> : <PitWallRightWing
               telemetry={hud.telemetry}
               time={hud.time}
               bestLap={hud.bestLap}
               ghostDelta={hud.ghostDelta}
-            />
+            />}
           </div>
         </div>
       )}

@@ -16,6 +16,8 @@ import {
   playWin,
 } from '@clubhouse/shared/synthAudio';
 import { CardView } from './components/CardView';
+import { Finch } from './components/CupArt';
+import { GoldfinchCup } from './components/GoldfinchCup';
 import { EndgamePractice } from './components/EndgamePractice';
 import {
   FirstRunGuide,
@@ -128,6 +130,7 @@ const SEAT_NAMES = ['你', '下家', '對家', '上家'];
 
 export default function App(): React.ReactElement {
   const [screen, setScreen] = useState<Screen>('setup');
+  const [showCup, setShowCup] = useState(false);
   const [showPractice, setShowPractice] = useState(false);
   const [setupTab, setSetupTab] = useState<SetupTab>('play');
   const [stats, setStats] = useState(EMPTY_STATS);
@@ -682,6 +685,13 @@ export default function App(): React.ReactElement {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [paused, state, playable, canUndo, cursorIndex, toggle, submit, doPass, showHint, handleUndo]);
 
+  if (showCup) {
+    return <GoldfinchCup onExit={() => {
+      setShowCup(false);
+      requestAnimationFrame(() => document.getElementById('bt-goldfinch')?.focus());
+    }} />;
+  }
+
   if (showPractice) {
     return (
       <EndgamePractice
@@ -717,6 +727,7 @@ export default function App(): React.ReactElement {
           onStartLadder={startLadder}
           onResume={resumeMatch}
           onOpenLore={() => setShowLore(true)}
+          onCup={() => setShowCup(true)}
           onPractice={() => setShowPractice(true)}
         />
         {showLore && (
@@ -1424,6 +1435,7 @@ function Setup({
   onResume,
   onOpenLore,
   onPractice,
+  onCup,
 }: {
   config: MatchConfig;
   setConfig: React.Dispatch<React.SetStateAction<MatchConfig>>;
@@ -1444,6 +1456,7 @@ function Setup({
   onResume: () => void;
   onOpenLore: () => void;
   onPractice: () => void;
+  onCup: () => void;
 }): React.ReactElement {
   const setDifficulty = (id: DifficultyId) =>
     setConfig((prev) => ({ ...prev, difficulty: id }));
@@ -1572,6 +1585,11 @@ function Setup({
           </section>
         ) : (
           <>
+            <button id="bt-goldfinch" className="finch-ticket" onClick={onCup}>
+              <Finch/>
+              <span><b>金雀盃</b><small>三局錦標賽 · 預判對手，決賽雙倍</small></span>
+              <strong aria-hidden="true">→</strong>
+            </button>
             <div className="bt-lobby-actions" role="group" aria-label="選擇牌桌">
               <button
                 type="button"

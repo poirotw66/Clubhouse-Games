@@ -62,7 +62,8 @@ test('artifact preview returns real 404s and survives malformed paths', { tag: '
   expect((await request.get('./')).status()).toBe(200);
 });
 
-const BOUTIQUE_FOLDERS = new Set(['Cinder-Keep', 'Clip-Clop', 'Wall-Flip', 'Blackjack-main', 'Reversi', 'Tetris']);
+const BOUTIQUE_FOLDERS = new Set(['Cinder-Keep', 'Clip-Clop', 'Wall-Flip', 'Blackjack-main', 'Reversi', 'Tetris',
+  'Brick-Kart-Racing', 'Roguelike-Snake', 'Big-Two', 'Sailing', 'Block-the-smash', 'Clockwork-Keep']);
 const labGames = games.filter((g) => !BOUTIQUE_FOLDERS.has(g.gameFolder));
 
 test('menu search, shared URL, categories and responsive covers', { tag: ['@smoke', '@mobile-smoke'] }, async ({ page }) => {
@@ -1821,3 +1822,68 @@ test('koi-koi: default win score is shortest under more modes', async ({ page, i
   await expect(page.getByText('目前：先達 12', { exact: false })).toBeVisible();
 });
 
+
+test('big-two: enter the cup, inspect rules and return to the same deal', async ({ page, isMobile }) => {
+  test.skip(!includesGame('Big-Two'), 'selective CI');
+  await page.addInitScript(() => localStorage.setItem('clubhouse-big-two-howto-seen', '1'));
+  await page.goto('./Games/Big-Two/');
+  await activate(page.locator('#bt-goldfinch'), isMobile);
+  await expect(page.getByRole('heading', { name: '金雀盃' })).toBeVisible();
+  const hand = page.locator('.finch-hand button');
+  await expect(hand).toHaveCount(13);
+  const cards = () => hand.evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label')));
+  const deal = await cards();
+  await activate(page.getByRole('button', { name: '賽況與規則' }), isMobile);
+  await activate(page.getByRole('button', { name: '回到賽場' }), isMobile);
+  expect(await cards()).toEqual(deal);
+});
+
+test('brick-kart-racing: switch tires before the storm lap', async ({ page, isMobile }) => {
+  test.skip(!includesGame('Brick-Kart-Racing'), 'selective CI');
+  await page.addInitScript(() => localStorage.setItem('brick-kart-racing:howto-seen', '1'));
+  await page.goto('./Games/Brick-Kart-Racing/');
+  await activate(page.locator('.storm-feature > button'), isMobile);
+  const slick = page.getByRole('button', { name: /競速胎/ });
+  await activate(slick, isMobile);
+  await expect(slick).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /雨胎/ })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: /挑戰風暴/ })).toBeEnabled();
+});
+
+test('sailing: change the island route and switch back to trial', async ({ page, isMobile }) => {
+  test.skip(!includesGame('Sailing'), 'selective CI');
+  await page.goto('./Games/Sailing/');
+  await activate(page.locator('[data-play-mode="voyage"]'), isMobile);
+  const routes = page.locator('.journey-option');
+  await expect(routes).toHaveCount(3);
+  await activate(routes.last(), isMobile);
+  await expect(routes.last()).toHaveAttribute('aria-pressed', 'true');
+  await expect(routes.first()).toHaveAttribute('aria-pressed', 'false');
+  await activate(page.locator('[data-play-mode="trial"]'), isMobile);
+  await expect(routes.last()).toBeHidden();
+});
+
+test('clockwork-keep: inspect a locked city and deploy with the drill core', async ({ page, isMobile }) => {
+  test.skip(!includesGame('Clockwork-Keep'), 'selective CI');
+  await page.addInitScript(() => localStorage.setItem('clockwork-keep:howto-seen', '1'));
+  await page.goto('./Games/Clockwork-Keep/');
+  await activate(page.locator('.midnight-entry'), isMobile);
+  const cities = page.locator('.midnight-chart button');
+  await expect(cities).toHaveCount(6);
+  const launch = page.getByRole('button', { name: /出發迎戰/ });
+  await activate(cities.last(), isMobile);
+  await expect(launch).toBeDisabled();
+  await activate(cities.first(), isMobile);
+  await activate(page.getByRole('button', { name: /鑽芯/ }), isMobile);
+  await activate(launch, isMobile);
+  await expect(page.locator('.midnight-bar')).toContainText('鑽芯');
+});
+
+test('roguelike-snake: start the eclipse with the spark pair', async ({ page, isMobile }) => {
+  test.skip(!includesGame('Roguelike-Snake'), 'selective CI');
+  await page.goto('./Games/Roguelike-Snake/');
+  await activate(page.locator('.lunar-gate'), isMobile);
+  await expect(page.locator('.lunar-path')).toHaveCount(2);
+  await activate(page.getByRole('button', { name: /雷牙流/ }), isMobile);
+  await expect(page.getByText(/月蝕秘境 · 雷牙流 · 1 \/ 3 層 · 月印 0 \/ 2/)).toBeVisible();
+});

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generate index.html (6 curated boutique titles) and lab.html (43 classic & Astra titles)
+ * Generate index.html (curated titles) and lab.html (classic & Astra titles)
  * plus README checklists from data/games.json.
  *
  * Usage: node scripts/generate-from-data.mjs
@@ -19,8 +19,23 @@ const INDEX_PATH = path.join(root, 'index.html');
 const LAB_PATH = path.join(root, 'lab.html');
 const README_PATHS = [path.join(root, 'README.md'), path.join(root, 'README_tw.md')];
 
-/** The 6 museum-grade flagship/classic titles curated exclusively on index.html */
+const data = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
+const details = JSON.parse(fs.readFileSync(path.join(root, 'data/showcase.json'), 'utf8'));
+const byFolder = new Map(data.categories.flatMap(cat => cat.games.map(game => [game.gameFolder, game])));
+
+function seasonalTitle(folder) {
+  const { name, en, specPath } = byFolder.get(folder);
+  const { highlights, pitch } = details[folder];
+  return { folder, name, en, specPath, pitch, genre: highlights[0],
+    href: './Games/' + folder + '/', image: 'assets/previews/' + folder };
+}
 export const BOUTIQUE_TITLES = [
+  seasonalTitle('Brick-Kart-Racing'),
+  seasonalTitle('Roguelike-Snake'),
+  seasonalTitle('Big-Two'),
+  seasonalTitle('Sailing'),
+  seasonalTitle('Block-the-smash'),
+  seasonalTitle('Clockwork-Keep'),
   {
     folder: 'Cinder-Keep',
     name: '燼火要塞',
@@ -246,7 +261,7 @@ function generateAstraZoneHtml(categories) {
     </section>`;
 }
 
-/** Game tiles for lab.html (43 titles) */
+/** Game tiles for lab.html */
 function generateLabMenuHtml(categories) {
   const out = [];
   for (const cat of categories) {
@@ -385,9 +400,7 @@ function replaceBetween(content, startMark, endMark, replacement) {
 }
 
 // 1. Read catalog data
-const data = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
 const allCategories = data.categories;
-const details = JSON.parse(fs.readFileSync(path.join(root, 'data/showcase.json'), 'utf8'));
 const catalogue = allCategories.flatMap((category) => category.games.map((game) => {
   const { gameFolder: id, specPath, players } = game;
   const featured = BOUTIQUE_TITLES.find((title) => title.folder === id);
@@ -412,7 +425,7 @@ for (const page of ['index', 'lab', 'library', 'game', 'about']) {
 
 const totalGames = allCategories.reduce((sum, cat) => sum + cat.games.length, 0);
 
-// Filter categories for lab.html (43 titles)
+// Filter categories for lab.html
 const labCategories = allCategories
   .map((cat) => ({
     ...cat,
@@ -422,7 +435,7 @@ const labCategories = allCategories
 
 const labTotalGames = labCategories.reduce((sum, cat) => sum + cat.games.length, 0);
 
-// 2. Update index.html (6 boutique titles)
+// 2. Update index.html (boutique titles)
 const boutiqueShowcaseHtml = generateBoutiqueShowcaseHtml();
 let indexContent = fs.readFileSync(INDEX_PATH, 'utf8');
 
@@ -447,9 +460,9 @@ indexContent = indexContent
   .replace(/(id="lab-total-stat"[^>]*>)[^<]*/g, `$1${labTotalGames}`);
 
 fs.writeFileSync(INDEX_PATH, indexContent);
-console.log('Updated index.html (6 boutique titles)');
+console.log('Updated index.html (boutique titles)');
 
-// 3. Update lab.html (43 titles) if exists
+// 3. Update lab.html if exists
 if (fs.existsSync(LAB_PATH)) {
   const labCategoryNavHtml = generateLabCategoryNavHtml(labCategories);
   const labMenuHtml = generateLabMenuHtml(labCategories);
@@ -476,15 +489,21 @@ if (fs.existsSync(LAB_PATH)) {
   );
 
   labContent = labContent
+    .replace(/玩法探索 \d+ 款遊戲/g, `玩法探索 ${labTotalGames} 款遊戲`)
     .replace(/(id="game-count-stat"[^>]*>)[^<]*/g, `$1${labTotalGames}`)
     .replace(/(id="category-count-stat"[^>]*>)[^<]*/g, `$1${labCategories.length}`)
     .replace(/(id="empty-total"[^>]*>)[^<]*/g, `$1${labTotalGames}`);
 
   fs.writeFileSync(LAB_PATH, labContent);
-  console.log('Updated lab.html (43 classic & Astra titles)');
+  console.log('Updated lab.html (classic & Astra titles)');
 }
 
-// 4. Update README files (all 49 games)
+const aboutPath = path.join(root, 'about.html');
+fs.writeFileSync(aboutPath, fs.readFileSync(aboutPath, 'utf8')
+  .replace(/現在主館展出.+?款精選遊戲，經典實驗室收錄另外 \d+ 款作品。/,
+    `現在主館展出 ${BOUTIQUE_TITLES.length} 款精選遊戲，經典實驗室收錄另外 ${labTotalGames} 款作品。`));
+
+// 4. Update README files
 const tableMd = generateReadmeTable(allCategories);
 const checklistMd = generateReadmeChecklist(allCategories);
 for (const readmePath of README_PATHS) {

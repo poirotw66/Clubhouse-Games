@@ -24,6 +24,8 @@ import { Hud, type HudSnapshot } from './components/Hud';
 import { KeyboardHud } from './components/KeyboardHud';
 import { RelicPicker } from './components/RelicPicker';
 import { TacticalTicker } from './components/TacticalTicker';
+import { Altar, LastSteps } from './components/Eclipse';
+import { remember, eclipseKey, loadEclipseBest, altarChoice, paths } from './game/eclipse';
 import { TitleScreen, type StartOptions } from './components/TitleScreen';
 import { achievementById } from './game/achievements';
 import { DEFAULT_BUILD_ID, buildById } from './game/builds';
@@ -193,7 +195,10 @@ export default function App() {
   const [confirm, setConfirm] = useState<'restart' | 'leave' | null>(null);
   const confirmRef = useRef<HTMLDialogElement>(null);
   const dossierRef = useRef<HTMLDialogElement>(null);
-  const reading = showLore || mobileDossierOpen || !!confirm;
+  const frames = useRef<GameState[]>([]);
+  const [replay,setReplay] = useState(false);
+  const [saveFailed,setSaveFailed] = useState(false);
+  const reading = replay || showLore || mobileDossierOpen || !!confirm;
   const readyRef = useRef(true);
 
   useLayoutEffect(() => {
@@ -235,6 +240,7 @@ export default function App() {
     if (pausedRef.current || state.phase !== 'playing') return;
     setReady(false);
     dash(state);
+    remember(frames.current,state);
   }, []);
 
   const settleChallenge = useCallback((state: GameState) => {
@@ -259,6 +265,13 @@ export default function App() {
   const settleMeta = useCallback((state: GameState, escaped: boolean) => {
     if (runSettledRef.current) return;
     runSettledRef.current = true;
+    if (state.eclipse) {
+      if (escaped && state.score > loadEclipseBest()) {
+        try { localStorage.setItem(eclipseKey,String(state.score)); }
+        catch { setSaveFailed(true); }
+      }
+      return;
+    }
     const result = settleRun({
       score: state.score,
       floor: state.floor,
@@ -289,12 +302,12 @@ export default function App() {
     (
       seedInput: string,
       challengeId: string | null = null,
-      extras: { ironsnake?: boolean; daily?: boolean } = {},
+      extras: Omit<StartOptions,'seedInput'> = {},
     ) => {
       const challenge = challengeId ? challengeById(challengeId) : undefined;
       const input = challenge?.seedInput ?? seedInput;
       const seed = parseSeed(input);
-      const buildId = loadMeta().selectedBuildId || DEFAULT_BUILD_ID;
+      const buildId = extras.eclipse ? DEFAULT_BUILD_ID : loadMeta().selectedBuildId || DEFAULT_BUILD_ID;
       const ironsnake = Boolean(extras.ironsnake) && !challenge;
       const daily = Boolean(extras.daily) && !challenge;
       const state = createRun(seed, {
@@ -303,7 +316,12 @@ export default function App() {
         ironsnake,
         daily,
         buildId,
+        eclipse:extras.eclipse,
       });
+      frames.current = [];
+      remember(frames.current,state);
+      setReplay(false);
+      setSaveFailed(false);
       stateRef.current = state;
       signatureRef.current = '';
       challengeSettledRef.current = false;
@@ -340,6 +358,7 @@ export default function App() {
       startRun(options.daily ? todaySeedKey() : options.seedInput, null, {
         ironsnake: options.ironsnake,
         daily: options.daily,
+        eclipse:options.eclipse,
       });
     },
     [startRun],
@@ -497,6 +516,7 @@ export default function App() {
         let steps = 0;
         while (accumulator >= state.moveInterval && steps < 4) {
           tick(state);
+          remember(frames.current,state);
           accumulator -= state.moveInterval;
           steps += 1;
           if (state.phase !== 'playing') {
@@ -536,6 +556,7 @@ export default function App() {
       startRun(previous.seedInput || String(previous.seed), null, {
         ironsnake: runOptsRef.current.ironsnake,
         daily: runOptsRef.current.daily,
+        eclipse:previous.eclipse?.path,
       });
     }
   }, [activeChallenge, startRun]);
@@ -645,6 +666,11 @@ export default function App() {
     const state = stateRef.current;
     if (!state) return;
     chooseRelic(state, id);
+    if (state.eclipse && state.phase === 'playing') {
+      readyRef.current = true;
+      setReady(true);
+      remember(frames.current,state);
+    }
     playScore();
   };
 
@@ -725,7 +751,10 @@ export default function App() {
     hud.hp > 0 &&
     (hud.hp / hud.maxHp <= 0.25 || (hud.hp === 1 && hud.maxHp <= 4));
 
-  const challengeBanner = activeChallenge
+  const challengeBanner = state?.eclipse
+    ? (state.boss ? '蝕月之眼 · 脈衝破盾後衝刺，最後一滴血改為四向攻擊'
+      : `月蝕秘境 · ${paths[state.eclipse.path].name}流 · ${hud.floor} / 3 層 · 月印 ${state.eclipse.seals} / 2`)
+    : activeChallenge
     ? `挑戰・${activeChallenge.name}｜目標：${activeChallenge.goalLabel}`
     : hud.ironsnake
       ? 'Ironsnake 硬派・HP=1・遺物四選一'
@@ -1020,7 +1049,11 @@ export default function App() {
         </dialog>
       )}
 
-      {hud.phase === 'relic' && state && (
+      {hud.phase === 'relic' && state?.eclipse?.altar && <Altar state={state} choose={accept => {
+        altarChoice(state,accept);
+        setHud(snapshot(state));
+      }}/>}
+      {hud.phase === 'relic' && state && !state.eclipse?.altar && (
         <RelicPicker
           floor={state.floor}
           choices={state.relicChoices}
@@ -1036,6 +1069,7 @@ export default function App() {
         />
       )}
 
+      {replay && <LastSteps frames={frames.current} close={() => setReplay(false)} />}
       {hud.phase === 'dead' && (
         <ResultOverlay
           title={
@@ -1058,6 +1092,7 @@ export default function App() {
               : `第 ${hud.floor} 層${hud.ironsnake ? ' · 鐵蛇' : ''}${hud.daily ? ' · 每日' : ''}`
           }
           subtitle={
+            state?.eclipse ? state.deathTip :
             activeChallenge
               ? challengeCleared
                 ? `已記入通關・最佳分數可重刷`
@@ -1076,7 +1111,9 @@ export default function App() {
           onPrimary={retryRun}
           secondaryLabel="回到主選單"
           onSecondary={returnToTitle}
-          extraAction={hud.daily && (
+          extraAction={<>
+            <button className="result-overlay__btn result-overlay__tertiary min-h-[44px]" onClick={() => setReplay(true)}>最後足跡 · 死亡回放</button>
+            {hud.daily && (
             <button
               type="button"
               className="result-overlay__btn result-overlay__tertiary min-h-[48px] w-full rounded-xl font-bold"
@@ -1084,7 +1121,7 @@ export default function App() {
             >
               {shareCopied ? '已複製' : '複製分享結果'}
             </button>
-          )}
+          )}</>}
         />
       )}
 
@@ -1106,14 +1143,14 @@ export default function App() {
             <h2
               className={`mb-1 text-2xl font-bold ${hud.ironsnake ? 'text-rose-200' : 'text-amber-200'}`}
             >
-              {activeChallenge && challengeCleared
+              {state.eclipse ? (state.eclipse.seals===2 ? '蝕月之眼已消滅！' : '月蝕秘境通關！') : activeChallenge && challengeCleared
                 ? '挑戰通關！'
                 : hud.ironsnake
                   ? '鐵蛇脫殼！'
                   : '逃出蛇窟！'}
             </h2>
             <p className="mb-4 text-sm text-slate-300">
-              {activeChallenge
+              {state.eclipse ? (saveFailed ? '未能保存通關紀錄' : '獲得 ' + state.eclipse.seals + ' 枚月印 · 秘境最佳 ' + Math.max(state.score,loadEclipseBest())) : activeChallenge
                 ? challengeCleared
                   ? `「${activeChallenge.name}」達成・${activeChallenge.goalLabel}`
                   : `逃出了，但挑戰目標未達成：${activeChallenge.goalLabel}`
@@ -1138,7 +1175,7 @@ export default function App() {
               ))}
             </dl>
             <div className="flex flex-col gap-2">
-              {!activeChallenge && !hud.daily && (
+              {!state.eclipse && !activeChallenge && !hud.daily && (
                 <button
                   type="button"
                   onClick={withState(continueEndless)}

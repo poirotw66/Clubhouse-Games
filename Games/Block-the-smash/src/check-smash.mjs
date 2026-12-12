@@ -1,6 +1,7 @@
 /**
  * Block-the-smash depth checks: smash types, timing, 8-opponent ladder, counter, daily.
  */
+import { DIAGNOSIS, sampleShot, finishShot, weakestShot, focusLesson, shotAdvice } from './game/lesson.js';
 import {
   PHASE_MIX,
   SMASH_DEFS,
@@ -25,6 +26,8 @@ import {
   getTimingWindowsMs,
   gradePosition,
   gradeTiming,
+  contactPosition,
+  fixedStep,
   swingTarget,
   estimatedOffsetMs,
   timingLabel,
@@ -922,6 +925,40 @@ for (const mix of PHASE_MIX) {
   // Verify that fake smashes format the banner without spoiler question mark
   const formatTellText = (text, isFake) => text; // After fix, fake flag does not mutate or append '？'
   assert(formatTellText(fakeDef.tellHint, true) === fakeDef.tellHint, 'fake tell banner does not append ？ spoiler');
+}
+
+{
+  assert(DIAGNOSIS.length === 6 && new Set(DIAGNOSIS.map(s => s.real)).size === 4, 'balanced diagnostic');
+  const shot = { frames: [], time: 0, launch: { ...DIAGNOSIS[1], flight: { start: [1, 18, -97], velocity: [23, -77, 390] } } };
+  const racket = { x: 2, y: -2, z: 4 };
+  const center = { x: 2, y: 3, z: 4 };
+  for (const hz of [30, 60, 90, 120, 144, 240, 360]) {
+    let ticks = 0;
+    const ball = { ...center, z: -60 };
+    let contact = null;
+    const advance = fixedStep(delta => {
+      ticks++;
+      ball.z += delta * 180;
+      const position = contactPosition(ball, center);
+      if (!contact && position !== 'out') {
+        contact = { ticks, grade: combineContact({ swinging: true, timing: 'perfect', position }) };
+      }
+    });
+    for (let i = 0; i < hz; i++) advance(1 / hz);
+    assert(ticks === 60 && contact.ticks === 20 && contact.grade === 'perfect', 'stable centered contact at ' + hz + ' Hz');
+  }
+  assert(contactPosition({ ...center, x: 6, z: 1 }, center) === 'out', 'a diagonal miss stays out of reach');
+  assert(contactPosition({ ...center, x: 6 }, center) === 'reach', 'edge of the racket remains a reach');
+  for (const z of [-80, 1, 4, 10, 18]) {
+    sampleShot(shot, .016, { x: 10, y: 3, z }, racket, 0, 0, center);
+  }
+  finishShot(shot, 'miss', null);
+  assert(shot.frames.length === 3 && shot.frames.at(-1).z === 4, 'film ends at the closest approach');
+  assert(shotAdvice(shot).includes('右'), 'correction uses actual relative position');
+  const pick = weakestShot([{ ...shot, grade: 'block' }, shot]);
+  assert(pick === shot, 'review prioritizes missed shuttles');
+  const repeats = focusLesson(pick);
+  assert(repeats.length === 6 && repeats.every(r => r.flight === shot.launch.flight), 'repeat actual origin and velocity');
 }
 
 console.log('check-smash: ok');

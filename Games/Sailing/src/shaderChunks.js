@@ -145,6 +145,7 @@ vec3 gerstner(vec2 p, out vec3 normal, out float crest) {
 
 export const SKY_GLSL = /* glsl */ `
 uniform sampler2D uSkyTex;
+uniform bool uVoyage;
 uniform vec3 uSunDir;
 uniform vec3 uHorizonColor;
 
@@ -164,6 +165,11 @@ vec3 skyColor(vec3 dir) {
   float v = mix(HORIZON_V, 1.0, t);
 
   vec3 col = texture(uSkyTex, vec2(u, v)).rgb;
+
+  // Convert the photographic panorama to linear light before tonemapping.
+  if (uVoyage) {
+    col = pow(col, vec3(2.2)) * mix(vec3(0.48,0.8,1.03), vec3(0.14,0.51,1.0),smoothstep(0.0,0.36,d.y));
+  }
 
   // Below the horizon (only reached by reflection rays) fade to haze.
   if (d.y < 0.0) {

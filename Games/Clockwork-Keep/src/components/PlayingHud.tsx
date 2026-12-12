@@ -23,6 +23,8 @@ import { ClockworkOverdriveGauge } from './ClockworkOverdriveGauge';
 import { SelectedTowerPanel } from './SelectedTowerPanel';
 import { BIOME_BADGE_STYLES, MAP_LABELS } from './SetupScreen';
 import { TowerPalette } from './TowerPalette';
+import { CampaignBar } from './Midnight';
+import { chapters,starCount } from '../game/campaign';
 import { WaveThreatRadar } from './WaveThreatRadar';
 
 export const TOWER_ORDER: TowerType[] = ['crossbow', 'grinder', 'frost', 'coil', 'hammer', 'mortar'];
@@ -58,6 +60,7 @@ export interface PlayingHudProps {
   handleTriggerOverdrive: () => void;
   handleWindMainspring: () => void;
   flashMessage: (msg: string) => void;
+  viewCampaign: () => void;
   backToSetup: () => void;
   retryGame: () => void;
   onOpenHotkeys: () => void;
@@ -96,6 +99,7 @@ export function PlayingHud({
   handleTriggerOverdrive,
   handleWindMainspring,
   flashMessage,
+  viewCampaign,
   backToSetup,
   retryGame,
   onOpenHotkeys,
@@ -236,6 +240,8 @@ export function PlayingHud({
         </div>
       </header>
 
+      {state.campaign && <CampaignBar state={state} />}
+
       {activeMission && (
         <div className="w-full max-w-3xl mb-2 py-1.5 px-3 rounded-lg bg-amber-900/35 border border-amber-500/35 text-sm flex flex-wrap items-center justify-between gap-2">
           <span className="font-semibold text-amber-100">任務・{activeMission.name}</span>
@@ -346,7 +352,7 @@ export function PlayingHud({
         {state.phase === 'prep' ? (
           <>
             <span className="text-amber-200/80">
-              準備中… {Math.max(0, Math.ceil(state.prepTimer))}s
+              {state.campaign ? '自由佈防 · 準備好再出發' : `準備中… ${Math.max(0, Math.ceil(state.prepTimer))}s`}
             </span>
             <TouchButton
               label="開始下一波"
@@ -358,14 +364,14 @@ export function PlayingHud({
         ) : (
           <>
             <span className="text-amber-200/80">戰鬥中… 剩餘敵人 {enemiesLeft}</span>
-            <TouchButton
+            {!state.campaign && <TouchButton
               label={overlap.available ? `強行加壓（+${overlap.bonus} 金）` : '強行加壓'}
               ariaLabel="把下一波直接疊到這一波上面"
               title={overlap.reason}
               accent
               disabled={!overlap.available}
               onClick={handleStartWave}
-            />
+            />}
           </>
         )}
       </div>
@@ -394,13 +400,13 @@ export function PlayingHud({
       )}
 
       <div className="ck-battle-support w-full max-w-3xl">
-        <WaveThreatRadar
+        {!state.campaign && <WaveThreatRadar
           currentWave={state.wave}
           totalWaves={winWave}
           phase={state.phase}
           onOpenCodex={onOpenCodex}
           onOpenHotkeys={onOpenHotkeys}
-        />
+        />}
         <ClockworkOverdriveGauge
           phase={state.phase}
           steamPressure={state.steamPressure}
@@ -448,6 +454,7 @@ export function PlayingHud({
       {isOver && (
         <ResultOverlay
           title={
+            state.campaign ? chapters[state.campaign.chapter].name + (state.phase === 'won' ? ' · 守城成功' : ' · 城池失守') :
             activeMission
               ? lastMissionCleared || missionGoalMet
                 ? '任務成功'
@@ -472,6 +479,7 @@ export function PlayingHud({
                 : 'lose'
           }
           subtitle={
+            state.campaign ? (state.phase === 'won' ? '★'.repeat(starCount(state)) + '☆'.repeat(3-starCount(state)) + (state.campaign.chapter===5 ? '　午夜鐘聲響起，戰役完成！' : '　返回戰役地圖查看進度。') : chapters[state.campaign.chapter].tip) :
             activeMission
               ? lastMissionCleared || missionGoalMet
                 ? `「${activeMission.name}」達成：${activeMission.goalLabel}`
@@ -514,7 +522,7 @@ export function PlayingHud({
             { label: '剩餘生命', value: state.lives },
             { label: '未花費金幣', value: state.gold },
             { label: '分數', value: Math.round(state.score) },
-            ...(activeMission
+            ...(state.campaign ? [] : activeMission
               ? [
                   {
                     label: '任務最佳分數',
@@ -533,10 +541,10 @@ export function PlayingHud({
                     { label: '最佳分數', value: bestScore },
                   ]),
           ]}
-          primaryLabel={activeMission ? '再挑戰' : isDailyRun ? '再挑戰今日' : '再玩一次'}
-          onPrimary={retryGame}
-          secondaryLabel="回到主選單"
-          onSecondary={backToSetup}
+          primaryLabel={state.campaign ? (state.phase === 'won' ? '前往戰役地圖' : '再戰本城') : activeMission ? '再挑戰' : isDailyRun ? '再挑戰今日' : '再玩一次'}
+          onPrimary={state.campaign && state.phase === 'won' ? viewCampaign : retryGame}
+          secondaryLabel={state.campaign ? (state.phase === 'won' ? '再戰本城' : '戰役地圖') : '回到主選單'}
+          onSecondary={state.campaign ? (state.phase === 'won' ? retryGame : viewCampaign) : backToSetup}
         />
       )}
     </main>

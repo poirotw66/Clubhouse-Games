@@ -61,6 +61,7 @@ export interface SetupScreenProps {
   bestScore: number;
   bestTime: number;
   onStartGame: () => void;
+  onMidnight: () => void;
   onStartPractice: () => void;
   onStartDaily: () => void;
   onOpenGuide: () => void;
@@ -84,6 +85,7 @@ export function SetupScreen({
   bestScore,
   bestTime,
   onStartGame,
+  onMidnight,
   onStartPractice,
   onStartDaily,
   onOpenGuide,
@@ -123,6 +125,10 @@ export function SetupScreen({
             <button type="button" onClick={onStartPractice} className="ck-title-practice">
               塔位實驗
               <span aria-hidden="true">同波比較・新圖預測</span>
+            </button>
+            <button type="button" onClick={onMidnight} className="midnight-entry">
+              午夜鐘樓
+              <span>分岔戰役 · 六座城 · 齒輪連動</span>
             </button>
           </div>
           <p className="ck-title-demo" data-testid="attract-status-pill">

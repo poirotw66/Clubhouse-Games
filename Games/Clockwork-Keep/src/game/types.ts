@@ -91,6 +91,7 @@ export interface ReversibleAction {
 }
 
 export interface GameState {
+  campaign?: import('./campaign.ts').Campaign;
   difficulty: Difficulty;
   mapId: MapId;
   endless: boolean;

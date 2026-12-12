@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import './index.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { JuiceSettingsPanel } from '@clubhouse/shared/JuiceSettings';
@@ -48,10 +49,7 @@ const styles = {
     width: '100%',
     height: '100%',
     backgroundColor: '#000',
-    backgroundImage: [
-      'linear-gradient(rgba(0,0,0,0.72), rgba(0,0,0,0.85))',
-      `url(${import.meta.env.BASE_URL}menu-bg.jpg)`,
-    ].join(', '),
+
     backgroundSize: 'cover',
     backgroundPosition: 'center',
     overflow: 'hidden',
@@ -129,10 +127,7 @@ const styles = {
   modal: {
     marginBlock: 'auto',
     backgroundColor: '#111',
-    backgroundImage: [
-      'linear-gradient(rgba(17,17,17,0.88), rgba(10,28,18,0.92))',
-      `url(${import.meta.env.BASE_URL}menu-bg.jpg)`,
-    ].join(', '),
+
     backgroundSize: 'cover',
     backgroundPosition: 'center',
     border: '1px solid rgba(255, 255, 255, 0.1)',
@@ -280,6 +275,7 @@ function App() {
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'COURT_STARTED') setIsMatchOver(false);
       if (event.data?.type === 'GAME_READY') setIsLoading(false);
       if (event.data?.type === 'JUICE_HAPTIC') {
         const preset = event.data.payload;
@@ -399,10 +395,10 @@ function App() {
   };
 
   return (
-    <div style={styles.container}>
+    <div className="smash-app" style={styles.container}>
       <BackToMenu onBackToTitle={!showMenu ? returnToMenu : undefined} />
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Teko:wght@500;700&family=Noto+Sans+TC:wght@400;700&display=swap');
+
         @keyframes fadeIn { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
         @keyframes pulse { 0% { opacity: 0.4; } 50% { opacity: 1; } 100% { opacity: 0.4; } }
         @media (prefers-reduced-motion: reduce) {
@@ -467,12 +463,13 @@ function App() {
 
       {showMenu && (
         <div
-          style={styles.modalOverlay}
+          className="smash-backdrop" style={styles.modalOverlay}
           role="dialog"
           aria-modal="true"
           aria-labelledby="smash-start-title"
         >
           <div className="smash-menu" style={styles.modal}>
+            <div className="smash-tour">COURT 01　 /　 BADMINTON</div>
             <h2 id="smash-start-title" style={styles.modalHeader}>
               羽毛球接殺
             </h2>
@@ -480,6 +477,16 @@ function App() {
               等外圈縮到靶心，點落點揮拍。輕擋也算接到，完美接球可選回殺方向。
             </p>
 
+            <button className="smash-lesson" type="button" disabled={isLoading}
+              onClick={() => startMatch({ mode: 'drill', diagnose: true, difficulty: 'normal' })}>
+              <svg aria-hidden="true" viewBox="0 0 100 80" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M22 49L40 5Q75 5 95 34L46 67Z M30 54L57 8 M38 60L82 20 M25 39L56 60 M32 24L73 49"/>
+                <path fill="currentColor" d="M18 49L45 69C21 90 0 69 18 49Z"/>
+                <path d="M12 20H31M5 28H24M3 36H15"/>
+              </svg>
+              <span><strong>六球診斷</strong><small>試接四種球路，慢放失誤再練一次</small></span>
+              <b aria-hidden="true">↗</b>
+            </button>
             <div style={{ marginBottom: 14 }}>
               <button
                 type="button"

@@ -516,6 +516,8 @@ function drawTorqueNetwork(
   }
 }
 
+import { chapters,linked } from '../game/campaign';
+
 function drawTowers(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -528,6 +530,17 @@ function drawTowers(
   for (const t of state.towers) {
     const cx = t.x * CELL + CELL / 2;
     const cy = t.y * CELL + CELL / 2;
+    if (state.campaign && linked(t,state.towers)) {
+      ctx.save();
+      ctx.strokeStyle='#ffd270';
+      ctx.shadowColor='#ffae38';
+      ctx.shadowBlur=6;
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.arc(cx,cy,CELL*.46,0,Math.PI*2);
+      ctx.stroke();
+      ctx.restore();
+    }
     const isSelected = t.id === selectedTowerId;
     const isHovered =
       hoverCell !== null && hoverCell.x === t.x && hoverCell.y === t.y && !selectedTowerType;
@@ -795,6 +808,15 @@ function drawEnemies(
     const cy = e.worldY * CELL;
     const r =
       e.type === 'boss' ? 18 : e.type === 'ironclad' || e.type === 'bloater' ? 14 : 10;
+    if (state.campaign && e.type === chapters[state.campaign.chapter].elite) {
+      ctx.save();
+      ctx.lineWidth=2;
+      ctx.strokeStyle=chapters[state.campaign.chapter].effect==='rush' ? '#ff9545' : '#6ef0d9';
+      ctx.beginPath();
+      ctx.arc(cx,cy,r+3,0,Math.PI*2);
+      ctx.stroke();
+      ctx.restore();
+    }
     const img = enemySprite(e.type);
     const size = r * 2.2;
 

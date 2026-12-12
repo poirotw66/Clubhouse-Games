@@ -162,10 +162,10 @@ test('single-game lucky label fits alongside usable search on narrow phones', as
   }
 });
 
-test('boutique gallery supports keyboard matrix navigation across the 6 curated titles', async ({ page }) => {
+test('boutique gallery supports keyboard matrix navigation across the 12 curated titles', async ({ page }) => {
   await page.goto('./');
   const cards = page.locator('#flagship-showcase .flagship-card');
-  await expect(cards).toHaveCount(6);
+  await expect(cards).toHaveCount(12);
 
   // ArrowDown focuses first card
   await page.keyboard.press('ArrowDown');
@@ -226,13 +226,18 @@ test('lobby caches FX settings and refreshes after same-page, cross-page and mot
   await expect(canvas).toBeVisible();
 });
 
-test('flagship showcase renders six curated previews with valid local art and direct play links', async ({ page }) => {
+test('flagship showcase renders twelve curated previews with valid local art and direct play links', async ({ page }) => {
   await page.goto('./');
   const showcase = page.locator('#flagship-showcase');
   await expect(showcase).toBeVisible();
   await expect(showcase.getByRole('heading', { level: 2, name: '鎮館推薦' })).toBeVisible();
 
   const expected = [
+    ...[
+      ['Brick-Kart-Racing', '積木賽車'], ['Roguelike-Snake', '蛇窟迴廊'],
+      ['Big-Two', '大老二'], ['Sailing', '海灣帆航'],
+      ['Block-the-smash', '羽毛球接殺訓練'], ['Clockwork-Keep', '發條守城'],
+    ].map(([folder, title]) => ({ folder, title, href: './Games/' + folder + '/', img: 'assets/previews/' + folder + '.webp' })),
     { folder: 'Cinder-Keep', title: '燼火要塞', href: './Games/Cinder-Keep/', img: /assets\/flagship\/cinder-keep\.(webp|jpg)$/ },
     { folder: 'Clip-Clop', title: '達達馬蹄', href: './Games/Clip-Clop/', img: /assets\/flagship\/clip-clop\.(webp|jpg)$/ },
     { folder: 'Wall-Flip', title: '牆上翻滾', href: './Games/Wall-Flip/', img: /assets\/flagship\/wall-flip\.(webp|jpg)$/ },
@@ -302,7 +307,7 @@ test('curator doorway on index links cleanly to lab.html and lab links back', as
   await doorwayCard.click();
   await expect(page).toHaveURL(/lab\.html$/);
   await expect(page.locator('#lab-heading')).toBeVisible();
-  await expect(page.locator('.game-tile')).toHaveCount(43);
+  await expect(page.locator('.game-tile')).toHaveCount(37);
 
   const backLink = page.locator('a.btn-back-gallery');
   await expect(backLink).toBeVisible();

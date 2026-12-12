@@ -300,6 +300,17 @@ function drawBoss(
   const cx = x + size / 2;
   const cy = y + size / 2;
 
+  if (state.eclipse) {
+    ctx.save();
+    ctx.strokeStyle = '#ffcc84';
+    ctx.lineWidth = 2;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#f196e2';
+    ctx.beginPath();
+    ctx.arc(cx,cy,2.25*cell,0,Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.globalAlpha = 0.25 + pulse * 0.2;
   ctx.fillStyle = COLORS.boss;
   roundRect(ctx, x - cell * 0.2, y - cell * 0.2, size + cell * 0.4, size + cell * 0.4, cell * 0.6);

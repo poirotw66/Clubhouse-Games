@@ -55,6 +55,7 @@ export function createSky(gl) {
       program.set('uCameraPos', camera.position);
       program.set('uSunDir', env.sunDir);
       program.set('uHorizonColor', env.horizonColor);
+      program.set('uVoyage', !!env.voyage);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, texture);
       program.setInt('uSkyTex', 0);

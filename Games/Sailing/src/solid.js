@@ -82,7 +82,7 @@ void main() {
     color += albedo * through * uTranslucency * 0.75;
   }
 
-  float fog = 1.0 - exp(-dist * 0.0034);
+  float fog = 1.0 - exp(-dist * (uVoyage ? .0018 : .0034));
   color = mix(color, uHorizonColor, fog);
 
   fragColor = vec4(tonemap(color), 1.0);
@@ -107,6 +107,7 @@ export function createSolidProgram(gl) {
       program.set('uCameraPos', camera.position);
       program.set('uSunDir', env.sunDir);
       program.set('uHorizonColor', env.horizonColor);
+      program.set('uVoyage', !!env.voyage);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, env.skyTexture);
       program.setInt('uSkyTex', 1);

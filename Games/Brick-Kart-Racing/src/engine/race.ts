@@ -1,3 +1,4 @@
+import {startStorm, roadCondition, sampleStorm, type StormRun} from './storm.ts';
 import {CHARACTERS, DIFFICULTIES, type DifficultyId} from '../data/characters.ts';
 import {rivalForChar, type RivalStyle} from '../data/rivals.ts';
 import {
@@ -138,6 +139,7 @@ export interface RaceState {
   laps: number;
   difficulty: DifficultyId;
   mode: RaceMode;
+  storm: StormRun | null;
   mirror: boolean;
   itemsEnabled: boolean;
   events: string[];
@@ -204,10 +206,11 @@ export function createRace(
   options: RaceOptions = DEFAULT_RACE_OPTIONS,
   extras: CreateRaceExtras = {},
 ): RaceState {
-  const laps = options.laps ?? LAP_TOTAL;
+  const storm = options.mode === 'storm' ? startStorm(options.tire) : null;
+  const laps = storm ? 1 : options.laps ?? LAP_TOTAL;
   const assets = extras.assets ?? getTrackAssets(trackId, options.mirror);
   const n = assets.centerline.points.length;
-  const count = options.mode === 'timeTrial' ? 1 : RACER_COUNT;
+  const count = storm || options.mode === 'timeTrial' ? 1 : RACER_COUNT;
 
   const defaultCpu = CHARACTERS.filter((c) => c.id !== playerCharId);
   type CpuSlot = {charId: string; name?: string; rival?: RivalStyle};
@@ -287,7 +290,8 @@ export function createRace(
     difficulty,
     mode: options.mode,
     mirror: options.mirror,
-    itemsEnabled: options.mode === 'timeTrial' ? false : options.itemsEnabled,
+    storm,
+    itemsEnabled: storm || options.mode === 'timeTrial' ? false : options.itemsEnabled,
     events: [],
     playerIndex: 0,
     startAssist: 0,
@@ -475,6 +479,7 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
   r.itemRoll = Math.max(0, r.itemRoll - dt);
   r.shieldAngle += dt * 3.4;
 
+  const boostingAtEntry = r.boostTime > 0;
   const surf = surfaceAt(state.assets, r.x, r.y);
   const onRoad = surf !== SURFACE_GRASS;
   if (surf === SURFACE_BOOST && r.spinTime <= 0) {
@@ -496,6 +501,7 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
   const onShoulder = Math.abs(lateralOffset(line, r.lastIdx, r.x, r.y)) > BOUNDARY_SHOULDER_LATERAL;
   const minTurn = onShoulder && (input.throttle || input.brake) ? 0.5 : 0;
   const speedFactor = Math.max(minTurn, Math.min(1, Math.abs(r.speed) / 70));
+  const road = state.storm && roadCondition(state.storm);
   const agility = (TURN_RATE * c.grip) / (0.72 + 0.28 * c.weight);
 
   if (r.spinTime <= 0) {
@@ -541,7 +547,7 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
   const rx = -fy;
   const ry = fx;
 
-  let topSpeed = BASE_TOP_SPEED * c.topSpeed * (onRoad ? 1 : GRASS_SPEED);
+  let topSpeed = (road?.speed ?? 1) * BASE_TOP_SPEED * c.topSpeed * (onRoad ? 1 : GRASS_SPEED);
   if (!r.isPlayer) {
     const style = r.rival ?? rivalForChar(r.charId);
     topSpeed *= diff.cpuSpeed * style.aggression;
@@ -600,7 +606,7 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
   if (!onRoad) vf -= vf * Math.min(1, dt * 1.6);
   if (r.spinTime > 0) vf -= vf * Math.min(1, dt * 2.4);
 
-  const grip = (r.drifting ? DRIFT_GRIP : LATERAL_GRIP) * (onRoad ? 1 : 0.55) * c.grip;
+  const grip = (road?.grip ?? 1) * (r.drifting ? DRIFT_GRIP : LATERAL_GRIP) * (onRoad ? 1 : 0.55) * c.grip;
   vl *= Math.exp(-grip * dt);
 
   r.vx = fx * vf + rx * vl;
@@ -666,6 +672,9 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
   }
 
   if (!r.finished) {
+    if (state.storm) {
+      sampleStorm(state.storm, r.progress / n, state.time, dt, r.speed, onRoad, !boostingAtEntry && r.boostTime > 0);
+    }
     // `lapsCompleted` is a high-water mark, so drifting back over the line and
     // across it again cannot bank the same lap twice.
     const lapsDone = Math.floor(r.progress / n);
@@ -883,7 +892,7 @@ export function stepRace(state: RaceState, playerInput: RaceInput, dt: number): 
       state.countdown = 0;
       state.events.push('go');
       // Soft start assist on easy CPU tier only.
-      if (state.difficulty === 'easy') state.startAssist = 1.7;
+      if (!state.storm && state.difficulty === 'easy') state.startAssist = 1.7;
     }
     // Karts stay put but the item roulette and shields keep animating.
     for (const r of state.racers) r.shieldAngle += dt * 3.4;

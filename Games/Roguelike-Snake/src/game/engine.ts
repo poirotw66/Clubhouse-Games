@@ -46,6 +46,7 @@ import {
   isWall,
   samePos,
 } from './level';
+import { paths, type Path } from './eclipse';
 import { RELIC_BY_ID, rollRelicChoices } from './relics';
 import type { ModKey } from './relics';
 import { createRng } from './rng';
@@ -271,13 +272,14 @@ function buildStartingSnake(state: GameState, length: number): Vec[] {
 }
 
 export function buildFloor(state: GameState, floor: number): void {
-  const boss = isBossFloor(floor);
+  const hidden = state.eclipse?.seals === 2 && floor === 3;
+  const boss = hidden || isBossFloor(floor);
   const terrain = generateTerrain(state.rng, floor, boss);
   const length = Math.max(START_LENGTH, state.snake.length || START_LENGTH);
 
   state.floor = floor;
   state.tiles = terrain.tiles;
-  state.layout = terrain.layout;
+  state.layout = hidden ? '蝕月之眼' : terrain.layout;
 
   state.snake = buildStartingSnake(state, length);
   state.prevSnake = state.snake.map((segment) => ({ ...segment }));
@@ -291,20 +293,21 @@ export function buildFloor(state: GameState, floor: number): void {
   state.spikes = [];
   state.exit = null;
   state.eaten = 0;
-  state.quota = boss ? 0 : Math.min(4 + floor, 12);
+  state.quota = boss ? 0 : state.eclipse ? floor + 2 : Math.min(4 + floor, 12);
   state.ghostUsed = false;
   state.effects = [];
 
   state.boss = boss
     ? {
         pos: { ...BOSS_ANCHOR },
-        hp: bossHpFor(floor),
-        maxHp: bossHpFor(floor),
+        hp: hidden ? 3 : bossHpFor(floor),
+        maxHp: hidden ? 3 : bossHpFor(floor),
         hitFlashUntil: 0,
       }
     : null;
 
-  if (floor >= 3) spawnSpikes(state, Math.min(3 + floor, 12));
+  if (hidden) state.energy = state.maxEnergy;
+  if (floor >= 3 && !hidden) spawnSpikes(state, Math.min(3 + floor, 12));
   if (!boss) {
     const pool = enemyPoolFor(floor);
     const count = Math.min(1 + floor, 7);
@@ -318,6 +321,7 @@ export function buildFloor(state: GameState, floor: number): void {
 }
 
 export interface CreateRunOptions {
+  eclipse?: Path;
   /** Locked challenge-pack id, or null for free / daily play. */
   challengeId?: string | null;
   /** Original seed string (for display and challenge matching). */
@@ -418,8 +422,16 @@ export function createRun(seed: number, options: CreateRunOptions = {}): GameSta
     nextId: 1,
   };
 
+  if (options.eclipse && !state.ironsnake && !state.daily && !state.challengeId) {
+    state.eclipse = { path:options.eclipse, seals:0, altar:false };
+    for (const relic of paths[options.eclipse].relics) {
+      state.relics.push(relic);
+      applyRelic(state,relic);
+    }
+    state.maxHp = state.hp = 4;
+  }
   buildFloor(state, 1);
-  applyStartingBuild(state, options.buildId ?? DEFAULT_BUILD_ID);
+  if (!state.eclipse) applyStartingBuild(state, options.buildId ?? DEFAULT_BUILD_ID);
   return state;
 }
 
@@ -467,9 +479,9 @@ function truncate(state: GameState, amount: number): void {
   }
 }
 
-function hurt(state: GameState, force = false): void {
+function hurt(state: GameState, tip = '遭敵人碰撞。脈衝可以清除身旁的敵人。'): void {
   if (state.phase !== 'playing') return;
-  if (!force && state.time < state.invulnUntil) return;
+  if (state.time < state.invulnUntil) return;
 
   state.hp -= 1;
   if (!hasRelic(state, 'shed')) truncate(state, HURT_SHRINK);
@@ -483,6 +495,7 @@ function hurt(state: GameState, force = false): void {
 
   if (state.hp <= 0) {
     state.hp = 0;
+    state.deathTip = tip;
     state.phase = 'dead';
     state.events.push({ type: 'die' });
   }
@@ -492,6 +505,7 @@ function payBloodPrice(state: GameState): void {
   if (state.phase !== 'playing') return;
 
   state.hp -= 1;
+  if (state.hp <= 0) state.deathTip = '血祭耗盡生命。每四次衝刺會扣除一點生命。';
   addEffect(state, 'ring', state.snake[0], '#dc2626', 1.6, 360);
   state.events.push({ type: 'hurt' });
 
@@ -594,13 +608,14 @@ function enterExit(state: GameState): void {
   state.exit = null;
   state.events.push({ type: 'exit' });
 
-  if (!state.endless && state.floor >= MAX_FLOOR) {
+  if (!state.endless && state.floor >= (state.eclipse ? 3 : MAX_FLOOR)) {
     addScore(state, SCORE_ESCAPE + state.hp * SCORE_HP_BONUS, false);
     state.phase = 'won';
     state.events.push({ type: 'win' });
     return;
   }
 
+  if (state.eclipse) state.eclipse.altar = true;
   state.pendingPicks += 1;
   state.relicChoices = rollRelicChoices(state.rng, state.relics, relicOfferCount(state), {
     ironsnake: state.ironsnake,
@@ -613,7 +628,7 @@ function moveSnake(state: GameState): void {
   const target = resolveTarget(state, head, state.dir);
 
   if (!target) {
-    hurt(state);
+    hurt(state,'撞上牆面。提前一格轉向，第二次按鍵也會排入轉向佇列。');
     bounce(state);
     return;
   }
@@ -621,7 +636,7 @@ function moveSnake(state: GameState): void {
   const invulnerable = state.time < state.invulnUntil;
 
   if (state.boss && bossCovers(state.boss, target)) {
-    hurt(state);
+    hurt(state,'撞上首領。先靠近放脈衝破盾，再用衝刺撞擊核心。');
     bounce(state);
     return;
   }
@@ -634,7 +649,7 @@ function moveSnake(state: GameState): void {
         state.ghostUsed = true;
         addEffect(state, 'ring', target, '#c4b5fd', 1.5, 420);
       } else {
-        hurt(state);
+        hurt(state,'撞到蛇身。轉彎時留一格空位給尾巴移動。');
         bounce(state);
         return;
       }
@@ -747,7 +762,7 @@ function updateProjectiles(state: GameState): void {
     }
     if (state.snake.some((segment) => samePos(segment, projectile.pos))) {
       state.projectiles.splice(i, 1);
-      if (state.time >= state.invulnUntil) hurt(state);
+      if (state.time >= state.invulnUntil) hurt(state,'遭投射物擊中。用脈衝清除附近的投射物。');
     }
   }
 }
@@ -808,13 +823,16 @@ function damageBoss(state: GameState): void {
 function updateBoss(state: GameState): void {
   const boss = state.boss;
   if (!boss) return;
-  if (state.tick % 20 === 0 && state.enemies.length < 4) spawnEnemy(state, 'stalker');
-  if (state.tick % 20 === 0 && state.spikes.length < 20) spawnSpikes(state, 1);
+  const eclipsed = state.eclipse?.seals === 2;
+  if (!eclipsed && state.tick % 20 === 0 && state.enemies.length < 4) spawnEnemy(state, 'stalker');
+  if (!eclipsed && state.tick % 20 === 0 && state.spikes.length < 20) spawnSpikes(state, 1);
 
   // When shielded, boss periodically releases toxic projectiles
   const isVulnerable = boss.breakUntil !== undefined && state.time < boss.breakUntil;
-  if (!isVulnerable && state.tick % 12 === 0) {
-    const dirs: Dir[] = ['up', 'down', 'left', 'right'];
+  if (!isVulnerable && state.tick % (eclipsed ? 8 : 12) === 0) {
+    const dirs: Dir[] = eclipsed && boss.hp > 1
+      ? state.tick % 16 === 0 ? ['up','down'] : ['left','right']
+      : ['up', 'down', 'left', 'right'];
     for (const dir of dirs) {
       const muzzle = { x: boss.pos.x + DELTA[dir].x * 2, y: boss.pos.y + DELTA[dir].y * 2 };
       if (!isWall(state.tiles, muzzle.x, muzzle.y)) {
@@ -827,7 +845,7 @@ function updateBoss(state: GameState): void {
 function checkSpikes(state: GameState): void {
   const head = state.snake[0];
   const spike = state.spikes.find((entry) => samePos(entry.pos, head));
-  if (spike && isSpikeArmed(state, spike.offset)) hurt(state);
+  if (spike && isSpikeArmed(state, spike.offset)) hurt(state,'踏到地刺。等尖刺縮回後再穿越。');
 }
 
 function pruneEffects(state: GameState): void {
@@ -839,7 +857,8 @@ export function tick(state: GameState): void {
 
   state.tick += 1;
   state.time += state.moveInterval;
-  state.energy = Math.min(state.maxEnergy, state.energy + ENERGY_REGEN_PER_TICK);
+  const lunarRegen = state.eclipse && state.boss ? 3 : 0;
+  state.energy = Math.min(state.maxEnergy, state.energy + ENERGY_REGEN_PER_TICK + lunarRegen);
   pruneEffects(state);
 
   const queued = state.pendingDirs.shift();
@@ -1006,7 +1025,7 @@ function applyRelic(state: GameState, id: RelicId): void {
 
 export function chooseRelic(state: GameState, id: RelicId): void {
   if (state.phase !== 'relic') return;
-  if (!state.relicChoices.includes(id)) return;
+  if (state.eclipse?.altar || !state.relicChoices.includes(id)) return;
 
   if (id !== 'bag' && id !== 'mend') state.relics.push(id);
   applyRelic(state, id);

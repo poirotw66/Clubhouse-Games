@@ -1044,6 +1044,10 @@
             <div id="grade-banner" class="grade-b">B</div>
             <h1 id="result-title">訓練結束</h1>
             <div id="new-record">新紀錄！</div>
+            <button id="film-open" type="button">
+              <span>逐球慢放與弱點特訓　↗</span>
+              <small id="film-tip"></small>
+            </button>
             <div id="stats-grid">
                 <div class="stat-box">
                     <div class="stat-val" id="final-hits">0</div>
@@ -1083,6 +1087,30 @@
         <div id="instructions">電競全鍵盤矩陣：A/D 橫移步法 · Space 魚躍撲救 · W/S 拍角切換 · 1/2/3 回殺落點</div>
     </div>
 
+
+    <dialog id="film-studio" aria-labelledby="film-name">
+      <header>
+        <div><small>RALLY REVIEW　 /　逐球慢放</small><h2 id="film-name"></h2></div>
+        <button type="button" id="film-close">返回戰報</button>
+      </header>
+      <div id="film-view">
+        <div id="film-time"></div>
+        <button type="button" id="film-angle">側看球路</button>
+      </div>
+      <div class="film-controls">
+        <button type="button" id="film-play">播放</button>
+        <input id="film-seek" type="range" aria-label="調整回放進度" min="0" step="any">
+        <select id="film-rate" aria-label="回放速度">
+          <option value="0.125">⅛ 倍</option><option value="0.25" selected>¼ 倍</option>
+          <option value="0.5">½ 倍</option><option value="1">原速</option>
+        </select>
+      </div>
+      <nav id="film-list" aria-label="選擇球路"></nav>
+      <footer>
+        <div><strong id="film-grade"></strong><p id="film-note"></p></div>
+        <button type="button" id="film-train"></button>
+      </footer>
+    </dialog>
     <script type="module" src="/src/game/main.js"></script>
 </body>
 </html>

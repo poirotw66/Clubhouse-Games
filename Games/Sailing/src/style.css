@@ -2297,3 +2297,46 @@ body.easy-mode .tactical-playbook-card[hidden] {
   .coach, .toast { bottom: 4.5rem; max-width: 45vw; }
   .coach:not([hidden]) ~ .toast { bottom: 7.5rem; }
 }
+
+[data-play-mode="voyage"]:not(.selected) { color:#ffdfa2; border-color:#cba05a; }
+#voyage-chart:not([hidden]) {
+  display:grid;
+  width:min(710px,94vw);
+  grid-template-columns:1.27fr 1fr;
+  align-items:center;
+  background:#061b29ed;
+  border:1px solid #578789;
+  border-radius:18px;
+  overflow:hidden;
+}
+#voyage-chart canvas { width:100%; }
+#voyage-chart > div { display:grid; gap:7px; padding:10px; }
+.journey-option {
+  font: 14px/1.4 var(--font-ui); text-align:left; border-radius:9px;
+  color:#dce9ed; padding:10px; background:#0c2b3d; border:1px solid #416069; cursor:pointer;
+}
+.journey-option[aria-pressed=true] { background:#114b53; border-color:#88e9d5; }
+.journey-option span { float:right; color:#ffda8f; }
+.journey-option small { display:block; color:#bbdae3; margin-top:3px; font-size:12px; }
+#voyage-sea {
+  position:fixed; left:50%; transform:translateX(-50%); top:88px; z-index:11;
+  padding:7px 12px; background:#061b29db; color:#f6d58c; border:1px solid #d8be8b85;
+  border-radius:22px; pointer-events:none; white-space:nowrap; font-size:13px; font-weight:700;
+}
+@media(max-width:660px) {
+  #voyage-chart:not([hidden]) { width:min(380px,93vw); grid-template-columns:1fr; }
+  #voyage-chart canvas { width:min(100%,38dvh); margin:auto; }
+  #voyage-chart > div { padding:7px; gap:5px; }
+  .journey-option { padding:6px 10px; }
+  .journey-option:not([aria-pressed=true]) { min-height:44px; }
+  .journey-option:not([aria-pressed=true]) small { display:none; }
+  .title-overlay:has(#voyage-chart:not([hidden])) { gap:8px; }
+  .title-overlay:has(#voyage-chart:not([hidden])) .title-logo { display:none; }
+  .title-overlay:has(#voyage-chart:not([hidden])) .title-brand { font-size:2rem; }
+}
+@media(max-width:1000px),(pointer:coarse) {
+  #voyage-sea { top:101px; font-size:12px; padding:4px 10px; }
+}
+@media(max-height:530px) and (min-width:700px) {
+  #voyage-sea { top:56px; }
+}

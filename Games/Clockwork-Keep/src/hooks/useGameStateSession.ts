@@ -31,6 +31,7 @@ import {
 } from '../game/daily';
 import { isBranchUnlocked } from '../game/economy';
 import {
+  campaignState,
   createInitialState,
   placeTower,
   sellTower,
@@ -56,7 +57,10 @@ import {
 import { prefersReducedMotion, readStoredNumber, writeStoredNumber } from '../game/storage';
 import type { Cell, GameState } from '../game/types';
 
+import { chapters, type Campaign } from '../game/campaign';
+
 export interface GameStateSessionProps {
+  onClear: (state: GameState) => void;
   reading: boolean;
   difficulty: Difficulty;
   mapId: MapId;
@@ -71,6 +75,7 @@ export interface GameStateSessionProps {
 
 export function useGameStateSession({
   reading,
+  onClear,
   difficulty,
   mapId,
   endless,
@@ -193,6 +198,7 @@ export function useGameStateSession({
       mapId: MapId;
       endless: boolean;
       mission: MissionDef | null;
+      campaign?: Campaign;
       modifiers?: RunModifiers | null;
     }) => {
       const missionOpts = opts.mission
@@ -203,14 +209,11 @@ export function useGameStateSession({
             winAtWave: opts.mission.run.winAtWave,
           }
         : null;
-      let fresh = createInitialState(
-        opts.difficulty,
-        opts.mapId,
-        opts.endless,
-        missionOpts,
-        opts.modifiers ?? null,
+      const fresh = opts.campaign ? campaignState(opts.campaign) : withRocks(
+        createInitialState(opts.difficulty, opts.mapId, opts.endless, missionOpts, opts.modifiers ?? null),
+        MAP_ROCKS[opts.mapId],
       );
-      fresh = withRocks(fresh, MAP_ROCKS[opts.mapId]);
+      if (opts.campaign) setGameSpeed(1);
       stateRef.current = fresh;
       setState(fresh);
       setSelectedTowerId(null);
@@ -244,11 +247,16 @@ export function useGameStateSession({
     [beginRun, setShowMissions],
   );
 
+  const startCampaign = useCallback((campaign: Campaign) => {
+    beginRun({ campaign, difficulty:'relaxed', mapId:chapters[campaign.chapter].map, endless:false, mission:null });
+  }, [beginRun]);
+
   const retryMission = useCallback(() => {
+    if (stateRef.current?.campaign) return startCampaign(stateRef.current.campaign);
     if (!activeMissionId) return;
     const mission = missionById(activeMissionId);
     if (mission) startMission(mission);
-  }, [activeMissionId, startMission]);
+  }, [activeMissionId, startMission, startCampaign]);
 
   const startDaily = useCallback(() => {
     const challenge = dailyChallengeFor(todayKeyUTC8());
@@ -330,6 +338,11 @@ export function useGameStateSession({
     if (state.phase === 'won') playWin();
     else playLose();
 
+    if (state.campaign) {
+      if (state.phase === 'won') onClear(state);
+      return;
+    }
+
     if (!state.missionId && !state.dailyDate) {
       const waveKey = BEST_WAVE_KEY_PREFIX + state.difficulty;
       const scoreKey = BEST_SCORE_KEY_PREFIX + state.difficulty;
@@ -370,12 +383,14 @@ export function useGameStateSession({
         setLastMissionCleared(cleared);
       }
     }
-  }, [state, screen, dailyBest, setBestWave, setBestScore]);
+  }, [state, screen, dailyBest, onClear, setBestWave, setBestScore]);
 
   // Boss wave alert
   useEffect(() => {
     if (!state || screen !== 'playing') return;
-    const isBoss = state.wave % 5 === 0 && state.wave > 0;
+    const isBoss = state.campaign
+      ? state.campaign.chapter === 5 && state.wave === 3
+      : state.wave % 5 === 0 && state.wave > 0;
     if (isBoss && state.wave !== lastAlertedWaveRef.current) {
       lastAlertedWaveRef.current = state.wave;
       setBossAlertActive(true);
@@ -418,7 +433,7 @@ export function useGameStateSession({
         applyResult(upgradeTower(cur, selectedTowerId), playMove, 'upgrade');
         return;
       }
-      if (!isBranchUnlocked(branch, missionProgress.clearedCount)) {
+      if (!cur.campaign && !isBranchUnlocked(branch, missionProgress.clearedCount)) {
         flashMessage('此分支尚未解鎖，通關更多任務後開放');
         playError();
         return;
@@ -497,6 +512,7 @@ export function useGameStateSession({
     handleWindMainspring,
     flashMessage,
     startGame,
+    startCampaign,
     startDaily,
     startMission,
     retryMission,

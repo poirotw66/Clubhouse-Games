@@ -48,6 +48,8 @@ import {
   wouldSealExit,
   type FlowField,
 } from './pathfinding.ts';
+import { MAP_ROCKS } from './constants.ts';
+import { campaignWave, chapters, coupling, type Campaign } from './campaign.ts';
 import { getWaveSpawns } from './waves.ts';
 import type { Enemy, GameState, OccupancyGrid, Tower } from './types.ts';
 
@@ -347,6 +349,7 @@ export interface OverlapOffer {
  * simply did not move.
  */
 export function overlapOffer(state: GameState): OverlapOffer {
+  if (state.campaign) return { available: false, bonus: 0, reason: '戰役逐波迎戰' };
   if (state.phase !== 'wave') return { available: false, bonus: 0, reason: '戰鬥中才能加壓' };
   if (state.pendingSpawns.length > 0) {
     return { available: false, bonus: 0, reason: '這一波還沒完全湧出' };
@@ -404,7 +407,9 @@ export function startNextWave(state: GameState): CommandResult {
 
   next.waveScoreMult = 1;
   next.wave += 1;
-  next.pendingSpawns = getWaveSpawns(next.wave).map((s) => ({ ...s }));
+  next.pendingSpawns = next.campaign
+    ? campaignWave(next.campaign.chapter, next.wave)
+    : getWaveSpawns(next.wave).map((s) => ({ ...s }));
   next.waveElapsed = 0;
   next.prepTimer = 0;
   next.phase = 'wave';
@@ -437,7 +442,7 @@ function spawnEnemy(state: GameState, type: EnemyType, waveHpMult: number, field
     baseSpeed: def.speed,
     flying: def.flying,
     killReward: def.killReward,
-    lifeCost: def.lifeCost,
+    lifeCost: state.campaign && type === 'boss' ? 6 : def.lifeCost,
     cellX: portal.x,
     cellY: portal.y,
     dirX: 0,
@@ -525,7 +530,7 @@ function moveFlyingEnemy(enemy: Enemy, dt: number, exit: { x: number; y: number 
 
 // ── Tower firing ─────────────────────────────────────────────────────────────
 
-function fireTower(tower: Tower, enemies: Enemy[], dt: number, onCombatEvent?: (event: CombatEvent) => void): void {
+function fireTower(tower: Tower, enemies: Enemy[], dt: number, extraPierce: number, onCombatEvent?: (event: CombatEvent) => void): void {
   const def = TOWER_DEFS[tower.type];
   const stats = resolveTowerStats(tower);
   const splashRadius = stats.splashRadius ?? def.splashRadius;
@@ -533,7 +538,7 @@ function fireTower(tower: Tower, enemies: Enemy[], dt: number, onCombatEvent?: (
   const slowPercent = stats.slowPercent ?? def.slowPercent;
   const slowDuration = stats.slowDurationSec ?? def.slowDurationSec;
   const targetsAir = stats.targetsAir ?? def.targetsAir;
-  const pierce = stats.armorPierce ?? 0;
+  const pierce = (stats.armorPierce ?? 0) + extraPierce;
 
   tower.cooldown -= dt;
   if (tower.cooldown > 0) return;
@@ -573,6 +578,7 @@ function fireTower(tower: Tower, enemies: Enemy[], dt: number, onCombatEvent?: (
 export function step(state: GameState, dt: number, onCombatEvent?: (event: CombatEvent) => void): GameState {
   if (state.phase === 'won' || state.phase === 'lost') return state;
 
+  if (state.campaign && state.phase === 'prep') return state;
   const next = cloneState(state);
   next.elapsedTime += dt;
   if (next.mainspringCooldown > 0) {
@@ -609,6 +615,13 @@ export function step(state: GameState, dt: number, onCombatEvent?: (event: Comba
 
   // 2) Age slow effects, then move.
   for (const e of next.enemies) {
+    if (next.campaign) {
+      const chapter = chapters[next.campaign.chapter];
+      if (e.type === chapter.elite && e.hp < e.maxHp) {
+        if (chapter.effect === 'repair') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * .04 * dt);
+        else if (e.hp <= e.maxHp * .5) e.baseSpeed = ENEMY_DEFS[e.type].speed * 1.55;
+      }
+    }
     tickSlowEffects(e, dt);
     if (e.flying) moveFlyingEnemy(e, dt, next.exit);
     else moveGroundEnemy(e, field, dt, next.exit);
@@ -643,7 +656,11 @@ export function step(state: GameState, dt: number, onCombatEvent?: (event: Comba
   // 4) Towers fire using the freshly-updated positions/targets.
   // Overdrive accelerates mechanical gear rotation and fire rate by 1.6x.
   const towerDt = next.overdriveRemaining > 0 ? dt * 1.6 : dt;
-  for (const t of next.towers) fireTower(t, next.enemies, towerDt, onCombatEvent);
+  for (const t of next.towers) {
+    const drive = next.campaign?.drive;
+    const bonus = drive ? coupling(t, next.towers, drive) : 0;
+    fireTower(t, next.enemies, towerDt * (drive === 'haste' ? 1 + bonus : 1), drive === 'pierce' ? bonus : 0, onCombatEvent);
+  }
 
   // 5) Cleanup: remove dead enemies, crediting kill reward only for damage kills.
   const survivors: Enemy[] = [];
@@ -753,4 +770,11 @@ export function windMainspring(state: GameState): CommandResult {
   next.totalWindings = (next.totalWindings || 0) + 1;
   next.mainspringCooldown = MAINSPRING_COOLDOWN_SEC;
   return { state: next, ok: true };
+}
+
+
+export function campaignState(run: Campaign): GameState {
+  const stage = chapters[run.chapter];
+  const s = withRocks(createInitialState('relaxed',stage.map,false), MAP_ROCKS[stage.map]);
+  return { ...s, campaign: run, gold:stage.gold, lives:6, winAtWave:3 };
 }

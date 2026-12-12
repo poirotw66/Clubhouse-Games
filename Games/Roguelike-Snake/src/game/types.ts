@@ -80,6 +80,8 @@ export interface GameEvent {
 export type Phase = 'playing' | 'relic' | 'dead' | 'won';
 
 export interface GameState {
+  eclipse?: import('./eclipse').Eclipse;
+  deathTip?: string;
   seed: number;
   /** Display / challenge seed string that produced `seed` (empty when random). */
   seedInput: string;

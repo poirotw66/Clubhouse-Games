@@ -25,6 +25,7 @@ export interface HudSnapshot {
   lapNote: string;
   itemsEnabled: boolean;
   timeTrial: boolean;
+  storm?: import('../engine/storm').StormRun | null;
   /** Draft strength 0–1; shows slipstream chip when > 0. */
   slipstream: number;
   /** Grand Prix race label, e.g. "盃賽 2/3". */
@@ -142,7 +143,7 @@ export function Hud({
         ) : null}
         {snap.timeTrial ? (
           <p className="kart-mode text-2xl font-black leading-none text-amber-300 drop-shadow-[0_2px_0_rgba(0,0,0,0.5)]">
-            計時賽
+            {snap.storm ? '風暴單圈' : '計時賽'}
           </p>
         ) : (
           <p className="kart-rank text-5xl font-black leading-none text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.5)]">

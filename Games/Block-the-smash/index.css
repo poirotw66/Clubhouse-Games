@@ -1,0 +1,63 @@
+.smash-backdrop {
+  background: radial-gradient(ellipse at 24% 10%,#02544155,transparent 70%), #031712a8 !important;
+  touch-action: pan-y;
+}
+.smash-backdrop .smash-menu {
+  background-color: #091f1b !important;
+  border: 1px solid #93dbb352 !important;
+  border-radius: 18px !important;
+  box-shadow: 0 18px 88px #000a !important;
+}
+.smash-tour {
+  font: bold 11px ui-monospace, monospace;
+  letter-spacing: .16em;
+  color: #b6e891;
+  margin-bottom: 8px;
+}
+.smash-lesson {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  gap: 14px;
+  width: 100%;
+  border: 1px solid #e1ffaa;
+  border-radius: 11px;
+  position: relative;
+  text-align: left;
+  color: #092b21;
+  background: repeating-linear-gradient(-48deg,transparent 0 15px,#ffffff3d 16px 17px),linear-gradient(108deg,#e6fc87,#73e5a8);
+  padding: 12px 17px;
+  margin-bottom: 10px;
+}
+.smash-lesson svg { width: 65px; flex-shrink: 0; }
+.smash-lesson strong { display: block; font-size: 21px; letter-spacing: .045em; }
+.smash-lesson small { display: block; margin-top: 3px; font-size: 13px; }
+.smash-lesson b { margin-left: auto; font-size: 24px; }
+.smash-lesson:hover { filter: brightness(1.08); }
+.smash-lesson:disabled { opacity: .65; }
+.smash-menu button:focus-visible { outline: 3px solid #b6e891 !important; outline-offset: 2px !important; }
+@media (max-width: 480px) {
+  .smash-lesson { padding: 10px; gap: 9px; }
+  .smash-lesson svg { width: 44px; }
+  .smash-lesson small { font-size: 12px; }
+}
+.smash-header { padding-left: 260px !important; }
+@media (max-width: 760px) {
+  .smash-header > div:first-child { display: none !important; }
+  .smash-header { justify-content: flex-end !important; min-height: 60px; }
+  .smash-header button:first-child { display: none !important; }
+  body .clubhouse-back-to-menu { top: 8px; left: 7px; gap: 4px; }
+  body .clubhouse-back-to-menu__btn { font-size: 12px; padding: 6px 7px; min-height: 44px; }
+}
+@media (max-width: 365px) {
+  body .smash-header > div:last-child { gap: 4px; }
+  body .smash-header button { font-size: 12px !important; padding: 6px 7px !important; }
+}
+#root > .smash-app { padding-top: 0 !important; background: #041714 !important; }
+.smash-header { background: linear-gradient(95deg,#071916,#0b3025) !important; }
+.smash-backdrop .smash-menu {
+  background: radial-gradient(ellipse at 90% 0%,#144237,transparent 42%),linear-gradient(160deg,#0c2420,#081712);
+}
+@media(max-width:760px) {
+  .smash-app .smash-header { padding: 4px 10px !important; }
+}

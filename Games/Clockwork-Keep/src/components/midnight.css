@@ -1,0 +1,44 @@
+.ck-title-actions .midnight-entry { grid-column:1 / -1; background:linear-gradient(110deg,#24253d,#2d3e62 70%,#4b5166); color:#ffe1a5; border-color:#b29667; position:relative; }
+.midnight-entry::after {content:'☾';position:absolute;right:16px;font-size:40px;color:#f1c781;transform:rotate(-30deg)}
+.midnight { margin:auto; width:min(95vw,820px); max-width:95vw; max-height:94dvh; overflow:auto; border:1px solid #ac8357; color:#fae6c6; border-radius:18px; background:linear-gradient(140deg,#1e2942,#101728 80%); box-shadow:0 20px 90px #03030bd9; }
+#root > dialog.midnight {padding-top:0}
+.midnight::backdrop {background:#050614cb;backdrop-filter:blur(6px)}
+.midnight button {cursor:pointer;touch-action:manipulation;min-height:42px}
+.midnight header,.midnight footer {padding:18px 24px;display:flex;align-items:center;gap:16px}
+.midnight header small {color:#ecbd79;letter-spacing:.24em;font-size:10px}
+.midnight h2 {font:bold 28px/1.3 serif;letter-spacing:.14em}
+.midnight header strong {margin-left:auto;color:#ffcc78}
+.midnight header button {border:1px solid #eac18060;border-radius:100%;width:42px}
+.midnight-chart {height:clamp(235px,36vw,315px); position:relative; background:linear-gradient(0deg,#0b1327d9,#0b132792),url("/setup-bg.jpg") center/cover; border-block:1px solid #98714c}
+.midnight-chart svg {position:absolute;inset:0;width:100%;height:100%}
+.midnight-chart button {position:absolute;transform:translate(-50%,-50%);font-size:clamp(12px,2vw,16px);display:grid;justify-items:center;text-shadow:0 2px 4px #000;font-weight:700; white-space:nowrap;}
+.midnight-chart b {display:grid;place-items:center;width:clamp(46px,7vw,68px);aspect-ratio:1;border:3px double #dfc391;border-radius:50%;background:radial-gradient(#3b5479,#142137);margin-bottom:6px;font-size:26px;}
+.midnight-chart [aria-pressed=true] b {background:radial-gradient(#ffe7a7,#d08d36);color:#251406;box-shadow:0 0 22px #edaa4e9c;text-shadow:none;border-color:#fff8ce}
+.midnight-chart span {font-size:.82em;color:#ffd582}
+.midnight-chart .dormant:not([aria-pressed=true]) {filter:saturate(.3);color:#bec8d4}
+.midnight-chart button:hover b {border-color:white}
+.midnight-plan {display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:18px 24px 0}
+.midnight h3 {font-weight:bold;font-size:18px}
+.midnight h3 small,.midnight-plan b {color:#ffcc78}
+.midnight p {font-size:14px;color:#c9d5e8;margin:.45em 0}
+.midnight-plan button {width:100%;border:1px solid #596482;border-radius:8px;font-size:14px;margin-top:5px;text-align:left;padding-inline:10px}
+.midnight-plan button[aria-pressed=true] {background:#504030;border-color:#ffd582;color:#ffd582}
+.midnight footer {font-size:13px;color:#c8d6e5;justify-content:space-between}
+.midnight footer button {background:linear-gradient(#ffe8ac,#e6ad60);color:#141522;font-size:16px;font-weight:bold;border-radius:8px;padding:0 20px;white-space:nowrap}
+.midnight footer button:disabled {opacity:.45;cursor:default}
+.midnight-bar {width:100%;max-width:48rem;font-size:13px;padding:9px 12px;background:linear-gradient(110deg,#192744,#1c2942ad);border:1px solid #9b815a;border-radius:10px;margin-bottom:8px}
+.midnight-bar div {display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.midnight-bar b,.midnight-bar .elite {color:#ffca70}
+.midnight-bar div:first-child span {margin-left:auto}
+.midnight-bar p {font-size:12px;color:#bccde5}
+@media(max-width:615px){
+  .midnight-chart {background-size:auto,auto 155%}
+  .midnight header,.midnight footer {gap:9px;padding:12px 14px}
+  .midnight h2 {font-size:22px}
+  .midnight header small {font-size:8px}
+  .midnight-plan {grid-template-columns:1fr;gap:8px;padding:12px 14px 0}
+  .midnight p {font-size:13px}
+  .midnight h3 {font-size:16px}
+  .midnight footer button {padding:0 10px}
+  .midnight footer {position:sticky;bottom:0;background:#101728}
+}

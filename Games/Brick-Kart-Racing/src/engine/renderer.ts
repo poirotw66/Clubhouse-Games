@@ -1,3 +1,4 @@
+import {roadCondition, WEATHER} from './storm';
 import {CHARACTERS} from '../data/characters';
 import type {TrackDef} from '../data/tracks';
 import {
@@ -18,6 +19,7 @@ import {frameFor, getSprites} from './sprites';
 import type {SpriteSheet} from './brickModel';
 import {getTrackSkyImage} from './trackAssets';
 
+const reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 const HILL_STRIP_WIDTH = Math.round(FOCAL * Math.PI * 2);
 const HILL_STRIP_HEIGHT = 150;
 const SKY_PLATE_W = 512;
@@ -229,6 +231,15 @@ export function renderFrame(rc: RenderContext, state: RaceState, cam: Camera): v
     ctx.putImageData(ground, 0, 0, 0, groundRow, W, H - groundRow);
   }
 
+  const storm = state.storm && roadCondition(state.storm);
+  if (storm) {
+    const tint = ctx.createLinearGradient(0, 0, 0, H);
+    tint.addColorStop(0, ['#1f326abb', '#0a1739e0', '#eb573ab0'][storm.index]);
+    tint.addColorStop(.44, ['#a7d9ff55', '#7995beaa', '#ffd58488'][storm.index]);
+    tint.addColorStop(1, storm.index === 2 ? '#ff8b2711' : '#02103770');
+    ctx.fillStyle = tint;
+    ctx.fillRect(0, 0, W, H);
+  }
   // --- Billboards -----------------------------------------------------------
   const sprites = getSprites(CHARACTERS);
   const halfW = W / 2;
@@ -247,6 +258,31 @@ export function renderFrame(rc: RenderContext, state: RaceState, cam: Camera): v
     const alpha = fogAlpha(p.distance);
     items.push({distance: p.distance, paint: () => paint(sx, sy, p.scale, alpha)});
   };
+
+  if (storm) {
+    const {points, normals} = state.assets.centerline;
+    for (const gate of [1, 2]) {
+      const i = Math.ceil(points.length * gate / 3);
+      for (const side of [-1, 1]) {
+        push(points[i].x + side * normals[i].x * 145, points[i].y + side * normals[i].y * 145,
+          (x, y, scale, alpha) => {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = '#0c1d38';
+            ctx.fillRect(-4,-98,8,98);
+            ctx.fillStyle = WEATHER[gate].color;
+            ctx.fillRect(-19,-97,38,25);
+            for (let j = 0; j < 4; j++) ctx.fillRect(-4,-60+j*14,8,5);
+            ctx.fillStyle = '#0c1d38';
+            ctx.font = 'bold 19px monospace';
+            ctx.fillText('S' + (gate + 1), -11, -78);
+            ctx.restore();
+          });
+      }
+    }
+  }
 
   for (const prop of state.assets.props) {
     const sheet = sprites.props.get(prop.kind)!;
@@ -364,6 +400,21 @@ export function renderFrame(rc: RenderContext, state: RaceState, cam: Camera): v
   items.sort((a, b) => b.distance - a.distance);
   for (const it of items) it.paint();
 
+  if (storm && storm.weather.wet > 0) {
+    ctx.save();
+    const t = reducedMotion?.matches ? 0 : state.time - state.countdown;
+    ctx.strokeStyle = '#b5e7ff8a';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < storm.weather.wet * 145; i++) {
+      const x = ((i * 223 - t * 128) % W + W) % W;
+      const y = ((i * 137 + t * (370 + 60 * (i % 4))) % H + H) % H;
+      ctx.moveTo(x,y);
+      ctx.lineTo(x - 3, y + 8 + i % 8);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
   // --- Boost speed lines ----------------------------------------------------
   const player = state.racers[state.playerIndex];
   if (player.boostTime > 0) {

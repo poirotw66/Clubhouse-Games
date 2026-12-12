@@ -77,7 +77,7 @@ export function SelectedTowerPanel({
       {selectedTower.level === 1 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {TOWER_DEFS[selectedTower.type].branches.map((br) => {
-            const unlocked = isBranchUnlocked(br.id, missionProgress.clearedCount);
+            const unlocked = state.campaign || isBranchUnlocked(br.id, missionProgress.clearedCount);
             const cost = branchUpgradeCost(selectedTower.type, br.id);
             return (
               <button

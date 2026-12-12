@@ -1,12 +1,13 @@
 /** Shared race-mode option types (kept free of engine deps for easy checks). */
 
-export type RaceMode = 'versus' | 'timeTrial' | 'grandPrix';
+export type RaceMode = 'versus' | 'timeTrial' | 'grandPrix' | 'storm';
 
 export interface RaceOptions {
   mode: RaceMode;
   mirror: boolean;
   itemsEnabled: boolean;
   laps?: number;
+  tire?: import('./storm').Tire;
 }
 
 export const DEFAULT_RACE_OPTIONS: RaceOptions = {
@@ -26,6 +27,7 @@ export function bestLapKey(
   opts: Pick<RaceOptions, 'mode' | 'mirror'>,
   difficulty = 'normal',
 ): string {
+  if (opts.mode === 'storm') return trackId + ':storm' + (opts.mirror ? ':mir' : '');
   const modeBit =
     opts.mode === 'timeTrial' ? 'tt' : opts.mode === 'grandPrix' ? 'gp' : 'vs';
   const bits = [trackId, modeBit];

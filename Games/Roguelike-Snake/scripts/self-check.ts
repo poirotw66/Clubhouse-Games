@@ -1,3 +1,4 @@
+import { altarChoice, remember } from '../src/game/eclipse.js';
 import * as assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -1285,4 +1286,48 @@ for (let seed = 1; seed <= 512; seed++) {
   assert.ok(run.snake[0].x > CENTER);
 }
 
-console.log('Roguelike Snake logic self-check passed.');
+// Reproducible routes through both altars. Each letter is one legal steering
+// command and tick, ! accepts a seal and the first relic, * pulses then dashes.
+for (const [path,seed,commands] of [
+  ['spark', 1, 'uuuuuuuullllldddrrruurrrrrrrrdlllllllll!uuuuuulurrdrdrdrrdddddlldllluuuuurddrrrruur!u*ldddldddddrdddlllu*uuuldllluuurrulluuurrrd*drrrrrrrrrrrruurr'],
+  ['tide', 11, 'uuuullllldddddddddddddrrrrruuuuuurrrr!urddlllullllurrrrrdrrrrrrrrdddddddddllll!u*rrrrrrurrruuullllldddlddr*urrurrrruuuulllldldddlddddrrrrrrr*uuuuuuullddddlllddddddddr*uruuuuuuuuuuulllllllllllll'],
+
+] as const) {
+  const state = createRun(seed,{ eclipse:path });
+  const history: ReturnType<typeof createRun>[] = [];
+  for (const input of commands) {
+    if (input === '!') {
+      assert.equal(state.eclipse?.altar,true);
+      chooseRelic(state,state.relicChoices[0]);
+      assert.equal(state.phase,'relic');
+      altarChoice(state,true);
+      altarChoice(state,true);
+      assert.equal(state.eclipse?.seals,state.floor);
+      chooseRelic(state,state.relicChoices[0]);
+    } else if (input === '*') {
+      venomPulse(state);
+      dash(state);
+    } else {
+      const moves: Record<string,'up'|'down'|'left'|'right'> = { u:'up', d:'down', l:'left', r:'right' };
+      queueDir(state,moves[input]);
+      tick(state);
+    }
+    remember(history,state);
+  }
+  assert.equal(state.phase,'won');
+  assert.deepEqual(state.bossesDefeated,[3]);
+  assert.equal(history.length,32);
+  assert.notEqual(history[0].snake,state.snake);
+  assert.equal(history[0].floor,3);
+}
+assert.equal(createRun(5,{ daily:true,eclipse:'spark' }).eclipse,undefined);
+const spring = createRun(5,{ eclipse:'spark' });
+spring.phase = 'relic';
+spring.eclipse!.altar = true;
+spring.hp = 2;
+altarChoice(spring,false);
+assert.equal(spring.hp,3);
+assert.equal(spring.eclipse?.seals,0);
+buildFloor(spring,3);
+assert.equal(spring.boss,null);
+console.log('Roguelike Snake logic self-check passed, including two eclipse clears.');

@@ -111,7 +111,7 @@ export function useGameHotkeys({
         const cur = stateRef.current;
         if (!cur) return;
         if (cur.phase === 'won' || cur.phase === 'lost') {
-          if (cur.missionId) retryMission();
+          if (cur.missionId || cur.campaign) retryMission();
           else if (cur.dailyDate) startDaily();
           else startGame();
         } else {

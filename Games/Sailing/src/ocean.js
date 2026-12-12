@@ -1,6 +1,7 @@
 // Ocean surface: a radially-warped grid that follows the boat, displaced by the
 // shared Gerstner sum. Dense near the camera, coarse out to the horizon.
 
+import { ISLANDS } from './archipelago.js';
 import { createProgram, createMesh, loadTexture } from './gl.js';
 import { WAVE_GLSL, SKY_GLSL, TONEMAP_GLSL, packWaves } from './shaderChunks.js';
 
@@ -44,6 +45,7 @@ uniform vec3 uCameraPos;
 uniform sampler2D uRipples;
 uniform vec3 uWake[${WAKE_POINTS}];
 uniform vec3 uDeepColor;
+uniform vec3 uShores[${ISLANDS.length}];
 uniform vec3 uShallowColor;
 uniform float uWindStrength;
 uniform float uTime;
@@ -87,7 +89,15 @@ void main() {
   vec3 body = mix(uDeepColor, uShallowColor, lift);
   body += uShallowColor * pow(max(dot(V, -sun), 0.0), 3.0) * lift * 0.5;
 
-  vec3 color = mix(body, reflection, fres);
+  vec3 color = mix(body, reflection, uVoyage ? .64 * fres : fres);
+  if (uVoyage) {
+    float coast = 500.0;
+    for (int i = 0; i < ${ISLANDS.length}; i++) {
+      coast = min(coast, distance(vWorld.xz,uShores[i].xy)-uShores[i].z);
+    }
+    color = mix(color,vec3(.01,.48,.44),1.0-smoothstep(0.,10.,coast));
+    color += vec3(.4,.6,.55)*(1.-smoothstep(.1,.65,abs(coast+.9+vWorld.y)));
+  }
 
   // Sun glitter.
   vec3 H = normalize(sun + V);
@@ -108,7 +118,8 @@ void main() {
       wake = max(wake, w.z * exp(-(d * d) / (radius * radius)));
     }
     float texFoam = texture(uRipples, vWorld.xz / 2.6 + vec2(uTime * 0.02)).r;
-    foam = max(foam, smoothstep(0.12, 0.75, wake * (0.65 + 0.7 * texFoam)));
+    float froth = uVoyage ? (.28 + .86 * texFoam) : (.65 + .7 * texFoam);
+    foam = max(foam, smoothstep(.12, .75, wake * froth));
   }
 
   color = mix(color, vec3(0.94, 0.97, 1.0), clamp(foam, 0.0, 1.0));
@@ -167,6 +178,7 @@ export function createOcean(gl) {
   const ripples = loadTexture(gl, './textures/ripples.png', { fallback: [128, 128, 128] });
   const { waveA, waveB } = packWaves();
   const skyTexture = { value: null };
+  const shores = new Float32Array(ISLANDS.flatMap(i => [i.x, i.z, i.radius]));
   const wake = new Float32Array(WAKE_POINTS * 3);
 
   return {
@@ -196,6 +208,8 @@ export function createOcean(gl) {
       program.set('uWaveB', waveB);
       program.set('uSunDir', env.sunDir);
       program.set('uHorizonColor', env.horizonColor);
+      program.set('uVoyage', !!env.voyage);
+      if (env.voyage) program.set('uShores', shores);
       program.set('uDeepColor', env.deepColor);
       program.set('uShallowColor', env.shallowColor);
       program.set('uWindStrength', env.windStrength);

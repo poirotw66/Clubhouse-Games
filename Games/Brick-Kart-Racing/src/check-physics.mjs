@@ -1,4 +1,6 @@
 // Unit tests for Mode-7 projection, slipstream aerodynamics, and ghost trace serialization.
+import {startStorm, roadCondition, sampleStorm} from './engine/storm.ts';
+import {bestLapKey} from './engine/raceOptions.ts';
 import {createRace, stepRace} from './engine/race.ts';
 import {TRACKS, trackControlPoints} from './data/tracks.ts';
 import {
@@ -694,16 +696,46 @@ console.log('Testing Boundary curbs, shoulder scrub and barrier bounce...');
   }
 
   assets.surface.fill(1);
-  const state = race();
-  const player = state.racers[0];
-  for (let frame = 0; frame < 3600 && !player.finished; frame++) {
-    const aim = pointAt(centerline, player.lastIdx + 24, 0);
-    const turn = Math.sin(Math.atan2(aim.y - player.y, aim.x - player.x) - player.angle);
-    drive(state, 1, Math.abs(turn) > 0.045 ? Math.sign(turn) : 0);
+  function runToFinish(state) {
+    const player = state.racers[0];
+    for (let frame = 0; frame < 3600 && !player.finished; frame++) {
+      const aim = pointAt(centerline, player.lastIdx + 24, 0);
+      const turn = Math.sin(Math.atan2(aim.y - player.y, aim.x - player.x) - player.angle);
+      drive(state, 1, Math.abs(turn) > 0.045 ? Math.sign(turn) : 0);
+    }
+    return player;
   }
+  const run = createRace('brick-park', 'red', 'normal', {mode: 'storm', tire: 'slick', itemsEnabled: true}, {assets});
+  assert(run.racers.length === 1 && run.laps === 1 && !run.itemsEnabled, 'storm runs are solo and item-free');
+  const driver = runToFinish(run);
+  assert(driver.finished && run.storm.splits.length === 3, 'one lap completes all sectors');
+  assertClose(run.storm.splits.reduce((sum, split) => sum + split.seconds, 0), driver.finishTime);
+
+  const state = race();
+  const player = runToFinish(state);
   assert(state.phase === 'finished' && player.lapTimes.length === 3, 'three complete laps finish the trial');
   assert(state.events.filter(e => e === 'player-finish').length === 1, 'one finish per trial');
   assertClose(player.lapTimes.reduce((total, lap) => total + lap, 0), player.finishTime);
+}
+
+
+
+{
+  const rain = startStorm('rain'), slick = startStorm('slick');
+  for (const run of [rain, slick]) {
+    sampleStorm(run, .35, 5, .1, 250, true, true);
+    sampleStorm(run, .32, 6, .1, 229, false, false);
+    sampleStorm(run, .38, 7, .1, 190, false, false);
+    assert(run.splits.length === 1 && run.current.offRoad === .2, 'reverse never rebanks a split');
+  }
+  assert(roadCondition(slick).grip < roadCondition(rain).grip, 'rain tires retain grip');
+  for (const run of [rain, slick]) {
+    sampleStorm(run, .7, 11, .1, 221, true, false);
+    sampleStorm(run, 1, 17, .1, 230, true, false);
+    assert(run.splits.reduce((sum, s) => sum + s.seconds, 0) === 17, 'splits sum to the lap time');
+  }
+  assert(roadCondition(slick).speed > roadCondition(rain).speed, 'slicks faster in dry sector');
+  assert(bestLapKey('test', {mode:'storm'}) === 'test:storm', 'distinct storm record');
 }
 
 console.log('check-physics: ok');

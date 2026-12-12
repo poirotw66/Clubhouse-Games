@@ -47,6 +47,28 @@ export const WINDOW_PERFECT_MS = 100;
 export const WINDOW_GOOD_MS = 260;
 export const DEFENSIVE_LIFT_GOOD_WINDOW_BONUS = 40;
 
+// Keep drag, racket smoothing and scoring on the same time grid at every refresh rate.
+export function fixedStep(update) {
+  const dt = 1 / 60;
+  let remainder = 0;
+  return elapsed => {
+    remainder += Math.min(elapsed, .1);
+    while (remainder >= dt - 1e-10) {
+      remainder -= dt;
+      update(dt);
+    }
+  };
+}
+
+// Depth determines when the ball is reachable. Only the aim across the face
+// determines how close to the string bed's center it lands.
+export function contactPosition(ball, center) {
+  const dx = ball.x - center.x;
+  const dy = ball.y - center.y;
+  if (Math.hypot(dx, dy, ball.z - center.z) > POS_REACH) return 'out';
+  return gradePosition(Math.hypot(dx, dy));
+}
+
 /** Position radii (world units) at contact. */
 export const POS_PERFECT = 1.6;
 export const POS_GOOD = 3.2;

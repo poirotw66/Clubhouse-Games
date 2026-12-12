@@ -24,7 +24,11 @@ import { RELIC_BY_ID } from '../game/relics';
 import type { MetaProgress } from '../game/storage';
 import type { RelicId } from '../game/types';
 
+import { EclipseGate } from './Eclipse';
+import type { Path } from '../game/eclipse';
+
 export interface StartOptions {
+  eclipse?: Path;
   seedInput: string;
   ironsnake?: boolean;
   daily?: boolean;
@@ -153,6 +157,7 @@ export function TitleScreen({
         {selectedBuild?.name} · {selectedBuild?.blurb}
       </p>
 
+      <EclipseGate start={eclipse => onStart({ seedInput:seed, eclipse })} />
       <section className="mb-5 text-left" aria-labelledby="build-picker-title">
         <h2 id="build-picker-title" className="text-xs text-slate-400 mb-2">
           起始身分

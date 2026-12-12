@@ -38,6 +38,7 @@
       <img src="./title-logo.svg" alt="" width="120" height="120" class="title-logo" />
       <h1 class="title-brand">海灣帆航</h1>
       <div class="menu-modes" role="group" aria-label="遊玩模式">
+        <button type="button" class="mode-chip" data-play-mode="voyage">群島探險</button>
         <button type="button" class="mode-chip practice-mode" data-play-mode="practice">迎風練習</button>
         <button type="button" class="mode-chip selected" data-play-mode="trial">計時賽</button>
         <button type="button" class="mode-chip" data-play-mode="race">對戰</button>
@@ -45,6 +46,7 @@
       </div>
       <p id="mode-hint" class="mode-hint"></p>
 
+      <div id="voyage-chart" role="group" aria-label="探險海圖" hidden></div>
       <div id="course-list" class="course-list" role="group" aria-label="航線"></div>
       <div id="practice-winds" class="practice-winds" role="group" aria-label="練習風向" hidden>
         <button type="button" class="mode-chip" data-practice-wind="east">右偏風 ＋12°</button>
@@ -58,6 +60,7 @@
       </div>
     </div>
 
+    <div id="voyage-sea" hidden></div>
     <section id="practice-hud" class="practice-hud" aria-label="迎風練習儀表" hidden>
       <header class="practice-metrics">
         <div><span>航速</span><strong id="practice-speed">0.0 m/s</strong></div>

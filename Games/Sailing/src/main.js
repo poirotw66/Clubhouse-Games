@@ -1,5 +1,8 @@
 // 海灣帆航 — entry point: boot WebGL, run the race loop, drive the HUD.
 
+import { ISLANDS, VOYAGES, makeVoyage, tideAt, carryBoat, LOG_KEY, readLog, logVoyage } from './archipelago.js';
+import { createIslands } from './islands.js';
+import { buildChart } from './chart.js';
 import { createContext, resize } from './gl.js';
 import { createSky } from './sky.js';
 import { createOcean } from './ocean.js';
@@ -58,7 +61,7 @@ const HORIZON = [0.62, 0.74, 0.86];
 const DEEP = [0.02, 0.12, 0.22];
 const SHALLOW = [0.08, 0.38, 0.42];
 
-/** @typedef {'practice'|'trial'|'race'|'regatta'} PlayMode */
+/** @typedef {'practice'|'trial'|'race'|'regatta'|'voyage'} PlayMode */
 
 function $(sel) {
   return document.querySelector(sel);
@@ -111,6 +114,20 @@ function startGame(gl, canvas) {
   let practiceTrack = null;
   const practiceRuns = { east: [], west: [] };
   const isPractice = () => playMode === 'practice';
+  const exploring = () => playMode === 'voyage';
+  let selected = 0;
+  let grounded = false;
+  let usedAssist = false;
+  let drawIslands;
+  const seaLabel = $('#voyage-sea');
+  const chart = $('#voyage-chart');
+  const paintChart = buildChart(chart, (i) => {
+    selected = i;
+    refreshMenuMeta();
+  });
+  let log = {};
+  try { log = readLog(localStorage.getItem(LOG_KEY)); } catch { /* Session only. */ }
+  const voyageKey = () => VOYAGES[selected].id + (usedAssist ? '-easy' : '-pro');
   const easyHelm = () => input.easy && !isPractice();
   let courseId = 'harbor';
   let course = loadCourseDef(courseId);
@@ -136,7 +153,8 @@ function startGame(gl, canvas) {
 
   input.onEasyChange = (on) => {
     localStorage.setItem(EASY_KEY, on ? 'on' : 'off');
-    bestTime = bestFor(progress, courseId, on ? 'easy' : 'pro');
+    if (exploring()) usedAssist ||= on;
+    bestTime = exploring() ? log[voyageKey()]?.time : bestFor(progress, courseId, on ? 'easy' : 'pro');
     if (on) {
       input.autoTrim = true;
       showToast('簡單模式：按住 ↑ 加速，← → 轉彎衝閘門！');
@@ -263,15 +281,18 @@ function startGame(gl, canvas) {
     const list = $('#course-list');
     if (!list) return;
     list.replaceChildren();
-    list.hidden = isPractice() || playMode === 'regatta';
+    chart.hidden = !exploring();
+    if (exploring()) paintChart(selected, log);
+    list.hidden = exploring() || isPractice() || playMode === 'regatta';
     $('#practice-winds').hidden = !isPractice();
     $('#mode-hint').textContent = {
+      voyage: '穿越綠色航門返港得一星。全程避開島岸、完美穿門兩次，各加一星。',
       practice: '固定風向，自行掌舵，穿過兩座浮標之間。完賽後可比較同一風向的兩趟航跡。',
       trial: '選一條航線，和自己的最佳紀錄競速。',
       race: '選一條航線，和兩艘對手船競速。',
       regatta: '依序完成三條航線，按名次累積積分。',
     }[playMode];
-    $('#btn-start').textContent = isPractice() ? '開始迎風練習' : '開始航行';
+    $('#btn-start').textContent = exploring() ? '出發探險' : isPractice() ? '開始迎風練習' : '開始航行';
     for (const c of listCourses()) {
       const unlocked = isUnlocked(progress, c.id);
       const btn = document.createElement('button');
@@ -302,6 +323,13 @@ function startGame(gl, canvas) {
       el.setAttribute('aria-pressed', String(selected));
     });
 
+    if (exploring()) {
+      const id = VOYAGES[selected].id;
+      const meta = $('#menu-meta');
+      meta.hidden = false;
+      meta.textContent = '航海誌　' + VOYAGES[selected].name + '　簡單 ' + formatTime(log[id+'-easy']?.time) + '　專業 ' + formatTime(log[id+'-pro']?.time);
+      return;
+    }
     const reg = progress.regatta;
     const meta = $('#menu-meta');
     if (meta) {
@@ -332,7 +360,7 @@ function startGame(gl, canvas) {
 
   function setupRivals() {
     rivals = [];
-    if (playMode === 'trial' || isPractice()) return;
+    if (exploring() || playMode === 'trial' || isPractice()) return;
     const profiles = pickRaceRivals(courseId.length + regattaIndex);
     profiles.forEach((profile, i) => {
       const tracker = marks.createTracker();
@@ -343,6 +371,7 @@ function startGame(gl, canvas) {
   }
 
   function modeLabelText() {
+    if (exploring()) return '群島探險';
     if (playMode === 'race') return '對戰';
     if (playMode === 'regatta') return `海灣盃 ${regattaIndex + 1}/${regattaQueue.length || 3}`;
     return '計時賽';
@@ -355,7 +384,13 @@ function startGame(gl, canvas) {
     $('#cockpit')?.classList.remove('hidden');
     $('#cockpit-controls')?.classList.remove('hidden');
     $('#tactical-ticker')?.classList.remove('hidden');
-    if (isPractice()) {
+    if (exploring()) {
+      course = makeVoyage(VOYAGES[selected]);
+      drawIslands ??= createIslands(gl, solid);
+      for (const gate of course.gates) gate._half = gate.halfWidth;
+      marks.setCourse(course);
+      syncEasyUi();
+    } else if (isPractice()) {
       course = createBeatPractice(practiceWind);
       marks.setCourse(course);
       syncEasyUi();
@@ -430,6 +465,17 @@ function startGame(gl, canvas) {
     const tx = (x) => ox + (clamp(x, minX, maxX) - minX) * s;
     const tz = (z) => oz + (clamp(z, minZ, maxZ) - minZ) * s;
     const nextIndex = marks.nextIndex;
+    if (exploring()) {
+      for (const island of ISLANDS) {
+        ctx.fillStyle = '#61995b';
+        ctx.strokeStyle = '#f7d99b';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(tx(island.x),tz(island.z),island.radius*s,0,Math.PI*2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
 
     for (let j = 0; j < course.gates.length - 1; j++) {
       const a = course.gates[j];
@@ -542,7 +588,7 @@ function startGame(gl, canvas) {
   function updateStandings() {
     const el = hud.raceStandings;
     if (!el) return;
-    if (playMode === 'trial' || isPractice() || phase === 'menu') {
+    if (exploring() || playMode === 'trial' || isPractice() || phase === 'menu') {
       el.hidden = true;
       return;
     }
@@ -616,6 +662,12 @@ function startGame(gl, canvas) {
     resumeRace();
     $('#btn-pause').hidden = false;
     $('#race-summary').hidden = isPractice();
+    seaLabel.hidden = !exploring();
+    if (exploring()) {
+      grounded = false;
+      usedAssist = input.easy;
+      bestTime = log[voyageKey()]?.time;
+    }
     boat = createBoatState(course.start.heading);
     boat.x = course.start.x;
     boat.z = course.start.z;
@@ -955,6 +1007,11 @@ function startGame(gl, canvas) {
     }
     hud.progress.textContent = `${Math.min(marks.nextIndex, total)} / ${total}`;
     hud.time.textContent = formatTime(raceTime);
+    if (exploring() && active()) {
+      const sea = tideAt(course, elapsed);
+      seaLabel.textContent = (sea.east < 0 ? '西流 ' : '東流 ') + Math.abs(sea.east).toFixed(1) + ' m/s　·　'
+        + (grounded ? '曾觸岸' : '未觸岸') + '　·　完美 ' + Math.min(2,perfectGates) + '/2';
+    }
     $('#compact-progress').textContent = '航門 ' + hud.progress.textContent;
     $('#compact-time').textContent = hud.time.textContent;
     hud.best.textContent = bestTime != null ? formatTime(bestTime) : '—';
@@ -1044,7 +1101,8 @@ function startGame(gl, canvas) {
   }
 
   function waveAmpNow() {
-    return easyHelm() ? WAVE_AMP_EASY : WAVE_AMP;
+    const amp = easyHelm() ? WAVE_AMP_EASY : WAVE_AMP;
+    return exploring() ? amp * tideAt(course, elapsed).swell : amp;
   }
 
   function playerPlace() {
@@ -1078,6 +1136,30 @@ function startGame(gl, canvas) {
       drawPracticeChart($('#practice-comparison'), course, { runs });
       sfxFinish(false);
       practiceResult.showModal();
+      return;
+    }
+    if (exploring()) {
+      seaLabel.hidden = true;
+      const key = voyageKey();
+      const { stars, record } = logVoyage(log[key], raceTime, grounded, perfectGates);
+      log[key] = record;
+      let saved = true;
+      try { localStorage.setItem(LOG_KEY, JSON.stringify(log)); } catch { saved = false; }
+      sfxFinish(stars === 3);
+      resultOverlay.show({
+        title: course.name + '返港',
+        badge: '★'.repeat(stars) + '☆'.repeat(3-stars),
+        subtitle: (usedAssist ? '簡單航行' : '專業航行') + (saved ? ' · 已寫入航海誌' : ' · 僅保留本次紀錄'),
+        stats: [
+          {label:'本次時間', value:formatTime(raceTime)},
+          {label:'最佳時間', value:formatTime(record.time)},
+          {label:'避開島岸', value:grounded ? '曾觸岸' : '達成'},
+          {label:'完美穿門', value:perfectGates + ' 次'},
+          {label:'航線最佳', value:record.stars + ' 星'},
+        ],
+        variant:'win', primaryLabel:'再航一趟', onPrimary:resetRace,
+        secondaryLabel:'回到海圖', onSecondary:openMenu,
+      });
       return;
     }
     const mode = modeKey();
@@ -1176,6 +1258,7 @@ function startGame(gl, canvas) {
     $('#btn-pause').hidden = true;
     $('#race-summary').hidden = true;
     phase = 'menu';
+    seaLabel.hidden = true;
     document.body.classList.add('menu-screen');
     document.body.classList.remove('practice-session');
     $('#practice-hud').hidden = true;
@@ -1306,7 +1389,7 @@ function startGame(gl, canvas) {
       const raw = input.sample(dt);
       controls = { rudder: raw.rudder * 0.35, trimDelta: 0, autoTrim: true, holdCourse: raw.holdCourse };
       controls = applyEasyHelms(controls, dt);
-      if (!isPractice()) stepSailing(boat, wind, controls, dt, now * 0.001, waves, input.easy);
+      if (!isPractice() && !exploring()) stepSailing(boat, wind, controls, dt, now * 0.001, waves, input.easy);
       for (const rival of rivals) {
         rival.step(wind, dt, now * 0.001, waves, 0, input.easy, course.gates.length);
       }
@@ -1315,7 +1398,7 @@ function startGame(gl, canvas) {
         raceTime = 0;
         hud.countdown.hidden = true;
         if (!isPractice()) showToast(
-          playMode === 'trial'
+          exploring() ? '跟隨綠色航門，留意側流與島岸' : playMode === 'trial'
             ? (input.easy ? '計時開始！衝過綠色目標' : '計時開始！幽靈是你的最佳紀錄')
             : '起航！盯緊對手航線與陣風'
         );
@@ -1325,9 +1408,14 @@ function startGame(gl, canvas) {
       stepSailing(boat, wind, controls, dt, now * 0.001, waves, easyHelm());
       elapsed += dt;
       raceTime += dt;
+      if (exploring() && carryBoat(boat, tideAt(course, elapsed), dt) && !grounded) {
+        grounded = true;
+        showToast('碰到淺灘，轉舵離開島岸！');
+        haptic('tap');
+      }
       if (isPractice()) practiceTrack.record(boat, raceTime, dt);
       else {
-        ghostRecorder.push(dt, elapsed, boat);
+        if (!exploring()) ghostRecorder.push(dt, elapsed, boat);
         updateCoach(dt);
       }
 
@@ -1465,9 +1553,10 @@ function startGame(gl, canvas) {
       time: t,
       waveAmp: waves,
       sunDir: SUN_DIR,
-      horizonColor: HORIZON,
-      deepColor: DEEP,
-      shallowColor: SHALLOW,
+      voyage: exploring() && phase !== 'menu',
+      horizonColor: exploring() ? [0.19, 0.42, 0.6] : HORIZON,
+      deepColor: exploring() ? [.004, .056, .143] : DEEP,
+      shallowColor: exploring() ? [.013, .35, .36] : SHALLOW,
       windStrength: clamp(wind.speed / 10, 0.25, 1.2),
       skyTexture: sky.texture,
     };
@@ -1486,6 +1575,7 @@ function startGame(gl, canvas) {
     if (ghostPose) ghostMesh.draw(pass, { tint: [0.65, 0.8, 0.95], ghost: true });
     rivals.forEach((rival, i) => rivalMeshes[i].draw(pass, { tint: rival.profile.tint }));
     boatMesh.draw(pass);
+    if (exploring() && phase !== 'menu') drawIslands(pass);
     marks.draw(pass);
     gl.enable(gl.CULL_FACE);
   }

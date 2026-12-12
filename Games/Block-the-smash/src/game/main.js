@@ -7,6 +7,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
+import { createStudio } from './studio.js';
+import { DIAGNOSIS, sampleShot, finishShot, shotAdvice, weakestShot } from './lesson.js';
 import { createRng } from './rng.js';
 import { PHASE_MIX, SMASH_DEFS, resolveAimX } from './smashTypes.js';
 import {
@@ -25,8 +27,9 @@ import {
   timingLabel,
   missCue,
   getTimingWindowsMs,
-  gradePosition,
   gradeTiming,
+  contactPosition,
+  fixedStep,
   scoreForContact,
   versusReturnWinsPoint,
 } from './timing.js';
@@ -395,6 +398,7 @@ window.addEventListener('message', (e) => {
   if (!e.data || typeof e.data !== 'object') return;
   if (e.data.type === 'PAUSE_GAME') {
     state.isPaused = e.data.payload;
+    if (state.isPaused) studio.close();
     if (!state.isPaused && !state.isInCountdown && state.isRunning) {
       clock.getDelta();
       AudioSys.init();
@@ -870,7 +874,18 @@ function createShockwave(pos, grade) {
   sw.scale.setScalar(0.4);
 }
 
+const film = [];
+let lesson = null;
+const studio = createStudio(renderer, playerGroup, shuttlePool.pool[0], plan => {
+  startMatch({ mode: 'drill', difficulty: state.difficulty }, plan);
+});
+document.getElementById('film-open').onclick = () => studio.open(film);
+
 function recordTiming(s, grade) {
+  const shot = finishShot(s.userData.shot, grade, s.userData.offsetMs);
+  film.push(shot);
+  // Bound memory in endless score attack.
+  if (film.length > 60) film.shift();
   const offsetMs = s.userData.offsetMs;
   state.latencyDirty = true;
   state.lastTiming = { offsetMs, grade };
@@ -957,12 +972,12 @@ function setRacketAngle(bias) {
 }
 
 window.addEventListener('pointermove', (e) => {
-  if (!e.target.closest('button, #game-over')) updatePointer(e.clientX, e.clientY);
+  if (!studio.active() && !e.target.closest('button, #game-over')) updatePointer(e.clientX, e.clientY);
 });
 window.addEventListener(
   'pointerdown',
   (e) => {
-    if (e.target.closest('button, #game-over')) return;
+    if (studio.active() || e.target.closest('button, #game-over')) return;
     if (e.pointerType === 'touch') e.preventDefault();
     updatePointer(e.clientX, e.clientY);
     trySwing();
@@ -971,13 +986,14 @@ window.addEventListener(
 );
 
 window.addEventListener('keydown', (e) => {
+  if (studio.active() || (e.target.closest('#game-over button') && ['Enter', 'Space'].includes(e.code))) return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   state.keysPressed[e.code] = true;
 
   // Rapid Retry on result overlay (Sakurai gameplay-ux-009)
   const gameOverEl = document.getElementById('game-over');
-  const isGameOverVisible = gameOverEl && gameOverEl.style.display !== 'none';
+  const isGameOverVisible = gameOverEl.style.display === 'block';
   if (isGameOverVisible) {
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyR') {
       e.preventDefault();
@@ -1307,12 +1323,14 @@ function updatePhaseBanner() {
   const tier = phaseTier();
   if (tier !== state.phaseIndex) {
     state.phaseIndex = tier;
-    if (state.mode === 'drill' && state.toastTimer <= 0) showToast(PHASES[tier].label, 'good');
+    if (!lesson && state.mode === 'drill' && state.toastTimer <= 0) showToast(PHASES[tier].label, 'good');
     else if (state.mode === 'scoreAttack') showToast(`第 ${tier + 1} 波`, 'good');
   }
   const el = document.getElementById('phase-banner');
   if (!el) return;
-  if (state.mode === 'versus') {
+  if (lesson) {
+    el.textContent = (lesson === DIAGNOSIS ? '六球診斷' : '弱點特訓') + ' · ' + state.spawnedBalls + '/6';
+  } else if (state.mode === 'versus') {
     const opp = getOpponent(state.opponentId);
     el.textContent = opp ? opp.name : '對戰';
   } else if (state.mode === 'daily') {
@@ -1524,7 +1542,7 @@ function completeCounter(zone) {
     }
     if (resolved.disrupted) {
       state.rhythmDelay = 0.55 + state.rng() * 0.35;
-      state.fakeSoftUntil = clock.getElapsedTime() + 2.2;
+      state.fakeSoftUntil = simulationTime + 2.2;
     }
     state.waitingForNextSmash = true;
     const delay = resolved.disrupted ? 900 : 650;
@@ -1599,12 +1617,16 @@ function endVersusGame(playerWonGame) {
   state.isRunning = false;
   runCountdown(() => {
     state.isRunning = true;
-    state.lastSpawnTime = clock.getElapsedTime();
+    state.lastSpawnTime = simulationTime;
     queueWindup();
   });
 }
 
-function startMatch(opts = {}) {
+function startMatch(opts = {}, focus = null) {
+  studio.close();
+  film.length = 0;
+  lesson = opts.mode === 'drill' ? (focus || (opts.diagnose ? DIAGNOSIS : null)) : null;
+  parent.postMessage({type: 'COURT_STARTED'}, location.origin);
   const mode =
     opts.mode === 'scoreAttack' || opts.mode === 'versus' || opts.mode === 'daily'
       ? opts.mode
@@ -1624,7 +1646,7 @@ function startMatch(opts = {}) {
     state.dailyDateKey = '';
     state.dailyScript = null;
     state.dailyIndex = 0;
-    state.maxBalls = mode === 'drill' ? opts.balls ?? 25 : 999;
+    state.maxBalls = lesson ? lesson.length : mode === 'drill' ? opts.balls ?? 25 : 999;
     state.rng = createRng((Date.now() ^ (opts.seed ?? 0)) >>> 0);
   }
 
@@ -1712,7 +1734,7 @@ function startMatch(opts = {}) {
 
   runCountdown(() => {
     state.isRunning = true;
-    state.lastSpawnTime = clock.getElapsedTime();
+    state.lastSpawnTime = simulationTime;
     if (state.mode === 'versus' || state.mode === 'daily') queueWindup();
   });
 }
@@ -1758,7 +1780,9 @@ function queueWindup() {
   /** @type {{ real: import('./smashTypes.js').SmashTypeId, tell: import('./smashTypes.js').SmashTypeId, isFake: boolean, sideSign?: number }} */
   let pick;
 
-  if (state.mode === 'daily' && state.dailyScript) {
+  if (lesson) {
+    pick = lesson[state.spawnedBalls];
+  } else if (state.mode === 'daily' && state.dailyScript) {
     const shot = state.dailyScript[state.dailyIndex];
     if (!shot) return;
     state.dailyIndex += 1;
@@ -1788,7 +1812,7 @@ function queueWindup() {
       };
     }
     // Soften fakes briefly after a disrupting counter.
-    if (state.fakeSoftUntil > clock.getElapsedTime() && pickStyle) {
+    if (state.fakeSoftUntil > simulationTime && pickStyle) {
       pickStyle = { ...pickStyle, fakeRate: pickStyle.fakeRate * 0.35 };
     }
     const forceBurst = state.habitBurstLeft > 0;
@@ -1821,6 +1845,7 @@ function queueWindup() {
     real: pick.real,
     isFake: pick.isFake,
     sideSign,
+    flight: pick.flight,
   };
 
   if (pick.isFake) {
@@ -1870,21 +1895,22 @@ function spawnShuttleFromPlan(plan) {
   const style = opponentStyle();
   const tier = phaseTier();
   const def = SMASH_DEFS[plan.real];
-  const originZ = -90 - state.rng() * 30;
-  const originY = 18 + state.rng() * 6;
-  const originX = (state.rng() - 0.5) * 40;
+  const scan = lesson === DIAGNOSIS;
+  const originZ = scan ? -94 : -90 - state.rng() * 30;
+  const originY = scan ? 19 : 18 + state.rng() * 6;
+  const originX = scan ? -plan.sideSign * 10 : (state.rng() - 0.5) * 40;
 
   s.position.set(originX, originY, originZ);
 
   const aimSpread = (style?.aimSpread ?? cfg.aimSpread) + tier * 3;
-  const targetX = resolveAimX(plan.real, {
+  const targetX = scan ? baseCamPos.x + plan.sideSign * [3, 10, 1, 6, 10, 4][state.spawnedBalls - 1] : resolveAimX(plan.real, {
     handedness: state.handedness,
     playerX: playerGroup.position.x,
     aimSpread,
     sideSign: plan.sideSign,
     rng: state.rng,
   });
-  const targetY = plan.real === 'drop' ? -3.2 + state.rng() * 1.2 : -2.5 + state.rng() * 2;
+  const targetY = scan ? (plan.real === 'drop' ? 6 : 0.5) : plan.real === 'drop' ? -3.2 + state.rng() * 1.2 : -2.5 + state.rng() * 2;
   const targetZ = IMPACT_Z + 1;
 
   const dir = new THREE.Vector3(targetX - originX, targetY - originY, targetZ - originZ).normalize();
@@ -1894,6 +1920,20 @@ function spawnShuttleFromPlan(plan) {
     CONFIG.baseSpeed * speedMul + (cfg.tierBoost[Math.min(2, tier)] || 0) + progress * 90;
 
   s.userData.velocity.copy(dir).multiplyScalar(initialSpeed);
+  const prior = plan.flight;
+  if (prior) {
+    s.position.fromArray(prior.start);
+    s.userData.velocity.fromArray(prior.velocity);
+  }
+  s.userData.shot = {
+    number: state.spawnedBalls, hand: state.handedness, frames: [], time: 0,
+    launch: {
+      real: plan.real, tell: plan.tell, isFake: plan.isFake, sideSign: plan.sideSign,
+      flight: prior ?? { start: s.position.toArray(), velocity: s.userData.velocity.toArray(), kmh: 0 },
+    },
+  };
+  sampleShot(s.userData.shot, 0, s.position, playerGroup.position, playerGroup.rotation.z,
+    wristPivot.rotation.x, strings.getWorldPosition(new THREE.Vector3()));
   s.userData.rotSpeed = state.rng() * 10;
   s.userData.returning = false;
   s.userData.scored = false;
@@ -1913,18 +1953,21 @@ function spawnShuttleFromPlan(plan) {
 
   const ramp = Math.min(1, (tier / 2) * 0.55 + progress * 0.45);
   const speedFeel = Math.min(1.15, Math.max(0.65, def.speedMul));
-  const kmh = Math.round(
+  const kmh = prior?.kmh ?? Math.round(
     Math.min(
       DISPLAY_SPEED_MAX + 40,
       DISPLAY_SPEED_MIN + (DISPLAY_SPEED_MAX - DISPLAY_SPEED_MIN) * ramp * speedFeel,
     ),
   );
+  s.userData.shot.launch.flight.kmh = kmh;
   state.currentKmh = kmh;
   state.peakKmh = Math.max(state.peakKmh || 0, kmh);
 
-  const col = targetX < -4 ? 0 : targetX > 4 ? 2 : 1;
+  const flight = etaToImpact(s.position, s.userData.velocity);
+  const landingX = s.position.x + s.userData.velocity.x * flight;
+  const col = landingX < -4 ? 0 : landingX > 4 ? 2 : 1;
   const row = plan.real === 'drop' ? 0 : plan.real === 'cross' ? 2 : 1;
-  state.targetHeatmapCell = row * 3 + col;
+  state.targetHeatmapCell = s.userData.cell = row * 3 + col;
 
   if (kmh >= 450) {
     AudioSys.playSonicBoom();
@@ -1947,7 +1990,7 @@ function spawnShuttleFromPlan(plan) {
 
   if (
     state.mode !== 'versus' &&
-    tier === 2 &&
+    !lesson && tier === 2 &&
     cfg.doubleChance > 0 &&
     state.rng() < cfg.doubleChance &&
     (state.mode !== 'drill' || state.spawnedBalls < state.maxBalls)
@@ -2026,8 +2069,8 @@ function registerMiss(s) {
   state.stamina = Math.max(0, state.stamina - 10);
   recordTiming(s, 'miss');
   const cue = missCue(s.userData.offsetMs, state.swingDuration);
-  if (state.targetHeatmapCell >= 0 && state.targetHeatmapCell < 9) {
-    state.heatmap[state.targetHeatmapCell] += 1;
+  if (s.userData.cell >= 0 && s.userData.cell < 9) {
+    state.heatmap[s.userData.cell] += 1;
   }
   updateComboHud();
   updateCockpitTelemetry();
@@ -2072,8 +2115,8 @@ function applyContactResult(s, grade) {
   createShockwave(s.position, grade);
   recordTiming(s, grade);
 
-  if (state.targetHeatmapCell >= 0 && state.targetHeatmapCell < 9) {
-    state.heatmap[state.targetHeatmapCell] += 1;
+  if (s.userData.cell >= 0 && s.userData.cell < 9) {
+    state.heatmap[s.userData.cell] += 1;
   }
 
   if (grade === 'perfect') {
@@ -2298,14 +2341,14 @@ function finishMatch() {
       maxBalls: state.maxBalls,
     });
     grade = gradeFromAccuracy(acc);
-    isRecord = applyDrillResult(stats, {
+    isRecord = !lesson && applyDrillResult(stats, {
       difficulty: state.difficulty,
       balls: state.maxBalls,
       accuracy: acc,
       perfects: state.perfects,
       maxCombo: state.maxCombo,
     });
-    stats.careerCounters += state.countersLanded;
+    if (!lesson) stats.careerCounters += state.countersLanded;
     summaryTitle = grade.title;
     document.getElementById('final-hits').innerText = `${state.hits + state.blocks} / ${state.maxBalls}`;
     document.getElementById('final-misses').innerText = String(state.misses);
@@ -2315,8 +2358,15 @@ function finishMatch() {
     setStatLabels(`擋下（含輕擋 ${state.blocks}）`, '成功率', '此設定最佳成功率');
   }
 
-  saveStats(stats, storage());
-
+  if (lesson) {
+    summaryTitle = lesson === DIAGNOSIS ? '六球診斷完成' : '弱點特訓完成';
+    document.getElementById('final-best').textContent = state.perfects + ' / 6';
+    setStatLabels('擋下', '成功率', '本輪完美接球');
+  } else {
+    saveStats(stats, storage());
+  }
+  document.getElementById('film-open').hidden = !film.length;
+  if (film.length) document.getElementById('film-tip').textContent = shotAdvice(weakestShot(film));
   const gradeEl = document.getElementById('grade-banner');
   gradeEl.textContent = grade.grade;
   gradeEl.className = grade.cls;
@@ -2329,6 +2379,7 @@ function finishMatch() {
   }
 
   document.getElementById('game-over').style.display = 'block';
+  document.getElementById('game-over').scrollTop = 0;
   document.body.style.cursor = 'auto';
 
   const peakSpeedEl = document.getElementById('final-peak-speed');
@@ -2391,7 +2442,7 @@ function replayDrill() {
     difficulty: state.difficulty,
     opponentId: state.opponentId,
     dateKey: state.dailyDateKey || undefined,
-  });
+  }, lesson);
 }
 
 document.getElementById('restart-btn').addEventListener('click', replayDrill);
@@ -2416,18 +2467,19 @@ document.querySelectorAll('[data-counter-zone]').forEach((btn) => {
 
 // --- MAIN LOOP ---
 const clock = new THREE.Clock();
+let simulationTime = 0;
+const advance = fixedStep(delta => {
+  simulationTime += delta;
+  simulate(delta, simulationTime);
+});
 
 function animate() {
   requestAnimationFrame(animate);
+  const elapsed = clock.getDelta();
   if (state.isPaused) return;
+  if (studio.active()) { studio.render(); return; }
 
-  // A long frame can skip the racket or reduce a fast shuttle's speed to zero.
-  // Bound catch-up work and render only once after the simulation steps.
-  const elapsed = Math.min(clock.getDelta(), 0.1);
-  const steps = Math.ceil(elapsed * 60);
-  for (let i = 0; i < steps; i++) {
-    simulate(elapsed / steps, clock.elapsedTime - elapsed + (i + 1) * elapsed / steps);
-  }
+  advance(elapsed);
   composer.render();
   updateCockpitTelemetry();
 }
@@ -2590,7 +2642,7 @@ function simulate(delta, now) {
       const spawnDelay = Math.max(0.35, baseDelay);
       const canSpawn =
         state.mode === 'scoreAttack' || state.spawnedBalls < state.maxBalls;
-      if (canSpawn && now - state.lastSpawnTime > spawnDelay && shuttlePool.active.length < 2) {
+      if (canSpawn && (!lesson || !shuttlePool.active.length) && now - state.lastSpawnTime > spawnDelay && shuttlePool.active.length < 2) {
         queueWindup();
         state.lastSpawnTime = now;
       }
@@ -2691,9 +2743,12 @@ function simulate(delta, now) {
         s.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(m), 0.15);
       }
 
+      if (!s.userData.returning) {
+        sampleShot(s.userData.shot, delta, s.position, playerGroup.position,
+          playerGroup.rotation.z, wristPivot.rotation.x, sweetSpot);
+      }
       if (!s.userData.returning && s.position.z > -10 && s.position.z < 10) {
-        const dist = s.position.distanceTo(sweetSpot);
-        const posGrade = gradePosition(dist);
+        const posGrade = contactPosition(s.position, sweetSpot);
         if (posGrade !== 'out') {
           const tier = phaseTier();
           const bonusMs = opponentHabit()?.goodWindowBonusMs ?? 0;
@@ -2749,7 +2804,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   frameCourt();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (!studio.active()) renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 

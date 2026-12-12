@@ -241,7 +241,7 @@
           "gameFolder": "Tetris"
         },
         {
-          "name": "蛇窟迴廊（Roguelike 貪吃蛇）",
+          "name": "蛇窟迴廊",
           "en": "Roguelike Snake",
           "desc": "貪吃蛇融合 Roguelike 遺物構築，一路深入十五層地窟。",
           "players": "1 人",

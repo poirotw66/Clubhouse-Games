@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 export function titleBackgroundStyle(): CSSProperties {
   return {
     backgroundImage: [
-      'linear-gradient(rgba(11, 15, 31, 0.55), rgba(11, 15, 31, 0.92))',
+      'radial-gradient(ellipse at top, #281832da, #0b0f1ff5 65%)',
       `url(${import.meta.env.BASE_URL}title-bg.jpg)`,
     ].join(', '),
   };

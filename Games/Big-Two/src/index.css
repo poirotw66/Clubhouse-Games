@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./cup.css";
 
 /* Scan @clubhouse/shared via shared/tailwind-source.css (path-depth independent @source). */
 @import "../../../shared/tailwind-source.css";

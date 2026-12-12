@@ -269,6 +269,7 @@ export function createCockpit(root, options = {}) {
   }
 
   function calculateDelta({ boat, marks, rivals, ghostPlayback, raceTime, playMode }) {
+    if (playMode === 'voyage') return { text: '群島探險', status: 'neutral' };
     if (playMode === 'trial') {
       if (!ghostPlayback) {
         return { text: '計時競速 · 挑戰自我', status: 'neutral' };

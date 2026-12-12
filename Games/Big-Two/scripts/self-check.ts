@@ -1,3 +1,7 @@
+import {
+  act, advanceCup, beginCup, cupChoice, playerAt, predictionPoints,
+  restoreCup, roundScores, saveCup, standings,
+} from '../src/game/cup.js';
 import { handProgress, replayHand } from '../src/game/progress.js';
 import * as assert from 'node:assert/strict';
 import {
@@ -1758,6 +1762,72 @@ function expectHandProgress(): void {
   }
 }
 
+function expectGoldfinchCup(): void {
+  const seed = '3buttons';
+  const testTable = deal(seed, 'hard');
+  const high = detectPlay(hand('♠K'))!;
+  const reply = {
+    ...testTable, turn: 1, table: high, tableOwner: 0, log: [{ seat: 0, play: high }],
+    hands: [hand('♣4', '♣5', '♣6', '♣7'), hand('♥A', '♦A', '♦2', '♣8', '♥8'),
+      hand('♥5', '♥6', '♥7', '♣9'), hand('♠3', '♠4', '♠5', '♠6')],
+  };
+  assert.equal(cardLabel(cupChoice(reply, 0)!.cards[0]), '♦A', 'rusher follows cheaply');
+  assert.equal(cupChoice(reply, 1), null, 'hoarder declines to spend high cards');
+  assert.equal(cardLabel(cupChoice(reply, 2)!.cards[0]), '♦2', 'counter protects the ace pair');
+  const switched = { ...reply, hands: [...reply.hands] };
+  [switched.hands[0], switched.hands[3]] = [reply.hands[3], reply.hands[0]];
+  for (let index = 0; index < 3; index++) {
+    assert.deepEqual(cupChoice(reply, index), cupChoice(switched, index), 'no hidden opponent information');
+  }
+  const danger = { ...reply, hands: [...reply.hands.slice(0, 3), hand('♠3')] };
+  assert.ok(cupChoice(danger, 1), 'hoarder contests control against a short stack');
+  assert.equal(cardLabel(cupChoice(danger, 2)!.cards[0]), '♦2');
+
+  let cup = beginCup(seed);
+  assert.equal(advanceCup(cup), cup);
+  assert.equal(restoreCup('not-json'), null);
+  assert.equal(restoreCup(JSON.stringify({ seed, rounds: [{ count: 999, moves: [] }] })), null);
+  assert.deepEqual(restoreCup(saveCup(cup)), cup);
+  let reads = 0;
+  for (let index = 0; index < 3; index++) {
+    if (index) cup = advanceCup(cup);
+    assert.equal(playerAt(index, 1), index + 1);
+    for (let i = 0; i < 208; i++) {
+      const round = cup.rounds[index];
+      if (round.state.phase === 'over') break;
+      const move = round.state.turn ? cupChoice(round.state, index) : playsFor(round.state)[0] ?? null;
+      const next = act(cup, move, index === 1 ? 'pass' : 'cover');
+      assert.notEqual(cup, next);
+      cup = next;
+      const current = cup.rounds[index];
+      if (round.prediction) assert.equal(current.prediction, round.prediction);
+      if (current.prediction && !round.prediction) {
+        assert.equal(predictionPoints(current), 0);
+        assert.deepEqual(restoreCup(saveCup(cup)), cup, 'resume before reply');
+        reads++;
+      }
+    }
+    const complete = cup.rounds[index];
+    assert.equal(complete.state.phase, 'over');
+    const pred = complete.prediction!;
+    assert.equal(complete.state.log[pred.at].seat, pred.target);
+    const hit = (pred.guess === 'cover') === Boolean(complete.state.log[pred.at].play);
+    assert.equal(predictionPoints(complete), hit ? 2 : -1);
+    const winner = complete.state.winner!;
+    const points = (7 + (winner === 0 ? predictionPoints(complete) : 0)) * (index === 2 ? 2 : 1);
+    assert.equal(roundScores(complete, index)[playerAt(index, winner)], points);
+    assert.deepEqual(restoreCup(saveCup(cup)), cup, 'resume after settlement');
+  }
+  assert.equal(reads, 3);
+  assert.equal(advanceCup(cup), cup);
+  for (const row of standings(cup)) {
+    assert.equal(row.total, row.points[0] + row.points[1] + row.points[2]);
+  }
+  const tampered = JSON.parse(saveCup(cup));
+  tampered.rounds[0].moves[0].cards = ['invalid'];
+  assert.equal(restoreCup(JSON.stringify(tampered)), null);
+}
+
 const CHECKS: [string, () => void][] = [
   ['replay every play and pass with undo across 12 hands', expectHandProgress],
   ['card order (2 is highest)', expectCardOrder],
@@ -1791,6 +1861,7 @@ const CHECKS: [string, () => void][] = [
   ['match MVP stats', expectMatchMvp],
   ['named opponent ladder', expectNamedOpponentLadder],
   ['tactical radar and danger detection', expectTacticalRadar],
+  ['Goldfinch tournament reads, styles, seats, scoring and recovery', expectGoldfinchCup],
   ['endgame practice fixtures, legal responses and visible information', expectEndgamePractice],
 ];
 
@@ -1801,7 +1872,7 @@ const QUICK_CORE = new Set([
   expectPenaltyCalculationDeep, expectAntiCollusionDingDa,
   expectDealIsSound, expectTurnsToEmpty, expectAiEvaluationLeadStrategiesAndTaipeiDeterminism,
   expectStatsTracking, expectPersonalities,
-  expectCardMemory, expectNamedOpponentLadder, expectTacticalRadar, expectEndgamePractice,
+  expectCardMemory, expectNamedOpponentLadder, expectTacticalRadar, expectEndgamePractice, expectGoldfinchCup,
 ]);
 const selectedChecks: [string, () => void][] = TEST_PROFILE === 'quick'
   ? [...CHECKS.filter(([, check]) => QUICK_CORE.has(check)), ['bounded replay and match contracts', expectQuickStateContracts]]

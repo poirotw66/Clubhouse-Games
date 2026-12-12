@@ -46,3 +46,45 @@ test('block-the-smash: aim at the court, account for ten shuttles and retry', as
   await expect(game.locator('#cockpit-last-offset')).toHaveText('—');
   await expect(game.locator('#tell-banner')).not.toHaveText('', { timeout: 15_000 });
 });
+
+test('block-the-smash: review a measured shot and repeat it outside career play', async ({ page, isMobile }) => {
+  test.skip(!included, 'selective CI');
+  test.setTimeout(100_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./Games/Block-the-smash/');
+  const game = page.frameLocator('iframe[src*="game.html"]');
+  const start = page.getByRole('button', { name: /六球診斷/ });
+  const press = control => isMobile ? control.tap() : control.click();
+  const stats = () => page.evaluate(() => localStorage.getItem('clubhouse:block-the-smash-stats-v3'));
+  const before = await stats();
+  await press(start);
+  const report = game.locator('#film-open');
+  await expect(report).toBeVisible({ timeout: 42000 });
+  await press(report);
+  const shots = game.locator('#film-list button');
+  await expect(shots).toHaveCount(6);
+  await press(shots.nth(1));
+  await expect(game.locator('#film-name')).toContainText('斜線殺');
+  await press(game.locator('#film-angle'));
+  await expect(game.locator('#film-angle')).toHaveText('切回正面');
+  const canvas = game.locator('#film-view canvas');
+  await expect(canvas).toBeVisible();
+  // A paused replay must retain its own backing buffer after rotation.
+  const original = page.viewportSize();
+  await page.setViewportSize({ width: original.height, height: original.width });
+  await expect.poll(() => canvas.evaluate(c =>
+    Math.abs(c.width - c.parentElement.clientWidth * Math.min(devicePixelRatio, 2))
+  )).toBeLessThan(2);
+  await page.setViewportSize(original);
+  await press(game.locator('#film-train'));
+  await expect(game.locator('#film-studio')).toBeHidden();
+  await expect(game.locator('#phase-banner')).toContainText('弱點特訓');
+  await expect(report).toBeVisible({ timeout: 42000 });
+  await press(report);
+  await press(shots.last());
+  await expect(game.locator('#film-name')).toHaveText('第 6 球 · 斜線殺');
+  await press(game.locator('#film-close'));
+  await press(game.locator('#menu-btn'));
+  await expect(start).toBeVisible();
+  expect(await stats()).toBe(before);
+});
