@@ -143,8 +143,7 @@ export function gradeFromScore(score) {
 }
 
 /**
- * Drill quality: count perfect+good as full hits, blocks as half for accuracy display.
- * Primary reported accuracy still uses successful contacts / balls for grade continuity.
+ * Drill accuracy counts every successful contact, including soft blocks.
  * @param {{ perfects: number, goods: number, blocks: number, misses: number, maxBalls: number }} s
  */
 export function drillAccuracy(s) {

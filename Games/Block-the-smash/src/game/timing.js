@@ -40,7 +40,7 @@ export function missCue(offset, duration) {
   if (offset === null) return '對準落點後揮拍';
   const peakMs = Math.round(duration * 0.45 * 1000);
   if (offset > duration * 1000 - peakMs) return '早了，等球靠近再揮';
-  if (offset <= -peakMs) return '晚了，提早揮拍';
+  if (offset <= estimatedOffsetMs(0, duration)) return '晚了，提早揮拍';
   return '讓拍面對準落點';
 }
 export const WINDOW_PERFECT_MS = 100;

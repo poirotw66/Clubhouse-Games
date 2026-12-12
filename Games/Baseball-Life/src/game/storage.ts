@@ -24,7 +24,6 @@ const SAVE_KEY = `${STORAGE_KEY}:save`;
 const ARCHIVE_KEY = `${STORAGE_KEY}:archive`;
 const ACHIEVEMENTS_KEY = `${STORAGE_KEY}:achievements`;
 const CHALLENGES_KEY = `${STORAGE_KEY}:challenges`;
-const ACTIVE_CHALLENGE_KEY = `${STORAGE_KEY}:active-challenge`;
 const RECORDS_KEY = `${STORAGE_KEY}:records`;
 const ENCYCLOPEDIA_KEY = `${STORAGE_KEY}:encyclopedia`;
 const LEGACY_KEY = `${STORAGE_KEY}:legacy`;
@@ -264,29 +263,6 @@ export function loadChallengeProgress(): ChallengeProgress {
 export function saveChallengeProgress(progress: ChallengeProgress): void {
   try {
     window.localStorage.setItem(CHALLENGES_KEY, JSON.stringify(progress));
-  } catch {
-    // Best effort only.
-  }
-}
-
-/** Companion to the mid-run save so Continue restores challenge context. */
-export function loadActiveChallengeId(): string | null {
-  try {
-    const raw = window.localStorage.getItem(ACTIVE_CHALLENGE_KEY);
-    if (!raw) return null;
-    return challengeById(raw) ? raw : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveActiveChallengeId(id: string | null): void {
-  try {
-    if (id && challengeById(id)) {
-      window.localStorage.setItem(ACTIVE_CHALLENGE_KEY, id);
-    } else {
-      window.localStorage.removeItem(ACTIVE_CHALLENGE_KEY);
-    }
   } catch {
     // Best effort only.
   }

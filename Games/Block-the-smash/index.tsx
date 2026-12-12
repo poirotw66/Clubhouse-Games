@@ -477,7 +477,7 @@ function App() {
               羽毛球接殺
             </h2>
             <p style={{ ...styles.modalSub, color: '#ccc' }}>
-              看落點，瞄準後點一下揮拍。完美擋下後，選擇回殺方向。
+              等外圈縮到靶心，點落點揮拍。輕擋也算接到，完美接球可選回殺方向。
             </p>
 
             <div style={{ marginBottom: 14 }}>

@@ -77,6 +77,8 @@ import {
   computeBuntLaunch,
   resolveHitAndRun,
   resolveStealAttempt,
+  sacrificeRunners,
+  walkRunners,
 } from './tactics.ts';
 
 assert(swingCue(PLATE_Y - 30, 600) === '早', 'swing before the plate');
@@ -692,6 +694,21 @@ assert(getTeam(PLAYER_TEAM_ID).id === 'tigers', 'player team is tigers');
     bases: 2,
   });
   assert(noSteal.runnerBonus === 0 && noSteal.clearedSteal === false, 'inactive steal does nothing');
+}
+
+for (let mask = 0; mask < 8; mask++) {
+  const bases = [1, 2, 4].map(bit => Boolean(mask & bit));
+  const walk = walkRunners(bases);
+  const expected = [...bases];
+  const empty = expected.indexOf(false);
+  if (empty >= 0) expected[empty] = true;
+  assert(expected.join() === walk.bases.join(), 'walk moves only forced runners, mask ' + mask);
+  assert(walk.runs === Number(mask === 7), 'only a bases-loaded walk scores, mask ' + mask);
+  const sacrifice = sacrificeRunners(bases, 2);
+  assert(sacrifice.bases.join() === [false, bases[0], bases[1]].join(), 'sacrifice advances runners');
+  assert(sacrifice.runs === Number(bases[2]), 'sacrifice scores third before final out');
+  const thirdOut = sacrificeRunners(bases, 3);
+  assert(!thirdOut.bases.some(Boolean) && thirdOut.runs === 0, 'third out ends the inning without scoring');
 }
 
 console.log('check-baseball: ok');

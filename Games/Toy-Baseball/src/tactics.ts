@@ -135,3 +135,19 @@ export function resolveHitAndRun(opts: {
   };
 }
 
+
+type Bases = [boolean, boolean, boolean];
+
+/** A walk forces only the continuous line of runners starting at first. */
+export function walkRunners([first, second, third]: Bases): { bases: Bases; runs: number } {
+  return {
+    bases: [true, first || second, third || (first && second)],
+    runs: Number(first && second && third),
+  };
+}
+
+/** The out at first must leave at least one out remaining to advance a run. */
+export function sacrificeRunners([first, second, third]: Bases, outsAfterPlay: number): { bases: Bases; runs: number } {
+  if (outsAfterPlay >= 3) return { bases: [false, false, false], runs: 0 };
+  return { bases: [false, first, second], runs: Number(third) };
+}
