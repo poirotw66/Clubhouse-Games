@@ -40,7 +40,11 @@ body {
     0 0 40px rgba(251, 191, 36, 0.18);
 }
 
+/* The body captures game gestures. Keep the full dispatch list scrollable by touch. */
+.sr-title-shell > * { flex-shrink: 0; }
 .sr-title-shell {
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
   background-color: var(--sr-deep);
   background-position: center;
   background-repeat: no-repeat;
@@ -275,3 +279,14 @@ body {
     transition: none;
   }
 }
+
+.rift-entry {
+  display:grid; grid-template-columns:1fr auto; text-align:left; gap:2px; width:100%;
+  max-width:48rem; min-height:70px; border:1px solid #ffda88aa; color:#ffda88;
+  background:linear-gradient(116deg,#483522, #192e31 77%, #ffda8852);
+  padding:10px 20px; border-radius:18px; cursor:pointer;
+}
+.rift-entry b {font-size:20px; letter-spacing:.09em}
+.rift-entry span {font-size:13px; color:#f6f4ff}
+.rift-entry strong {grid-area:1/2/3/3;align-self:center;font-size:23px}
+.rift-entry:hover {border-color:white}

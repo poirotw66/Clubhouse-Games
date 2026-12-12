@@ -173,56 +173,13 @@ body {
   color: #e2e8f0;
 }
 
-.da-title-sticker {
-  position: absolute;
-  z-index: 3;
-  right: clamp(0.5rem, 4vw, 2.5rem);
-  top: clamp(2.5rem, 12vh, 5.5rem);
-  width: min(34vw, 15rem);
-  aspect-ratio: 3 / 4;
-  border-radius: 48% 48% 18% 18% / 38% 38% 18% 18%;
-  overflow: hidden;
-  transform: rotate(5deg);
-  background:
-    linear-gradient(rgba(5, 6, 15, 0.25), rgba(5, 6, 15, 0.55)),
-    var(--sticker-bg, none) center / cover no-repeat,
-    linear-gradient(160deg, #1b1746, #0a1020 60%, #05060f);
-  box-shadow:
-    0 0 0 4px rgba(45, 212, 191, 0.55),
-    0 0 36px rgba(232, 121, 249, calc(0.45 * var(--fx-mult))),
-    0 18px 40px rgba(0, 0, 0, 0.55);
-  animation: da-sticker-bob 4.8s ease-in-out infinite;
+.ec-moth {
+  position:absolute; right:-2%; top:2%; width:62%; height:96%; pointer-events:none;
+  filter:drop-shadow(0 0 22px #dd52ff61);
 }
-
-.da-title-sticker__bullets {
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(circle at 30% 22%, #f472b6 0 5px, transparent 6px),
-    radial-gradient(circle at 62% 18%, #67e8f9 0 4px, transparent 5px),
-    radial-gradient(circle at 48% 40%, #e879f9 0 6px, transparent 7px),
-    radial-gradient(circle at 22% 58%, #2dd4bf 0 4px, transparent 5px),
-    radial-gradient(circle at 70% 62%, #fb7185 0 5px, transparent 6px),
-    radial-gradient(circle at 40% 78%, #a5f3fc 0 3px, transparent 4px),
-    radial-gradient(circle at 78% 82%, #fbbf24 0 4px, transparent 5px);
-  opacity: 0.95;
-  animation: da-curtain-drift 6.5s linear infinite reverse;
+@media(max-width:950px) {
+  .ec-moth {top:auto;bottom:0;height:60%;width:78%}
 }
-
-.da-title-sticker__label {
-  position: absolute;
-  left: 10%;
-  right: 10%;
-  bottom: 12%;
-  font-family: Orbitron, system-ui, sans-serif;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: #ecfeff;
-  text-align: center;
-  text-shadow: 0 0 12px rgba(45, 212, 191, 0.8);
-}
-
 .da-title-band {
   position: relative;
   z-index: 4;
@@ -831,11 +788,6 @@ body {
   to { transform: translate3d(-4%, 3%, 0) scale(1.06); }
 }
 
-@keyframes da-sticker-bob {
-  0%, 100% { transform: rotate(5deg) translateY(0); }
-  50% { transform: rotate(4deg) translateY(-6px); }
-}
-
 @media (max-width: 640px) {
   .da-title-stage {
     min-height: auto;
@@ -843,7 +795,7 @@ body {
   }
 
   .da-title-field {
-    min-height: min(58svh, 28rem);
+    min-height: clamp(260px, 51svh, 28rem);
     padding-bottom: 5.5rem;
   }
 
@@ -856,13 +808,8 @@ body {
     max-width: 78%;
   }
 
-  .da-title-sticker {
-    width: min(40vw, 8.75rem);
-    top: auto;
-    bottom: 0.85rem;
-    right: 0.2rem;
-  }
-
+  .ec-moth {width:100%;height:64%;right:0;bottom:-3%}
+  .da-title-band__text { flex: none; }
   .da-title-band {
     flex-direction: column;
     align-items: stretch;
@@ -894,9 +841,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .da-card-banner,
   .da-title-field::before,
-  .da-title-field::after,
-  .da-title-sticker,
-  .da-title-sticker__bullets {
+  .da-title-field::after {
     animation: none;
   }
 
@@ -905,3 +850,14 @@ body {
     transform: none;
   }
 }
+
+.eclipse-entry {
+  display:grid; grid-template-columns:1fr auto; text-align:left; gap:2px; width:100%;
+  max-width:410px; min-height:70px; border:1px solid #ffc1ffaa; color:#ffc1ff;
+  background:linear-gradient(116deg,#421d50, #231938 77%, #ffc1ff52);
+  padding:10px 20px; border-radius:18px; cursor:pointer;
+}
+.eclipse-entry b {font-size:20px; letter-spacing:.09em}
+.eclipse-entry span {font-size:13px; color:#f6f4ff}
+.eclipse-entry strong {grid-area:1/2/3/3;align-self:center;font-size:23px}
+.eclipse-entry:hover {border-color:white}

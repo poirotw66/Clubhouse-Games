@@ -1,4 +1,5 @@
 import * as assert from 'node:assert/strict';
+import { beginNinth, decide, swing, advance, zone, readNinth } from '../src/game/ninth.js';
 import {
   acknowledge,
   buildSummary,
@@ -1435,7 +1436,30 @@ function expectTrainingPreviewRecovery(): void {
   assert.equal(previewTrainingPlan(state, 'rest'), null);
 }
 
+function expectNinth() {
+  const first = beginNinth();
+  const focus = decide(first, 0);
+  const power = decide(first, 1);
+  assert.ok(zone(focus, false).duration > zone(power, false).duration);
+  assert.ok(zone(focus, true).radius < zone(power, true).radius);
+  assert.equal(swing(first, true, 54), first);
+  const out = [0, 0, 0].reduce((state, p) => swing(state, false, p), focus);
+  assert.equal(out.history[0].label, '三振');
+  assert.equal(out.history[0].win, false);
+  let state = first;
+  for (let i = 0; i < 3; i++) {
+    state = decide(state, i);
+    assert.equal(swing(state, false, zone(state, false).center).history[i].win, true);
+    state = advance(swing(state, true, zone(state, true).center));
+  }
+  assert.equal(state.stage, 'finish');
+  assert.equal(state.history.reduce((n, t) => n + t.runs, 0), 9);
+  assert.deepEqual(readNinth('[0,3]'), []);
+  assert.deepEqual(readNinth('[1,{"power":true,"position":54},"next"]'), [1, {power: true, position: 54}, 'next']);
+}
+
 const checks: [string, () => void][] = [
+  ['ninth inning growth, strikes and replay', expectNinth],
   ['training previews are read-only', expectTrainingPreviewIsReadOnly],
   ['training preview recovery tradeoffs', expectTrainingPreviewRecovery],
   ['deterministic runs', expectDeterministicRuns],

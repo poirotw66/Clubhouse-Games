@@ -6,7 +6,8 @@ import { createProgram, createMesh, loadTexture } from './gl.js';
 import { WAVE_GLSL, SKY_GLSL, TONEMAP_GLSL, packWaves } from './shaderChunks.js';
 
 const RADIUS = 900;
-const GRID = 208;
+// Keep the physical wave equation intact; only coarsen the distant surface mesh.
+const GRID = globalThis.matchMedia?.('(pointer: coarse)').matches ? 144 : 208;
 export const WAKE_POINTS = 32;
 
 const VERT = /* glsl */ `#version 300 es

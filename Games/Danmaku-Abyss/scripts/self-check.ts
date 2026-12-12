@@ -4,6 +4,7 @@
  *
  * Run: npm run check
  */
+import { Eclipse } from '../src/game/eclipse.js';
 import * as assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -1734,6 +1735,66 @@ const IDLE: PlayerInput = { dx: 0, dy: 0, focus: false, bomb: false, special: fa
   assert.ok(grazeRadius(sAfterRift) > grazeRadius(sStitch), 'stitch rift must expand graze radius');
 
   ok('all 3 craft specials (dash, overdrive, rift) execute cleanly in engine step');
+}
+
+
+{
+  const sun = new Eclipse(0);
+  const tide = new Eclipse(1);
+  const prism = new Eclipse(2);
+  assert.equal(tide.life, sun.life + 2);
+  for (const run of [sun, prism]) {
+    run.begin();
+    run.pulse();
+    assert.equal(run.hp, 110);
+    run.orbs.push({x:run.x + 19,y:run.y,vx:0,vy:0,near:false,gold:false});
+    run.tick(.01,0,-110);
+    run.tick(.01,0,110);
+    run.tick(.01,0,0);
+    assert.equal(run.grazes, 1);
+  }
+  assert.ok(sun.hp < prism.hp);
+  assert.ok(prism.charge > sun.charge);
+  prism.charge = 100;
+  const hp = prism.hp;
+  prism.pulse();
+  assert.equal(prism.orbs.length, 0);
+  assert.equal(prism.hp, hp-32);
+  assert.equal(prism.charge, 0);
+  assert.ok(prism.grace > 0);
+  ok('eclipse school tradeoffs, one graze per orb, pulse cost and damage');
+}
+{
+  for (const school of [0,1,2]) {
+    const run = new Eclipse(school);
+    run.begin();
+    for (let i=0;i<5000;i++) {
+      if (run.phase === 'tune') run.begin(true);
+      if (run.phase !== 'run') break;
+      run.pulse();
+      run.tick(1/60,Math.cos(i/60)*1.5,0);
+    }
+    assert.equal(run.phase,'clear');
+    assert.equal(run.form,2);
+    assert.ok(run.score>=3000 && run.grazes>0);
+  }
+  const failed = new Eclipse(0);
+  failed.begin();
+  failed.life=1;
+  failed.orbs.push({x:failed.x,y:failed.y,vx:0,vy:0,near:false,gold:true});
+  failed.tick(.01,0,0);
+  assert.equal(failed.phase,'lost');
+  const tuned = new Eclipse(2);
+  tuned.begin();
+  tuned.hp=1;
+  tuned.tick(.05,0,-115);
+  tuned.tick(.05,0,0);
+  assert.equal(tuned.phase,'tune');
+  tuned.begin(false);
+  assert.equal(tuned.power,1.35);
+  assert.equal(tuned.form,1);
+  assert.equal(tuned.hp,140);
+  ok('three eclipse clears, defeat and amplifier purchase');
 }
 
 console.log(`\nself-check: ok (${passed} checks)`);

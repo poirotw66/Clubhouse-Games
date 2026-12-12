@@ -63,6 +63,7 @@ test('artifact preview returns real 404s and survives malformed paths', { tag: '
 });
 
 const BOUTIQUE_FOLDERS = new Set([
+  'Toy-Boxing', 'Baseball-Life', 'Dynasty', 'Danmaku-Abyss', 'Switchpoint-Run', 'Puyo-Puyo',
   'Cyber-Neon-Rush', 'Toy-Baseball', 'Koi-Koi', 'Coin-Cascade', 'Connect-Four', 'Every-Corner',
   'Cinder-Keep', 'Clip-Clop', 'Wall-Flip', 'Blackjack-main', 'Reversi', 'Tetris',
   'Brick-Kart-Racing', 'Roguelike-Snake', 'Big-Two', 'Sailing', 'Block-the-smash', 'Clockwork-Keep']);

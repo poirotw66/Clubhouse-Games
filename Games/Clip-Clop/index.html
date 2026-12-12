@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>達達馬蹄 Clip-Clop｜Clubhouse Games</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="manifest" href="./clip-clop.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon.svg">
@@ -30,7 +27,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
 body{
-  font-family:'Baloo 2','Noto Sans TC',system-ui,-apple-system,sans-serif;
+  font-family:'Baloo 2',ui-rounded,'Noto Sans TC',system-ui,-apple-system,sans-serif;
   background:#8cc8ef;
   color:var(--ink);
   -webkit-user-select:none;
@@ -624,7 +621,7 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
     display:grid;
     grid-template-columns:1fr auto auto 1fr 1fr;
     gap:6px 5px;
-    bottom:10px;width:calc(100vw - 16px);max-width:440px;
+    bottom:max(10px,env(safe-area-inset-bottom));width:calc(100vw - 16px);max-width:440px;
   }
   .dock-flank, .dock-trim-pair{display:contents}
   #actAero{grid-row:1;grid-column:1}
@@ -640,12 +637,12 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
   .key .key-cap{font-size:18px}
   .key small{font-size:10px}
   .dock-action{
-    min-width:0;height:38px;padding:2px 6px;
+    min-width:0;height:44px;padding:2px 4px;
     flex-direction:row;gap:4px;border-radius:10px;border-bottom-width:3px;
   }
   .dock-action .act-k{display:none}
   .dock-action .act-lbl{font-size:12px}
-  .dock-trim{display:inline-flex;width:38px;height:38px}
+  .dock-trim{display:inline-flex;width:44px;height:44px}
 }
 
 @media (max-width:420px){
@@ -658,7 +655,6 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
   #goBanner{font-size:62px}
   #countNum{font-size:84px}
   .dock-action .act-lbl{font-size:11.5px}
-  .dock-trim{width:34px;height:38px}
   .key{height:52px}
   .pair-ring{font-size:8px;padding:1px 4px}
 }

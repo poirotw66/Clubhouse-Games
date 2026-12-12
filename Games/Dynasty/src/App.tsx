@@ -37,7 +37,9 @@ import { PlayScreen } from './components/PlayScreen';
 import { SummaryScreen } from './components/SummaryScreen';
 import { TitleScreen } from './components/TitleScreen';
 
-type Screen = 'title' | 'play' | 'summary';
+const Winter = React.lazy(() => import('./components/Winter'));
+
+type Screen = 'winter' | 'title' | 'play' | 'summary';
 
 /** `?seed=dyn2026a` opens the title screen on someone else's league. */
 function seedFromUrl(): string {
@@ -273,13 +275,19 @@ export default function App(): React.ReactElement {
 
   return (
     <>
-      <BackToMenu onBackToTitle={screen === 'play' ? leavePlay : screen === 'summary' ? backToTitle : undefined} />
+      <BackToMenu onBackToTitle={screen === 'winter' ? () => setScreen('title') : screen === 'play' ? leavePlay : screen === 'summary' ? backToTitle : undefined} />
       {showFirstRun && <FirstRunGuide onClose={() => setShowFirstRun(false)} />}
       {showLore && (
         <OriginLoreModal dossier={DYNASTY_LORE} onClose={() => setShowLore(false)} />
       )}
+      {screen === 'winter' && (
+        <React.Suspense fallback={<p className="pt-24 text-center" role="status">開場準備中…</p>}>
+          <Winter onLeave={() => setScreen('title')} />
+        </React.Suspense>
+      )}
       {screen === 'title' && (
         <TitleScreen
+          onFeature={() => setScreen('winter')}
           initialSeed={seedCode}
           saveLabel={saved ? `${CLUBS.find(c => c.id === saved.teamId)?.name ?? saved.teamId} · ${saved.year} 年 · ${saved.gmName}${saved.over ? ' · 待查看任期總結' : ''}` : null}
           archive={archive}

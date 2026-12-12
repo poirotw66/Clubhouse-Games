@@ -9,6 +9,13 @@ const source = path.join(root, 'assets/covers');
 const output = path.join(source, 'optimized');
 const { categories } = JSON.parse(await fs.readFile(path.join(root, 'data/games.json'), 'utf8'));
 await fs.mkdir(output, { recursive: true });
+// Reel frames occupy a fraction of a card. Keep the full still for the dialog.
+const details = JSON.parse(await fs.readFile(path.join(root, 'data/showcase.json'), 'utf8'));
+for (const [id, game] of Object.entries(details)) {
+  if (!game.clip) continue;
+  const still = path.join(root, 'assets/previews', id + '.webp');
+  await sharp(still).resize(384, 216).webp({ quality: 79 }).toFile(path.join(output, id + '-reel.webp'));
+}
 let originalBytes = 0;
 let webpBytes = 0;
 for (const { gameFolder } of categories.flatMap((category) => category.games)) {

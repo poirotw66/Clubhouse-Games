@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>魔法氣泡 Puyo Puyo｜Clubhouse Games</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="spirit.css" />
   </head>
   <body>
     <nav class="back-to-menu-nav" aria-label="導航選單">
@@ -18,6 +19,7 @@
           <span class="badge" id="mode-badge">1P vs CPU · 6×12 · 連鎖送垃圾</span>
           <span class="badge margin-badge" id="margin-badge" hidden>⚡ 加時壓力 · 70分=1垃圾</span>
         </div>
+        <button id="spirit-gate" type="button" aria-haspopup="dialog">✦ 星靈對決</button>
         <a class="chain-practice-link" href="chain-practice.html">二連鎖練習 <span aria-hidden="true">→</span></a>
         <button id="mobile-settings" type="button" class="ghost-button" aria-expanded="false" aria-controls="match-settings">對局設定</button>
         <div class="header-actions" id="match-settings">
@@ -465,6 +467,7 @@
     <!-- Permanent ～: static/no React; mirrors ResultOverlay contract (see GAME-QUALITY-BAR). -->
     <div id="result-overlay" class="result-overlay" role="dialog" aria-modal="true" aria-label="對戰結束" hidden>
       <div class="result-card">
+        <div class="club-report"></div>
         <h2 id="result-title">對戰結束</h2>
         <p id="result-summary" class="result-summary">勝負已分。</p>
         <dl class="result-stats">
@@ -482,6 +485,36 @@
       </div>
     </div>
 
+    <dialog id="spirit-court" aria-label="星靈對決">
+      <header>
+        <strong>✦ 星靈對決</strong>
+        <button id="spirit-sound">靜音</button>
+        <button id="spirit-exit">返回對局</button>
+      </header>
+      <nav id="spirit-map" aria-label="選擇星靈"></nav>
+      <div class="spirit-layout">
+        <section class="spirit-field">
+          <div id="spirit-grid" role="group" aria-label="選擇觸媒落下的欄位"></div>
+          <output id="spirit-chain" hidden></output>
+        </section>
+        <section class="spirit-side">
+          <div id="spirit-banner"><div id="spirit-art" aria-hidden="true"></div>
+            <div><h2 id="spirit-name"></h2><p id="spirit-remark"></p></div>
+          </div>
+          <div id="spirit-rounds" aria-label="選擇關卡"></div>
+          <div id="spirit-hand"></div>
+          <div id="spirit-report" class="club-report" hidden></div>
+          <p id="spirit-status" aria-live="polite"></p>
+          <div class="spirit-buttons">
+            <button id="spirit-reset">重排本題</button>
+            <button id="spirit-hint">提示</button>
+            <button id="spirit-next" hidden>下一題 →</button>
+          </div>
+        </section>
+      </div>
+    </dialog>
+
+    <script>/*__COLLECTION__*/</script>
     <script src="js/clubhouse-synth-audio.js"></script>
     <script src="js/clubhouse-juice.js"></script>
     <script src="js/clubhouse-origin-lore.js"></script>
@@ -492,6 +525,8 @@
     <script src="js/audio.js"></script>
     <script src="js/juice.js"></script>
     <script src="js/render.js"></script>
+    <script src="js/spirit-rules.js"></script>
+    <script src="js/spirit.js"></script>
     <script src="js/main.js"></script>
   </body>
 </html>

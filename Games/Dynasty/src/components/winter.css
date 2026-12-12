@@ -1,0 +1,414 @@
+.winter-desk {
+  --mint: #64efc8;
+  --gold: #ffda90;
+  --line: #65979e4f;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 68px 18px 20px;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 24px, #5bdcb604 24px 25px),
+    radial-gradient(ellipse at 8% 0, #174f4c, transparent 56%), #06151e;
+  color: #e5f9fa;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.winter-inner {
+  width: min(100%, 1050px);
+  min-width: 0;
+}
+.winter-desk button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #173343;
+  text-align: left;
+  font-weight: bold;
+  touch-action: manipulation;
+}
+.winter-desk button[aria-pressed='true'] {
+  border-color: var(--mint);
+  background: linear-gradient(100deg, #1c5b55, #123a40);
+  box-shadow: inset 3px 0 var(--mint);
+}
+.winter-desk button:hover {
+  border-color: var(--gold);
+}
+.winter-desk button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.winter-desk header,
+.winter-steps,
+.winter-rival,
+.winter-summary,
+.winter-contracts li,
+.winter-replay {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.winter-desk header button,
+.winter-options em {
+  margin-left: auto;
+}
+.winter-desk header img {
+  width: 64px;
+}
+.winter-desk h1,
+.winter-desk h2 {
+  font-weight: 900;
+  font-size: 31px;
+  letter-spacing: 0.08em;
+  line-height: 1.35;
+}
+.winter-desk h2 {
+  font-size: 24px;
+}
+.winter-desk h3 {
+  font-size: 14px;
+  font-weight: bold;
+  margin: 12px 0 9px;
+  color: var(--gold);
+}
+.winter-desk small {
+  color: #c0d6dc;
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+}
+.winter-desk header small {
+  letter-spacing: 0.1em;
+  color: var(--mint);
+}
+.winter-steps {
+  margin: 15px 0;
+  display: grid;
+  grid-template-columns: 1fr repeat(4, 1fr);
+  font-size: 14px;
+  color: #a8c0c9;
+}
+.winter-steps span {
+  padding: 6px 0;
+  border-bottom: 3px solid var(--line);
+}
+.winter-steps [aria-current] {
+  border-color: var(--mint);
+  color: var(--mint);
+  font-weight: bold;
+}
+.winter-content {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  box-shadow: 0 28px 60px #031018ab;
+}
+.winter-board {
+  background: #091e28;
+  padding: 22px;
+}
+.winter-rival {
+  justify-content: space-between;
+  background: linear-gradient(100deg, #174351, #152931);
+  padding: 14px;
+  border-radius: 12px;
+}
+.winter-rival img {
+  width: 53px;
+}
+.winter-rival strong {
+  display: block;
+  font: 800 33px/1.2 system-ui;
+  color: var(--gold);
+}
+.winter-rival div:nth-child(3) strong {
+  color: var(--mint);
+}
+.winter-lines {
+  display: flex;
+  gap: 15px;
+  margin: 15px 0 6px;
+  font-size: 13px;
+}
+.winter-lines div {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+}
+.winter-lines meter {
+  width: 100%;
+  min-width: 10px;
+  border: 0;
+}
+.winter-lines meter::-webkit-meter-bar {
+  background: #26454e;
+  border: none;
+  height: 6px;
+}
+.winter-lines meter::-webkit-meter-optimum-value {
+  background: var(--mint);
+}
+.winter-tip,
+.winter-desk footer {
+  font-size: 12px;
+  color: #a7bfca;
+}
+.winter-roster {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.winter-roster button {
+  display: block;
+  padding: 7px 10px;
+}
+.winter-contracts {
+  margin: 14px 0;
+}
+.winter-contracts li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  font-size: 14px;
+}
+.winter-contracts b:last-of-type {
+  color: var(--mint);
+}
+.winter-contracts li span {
+  color: #c0d6dc;
+  width: 18%;
+}
+.winter-contracts li span:last-child {
+  text-align: right;
+}
+.winter-office {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  background: linear-gradient(145deg, #102d3d, #0c2433);
+}
+.winter-options {
+  display: grid;
+  gap: 9px;
+}
+.winter-options button {
+  width: 100%;
+  font-size: 15px;
+}
+.winter-options strong {
+  font-size: 17px;
+}
+.winter-jersey {
+  width: 62px;
+}
+.winter-options i,
+.winter-options em {
+  color: var(--gold);
+  font: normal 800 16px/1.3 monospace;
+}
+.winter-summary {
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--gold);
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.winter-office .winter-confirm {
+  justify-content: center;
+  font-size: 17px;
+  color: #042523;
+  background: linear-gradient(110deg, #8ef6ce, #4ed8c0);
+  min-height: 50px;
+}
+.winter-office .winter-confirm:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.winter-result {
+  border-left: 3px solid var(--mint);
+  padding: 10px 16px;
+  background: #071b27a1;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.winter-result strong {
+  color: var(--gold);
+  font-size: 16px;
+}
+.winter-desk footer {
+  text-align: center;
+  margin-top: 13px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .winter-office {
+    animation: winter-up 0.28s ease-out;
+  }
+  .winter-options .winter-jersey {
+    transition: transform 0.18s ease;
+  }
+  .winter-options [aria-pressed='true'] .winter-jersey {
+    transform: rotate(-6deg) scale(1.07);
+  }
+  @keyframes winter-up {
+    from {
+      transform: translateY(6px);
+      opacity: 0.6;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+}
+@media (max-width: 880px) {
+  .winter-desk {
+    padding: 65px 10px 18px;
+    place-items: start center;
+    font-size: 13px;
+  }
+  .winter-inner {
+    width: min(100%, 540px);
+  }
+  .winter-desk h1 {
+    font-size: 22px;
+  }
+  .winter-desk h2 {
+    font-size: 18px;
+  }
+  .winter-desk header {
+    gap: 7px;
+  }
+  .winter-desk header img,
+  .winter-rival img {
+    width: 42px;
+  }
+  .winter-desk small {
+    font-size: 11px;
+  }
+  .winter-desk button {
+    gap: 7px;
+    padding: 6px 10px;
+  }
+  .winter-steps {
+    margin: 8px 0;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .winter-steps span {
+    text-align: center;
+  }
+  .winter-content {
+    grid-template-columns: 1fr;
+    border-radius: 12px;
+  }
+  .winter-board {
+    padding: 9px;
+  }
+  .winter-rival {
+    gap: 6px;
+    padding: 6px 9px;
+  }
+  .winter-rival strong {
+    font-size: 23px;
+  }
+  .winter-lines {
+    gap: 8px;
+    margin: 7px 0 0;
+    font-size: 12px;
+  }
+  .winter-lines div {
+    gap: 4px;
+  }
+  .winter-tip {
+    font-size: 11px;
+    margin-top: 5px;
+  }
+  .winter-salaries button {
+    color: var(--mint);
+    padding: 10px 0;
+    border: 0;
+    background: transparent;
+  }
+  .winter-salaries [aria-expanded='false'] + ul {
+    display: none;
+  }
+  .winter-contracts li {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .winter-desk h3 {
+    font-size: 12px;
+    margin: 7px 0;
+  }
+  .winter-roster {
+    gap: 5px;
+    margin-bottom: 3px;
+  }
+  .winter-roster button {
+    padding: 4px 7px;
+  }
+  .winter-desk .winter-office {
+    padding: 12px;
+    gap: 9px;
+  }
+  .winter-options {
+    gap: 7px;
+  }
+  .winter-options button,
+  .winter-options i,
+  .winter-options em {
+    font-size: 13px;
+  }
+  .winter-options strong {
+    font-size: 15px;
+  }
+  .winter-jersey {
+    width: 43px;
+  }
+  .winter-summary {
+    font-size: 12px;
+  }
+  .winter-desk footer {
+    font-size: 11px;
+  }
+}
+@media (max-width: 360px) {
+  .winter-rival img {
+    display: none;
+  }
+  .winter-steps {
+    font-size: 11px;
+  }
+  .winter-roster small {
+    font-size: 10px;
+  }
+  .winter-roster button {
+    padding: 4px;
+  }
+  .winter-desk .winter-office {
+    padding: 9px;
+    gap: 7px;
+  }
+}
+
+.winter-rival .winter-deficit {
+  color: #ff958a;
+}
+@media (min-width: 881px) {
+  .winter-salaries button {
+    display: none;
+  }
+}

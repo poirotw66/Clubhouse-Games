@@ -1192,3 +1192,24 @@ function runTests() {
 runTests();
 checkChainPractice();
 console.log('Puyo logic checks passed.');
+
+loadScript('src/js/spirit-rules.js', context);
+const S = context.window.SpiritRules;
+for (let trial = 0; trial < 9; trial++) {
+  for (const misses of [0,1,2]) {
+    const puzzle = S.trial(trial, misses);
+    assert.equal(L.findGroups(puzzle.board).length, 0);
+    const paths = S.solutions(puzzle);
+    assert.equal(paths.length, 1, 'Unique catalyst path at ' + trial);
+    assert.equal(paths[0].length, puzzle.hand.length);
+    let state = puzzle.board;
+    for (const [i, column] of paths[0].entries()) {
+      const result = S.drop(state, column, puzzle.hand[i]);
+      state = result.board;
+      assert.equal(result.waves.length, i === puzzle.hand.length - 1 ? puzzle.target : 0);
+    }
+    assert.equal(L.findGroups(state).length, 0);
+    assert.equal(L.findGroups(puzzle.board).length, 0);
+  }
+}
+console.log('Spirit duels: all 27 openings have a unique winning path.');

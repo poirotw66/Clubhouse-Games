@@ -1,3 +1,4 @@
+import { RenderBudget, pixelRatio } from '@clubhouse/shared/renderBudget';
 // 海灣帆航 — entry point: boot WebGL, run the race loop, drive the HUD.
 
 import { presentGame } from '@clubhouse/shared/flagship';
@@ -20,6 +21,7 @@ import { listCourses } from './courses.js';
 import { createMarks, gatePosts, markKind } from './marks.js';
 import { clamp } from './math.js';
 import {
+  sfxCountdown,
   sfxFinish,
   sfxGateClear,
   sfxGust,
@@ -246,6 +248,8 @@ function startGame(gl, canvas) {
   };
 
   const resultOverlay = createResultOverlay(document.body);
+  // Keep the retry button within reach even with all six gate splits.
+  resultOverlay.root.setAttribute('data-compact-stats', '');
   const practiceResult = $('#practice-result');
 
   function modeKey() {
@@ -1288,9 +1292,8 @@ function startGame(gl, canvas) {
   let hudAcc = 0;
 
   let now = last;
-  let resolution = Math.min(window.devicePixelRatio || 1, 2);
-  let slowFrames = 0;
-  let fastFrames = 0;
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const budget = new RenderBudget(touch ? 1 : 0);
   function frame(timestamp) {
     const dt = clamp((timestamp - last) / 1000, 0, 0.25);
     last = timestamp;
@@ -1302,22 +1305,15 @@ function startGame(gl, canvas) {
         else $('#btn-help-close').click();
       }
       if (blocked || !$('#help-panel').hidden) {
+        budget.reset();
         input.releaseControls();
         requestAnimationFrame(frame);
         return;
       }
       if (input.consumePress('KeyR')) resetRace();
     }
-    if (active()) {
-      // Reduce only the WebGL buffer when frames consistently miss 24 fps.
-      slowFrames = dt > 1 / 24 ? slowFrames + 1 : 0;
-      fastFrames = dt < 1 / 50 ? fastFrames + 1 : 0;
-      if (slowFrames >= 8 || fastFrames >= 180) {
-        const ceiling = Math.min(window.devicePixelRatio || 1, 2);
-        resolution = clamp(resolution * (slowFrames ? 0.75 : 1.1), 0.65, ceiling);
-        slowFrames = fastFrames = 0;
-      }
-    }
+    if (active() && !document.hidden) budget.sample(dt);
+    else budget.reset();
 
     if (toastTimer > 0) {
       toastTimer -= dt;
@@ -1326,8 +1322,8 @@ function startGame(gl, canvas) {
     if (luffSfxCooldown > 0) luffSfxCooldown -= dt;
 
     // The chart and dock controls are DOM elements. Save the full buffer for sailing.
-    const docked = phase === 'menu' && matchMedia('(pointer: coarse)').matches;
-    const aspect = resize(gl, canvas, docked ? Math.min(1, resolution) : resolution);
+    const docked = phase === 'menu' && touch;
+    const aspect = resize(gl, canvas, docked ? .75 : pixelRatio(budget.level, touch));
     camera.resize(aspect);
 
     if (phase === 'menu') {
@@ -1350,7 +1346,7 @@ function startGame(gl, canvas) {
       camera.update(boat, 0, dt);
       camera.commit();
       renderScene(now, waves);
-      window.setTimeout(() => requestAnimationFrame(frame), 50);
+      window.setTimeout(() => requestAnimationFrame(frame), docked ? 100 : 50);
       return;
     }
 
@@ -1386,8 +1382,10 @@ function startGame(gl, canvas) {
     let controls = { rudder: 0, trimDelta: 0, autoTrim: true };
 
     if (phase === 'countdown') {
+      const previous = Math.ceil(countdown);
       countdown -= dt;
       const n = Math.ceil(countdown);
+      if (n !== previous) sfxCountdown(n);
       hud.countdown.hidden = false;
       hud.countdown.textContent = n > 0 ? String(n) : 'GO';
       const raw = input.sample(dt);
@@ -1621,6 +1619,7 @@ function startGame(gl, canvas) {
 
   $('#btn-start')?.addEventListener('click', () => {
     overlay?.classList.add('hidden');
+    sfxCountdown(3);
     if (!isPractice()) maybeShowTutorial();
     beginRaceSession();
     if (!hud.tutorial.hidden) $('#btn-tutorial-ok').focus({ preventScroll: true });

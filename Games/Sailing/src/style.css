@@ -7,7 +7,7 @@
   --panel: rgba(6, 22, 34, 0.72);
   --line: rgba(232, 244, 246, 0.18);
   --font-ui: "Noto Sans TC", "PingFang TC", sans-serif;
-  --font-display: "Outfit", "Noto Sans TC", sans-serif;
+  --font-display: "Outfit", "Noto Sans TC", system-ui, sans-serif;
 }
 
 * {
@@ -1340,6 +1340,9 @@ body.easy-mode .tactical-playbook-card[hidden] {
 }
 
 .touch-btn {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   width: 76px;
   height: 76px;
   border-radius: 18px;
@@ -1735,7 +1738,7 @@ body.easy-mode .tactical-playbook-card[hidden] {
 }
 
 .speed-value {
-  font-family: "Outfit", "Noto Sans TC", sans-serif;
+  font-family: "Outfit", "Noto Sans TC", system-ui, sans-serif;
   font-size: 2.35rem;
   font-weight: 700;
   color: #e8fff8;
@@ -1963,7 +1966,8 @@ body.easy-mode .tactical-playbook-card[hidden] {
   }
 
   .coach {
-    bottom: 5.2rem;
+    /* Clear the 86px accelerator and its focus ring above the phone inset. */
+    bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 96px);
     max-width: calc(100vw - 1.5rem);
     font-size: 0.8rem;
   }
@@ -2055,7 +2059,8 @@ body.easy-mode .tactical-playbook-card[hidden] {
   }
 
   .touch-pad {
-    bottom: 1rem;
+    padding-inline: min(3vw, 1rem);
+    bottom: max(1rem, env(safe-area-inset-bottom));
   }
 
   .guide-tip {

@@ -1,6 +1,7 @@
 import {startPursuit, pursuitHud, advancePursuit, pursuitStars, pursuitRecord, MARKS, FINISH} from './pursuit.ts';
 import {officeBlock, skyRail} from './nightCity.ts';
 import * as THREE from 'three';
+import { RenderBudget, pixelRatio } from '@clubhouse/shared/renderBudget';
 import { haptic } from '@clubhouse/shared/juice';
 import {
   BASE_SPEED,
@@ -148,6 +149,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
 
   const hasDom = typeof document !== 'undefined' && typeof window !== 'undefined';
   const compact = hasDom && window.matchMedia?.('(pointer: coarse) and (max-width: 900px)').matches;
+  const budget = new RenderBudget(compact ? 1 : 0);
   const renderer = hasDom
     ? new THREE.WebGLRenderer({
         antialias: !compact || window.devicePixelRatio < 1.5,
@@ -163,7 +165,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
       } as unknown as THREE.WebGLRenderer);
 
   if (hasDom) {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1.5 : 2));
+    renderer.setPixelRatio(pixelRatio(budget.level, compact));
     renderer.setClearColor(0x050816, 1);
     renderer.shadowMap.enabled = false;
   }
@@ -942,7 +944,9 @@ export function createGameWorld(config: RunConfig): GameWorld {
     if (phase === 'paused' && !needsDraw) return;
     needsDraw = false;
     try {
-      const rawDt = Math.min(0.05, clock.getDelta());
+      const elapsed = clock.getDelta();
+      if (phase === 'running' && budget.sample(elapsed)) renderer.setPixelRatio(pixelRatio(budget.level, compact));
+      const rawDt = Math.min(0.05, elapsed);
       if (hitstopT > 0) {
         hitstopT = Math.max(0, hitstopT - rawDt);
         if (shake > 0) shake = Math.max(0, shake - rawDt * 0.5);
@@ -1024,7 +1028,8 @@ export function createGameWorld(config: RunConfig): GameWorld {
     setPaused(paused: boolean) {
       if (phase === 'over') return;
       phase = paused ? 'paused' : 'running';
-      if (!paused) clock.start();
+      if (paused) budget.reset();
+      else clock.start();
     },
     nudgeLane(dir: -1 | 1) {
       if (phase !== 'running') return;

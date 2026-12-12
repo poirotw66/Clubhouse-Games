@@ -23,6 +23,7 @@ import type { GameState } from '../game/types';
 import { traitById } from '../game/traits';
 
 interface Props {
+  onFeature: () => void;
   initialSeed: string;
   saved: GameState | null;
   archive: ArchiveEntry[];
@@ -39,6 +40,7 @@ interface Props {
 }
 
 export function TitleScreen({
+  onFeature,
   initialSeed,
   saved,
   archive,
@@ -104,6 +106,10 @@ export function TitleScreen({
             <h1 id="bl-invitation-title">棒球人生<span>你的名字，<br />值得出現在球場上。</span></h1>
             <p className="bl-story-copy">16 歲的春天，你走進高中棒球部。<br />從第一次練習，到最後一次站上打擊區——<br className="bl-wide-break" />這段生涯，由你決定。</p>
             <div className="bl-story-facts" aria-label="遊戲特色"><span>單人・生涯養成</span><span>每回合自動存檔</span></div>
+            <button className="ninth-ticket" type="button" onClick={onFeature}>
+              <span><strong>逆轉九局</strong><small>三個年紀，三次再見安打的機會。</small></span>
+              <b aria-hidden="true">→</b>
+            </button>
           </div>
 
           <section className="bl-entry-ticket" aria-label="生涯入場券">

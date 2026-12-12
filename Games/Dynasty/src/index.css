@@ -154,3 +154,15 @@ body {
   background: rgba(100, 116, 139, 0.8);
 }
 
+
+.winter-ticket {
+  display: flex; align-items: center; justify-content: space-between;
+  text-align: left; width: 100%; gap: 8px; cursor: pointer;
+  padding: 12px 18px; border-radius: 15px; color: #95ffe6;
+  background: linear-gradient(98deg,#074d48ee 10%,#08132580), url('/stadium-night.jpg') center 53% / cover;
+  border: 1px solid currentColor;
+}
+.winter-ticket strong { font-size: 20px; letter-spacing: .08em; }
+.winter-ticket small { display: block; font-size: 13px; color: #fff; text-shadow: 0 1px 4px #000; }
+.winter-ticket b { font-size: 24px; }
+.winter-ticket:hover { box-shadow: 0 0 15px #fcfcfc48; }

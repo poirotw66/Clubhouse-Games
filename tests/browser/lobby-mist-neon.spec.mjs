@@ -66,23 +66,23 @@ test('lab searches introductions and actual same-device modes', async ({ page })
   const search = page.locator('#game-search');
   const visibleNames = page.locator('.game-tile:visible .tile-name');
 
-  await search.fill('同色四顆消除');
-  await expect(visibleNames).toHaveText(['魔法氣泡']);
+  await search.fill('傾倒彩色液體');
+  await expect(visibleNames).toHaveText(['神秘液體排序']);
 
   for (const query of ['雙人', '兩人', '双人', '两人', '2 人', '2人']) {
     await search.fill(query);
     const matches = await page.locator('.game-tile:visible').evaluateAll((tiles) =>
       tiles.map((tile) => tile.dataset.folder));
     expect(matches).toEqual(['Checkers', 'Dominoes',
-      'Puyo-Puyo', 'Instant-Flash', 'Astra-train']);
+      'Instant-Flash', 'Astra-train']);
   }
 
   await search.fill('本机对战');
-  await expect(visibleNames).toHaveCount(4);
+  await expect(visibleNames).toHaveCount(3);
   await expect(page.locator('[data-folder="Astra-train"]')).toBeHidden();
 
   await search.fill('1 人');
-  await expect(page.locator('[data-folder="Toy-Boxing"]')).toBeVisible();
+  await expect(page.locator('[data-folder="Fifteen-Puzzle"]')).toBeVisible();
   await expect(page.locator('[data-folder="Checkers"]')).toBeVisible();
 });
 
@@ -162,10 +162,10 @@ test('single-game lucky label fits alongside usable search on narrow phones', as
   }
 });
 
-test('boutique gallery supports keyboard matrix navigation across the 18 curated titles', async ({ page }) => {
+test('boutique gallery supports keyboard matrix navigation across the 24 curated titles', async ({ page }) => {
   await page.goto('./');
   const cards = page.locator('#flagship-showcase .flagship-card');
-  await expect(cards).toHaveCount(18);
+  await expect(cards).toHaveCount(24);
 
   // ArrowDown focuses first card
   await page.keyboard.press('ArrowDown');
@@ -226,7 +226,7 @@ test('lobby caches FX settings and refreshes after same-page, cross-page and mot
   await expect(canvas).toBeVisible();
 });
 
-test('flagship showcase renders eighteen curated previews with valid local art and direct play links', async ({ page }) => {
+test('flagship showcase renders twenty-four curated previews with valid local art and direct play links', async ({ page }) => {
   await page.goto('./');
   const showcase = page.locator('#flagship-showcase');
   await expect(showcase).toBeVisible();
@@ -234,6 +234,12 @@ test('flagship showcase renders eighteen curated previews with valid local art a
 
   const expected = [
     ...[
+      ['Toy-Boxing', '玩具拳擊'],
+      ['Baseball-Life', '棒球人生'],
+      ['Dynasty', '球團王朝'],
+      ['Danmaku-Abyss', '彈幕深淵'],
+      ['Switchpoint-Run', '岔道疾走'],
+      ['Puyo-Puyo', '魔法氣泡'],
       ['Cyber-Neon-Rush', '霓虹疾馳'], ['Toy-Baseball', '玩具棒球'],
       ['Koi-Koi', '花牌 Koi-Koi'], ['Coin-Cascade', '幣潮'],
       ['Connect-Four', '四子棋'], ['Every-Corner', '走透透'],
@@ -311,7 +317,7 @@ test('curator doorway on index links cleanly to lab.html and lab links back', as
   await doorwayCard.click();
   await expect(page).toHaveURL(/lab\.html$/);
   await expect(page.locator('#lab-heading')).toBeVisible();
-  await expect(page.locator('.game-tile')).toHaveCount(31);
+  await expect(page.locator('.game-tile')).toHaveCount(25);
 
   const backLink = page.locator('a.btn-back-gallery');
   await expect(backLink).toBeVisible();

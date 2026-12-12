@@ -413,14 +413,53 @@
   const spotlight = document.querySelector('.spotlight');
   const preview = document.getElementById('game-preview');
 
+  const trailer = document.getElementById('trailer');
   if (spotlight && preview) {
     const slides = [...spotlight.querySelectorAll('.spotlight-slide')];
     const thumbs = [...spotlight.querySelectorAll('.spotlight-thumb')];
     const [previous, next] = spotlight.querySelectorAll('.spotlight-pager button');
     const counter = spotlight.querySelector('.spotlight-count');
     let current = 0;
+    const toggle = spotlight.querySelector('.cycle-toggle');
+    const stage = slides[0].parentElement;
+    let stopped = false;
+    let onScreen = true;
+    function syncCycle() {
+      const available = lobbyFxMultiplier === 1 && !navigator.connection?.saveData;
+      const moving = available && !stopped && onScreen && !document.hidden &&
+        !document.querySelector('dialog[open]') && !stage.contains(document.activeElement);
+      toggle.hidden = !available;
+      toggle.setAttribute('aria-label', stopped ? '開始輪播' : '暫停輪播');
+      toggle.classList.toggle('stopped', stopped);
+      spotlight.classList.toggle('cycling', moving);
+      stage.setAttribute('aria-live', moving ? 'off' : 'polite');
+    }
 
-    function showSlide(index) {
+    toggle.addEventListener('click', () => { stopped = !stopped; syncCycle(); });
+    stage.addEventListener('focusin', syncCycle);
+    stage.addEventListener('focusout', () => queueMicrotask(syncCycle));
+    document.addEventListener('visibilitychange', syncCycle);
+    new MutationObserver(syncCycle).observe(document.documentElement, {
+      subtree: true, attributes: true, attributeFilter: ['data-juice-fx', 'open'],
+    });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => {
+        onScreen = entry.intersectionRatio >= .25;
+        syncCycle();
+      }, { threshold: [.25] }).observe(spotlight);
+    }
+    syncCycle();
+    spotlight.addEventListener('animationend', event => {
+      if (event.animationName === 'slide-time' && spotlight.classList.contains('cycling')) {
+        showSlide(current + 1, true);
+      }
+    });
+
+    function showSlide(index, automatic = false) {
+      if (!automatic) {
+        stopped = true;
+        syncCycle();
+      }
       current = (index + slides.length) % slides.length;
       spotlight.dataset.scene = slides[current].dataset.folder;
       slides.forEach((slide, i) => {
@@ -444,6 +483,70 @@
     });
 
     const cards = [...document.querySelectorAll('.flagship-card')];
+    const premiere = spotlight.querySelector('.trailer-open');
+    const film = trailer.querySelector('video');
+    const music = trailer.querySelector('.trailer-music');
+    const order = premiere.dataset.lineup.split(' ').map(id => cards.find(card => card.dataset.flagship === id));
+    const filmLink = trailer.querySelector('a');
+    let scene = -1;
+    function syncScene() {
+      const nextScene = Math.min(order.length - 1, Math.floor(film.currentTime / Number(premiere.dataset.cut)));
+      if (nextScene === scene) return;
+      scene = nextScene;
+      const card = order[scene];
+      const play = card.querySelector('.flagship-play');
+      filmLink.href = play.getAttribute('href');
+      filmLink.dataset.game = play.dataset.game;
+      trailer.querySelector('small').textContent = String(scene + 1).padStart(2, '0') + ' / ' + order.length + '　' +
+        card.querySelector('.flagship-genre').textContent;
+      trailer.querySelector('h3').textContent = play.dataset.game;
+    }
+    premiere.addEventListener('click', () => {
+      film.hidden = false;
+      trailer.querySelector('p').hidden = true;
+      film.src = 'assets/flagship/trailer.webm';
+      film.volume = 1;
+      film.muted = document.querySelector('.sound-toggle').getAttribute('aria-pressed') !== 'true';
+      music.setAttribute('aria-pressed', String(!film.muted));
+      music.disabled = false;
+      scene = -1;
+      syncScene();
+      trailer.showModal();
+      stopFxLoop();
+      film.play().catch(() => { /* Native controls are available. */ });
+    });
+    music.addEventListener('click', () => {
+      if (film.volume === 0) {
+        film.volume = 1;
+        film.muted = false;
+      } else film.muted = !film.muted;
+    });
+    // Keep a player's choice stable as they reach for the launch link.
+    function holdScene() {
+      film.pause();
+      syncScene();
+    }
+    filmLink.addEventListener('focus', holdScene);
+    filmLink.addEventListener('pointerdown', holdScene);
+    film.addEventListener('volumechange', () => music.setAttribute('aria-pressed', String(!film.muted && film.volume > 0)));
+    film.addEventListener('timeupdate', syncScene);
+    film.addEventListener('seeking', syncScene);
+    film.addEventListener('error', () => {
+      if (!film.error || !trailer.open) return;
+      film.hidden = true;
+      music.disabled = true;
+      trailer.querySelector('p').hidden = false;
+    });
+    trailer.querySelector('.trailer-close').addEventListener('click', () => trailer.close());
+    trailer.addEventListener('click', event => { if (event.target === trailer) trailer.close(); });
+    trailer.addEventListener('close', () => {
+      if (trailer.open) return;
+      film.pause();
+      if (pageVisible) startFxLoop();
+      film.removeAttribute('src');
+      film.load();
+    });
+
     const shelves = [...document.querySelectorAll('[data-shelf]')];
     for (const shelf of shelves) {
       shelf.addEventListener('click', () => {
@@ -523,6 +626,7 @@
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && preview.open) clip.pause();
+      if (document.hidden && trailer.open) film.pause();
     });
 
     document.querySelectorAll('.flagship-card').forEach((card) => {
@@ -570,7 +674,7 @@
   }
 
   document.addEventListener('keydown', (event) => {
-    if (preview?.open || document.querySelector('.nav-toggle[aria-expanded=true]')) return;
+    if (preview?.open || trailer?.open || document.querySelector('.nav-toggle[aria-expanded=true]')) return;
     const target = event.target;
     const typing =
       target instanceof HTMLElement &&
@@ -842,7 +946,7 @@
   }
 
   function startFxLoop() {
-    if (!lobbyCanvas || rafId || lobbyFxMultiplier <= 0 || !pageVisible) return;
+    if (!lobbyCanvas || rafId || lobbyFxMultiplier <= 0 || !pageVisible || trailer?.open) return;
     rafId = requestAnimationFrame(tick);
   }
 

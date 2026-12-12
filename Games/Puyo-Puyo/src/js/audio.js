@@ -41,7 +41,7 @@
     }
 
     oscillator.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(global.ClubEdition?.gameOutput(ctx) ?? ctx.destination);
 
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(volume, start + 0.01);

@@ -1106,7 +1106,7 @@ const STR = {
     keyReset: '重飛',
     keyCam: '視角',
     camBtn: '視角 C',
-    qualityBtn: '畫質', qualityHigh: '高', qualityMedium: '中', qualityLow: '低',
+    qualityBtn: '畫質', qualityAuto: '自動', qualityHigh: '高', qualityMedium: '中', qualityLow: '低',
     camMode0: '動態追焦',
     camMode0Short: '追焦',
     camMode0Title: '動態特技追焦 (按 C 切換)',
@@ -1203,7 +1203,7 @@ const STR = {
     keyReset: 'RETRY',
     keyCam: 'CAM',
     camBtn: '📹 CAM',
-    qualityBtn: 'GRAPHICS', qualityHigh: 'HIGH', qualityMedium: 'MED', qualityLow: 'LOW',
+    qualityBtn: 'GRAPHICS', qualityAuto: 'AUTO', qualityHigh: 'HIGH', qualityMedium: 'MED', qualityLow: 'LOW',
     camMode0: 'Dynamic Action',
     camMode0Short: 'Action',
     camMode0Title: 'Dynamic Action Cam (Press C)',
@@ -1290,11 +1290,15 @@ const QUALITY = Object.freeze({
   medium: { dpr: 1.25, shadows: true, particles: .6 },
   low: { dpr: 1, shadows: false, particles: .3 },
 });
-let quality = postFX.isSoftware ? 'low' : 'medium';
+const qualityLevels = Object.keys(QUALITY);
+const autoStart = postFX.isSoftware || matchMedia('(max-width: 768px)').matches ? 'low' : 'medium';
+let quality = autoStart;
+let autoQuality = true;
+const renderBudget = window.ClubEdition?.RenderBudget
+  ? new window.ClubEdition.RenderBudget(qualityLevels.indexOf(quality)) : null;
 try {
   const saved = localStorage.getItem('wallflip3.quality');
-  if (QUALITY[saved]) quality = saved;
-  else if (matchMedia('(max-width: 768px)').matches) quality = 'low';
+  if (qualityLevels.includes(saved)) { quality = saved; autoQuality = false; }
 } catch (_) {}
 renderer.shadowMap.enabled = QUALITY[quality].shadows;
 function syncPostFxState() {
@@ -2090,7 +2094,7 @@ function updateAllText() {
   if (el.lblKeyReset) el.lblKeyReset.textContent = t('keyReset');
   if (el.lblKeyCam) el.lblKeyCam.textContent = t('keyCam');
   if (el.camBtn) el.camBtn.textContent = t('camBtn');
-  if (el.qualityBtn) el.qualityBtn.textContent = `${t('qualityBtn')} ${t('quality' + quality[0].toUpperCase() + quality.slice(1))}`;
+  if (el.qualityBtn) el.qualityBtn.textContent = `${t('qualityBtn')} ${autoQuality ? t('qualityAuto') : t('quality' + quality[0].toUpperCase() + quality.slice(1))}`;
   el.mutebtn.title = t('muteTitle');
   el.mutebtn.textContent = muted ? t('muteOff') : t('muteOn');
   el.langbtn.textContent = t('langBtn');
@@ -2486,22 +2490,32 @@ try {
   if (!isNaN(savedCam) && savedCam >= 0 && savedCam <= 1) cameraMode = savedCam;
 } catch {}
 
-function setQuality(level) {
-  if (!QUALITY[level]) return;
+function setQuality(level, automatic = false) {
+  if (!qualityLevels.includes(level) && level !== 'auto') return;
+  if (!automatic) {
+    autoQuality = level === 'auto';
+    try { localStorage.setItem('wallflip3.quality', level); } catch (_) {}
+    if (autoQuality) {
+      level = autoStart;
+      if (renderBudget) {
+        renderBudget.reset();
+        renderBudget.level = qualityLevels.indexOf(level);
+      }
+    }
+  }
   quality = level;
-  try { localStorage.setItem('wallflip3.quality', level); } catch (_) {}
   renderer.shadowMap.enabled = QUALITY[level].shadows;
   renderer.shadowMap.needsUpdate = true;
   scene.traverse(object => { if (object.material) object.material.needsUpdate = true; });
   document.body.dataset.quality = level;
   syncPostFxState();
   resize();
-  if (el.qualityBtn) el.qualityBtn.textContent = `${t('qualityBtn')} ${t('quality' + level[0].toUpperCase() + level.slice(1))}`;
+  if (el.qualityBtn) el.qualityBtn.textContent = `${t('qualityBtn')} ${autoQuality ? t('qualityAuto') : t('quality' + quality[0].toUpperCase() + quality.slice(1))}`;
 }
 el.qualityBtn.addEventListener('click', event => {
   event.stopPropagation();
-  const levels = Object.keys(QUALITY);
-  setQuality(levels[(levels.indexOf(quality) + 1) % levels.length]);
+  const levels = ['auto', ...qualityLevels];
+  setQuality(levels[(levels.indexOf(autoQuality ? 'auto' : quality) + 1) % levels.length]);
   el.qualityBtn.blur();
 });
 
@@ -4002,6 +4016,10 @@ renderer.setAnimationLoop(now => {
   lastPaint=now;
   preview.painted();
   const rawDt = last ? (now - last) / 1000 : 0;
+  if (renderBudget && autoQuality && !postFX.isSoftware) {
+    if (screen !== null || parked || waitingEnd) renderBudget.reset();
+    else if (renderBudget.sample(rawDt)) setQuality(qualityLevels[renderBudget.level], true);
+  }
   const dt = Math.min(rawDt, .1);
   last = now;
   const t = now / 1000;

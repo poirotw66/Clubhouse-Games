@@ -14,12 +14,6 @@ async function play(page, game) {
       await wait(delay);
     }
   };
-  const hold = async (key, ms) => {
-    await page.keyboard.down(key);
-    await wait(ms);
-    await page.keyboard.up(key);
-  };
-
   // Let each game render fully before starting the excerpt.
   let start;
   let still;
@@ -30,14 +24,6 @@ async function play(page, game) {
   const intro = button('知道了');
   if (await intro.isVisible()) await intro.click();
   switch (game) {
-    case 'Baseball-Life':
-      await click('開始新的棒球人生');
-      await page.locator('#name-input').fill('阿翔');
-      await click('建立球員並開始遊戲');
-      await button('放棄目前進度並回到標題').waitFor();
-      begin();
-      await keys(['1', '2', '1', '1'], 980);
-      break;
     case 'Checkers':
       await click(/對戰・/);
       await click('雙人');
@@ -47,16 +33,6 @@ async function play(page, game) {
         await click(name);
         await wait(530);
       }
-      break;
-    case 'Danmaku-Abyss':
-      await click(/開啟模式關卡包/);
-      await click('繼續模式關卡包');
-      await wait(2400);
-      begin();
-      await hold('ArrowLeft', 680);
-      await hold('ArrowRight', 1190);
-      await hold('ArrowLeft', 1130);
-      await hold('ArrowRight', 860);
       break;
     case 'Dialed-Color':
       await click('1 秒');
@@ -79,12 +55,6 @@ async function play(page, game) {
         await page.getByRole('group', { name: '選擇出牌端點' }).locator('button:enabled').first().click();
         await wait(1160);
       }
-      break;
-    case 'Dynasty':
-      await click('接下總管職務並開始遊戲');
-      await page.locator('.dy-choice:enabled').first().waitFor();
-      begin();
-      await keys(['1', '2', '1', '1'], 960);
       break;
     case 'Fifteen-Puzzle': {
       await click('經典模式');
@@ -148,29 +118,6 @@ async function play(page, game) {
       await wait(580);
       await click('紅♦Q，10 分');
       break;
-    case 'Puyo-Puyo':
-      await center(page.getByRole('img', { name: '1P 場地' }));
-      await keys(['x', 'Space', 'ArrowLeft', 'Space', 'ArrowRight', 'Space'], 250);
-      begin();
-      await keys(['x', 'ArrowRight', 'Space', 'ArrowLeft', 'Space', 'x', 'Space', 'ArrowLeft', 'Space', 'ArrowRight', 'Space'], 335);
-      break;
-    case 'Switchpoint-Run':
-      await page.getByText('進入調度指揮中心').click();
-      await page.getByPlaceholder(/自訂種子/).fill('SPEED0');
-      await click(/扳道出發/);
-      begin();
-      await keys(['ArrowLeft', 'ArrowRight', 'ArrowRight', 'ArrowLeft'], 470);
-      await wait(1150);
-      await page.keyboard.press('ArrowUp');
-      break;
-    case 'Toy-Boxing':
-      await click('自由對戰');
-      await page.locator('.boxing-start').click();
-      await page.locator('.boxing-hud').waitFor();
-      await wait(3400);
-      begin();
-      await keys(['j', 'j', 'k', 'j', 'l', 'k', 'j', 'k'], 490);
-      break;
     default:
       throw new Error('Unknown title: ' + game);
   }
@@ -180,8 +127,8 @@ async function play(page, game) {
 }
 
 const games = [
-  'Baseball-Life', 'Checkers', 'Danmaku-Abyss', 'Dialed-Color', 'Dominoes',
-  'Dynasty', 'Fifteen-Puzzle', 'FreeCell', 'Instant-Flash', 'Klondike', 'Memory-Match',
-  'Mystery-Liquid-Sort', 'Pick-Red', 'Puyo-Puyo', 'Switchpoint-Run', 'Toy-Boxing',
+  'Checkers', 'Dialed-Color', 'Dominoes',
+  'Fifteen-Puzzle', 'FreeCell', 'Instant-Flash', 'Klondike', 'Memory-Match',
+  'Mystery-Liquid-Sort', 'Pick-Red',
 ];
 await record(games, play, (game) => 'Games/' + game + '/');

@@ -139,10 +139,17 @@
           </div>
         </div>
       </div>
+      <button type="button" class="trailer-open" aria-haspopup="dialog" data-lineup="Cyber-Neon-Rush Toy-Boxing Brick-Kart-Racing Switchpoint-Run Koi-Koi Puyo-Puyo Dynasty Baseball-Life Clip-Clop Coin-Cascade Danmaku-Abyss Cinder-Keep" data-cut="2.4">
+        <span><svg aria-hidden="true"><use href="#play" /></svg></span>旗艦預告<small>0:30</small>
+      </button>
       <div class="spotlight-controls hall-width">
         <div class="spotlight-pager">
           <button type="button" aria-label="上一款"><svg aria-hidden="true"><use href="#chevron" /></svg></button>
           <button type="button" aria-label="下一款"><svg aria-hidden="true"><use href="#chevron" /></svg></button>
+          <button type="button" class="cycle-toggle" aria-label="暫停輪播" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+            <svg aria-hidden="true"><use href="#play" /></svg>
+          </button>
           <span class="spotlight-count" aria-hidden="true"><b>01</b><span></span>03</span>
         </div>
         <div class="spotlight-thumbs">
@@ -172,7 +179,7 @@
         <button class="reel-shot" type="button" data-reel="Brick-Kart-Racing" data-tip="借加速墊衝進暴雨，出彎時留意輪胎抓地力。"
           aria-label="播放積木賽車 · 雨中搶彎" aria-haspopup="dialog">
           <span class="reel-frame">
-            <img src="assets/previews/Brick-Kart-Racing.webp" alt="" width="960" height="540" loading="lazy" decoding="async" />
+            <img src="assets/covers/optimized/Brick-Kart-Racing-reel.webp" alt="" width="384" height="216" loading="lazy" decoding="async" />
             <svg aria-hidden="true"><use href="#play" /></svg>
           </span>
           <strong>雨中搶彎</strong><small>風暴單圈</small>
@@ -180,7 +187,7 @@
         <button class="reel-shot" type="button" data-reel="Roguelike-Snake" data-tip="帶著兩枚月印闖入第三層，抓準空檔繞過蝕月之眼。"
           aria-label="播放蛇窟迴廊 · 月蝕現身" aria-haspopup="dialog">
           <span class="reel-frame">
-            <img src="assets/previews/Roguelike-Snake.webp" alt="" width="960" height="540" loading="lazy" decoding="async" />
+            <img src="assets/covers/optimized/Roguelike-Snake-reel.webp" alt="" width="384" height="216" loading="lazy" decoding="async" />
             <svg aria-hidden="true"><use href="#play" /></svg>
           </span>
           <strong>月蝕現身</strong><small>月蝕秘境</small>
@@ -188,7 +195,7 @@
         <button class="reel-shot" type="button" data-reel="Big-Two" data-tip="先出同花，再猜對手能不能接。預判命中，多拿兩分。"
           aria-label="播放大老二 · 預判逆轉" aria-haspopup="dialog">
           <span class="reel-frame">
-            <img src="assets/previews/Big-Two.webp" alt="" width="960" height="540" loading="lazy" decoding="async" />
+            <img src="assets/covers/optimized/Big-Two-reel.webp" alt="" width="384" height="216" loading="lazy" decoding="async" />
             <svg aria-hidden="true"><use href="#play" /></svg>
           </span>
           <strong>預判逆轉</strong><small>金雀盃</small>
@@ -196,7 +203,7 @@
         <button class="reel-shot" type="button" data-reel="Sailing" data-tip="從出港閘門切向松林岬，順著風向調整船頭。"
           aria-label="播放海灣帆航 · 穿越航門" aria-haspopup="dialog">
           <span class="reel-frame">
-            <img src="assets/previews/Sailing.webp" alt="" width="960" height="540" loading="lazy" decoding="async" />
+            <img src="assets/covers/optimized/Sailing-reel.webp" alt="" width="384" height="216" loading="lazy" decoding="async" />
             <svg aria-hidden="true"><use href="#play" /></svg>
           </span>
           <strong>穿越航門</strong><small>群島探險</small>
@@ -204,7 +211,7 @@
         <button class="reel-shot" type="button" data-reel="Block-the-smash" data-tip="從正面看斜線殺漏在哪裡，再從側面看追身殺如何碰到拍面。"
           aria-label="播放羽毛球接殺訓練 · 拍面慢放" aria-haspopup="dialog">
           <span class="reel-frame">
-            <img src="assets/previews/Block-the-smash.webp" alt="" width="960" height="540" loading="lazy" decoding="async" />
+            <img src="assets/covers/optimized/Block-the-smash-reel.webp" alt="" width="384" height="216" loading="lazy" decoding="async" />
             <svg aria-hidden="true"><use href="#play" /></svg>
           </span>
           <strong>拍面慢放</strong><small>六球診斷</small>
@@ -212,7 +219,7 @@
         <button class="reel-shot" type="button" data-reel="Clockwork-Keep" data-tip="不同塔種緊鄰布陣，讓齒輪連動迎擊終章第一波敵軍。"
           aria-label="播放發條守城 · 鐘樓攻防" aria-haspopup="dialog">
           <span class="reel-frame">
-            <img src="assets/previews/Clockwork-Keep.webp" alt="" width="960" height="540" loading="lazy" decoding="async" />
+            <img src="assets/covers/optimized/Clockwork-Keep-reel.webp" alt="" width="384" height="216" loading="lazy" decoding="async" />
             <svg aria-hidden="true"><use href="#play" /></svg>
           </span>
           <strong>鐘樓攻防</strong><small>午夜鐘樓</small>
@@ -226,12 +233,13 @@
         <svg viewBox="0 0 30 30" aria-hidden="true"><path d="M3 8.5 7 21h16l4-12.5-7 5L15 5l-5 8.5zM8 25h14"/><path d="m15 13 1.5 2.5L15 18l-1.5-2.5z" fill="currentColor"/></svg>
         <h2 id="flagship-heading">鎮館推薦</h2>
         <span class="collection-en" lang="en">Collection</span>
-        <a href="./lab.html">探索實驗室<span><span id="lab-total-stat">31</span> 款</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+        <a href="./lab.html">探索實驗室<span><span id="lab-total-stat">25</span> 款</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
       </header>
       <div class="collection-tools">
         <div role="group" aria-label="選擇館藏">
           <button type="button" data-shelf="all" aria-pressed="true">全部</button>
-          <button type="button" data-shelf="3" aria-pressed="false">最新六款</button>
+          <button type="button" data-shelf="4" aria-pressed="false">最新六款</button>
+          <button type="button" data-shelf="3" aria-pressed="false">第三輯</button>
           <button type="button" data-shelf="2" aria-pressed="false">第二輯</button>
           <button type="button" data-shelf="1" aria-pressed="false">第一輯</button>
         </div>
@@ -242,6 +250,156 @@
       </div>
       <div class="flagship-grid" role="list">
         <!-- GENERATED_BOUTIQUE_GALLERY -->
+        <article class="flagship-card" data-edition="4" data-flagship="Toy-Boxing" data-preview="Toy-Boxing" data-still="assets/previews/Toy-Boxing.webp" role="listitem">
+          <button type="button" class="flagship-media" aria-label="預覽玩具拳擊實機畫面" aria-haspopup="dialog">
+            <picture>
+              <source type="image/webp" srcset="assets/covers/optimized/Toy-Boxing-640.webp" />
+              <img src="assets/covers/optimized/Toy-Boxing-640.jpg" alt="玩具拳擊封面" width="640" height="360" loading="lazy" decoding="async" />
+            </picture>
+            <span class="flagship-genre">拳王生涯</span>
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
+          <button class="favorite" type="button" data-favorite="Toy-Boxing" aria-label="收藏玩具拳擊" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
+          <div class="flagship-body">
+            <h3 class="flagship-name"><a href="game.html?id=Toy-Boxing">玩具拳擊</a></h3>
+            <p class="flagship-en" lang="en">Toy Boxing</p>
+            <p class="flagship-pitch">讀懂對手的佯攻，擋住來拳。等時間慢下來，在金色區域打出逆轉一擊。</p>
+            <div class="flagship-foot">
+              <a href="./Games/Toy-Boxing/" class="flagship-play" data-game="玩具拳擊">
+                <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">玩具拳擊</span>
+              </a>
+              <a href="game.html?id=Toy-Boxing" class="flagship-spec">遊戲詳情<span class="sr-only">玩具拳擊</span></a>
+            </div>
+          </div>
+        </article>
+
+        <article class="flagship-card" data-edition="4" data-flagship="Baseball-Life" data-preview="Baseball-Life" data-still="assets/previews/Baseball-Life.webp" role="listitem">
+          <button type="button" class="flagship-media" aria-label="預覽棒球人生實機畫面" aria-haspopup="dialog">
+            <picture>
+              <source type="image/webp" srcset="assets/covers/optimized/Baseball-Life-640.webp" />
+              <img src="assets/covers/optimized/Baseball-Life-640.jpg" alt="棒球人生封面" width="640" height="360" loading="lazy" decoding="async" />
+            </picture>
+            <span class="flagship-genre">逆轉九局</span>
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
+          <button class="favorite" type="button" data-favorite="Baseball-Life" aria-label="收藏棒球人生" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
+          <div class="flagship-body">
+            <h3 class="flagship-name"><a href="game.html?id=Baseball-Life">棒球人生</a></h3>
+            <p class="flagship-en" lang="en">Baseball Life</p>
+            <p class="flagship-pitch">從十六歲的第一個選擇，到九局下的最後一棒。這次，要拚長打還是相信隊友？</p>
+            <div class="flagship-foot">
+              <a href="./Games/Baseball-Life/" class="flagship-play" data-game="棒球人生">
+                <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">棒球人生</span>
+              </a>
+              <a href="game.html?id=Baseball-Life" class="flagship-spec">遊戲詳情<span class="sr-only">棒球人生</span></a>
+            </div>
+          </div>
+        </article>
+
+        <article class="flagship-card" data-edition="4" data-flagship="Dynasty" data-preview="Dynasty" data-still="assets/previews/Dynasty.webp" role="listitem">
+          <button type="button" class="flagship-media" aria-label="預覽球團王朝實機畫面" aria-haspopup="dialog">
+            <picture>
+              <source type="image/webp" srcset="assets/covers/optimized/Dynasty-640.webp" />
+              <img src="assets/covers/optimized/Dynasty-640.jpg" alt="球團王朝封面" width="640" height="360" loading="lazy" decoding="async" />
+            </picture>
+            <span class="flagship-genre">冬季交易會</span>
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
+          <button class="favorite" type="button" data-favorite="Dynasty" aria-label="收藏球團王朝" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
+          <div class="flagship-body">
+            <h3 class="flagship-name"><a href="game.html?id=Dynasty">球團王朝</a></h3>
+            <p class="flagship-en" lang="en">Dynasty</p>
+            <p class="flagship-pitch">選進明日之星，或換來即戰力？盯緊預算，在三年內拚出一支冠軍球隊。</p>
+            <div class="flagship-foot">
+              <a href="./Games/Dynasty/" class="flagship-play" data-game="球團王朝">
+                <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">球團王朝</span>
+              </a>
+              <a href="game.html?id=Dynasty" class="flagship-spec">遊戲詳情<span class="sr-only">球團王朝</span></a>
+            </div>
+          </div>
+        </article>
+
+        <article class="flagship-card" data-edition="4" data-flagship="Danmaku-Abyss" data-preview="Danmaku-Abyss" data-still="assets/previews/Danmaku-Abyss.webp" role="listitem">
+          <button type="button" class="flagship-media" aria-label="預覽彈幕深淵實機畫面" aria-haspopup="dialog">
+            <picture>
+              <source type="image/webp" srcset="assets/covers/optimized/Danmaku-Abyss-640.webp" />
+              <img src="assets/covers/optimized/Danmaku-Abyss-640.jpg" alt="彈幕深淵封面" width="640" height="360" loading="lazy" decoding="async" />
+            </picture>
+            <span class="flagship-genre">星蝕三相</span>
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
+          <button class="favorite" type="button" data-favorite="Danmaku-Abyss" aria-label="收藏彈幕深淵" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
+          <div class="flagship-body">
+            <h3 class="flagship-name"><a href="game.html?id=Danmaku-Abyss">彈幕深淵</a></h3>
+            <p class="flagship-en" lang="en">Danmaku Abyss</p>
+            <p class="flagship-pitch">在星海的縫隙間擦身而過，蓄滿脈衝，讓整片彈幕化為星塵。</p>
+            <div class="flagship-foot">
+              <a href="./Games/Danmaku-Abyss/" class="flagship-play" data-game="彈幕深淵">
+                <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">彈幕深淵</span>
+              </a>
+              <a href="game.html?id=Danmaku-Abyss" class="flagship-spec">遊戲詳情<span class="sr-only">彈幕深淵</span></a>
+            </div>
+          </div>
+        </article>
+
+        <article class="flagship-card" data-edition="4" data-flagship="Switchpoint-Run" data-preview="Switchpoint-Run" data-still="assets/previews/Switchpoint-Run.webp" role="listitem">
+          <button type="button" class="flagship-media" aria-label="預覽岔道疾走實機畫面" aria-haspopup="dialog">
+            <picture>
+              <source type="image/webp" srcset="assets/covers/optimized/Switchpoint-Run-640.webp" />
+              <img src="assets/covers/optimized/Switchpoint-Run-640.jpg" alt="岔道疾走封面" width="640" height="360" loading="lazy" decoding="async" />
+            </picture>
+            <span class="flagship-genre">裂谷特快</span>
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
+          <button class="favorite" type="button" data-favorite="Switchpoint-Run" aria-label="收藏岔道疾走" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
+          <div class="flagship-body">
+            <h3 class="flagship-name"><a href="game.html?id=Switchpoint-Run">岔道疾走</a></h3>
+            <p class="flagship-en" lang="en">Switchpoint Run</p>
+            <p class="flagship-pitch">越過斷橋、滑過閘門。下一個岔口，要走左線修復，還是切進右線衝高分？</p>
+            <div class="flagship-foot">
+              <a href="./Games/Switchpoint-Run/" class="flagship-play" data-game="岔道疾走">
+                <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">岔道疾走</span>
+              </a>
+              <a href="game.html?id=Switchpoint-Run" class="flagship-spec">遊戲詳情<span class="sr-only">岔道疾走</span></a>
+            </div>
+          </div>
+        </article>
+
+        <article class="flagship-card" data-edition="4" data-flagship="Puyo-Puyo" data-preview="Puyo-Puyo" data-still="assets/previews/Puyo-Puyo.webp" role="listitem">
+          <button type="button" class="flagship-media" aria-label="預覽魔法氣泡實機畫面" aria-haspopup="dialog">
+            <picture>
+              <source type="image/webp" srcset="assets/covers/optimized/Puyo-Puyo-640.webp" />
+              <img src="assets/covers/optimized/Puyo-Puyo-640.jpg" alt="魔法氣泡封面" width="640" height="360" loading="lazy" decoding="async" />
+            </picture>
+            <span class="flagship-genre">星靈對決</span>
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
+          <button class="favorite" type="button" data-favorite="Puyo-Puyo" aria-label="收藏魔法氣泡" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.4 12.1C-2 5.9 6.5-.4 12 6.1c5.5-6.5 14-.2 8.6 6z"/></svg>
+            </button>
+          <div class="flagship-body">
+            <h3 class="flagship-name"><a href="game.html?id=Puyo-Puyo">魔法氣泡</a></h3>
+            <p class="flagship-en" lang="en">Puyo Puyo</p>
+            <p class="flagship-pitch">只差一顆就能引發連鎖。找出落點，讓連環爆破擊穿星靈的護盾。</p>
+            <div class="flagship-foot">
+              <a href="./Games/Puyo-Puyo/" class="flagship-play" data-game="魔法氣泡">
+                <svg aria-hidden="true"><use href="#play" /></svg>立即開玩<span class="sr-only">魔法氣泡</span>
+              </a>
+              <a href="game.html?id=Puyo-Puyo" class="flagship-spec">遊戲詳情<span class="sr-only">魔法氣泡</span></a>
+            </div>
+          </div>
+        </article>
+
         <article class="flagship-card" data-edition="3" data-flagship="Cyber-Neon-Rush" data-preview="Cyber-Neon-Rush" data-still="assets/previews/Cyber-Neon-Rush.webp" role="listitem">
           <button type="button" class="flagship-media" aria-label="預覽霓虹疾馳實機畫面" aria-haspopup="dialog">
             <picture>
@@ -720,6 +878,22 @@
     <a href="README.md">README</a>
     <a href="docs/PROJECT-STRUCTURE.md">專案架構</a>
   </footer>
+
+  <dialog id="trailer" aria-labelledby="trailer-title">
+    <header>
+      <h2 id="trailer-title">旗艦預告</h2>
+      <button type="button" class="trailer-music" aria-pressed="false">配樂</button>
+      <button type="button" class="trailer-close" aria-label="關閉預告" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+    </header>
+    <video width="960" height="540" controls playsinline muted preload="none" aria-label="旗艦遊戲實機精選"></video>
+    <p role="status" hidden>預告無法播放，仍可直接開玩。</p>
+    <footer>
+      <div><small></small><h3></h3></div>
+      <a class="hall-play"><svg aria-hidden="true"><use href="#play" /></svg>立即開玩</a>
+    </footer>
+  </dialog>
 
   <dialog id="game-preview" aria-labelledby="preview-title">
     <header>

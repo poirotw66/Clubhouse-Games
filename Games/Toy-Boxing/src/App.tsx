@@ -1,3 +1,4 @@
+import { BeltRing } from './BeltRing';
 import React, { useEffect, useRef, useState } from 'react';
 import { ReadingRing } from './ReadingRing';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
@@ -328,6 +329,7 @@ export default function ToyBoxing() {
   const [playMode, setPlayMode] = useState<PlayMode>('league');
   const [league, setLeague] = useState<LeagueProgress>(() => loadLeague());
   const [leagueIndex, setLeagueIndex] = useState(() => continueLeagueIndex(loadLeague().clearedCount));
+  const [beltOpen, setBeltOpen] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [menuTab, setMenuTab] = useState<'league' | 'free'>('league');
   /** Brief on-ring coaching line at fight start (opponent style / height tip). */
@@ -1724,6 +1726,7 @@ export default function ToyBoxing() {
         }}>返回選單</button>
       </dialog>
       <BackToMenu onBackToTitle={gameState !== 'menu' ? () => { setPaused(false); setCountdown(null); setFightTip(null); setGameState('menu'); } : undefined} />
+      {beltOpen && <BeltRing characterId={playerCharId} onClose={() => setBeltOpen(false)} />}
       {practiceOpen && <ReadingRing characterId={playerCharId} onClose={() => setPracticeOpen(false)} />}
       {showFirstRun && <FirstRunGuide onClose={() => setShowFirstRun(false)} />}
       {showLore && (
@@ -1945,6 +1948,9 @@ export default function ToyBoxing() {
                   觀察拳套的位置，選擇上段或下段。
                 </p>
 
+                <button className="belt-gate" type="button" aria-haspopup="dialog" onClick={() => setBeltOpen(true)}>
+                  <b>拳王生涯</b><span>三座擂台　慢動作反擊　→</span>
+                </button>
                 <div className="boxing-mode-switch flex gap-2 mb-4">
                   <button
                     type="button"

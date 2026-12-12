@@ -1,3 +1,4 @@
+export { RenderBudget } from './renderBudget.ts';
 export { gameOutput } from './mix.ts';
 
 const style = `

@@ -13,6 +13,11 @@ const AudioContextCtor =
 
 let audioContext: AudioContext | null = null;
 let isMutedState = false;
+let output = (context: AudioContext): AudioNode => context.destination;
+
+export function configureBaseballOutput(connect: typeof output): void {
+  output = connect;
+}
 
 // Initialize mute state from localStorage
 if (typeof window !== 'undefined') {
@@ -92,7 +97,7 @@ function triggerHeartThud(
   gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(output(ctx));
 
   osc.start(time);
   osc.stop(time + duration + 0.02);
@@ -129,7 +134,7 @@ export function playBatCrack(quality: 'sweet' | 'solid' | 'bunt' = 'sweet'): voi
 
   noise.connect(filter);
   filter.connect(noiseGain);
-  noiseGain.connect(ctx.destination);
+  noiseGain.connect(output(ctx));
   noise.start(now);
 
   // 2. Resonant maple/ash wood body tone
@@ -143,7 +148,7 @@ export function playBatCrack(quality: 'sweet' | 'solid' | 'bunt' = 'sweet'): voi
   woodGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
 
   woodOsc.connect(woodGain);
-  woodGain.connect(ctx.destination);
+  woodGain.connect(output(ctx));
 
   woodOsc.start(now);
   woodOsc.stop(now + 0.15);
@@ -168,7 +173,7 @@ export function playMittCatch(): void {
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(output(ctx));
 
   osc.start(now);
   osc.stop(now + 0.1);
@@ -205,7 +210,7 @@ export function playStadiumRoar(duration = 0.8): void {
 
   noise.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(output(ctx));
 
   noise.start(now);
   noise.stop(now + duration + 0.02);
@@ -233,7 +238,7 @@ export function playDraftGavel(): void {
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(output(ctx));
   osc.start(now);
   osc.stop(now + 0.2);
 
@@ -249,7 +254,7 @@ export function playDraftGavel(): void {
   echoGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
 
   echoOsc.connect(echoGain);
-  echoGain.connect(ctx.destination);
+  echoGain.connect(output(ctx));
   echoOsc.start(now + 0.02);
   echoOsc.stop(now + 0.28);
 }
@@ -274,7 +279,7 @@ export function playCameraShutter(): void {
     gain.gain.exponentialRampToValueAtTime(0.001, clickTime + 0.04);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(output(ctx));
     osc.start(clickTime);
     osc.stop(clickTime + 0.05);
   });
@@ -300,7 +305,7 @@ export function playDestinySurge(): void {
     gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(output(ctx));
     osc.start(start);
     osc.stop(start + 0.5);
   });

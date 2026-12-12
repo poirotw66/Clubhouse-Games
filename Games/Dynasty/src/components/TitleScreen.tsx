@@ -16,6 +16,7 @@ import { normalizeSeedCode, randomSeedCode } from '../game/rng';
 import type { ArchiveEntry } from '../game/storage';
 
 interface Props {
+  onFeature: () => void;
   initialSeed: string;
   saveLabel: string | null;
   archive: ArchiveEntry[];
@@ -29,6 +30,7 @@ interface Props {
 }
 
 export function TitleScreen({
+  onFeature,
   initialSeed,
   saveLabel,
   archive,
@@ -85,6 +87,10 @@ export function TitleScreen({
           贏球要花錢，而錢來自贏球。董事會的耐心是有限的。
         </p>
       </header>
+      <button className="winter-ticket" type="button" onClick={onFeature}>
+        <span><strong>冬季交易會</strong><small>選秀、換將、配預算，三季內奪冠。</small></span>
+        <b aria-hidden="true">→</b>
+      </button>
       {saveLabel && (
         <section className="dy-card p-4 text-center">
           <p className="mb-2 break-words text-sm text-emerald-100">{saveLabel}</p>

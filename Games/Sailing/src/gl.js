@@ -2,7 +2,7 @@
 
 export function createContext(canvas) {
   const gl = canvas.getContext('webgl2', {
-    antialias: true,
+    antialias: !matchMedia('(pointer: coarse)').matches || devicePixelRatio < 1.5,
     alpha: false,
     powerPreference: 'high-performance',
   });

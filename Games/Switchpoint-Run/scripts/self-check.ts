@@ -5,6 +5,7 @@
  *
  * Run: npm run check
  */
+import { Rift } from '../src/game/rift.js';
 import * as assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -1835,6 +1836,46 @@ function pilotChallengeRun(
     if (route === transferSlower) assert.ok(result.endGap < 40);
   }
   ok('transfer changes lane positions and gives both clean routes a meaningful outcome');
+}
+
+
+{
+  for (const mode of ['limit','tour'] as const) {
+    for (let mask=0;mask<8;mask++) {
+      const run = new Rift(mode);
+      run.phase='run';
+      for (let i=0;i<4800 && run.phase==='run';i++) {
+        if (run.open && mask & (1 << run.section)) run.act('right');
+        if (run.next && run.eta<=.39 && !run.pose) run.act(run.next.kind);
+        run.tick(1/90);
+      }
+      assert.equal(run.phase,'win');
+      assert.equal(run.metres,1260);
+      assert.equal(run.perfect,mode==='limit'?15:12);
+      assert.equal(run.hits,0);
+      assert.equal(run.stars,mask===7?3:2);
+      assert.deepEqual(run.routes,[0,1,2].map(i=>mask & (1<<i)?1:-1));
+    }
+  }
+  ok('all sixteen rift paths are playable at perfect timing');
+}
+{
+  const run = new Rift('limit');
+  run.phase='run';
+  run.act('right');
+  while (run.metres<100) run.tick(.01);
+  run.act('left');
+  assert.equal(run.branch,1);
+  assert.equal(run.gap,2);
+  const first=run.next!;
+  run.act(first.kind);
+  while (run.metres<first.at+1) run.tick(.01);
+  assert.equal(run.hits,1);
+  while (run.metres<250 && String(run.phase)==='run') run.tick(.01);
+  assert.equal(run.phase,'loss');
+  assert.equal(run.gap,0);
+  assert.equal(run.stars,0);
+  ok('lock-in, early action penalty and capture');
 }
 
 console.log(`\nself-check: ok (${passed} checks)`);

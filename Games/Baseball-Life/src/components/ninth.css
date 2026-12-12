@@ -1,0 +1,344 @@
+.ninth-stage {
+  --honey: #ffcf86;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 64px 18px 20px;
+  background:
+    radial-gradient(ellipse at 30% 25%, #28536770, transparent 55%), linear-gradient(145deg, #0d2333, #070c17 78%);
+  color: #fff7eb;
+}
+.ninth-shell {
+  width: min(100%, 1090px);
+  min-width: 0;
+}
+.ninth-stage header,
+.ninth-score,
+.ninth-ages,
+.ninth-status,
+.ninth-stats,
+.ninth-pitch,
+.ninth-coach,
+.ninth-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ninth-stage small {
+  display: block;
+  font: 700 12px/1.5 system-ui;
+  color: var(--honey);
+  letter-spacing: 0.055em;
+}
+.ninth-stage header small,
+.ninth-banner small {
+  letter-spacing: 0.21em;
+}
+.ninth-stage h1,
+.ninth-stage h2 {
+  font:
+    900 32px/1.3 Georgia,
+    serif;
+  letter-spacing: 0.06em;
+}
+.ninth-stage h2 {
+  font-size: 26px;
+}
+.ninth-stage button {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 9px 15px;
+  border: 1px solid #8bbccc55;
+  border-radius: 10px;
+  background: #173448;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.ninth-stage button:hover,
+.ninth-stage button[aria-pressed='true'] {
+  background: #284960;
+  border-color: var(--honey);
+}
+.ninth-stage button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.ninth-ages {
+  margin: 18px 0;
+  gap: 6px;
+}
+.ninth-ages li {
+  flex: 1;
+  padding: 7px 0;
+  font-size: 14px;
+  border-top: 3px solid #385261;
+  color: #bacbd5;
+}
+.ninth-ages [aria-current],
+.ninth-ages b {
+  color: var(--honey);
+  border-color: currentColor;
+}
+.ninth-ages b {
+  margin-left: 6px;
+}
+.ninth-card {
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  border: 1px solid #7192ae66;
+  border-radius: 20px;
+  box-shadow: 0 24px 64px #02070b80;
+}
+.ninth-park {
+  position: relative;
+  background-size: cover;
+  background-position: center;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  padding: 20px;
+}
+.ninth-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+}
+.ninth-park::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #030d18da, #06192962 35%, #061626e3);
+}
+.ninth-park:has(.ninth-banner)::before {
+  background: linear-gradient(0deg, #031222f7, #03122200 65%);
+}
+.ninth-diamond {
+  width: 100%;
+  max-height: 320px;
+  filter: drop-shadow(0 8px 15px #010b15aa);
+}
+.ninth-score,
+.ninth-status {
+  font-weight: bold;
+  font-size: 16px;
+  color: #fff5de;
+}
+.ninth-score b {
+  font: 900 36px/1.1 monospace;
+  color: var(--honey);
+}
+.ninth-score em {
+  font-style: normal;
+  color: #fff;
+  font-size: 0.7em;
+}
+.ninth-status {
+  color: var(--honey);
+}
+.ninth-status span {
+  color: #d5dde3;
+  font-size: 14px;
+}
+.ninth-banner {
+  grid-row: 3;
+  padding: 14px;
+}
+.ninth-banner h2 {
+  font-size: clamp(23px, 3vw, 38px);
+  margin-top: 3px;
+  text-shadow: 0 3px 9px #000;
+}
+.ninth-call {
+  min-height: 432px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: center;
+  padding: 24px;
+  background: #0b1d2d;
+}
+.ninth-call p {
+  font-size: 15px;
+  line-height: 1.65;
+}
+.ninth-stats {
+  justify-content: space-around;
+  border-bottom: 1px dashed #52728799;
+  padding-bottom: 12px;
+  color: #bbcfdf;
+  font-size: 14px;
+}
+.ninth-stats b,
+.ninth-pitch b {
+  color: var(--honey);
+}
+.ninth-coach img {
+  width: 55px;
+  height: 55px;
+  border-radius: 50%;
+  border: 1px solid var(--honey);
+  object-fit: cover;
+}
+.ninth-call .ninth-hint {
+  font-size: 13px;
+  color: #b0c5d3;
+}
+.ninth-call .ninth-choice {
+  justify-content: start;
+  text-align: left;
+  line-height: 1.55;
+}
+.ninth-choice b {
+  color: var(--honey);
+  font-size: 20px;
+}
+.ninth-plan {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: 1fr 1fr;
+}
+.ninth-plan button {
+  padding: 9px 3px;
+}
+.ninth-meter {
+  margin: 9px;
+  position: relative;
+  height: 29px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(90deg, #24445a 0 9%, #345369 9% 10%);
+}
+.ninth-meter i,
+.ninth-meter b,
+.ninth-meter span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #f4ab45;
+  border-radius: 4px;
+}
+.ninth-meter b {
+  left: 34%;
+  width: 32%;
+  background: #fff597;
+}
+.ninth-meter span {
+  top: -7px;
+  bottom: -7px;
+  width: 5px;
+  transform: translateX(-50%);
+  background: white;
+  box-shadow:
+    0 0 0 2px #062b40,
+    0 0 9px white;
+}
+.ninth-call .ninth-swing {
+  background: linear-gradient(110deg, #ffe4aa, #f4ad65);
+  min-height: 54px;
+  color: #241800;
+  font-size: 18px;
+}
+.ninth-call .ninth-swing:hover {
+  background: #ffda83;
+}
+.ninth-stage footer {
+  margin-top: 15px;
+  text-align: center;
+  font-size: 12px;
+  color: #9cb4c6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ninth-glare {
+    animation: ninth-glow 2s ease-in-out infinite alternate;
+  }
+  @keyframes ninth-glow {
+    to {
+      opacity: 0.45;
+    }
+  }
+  .ninth-ball {
+    animation: ninth-drive 0.48s ease-out;
+    stroke-dasharray: 1;
+  }
+  @keyframes ninth-drive {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}
+@media (max-width: 780px) {
+  .ninth-stage {
+    padding: 64px 10px 12px;
+    place-items: start center;
+  }
+  .ninth-card {
+    grid-template-columns: 1fr;
+    border-radius: 14px;
+  }
+  .ninth-ages {
+    margin: 8px 0;
+    gap: 4px;
+  }
+  .ninth-ages li {
+    font-size: clamp(10px, 3vw, 13px);
+    padding: 4px 0;
+  }
+  .ninth-ages b {
+    margin-left: 1px;
+  }
+  .ninth-stage h1 {
+    font-size: 24px;
+  }
+  .ninth-stage h2 {
+    font-size: 20px;
+  }
+  .ninth-park {
+    padding: 10px 14px;
+    min-height: 145px;
+  }
+  .ninth-banner {
+    padding: 2px;
+  }
+  .ninth-diamond {
+    max-height: min(20svh, 155px);
+  }
+  .ninth-score,
+  .ninth-status,
+  .ninth-status span {
+    font-size: 13px;
+  }
+  .ninth-score b {
+    font-size: 23px;
+  }
+  .ninth-stats {
+    padding-bottom: 7px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .ninth-call {
+    padding: 12px;
+    min-height: 0;
+    gap: 9px;
+  }
+  .ninth-call p {
+    font-size: 14px;
+  }
+  .ninth-stage small {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .ninth-shell {
+    width: min(100%, 520px);
+  }
+  .ninth-choice {
+    padding: 6px 10px;
+  }
+}

@@ -7,6 +7,7 @@
  */
 
 import fs from 'fs';
+import { lineup, secondsPerCut } from './previews/lineup.mjs';
 import { navigation, favoriteButton } from './hall.mjs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -30,6 +31,12 @@ function seasonalTitle(folder) {
     href: './Games/' + folder + '/', image: 'assets/previews/' + folder };
 }
 export const BOUTIQUE_TITLES = [
+  seasonalTitle('Toy-Boxing'),
+  seasonalTitle('Baseball-Life'),
+  seasonalTitle('Dynasty'),
+  seasonalTitle('Danmaku-Abyss'),
+  seasonalTitle('Switchpoint-Run'),
+  seasonalTitle('Puyo-Puyo'),
   seasonalTitle('Cyber-Neon-Rush'),
   seasonalTitle('Toy-Baseball'),
   seasonalTitle('Koi-Koi'),
@@ -194,10 +201,17 @@ function generateSpotlightHtml() {
   return `      <div aria-live="polite" aria-atomic="true">
 ${slides.join('\n')}
       </div>
+      <button type="button" class="trailer-open" aria-haspopup="dialog" data-lineup="${lineup.join(' ')}" data-cut="${secondsPerCut}">
+        <span><svg aria-hidden="true"><use href="#play" /></svg></span>旗艦預告<small>0:30</small>
+      </button>
       <div class="spotlight-controls hall-width">
         <div class="spotlight-pager">
           <button type="button" aria-label="上一款"><svg aria-hidden="true"><use href="#chevron" /></svg></button>
           <button type="button" aria-label="下一款"><svg aria-hidden="true"><use href="#chevron" /></svg></button>
+          <button type="button" class="cycle-toggle" aria-label="暫停輪播" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+            <svg aria-hidden="true"><use href="#play" /></svg>
+          </button>
           <span class="spotlight-count" aria-hidden="true"><b>01</b><span></span>${String(features.length).padStart(2, '0')}</span>
         </div>
         <div class="spotlight-thumbs">
@@ -212,7 +226,7 @@ function generateReel() {
     return `        <button class="reel-shot" type="button" data-reel="${folder}" data-tip="${escapeHtml(tip)}"
           aria-label="播放${escapeHtml(name)} · ${escapeHtml(title)}" aria-haspopup="dialog">
           <span class="reel-frame">
-            <img src="assets/previews/${folder}.webp" alt="" width="960" height="540" loading="lazy" decoding="async" />
+            <img src="assets/covers/optimized/${folder}-reel.webp" alt="" width="384" height="216" loading="lazy" decoding="async" />
             <svg aria-hidden="true"><use href="#play" /></svg>
           </span>
           <strong>${escapeHtml(title)}</strong><small>${escapeHtml(genre)}</small>

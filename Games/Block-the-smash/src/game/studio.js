@@ -8,7 +8,7 @@ export function createStudio(renderer, player, shuttle, train) {
   const modal = el('studio');
   const host = renderer.domElement.parentElement;
   let shots = [], selected, playing = false, time = 0, side = false, lastTime;
-  let view;
+  let view, courtRatio;
   // Reuse the live WebGL context and geometry. Replay never writes back into the simulation.
   function buildView() {
     const scene = new THREE.Scene();
@@ -33,7 +33,10 @@ export function createStudio(renderer, player, shuttle, train) {
   }
   function resize() {
     if (!modal.open) return;
+    // A paused replay needs a sharp still even after a slow rally or a rotation.
     const box = el('view');
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     renderer.setSize(box.clientWidth, box.clientHeight, false);
     view.camera.aspect = box.clientWidth / Math.max(box.clientHeight, 1);
     view.camera.updateProjectionMatrix();
@@ -94,6 +97,8 @@ export function createStudio(renderer, player, shuttle, train) {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) play();
   }
   function open(shown) {
+    if (modal.open) return;
+    courtRatio = renderer.getPixelRatio();
     view ??= buildView();
     shots = shown;
     el('list').replaceChildren(...shots.map(shot => {
@@ -113,6 +118,7 @@ export function createStudio(renderer, player, shuttle, train) {
     pause();
     modal.close();
     host.append(renderer.domElement);
+    renderer.setPixelRatio(courtRatio);
     renderer.setSize(innerWidth, innerHeight);
     shots = [];
     selected = null;

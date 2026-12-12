@@ -67,7 +67,9 @@ import { randomSeedCode } from './game/rng';
 import { CONDITION_TEXT, UPGRADE_BY_ID } from './game/upgrades';
 import type { PlayerInput, RunState } from './game/types';
 
-type Screen = 'menu' | 'playing';
+const EclipseChamber = React.lazy(() => import('./components/EclipseChamber'));
+
+type Screen = 'eclipse' | 'menu' | 'playing';
 type RunKind = 'free' | 'mode' | 'daily';
 
 const BEST_KEY = 'danmaku-abyss:best';
@@ -695,6 +697,11 @@ export default function App(): React.ReactElement {
 
   // ── Screens ────────────────────────────────────────────────────────────────
 
+  if (screen === 'eclipse') {
+    return <React.Suspense fallback={<p role="status">載入星蝕三相中…</p>}>
+      <EclipseChamber exit={() => setScreen('menu')} />
+    </React.Suspense>;
+  }
   if (screen === 'menu') {
     return (
       <div className="da-title-shell">
@@ -710,21 +717,38 @@ export default function App(): React.ReactElement {
               <p className="da-title-sub">Danmaku Abyss</p>
               <p className="da-title-lead">靠得越近，打得越痛，也死得越快。</p>
             </div>
-            <div
-              className="da-title-sticker"
-              style={{
-                ['--sticker-bg' as string]: `url(${new URL(`${import.meta.env.BASE_URL}title-bg.jpg`, document.baseURI).href})`,
-              }}
-              aria-hidden="true"
-            >
-              <div className="da-title-sticker__bullets" />
-              <span className="da-title-sticker__label">BULLET FIELD</span>
-            </div>
+            <svg className="ec-moth" aria-hidden="true" viewBox="-210 -150 420 300">
+              <defs>
+                <linearGradient id="wingTint" x1="0" y1="0" x2=".7" y2="1">
+                  <stop stopColor="#ffcff3"/><stop offset=".6" stopColor="#cf64e9"/><stop offset="1" stopColor="#7739a3"/>
+                </linearGradient>
+              </defs>
+              {[52,68,98,119,166,201].map(r=><circle key={r} r={r} fill="none" stroke="#f396ff47" strokeWidth=".7"/>)}
+              {Array.from({length:48},(_,i)=><g key={i} transform={`rotate(${i*7.5})`}>
+                <path d="M0 72V78 M0 165V170" stroke="#ffd9fd55"/>
+                <circle r="2" cy={112+22*Math.sin(i*Math.PI/4)} fill={i%2?'#ffcd83':'#ff98bc'}/>
+                <circle r="1.5" cy={160+24*Math.cos(i*Math.PI/3)} fill="#ba95f9"/>
+              </g>)}
+              {[-1,1].map(side=><g key={side} transform={`scale(${side} 1)`}>
+                <path d="M11 8L83 -67L156 -90L123 -5L78 17Z" fill="url(#wingTint)" stroke="#ffc8fc"/>
+                <path d="M32 0L117 -67L146 -82L98 -13Z" fill="#411565"/>
+                <path d="M37 12L111 23L66 66L38 45Z" fill="#ffd08a"/>
+                <path d="M44 16L93 25L68 46Z" fill="#ae47ab"/>
+                <circle cx="94" cy="-35" r="15" fill="#fd83ed"/><circle cx="94" cy="-35" r="9" fill="#fffce6"/>
+              </g>)}
+              <circle r="47" fill="#160c35" stroke="#f07dfa" strokeWidth="4"/>
+              <circle r="31" fill="url(#wingTint)"/>
+              <path d="M0 -40L22 0L0 40L-22 0Z" fill="#fff4ce"/>
+              <path d="M0 -17L10 0L0 17L-10 0Z" fill="#c146ec"/>
+            </svg>
           </div>
           <div className="da-title-band">
             <p className="da-title-band__text">
               傷害隨距離衰減，擦彈倍率隨距離上升——站哪裡是唯一重要的問題。
             </p>
+            <button type="button" className="eclipse-entry" onClick={() => setScreen('eclipse')}>
+              <b>星蝕三相</b><span>選流派、擦彈蓄能，擊破三相首領</span><strong aria-hidden="true">→</strong>
+            </button>
             <button type="button" onClick={startRun} className="da-cta">
               潛入深淵
             </button>

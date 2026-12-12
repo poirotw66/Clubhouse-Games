@@ -7,6 +7,7 @@
  */
 
 import fs from 'fs';
+import { collectionScript } from '../../shared/flagship-static.mjs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
@@ -144,5 +145,7 @@ await bundleSharedOriginLore(path.join(srcDir, bundledOriginLoreRel));
 
 fs.rmSync(outDir, { recursive: true, force: true });
 copyRecursive(srcDir, outDir);
+const entry = path.join(outDir, 'index.html');
+fs.writeFileSync(entry, fs.readFileSync(entry, 'utf8').replace('/*__COLLECTION__*/', collectionScript));
 
 console.log('Puyo Puyo: copied src/ -> dist/ + bundled shared synthAudio + juice + originLore');

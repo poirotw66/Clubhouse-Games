@@ -1,3 +1,4 @@
+import { RenderBudget, pixelRatio } from '@clubhouse/shared/renderBudget';
 import { gameOutput } from '@clubhouse/shared/mix';
 import { presentGame } from '@clubhouse/shared/flagship';
 presentGame('11', '羽毛球接殺訓練', '六球診斷', true);
@@ -97,23 +98,24 @@ const AudioSys = {
     if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     }
-    if (this.ctx?.state === 'suspended') this.ctx.resume();
+    if (['suspended', 'interrupted'].includes(this.ctx?.state)) this.ctx.resume().catch(() => {});
   },
 
   playSwoosh() {
     if (this.muted || !this.ctx) return;
     const t = this.ctx.currentTime;
-    const bufferSize = this.ctx.sampleRate * 0.2;
-    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      const white = Math.random() * 2 - 1;
-      data[i] = (lastOut + 0.02 * white) / 1.02;
-      lastOut = data[i];
-      data[i] *= 3.5;
+    // A source is single-use, but the filtered wind sample is shared by every swing.
+    if (!this.wind) {
+      this.wind = this.ctx.createBuffer(1, Math.ceil(this.ctx.sampleRate * .2), this.ctx.sampleRate);
+      const data = this.wind.getChannelData(0);
+      let previous = 0;
+      for (let i = 0; i < data.length; i++) {
+        previous = (previous + .02 * (Math.random()*2-1)) / 1.02;
+        data[i] = previous * 3.5;
+      }
     }
     const noise = this.ctx.createBufferSource();
-    noise.buffer = buffer;
+    noise.buffer = this.wind;
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.Q.value = 1;
@@ -298,8 +300,6 @@ const AudioSys = {
   },
 };
 
-let lastOut = 0;
-
 // --- STATE ---
 let state = {
   mode: 'drill', // drill | scoreAttack | versus | daily
@@ -450,18 +450,27 @@ frameCourt();
 
 const renderer = new THREE.WebGLRenderer({ antialias: false });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const touch = matchMedia('(pointer: coarse)').matches;
+const budget = new RenderBudget(touch ? 1 : 0);
+renderer.setPixelRatio(pixelRatio(budget.level, touch));
 container.appendChild(renderer.domElement);
 
-const renderScene = new RenderPass(scene, camera);
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
-bloomPass.threshold = 0.5;
-bloomPass.strength = 0.6;
-bloomPass.radius = 0.2;
-
-const composer = new EffectComposer(renderer);
-composer.addPass(renderScene);
-composer.addPass(bloomPass);
+// Avoid allocating the bloom render targets on low-power devices and in replays.
+let composer, bloomPass;
+function renderCourt() {
+  if (budget.level !== 0 || PREFERS_REDUCED) {
+    renderer.render(scene, camera);
+    return;
+  }
+  if (!composer) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .2, .5);
+    composer.addPass(bloomPass);
+  }
+  bloomPass.strength = .6 + state.flash * 2;
+  composer.render();
+}
 
 const textureLoader = new THREE.TextureLoader();
 const assetBase = import.meta.env.BASE_URL ?? './';
@@ -968,6 +977,7 @@ function triggerPowerDive(forcedDir = null) {
 }
 
 function setRacketAngle(bias) {
+  if (state.angleBias === bias) return;
   state.angleBias = bias;
   state.targetAngleTilt = bias * 0.28;
   AudioSys.playAngleSwitch();
@@ -1099,19 +1109,16 @@ setTimeout(() => {
       triggerPowerDive();
     });
   }
-  if (mAngleUp) {
-    mAngleUp.addEventListener('pointerdown', (e) => {
+  for (const [button, angle] of [[mAngleUp, 1], [mAngleDown, -1]]) {
+    if (!button) continue;
+    button.addEventListener('pointerdown', e => {
       e.preventDefault();
-      setRacketAngle(1);
+      if (e.isTrusted) button.setPointerCapture(e.pointerId);
+      AudioSys.init();
+      setRacketAngle(angle);
     });
-    mAngleUp.addEventListener('pointerup', () => setRacketAngle(0));
-  }
-  if (mAngleDown) {
-    mAngleDown.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      setRacketAngle(-1);
-    });
-    mAngleDown.addEventListener('pointerup', () => setRacketAngle(0));
+    const release = () => { if (state.angleBias === angle) setRacketAngle(0); };
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, release);
   }
 }, 50);
 
@@ -1281,7 +1288,10 @@ function updateCockpitTelemetry() {
     staminaStateEl.style.color = state.stamina < DIVE_COST ? 'var(--neon-red)' : staminaPct < 55 ? 'var(--neon-orange)' : 'var(--neon-green)';
   }
 
-  updateHeatmapGrid();
+  if (state.heatmapDirty) {
+    updateHeatmapGrid();
+    state.heatmapDirty = false;
+  }
   updateThreatAndTactics();
 }
 
@@ -1707,6 +1717,7 @@ function startMatch(opts = {}, focus = null) {
   state.targetAngleTilt = 0;
   state.heatmap = [0, 0, 0, 0, 0, 0, 0, 0, 0];
   state.targetHeatmapCell = -1;
+  state.heatmapDirty = true;
   state.threatLevel = 'NORMAL';
   state.threatTitle = '常規防禦姿態';
   state.threatDesc = '維持中央站位，緊盯對手引拍動作。';
@@ -1971,6 +1982,7 @@ function spawnShuttleFromPlan(plan) {
   const col = landingX < -4 ? 0 : landingX > 4 ? 2 : 1;
   const row = plan.real === 'drop' ? 0 : plan.real === 'cross' ? 2 : 1;
   state.targetHeatmapCell = s.userData.cell = row * 3 + col;
+  state.heatmapDirty = true;
 
   if (kmh >= 450) {
     AudioSys.playSonicBoom();
@@ -2074,6 +2086,7 @@ function registerMiss(s) {
   const cue = missCue(s.userData.offsetMs, state.swingDuration);
   if (s.userData.cell >= 0 && s.userData.cell < 9) {
     state.heatmap[s.userData.cell] += 1;
+    state.heatmapDirty = true;
   }
   updateComboHud();
   updateCockpitTelemetry();
@@ -2120,6 +2133,7 @@ function applyContactResult(s, grade) {
 
   if (s.userData.cell >= 0 && s.userData.cell < 9) {
     state.heatmap[s.userData.cell] += 1;
+    state.heatmapDirty = true;
   }
 
   if (grade === 'perfect') {
@@ -2471,6 +2485,7 @@ document.querySelectorAll('[data-counter-zone]').forEach((btn) => {
 // --- MAIN LOOP ---
 const clock = new THREE.Clock();
 let simulationTime = 0;
+let lastReadout = -1;
 const advance = fixedStep(delta => {
   simulationTime += delta;
   simulate(delta, simulationTime);
@@ -2479,12 +2494,19 @@ const advance = fixedStep(delta => {
 function animate() {
   requestAnimationFrame(animate);
   const elapsed = clock.getDelta();
-  if (state.isPaused) return;
-  if (studio.active()) { studio.render(); return; }
-
+  if (state.isPaused || document.hidden) { budget.reset(); return; }
+  if (studio.active()) { budget.reset(); studio.render(); return; }
+  if (budget.sample(elapsed)) {
+    const ratio = pixelRatio(budget.level, touch);
+    renderer.setPixelRatio(ratio);
+    if (composer && budget.level === 0) composer.setPixelRatio(ratio);
+  }
   advance(elapsed);
-  composer.render();
-  updateCockpitTelemetry();
+  renderCourt();
+  if (simulationTime - lastReadout >= .08) {
+    lastReadout = simulationTime;
+    updateCockpitTelemetry();
+  }
 }
 
 function simulate(delta, now) {
@@ -2548,12 +2570,8 @@ function simulate(delta, now) {
     }
 
     if (state.flash > 0) {
-      bloomPass.strength = 0.6 + state.flash * 2;
       state.flash *= 0.8;
-      if (state.flash < 0.05) {
-        state.flash = 0;
-        bloomPass.strength = 0.6;
-      }
+      if (state.flash < 0.05) state.flash = 0;
     }
 
     updateWindupVisual(delta);
@@ -2808,7 +2826,7 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   frameCourt();
   if (!studio.active()) renderer.setSize(window.innerWidth, window.innerHeight);
-  composer.setSize(window.innerWidth, window.innerHeight);
+  composer?.setSize(window.innerWidth, window.innerHeight);
 });
 
 updateRacketOrientation();

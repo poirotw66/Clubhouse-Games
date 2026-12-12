@@ -169,3 +169,43 @@ if (includes('Clip-Clop')) {
     await expect(page.locator('.prog-hurdle:visible')).toHaveCount(5);
   });
 }
+
+const newCollection = [
+  ['Toy-Boxing', '.belt-gate', '知道了', '登上擂台'],
+  ['Baseball-Life', '.ninth-ticket'],
+  ['Dynasty', '.winter-ticket', '知道了'],
+  ['Danmaku-Abyss', '.eclipse-entry', '知道了', '挑戰織月蛾'],
+  ['Switchpoint-Run', '.rift-entry', '進入調度指揮中心', '駛入琥珀港'],
+  ['Puyo-Puyo', '#spirit-gate'],
+];
+for (const [id, gate, intro, start] of newCollection) {
+  if (!includes(id)) continue;
+  test('fourth collection: ' + id + ' opens its challenge from a fresh visit', async ({ page, isMobile }) => {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const press = button => isMobile ? button.tap() : button.click();
+    const button = name => page.getByRole('button', { name }).first();
+    await page.goto('./');
+    await press(page.locator('[data-shelf="4"]'));
+    await press(page.locator('[data-flagship="' + id + '"] .flagship-play'));
+    if (intro) await press(button(intro));
+    await press(page.locator(gate));
+    if (start) {
+      await press(button(start));
+      await press(page.getByRole('button', { name:'暫停', exact:true }).first());
+      await expect(button('繼續')).toBeVisible();
+    } else if (id === 'Baseball-Life') {
+      await press(page.locator('.ninth-choice').first());
+      await expect(page.locator('.ninth-swing')).toContainText('揮棒');
+    } else if (id === 'Dynasty') {
+      await press(page.locator('.winter-confirm'));
+      await expect(page.locator('.winter-desk h2')).toContainText('交換提案');
+    } else {
+      await press(button('彗尾龍'));
+      await press(page.locator('[data-stage="8"]'));
+      await expect(page.locator('#spirit-court')).toContainText('星移');
+    }
+    await expectNoHorizontalOverflow(page);
+    expect(errors).toEqual([]);
+  });
+}

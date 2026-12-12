@@ -96,6 +96,7 @@ export function SummaryScreen({
       <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-14">
       <header className="bl-title-hero mt-3 text-center">
         <p className="text-xs tracking-[0.3em] text-slate-500">CAREER OVER</p>
+        <div className="club-report" aria-hidden="true" />
         <h1 className="mt-2 text-3xl font-black text-slate-100">
           {state.name}
           <span className="ml-2 text-base font-normal text-slate-400">{positionLabel}</span>

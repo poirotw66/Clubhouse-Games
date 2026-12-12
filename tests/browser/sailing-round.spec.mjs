@@ -73,7 +73,9 @@ test('sailing: steer through the harbor gates, save a best run and sail again', 
   expect(ghost.samples.at(-1).t).toBeGreaterThan(ghost.time);
   expect(ghost.samples.every((s, i, all) => !i || s.t > all[i - 1].t)).toBe(true);
   await page.clock.resume();
-  await press(result.getByRole('button', { name: '再航一趟' }));
+  const retry = result.getByRole('button', { name: '再航一趟' });
+  if (isMobile) await expect(retry).toBeInViewport({ ratio: 0.95 });
+  await press(retry);
   await expect(page.locator('#hud-progress')).toHaveText('0 / 6');
   await expect(page.locator('#hud-mark')).toHaveText('起航門');
   await expect(page.locator('#hud-time')).toHaveText('0:00.0');

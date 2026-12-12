@@ -71,7 +71,9 @@ import { THEMES, type ThemeId } from './game/themes';
 import type { PlayerInput, RunConfig, RunState } from './game/types';
 import { FirstRunGuide, hasSeenFirstRunGuide } from './components/FirstRunGuide';
 
-type Screen = 'menu' | 'playing' | 'pursuit';
+const RiftExpress = React.lazy(() => import('./components/RiftExpress'));
+
+type Screen = 'rift' | 'menu' | 'playing' | 'pursuit';
 
 const obstacleHints = {
   hurdle: '低欄 ↑ 跳躍',
@@ -692,10 +694,15 @@ export default function App(): React.ReactElement {
     return <PursuitTrial onExit={() => setScreen('menu')} />;
   }
 
+  if (screen === 'rift') {
+    return <React.Suspense fallback={<p role="status">載入裂谷特快中…</p>}>
+      <RiftExpress exit={() => setScreen('menu')} />
+    </React.Suspense>;
+  }
   if (screen === 'menu') {
     return (
       <div
-        className="sr-title-shell min-h-screen flex flex-col items-center justify-start gap-4 p-4 sm:p-6 text-center overflow-y-auto"
+        className="sr-title-shell h-dvh flex flex-col items-center justify-start gap-4 p-4 sm:p-6 text-center overflow-y-auto"
         style={{
           backgroundImage: [
             'linear-gradient(rgba(5, 9, 10, 0.65), rgba(5, 9, 10, 0.94))',
@@ -733,6 +740,9 @@ export default function App(): React.ReactElement {
           </div>
         </header>
 
+        <button type="button" className="rift-entry" onClick={() => setScreen('rift')}>
+          <b>裂谷特快</b><span>跨過斷橋，挑戰三條高速支線</span><strong aria-hidden="true">→</strong>
+        </button>
         <section className="sr-trial-entry w-full max-w-3xl" aria-labelledby="sr-trial-entry-title">
           <div>
             <h2 id="sr-trial-entry-title">追車距離演練</h2>

@@ -1,3 +1,4 @@
+import { RenderBudget, pixelRatio } from '@clubhouse/shared/renderBudget';
 import { gameOutput } from '@clubhouse/shared/mix';
 import { presentGame } from '@clubhouse/shared/flagship';
 presentGame('02', '達達馬蹄', '暮光五欄盃');
@@ -518,7 +519,7 @@ class Sfx {
       try{
         const targetGain = this.getGain();
         this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
-        this.masterGain.gain.setValueAtTime(targetGain, this.ctx.currentTime);
+        this.masterGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, .012);
       }catch(_){}
     }
     if(this.muted && this.crowd){
@@ -561,7 +562,7 @@ class Sfx {
         this.ctx = null;
       }
     }
-    if(this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    if(this.ctx && ['suspended','interrupted'].includes(this.ctx.state)) this.ctx.resume().catch(()=>{});
   }
 
   ok(){ return !!(this.ctx && !this.muted && this.volumeLevel > 0 && this.ctx.state !== 'closed'); }
@@ -1024,8 +1025,7 @@ const sfx = new Sfx();
 ================================================================ */
 const touchDisplay = matchMedia('(pointer: coarse)').matches;
 const renderer = new THREE.WebGLRenderer({antialias: !touchDisplay || devicePixelRatio < 1.5});
-const highPixelRatio = () => Math.min(devicePixelRatio, touchDisplay ? 1.5 : 2);
-renderer.setPixelRatio(highPixelRatio());
+renderer.setPixelRatio(pixelRatio(touchDisplay ? 1 : 0, touchDisplay));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1416,18 +1416,25 @@ function buzz(p){
    Performance guard — auto-degrades render quality when the
    device can't hold the frame budget; manual override in corner.
 ================================================================ */
-const PERF={mode:null,lvl:null,frames:0,secs:0,low:0};
+const PERF={mode:null,lvl:null};
+const budget = new RenderBudget(touchDisplay ? 1 : 0);
+function autoLevel() {
+  const last = store.get('cc_perf_lvl', budget.level);
+  return [0,1,2].includes(last) ? Math.max(touchDisplay ? 1 : 0, last) : budget.level;
+}
 function perfInit(){   // lazy: `store` is defined further down the module
   PERF.mode=store.get('cc_perf','auto');
-  PERF.lvl=PERF.mode==='hi' ? 0 : PERF.mode==='lo' ? 2 : store.get('cc_perf_lvl',0);
+  PERF.lvl=PERF.mode==='hi' ? 0 : PERF.mode==='lo' ? 2 : autoLevel();
   applyPerfLevel(PERF.lvl);
   refreshPerfBtn();
 }
 function applyPerfLevel(lvl, persist = true){
   PERF.lvl=lvl;
   if (persist && PERF.mode === 'auto') store.set('cc_perf_lvl',lvl);
-  renderer.setPixelRatio(lvl===0?highPixelRatio():1);
-  if(lvl<=1){
+  budget.level = lvl;
+  budget.reset();
+  renderer.setPixelRatio(pixelRatio(lvl, touchDisplay));
+  if(lvl === 0 || (!touchDisplay && lvl === 1)){
     sun.castShadow=true;
     const size=lvl===0?2048:1024;
     if(sun.shadow.mapSize.x!==size){
@@ -1437,37 +1444,18 @@ function applyPerfLevel(lvl, persist = true){
   }else{
     sun.castShadow=false;
   }
-  postfx.setQuality(lvl);
+  postfx.setQuality(touchDisplay && lvl > 0 ? 2 : lvl);
   postfx.resize(innerWidth, innerHeight, renderer.getPixelRatio());
 }
 function perfTick(dt){
-  if (document.hidden || PERF.mode !== 'auto') {
-    PERF.frames = PERF.secs = PERF.low = 0;
+  if (document.hidden || PERF.mode !== 'auto' || (G.state !== 'run' && G.state !== 'fallen')) {
+    budget.reset();
     return;
   }
-  PERF.frames++; PERF.secs+=dt;
-  if(PERF.secs>=1){
-    const fps=PERF.frames/PERF.secs;
-    PERF.frames=0; PERF.secs=0;
-    const racing = G.state === 'run' || G.state === 'fallen';
-    if (!racing) {
-      // A slow title scene can delay the start button before the first race.
-      // Adapt for this session only, ignoring one-off shader compilation stalls.
-      PERF.low = fps < 15 ? PERF.low + 1 : 0;
-      if (PERF.low >= 2 && PERF.lvl < 2) {
-        applyPerfLevel(fps < 10 ? 2 : PERF.lvl + 1, false);
-        PERF.low = 0;
-      }
-    } else {
-      if(fps < 15) PERF.low = 3;
-      else if(fps < 45) PERF.low++;
-      else PERF.low = 0;
-      if(PERF.low>=3&&PERF.lvl<2){
-        applyPerfLevel(PERF.lvl+1);
-        PERF.low=0;
-        toast('⚡ '+tr('perf_auto_drop'));
-      }
-    }
+  if (budget.sample(dt)) {
+    const dropped = budget.level > PERF.lvl;
+    applyPerfLevel(budget.level);
+    if (dropped) toast('⚡ '+tr('perf_auto_drop'));
   }
 }
 
@@ -2388,7 +2376,8 @@ for(const c of LEG_CFG){
     sfx.ensure();
     setHeld(c.key,true);
   });
-  el.addEventListener('lostpointercapture',()=>setHeld(c.key,false));
+  const release = () => setHeld(c.key,false);
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(name,release);
   const activate = (event, value) => {
     if(event.code!=='Space'&&event.code!=='Enter')return;
     event.preventDefault();
@@ -2630,7 +2619,7 @@ perfBtn.addEventListener('click',()=>{
   store.set('cc_perf',PERF.mode);
   if(PERF.mode==='hi')applyPerfLevel(0);
   else if(PERF.mode==='lo')applyPerfLevel(2);
-  else applyPerfLevel(store.get('cc_perf_lvl',0));
+  else applyPerfLevel(autoLevel());
   refreshPerfBtn();
   toast(tr(PERF.mode==='auto'?'perf_auto':PERF.mode==='hi'?'perf_hi':'perf_lo'));
 });

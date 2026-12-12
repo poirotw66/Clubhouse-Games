@@ -7,6 +7,8 @@ const included = !filter || filter === '*' || filter.toLowerCase() === 'full' ||
 test('block-the-smash: aim at the court, account for ten shuttles and retry', async ({ page, isMobile }) => {
   test.skip(!included, 'selective CI');
   test.setTimeout(90_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
   if (isMobile) await page.setViewportSize({ width: 360, height: 780 });
   // Pin the drill seed. Keep animation, physics and input running in real time.
   await page.clock.setFixedTime(new Date('2026-01-03T04:00:00Z'));
@@ -45,6 +47,7 @@ test('block-the-smash: aim at the court, account for ten shuttles and retry', as
   await expect(game.locator('#cockpit-peak-speed')).toHaveText('峰值 0 KM/H');
   await expect(game.locator('#cockpit-last-offset')).toHaveText('—');
   await expect(game.locator('#tell-banner')).not.toHaveText('', { timeout: 15_000 });
+  expect(errors).toEqual([]);
 });
 
 test('block-the-smash: review a measured shot and repeat it outside career play', async ({ page, isMobile }) => {

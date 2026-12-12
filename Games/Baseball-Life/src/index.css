@@ -254,3 +254,16 @@ body {
   .bl-plan-cards { grid-template-columns: 1fr; }
   .bl-plan-confirm kbd { display: none; }
 }
+
+.ninth-ticket {
+  max-width: 410px; margin-top: 20px;
+  display: flex; align-items: center; justify-content: space-between;
+  text-align: left; width: 100%; gap: 8px; cursor: pointer;
+  padding: 12px 18px; border-radius: 15px; color: #ffdf9d;
+  background: linear-gradient(98deg,#523220ed 10%,#08132580), url('/chapter-pro-stadium.jpg') center 53% / cover;
+  border: 1px solid currentColor;
+}
+.ninth-ticket strong { font-size: 20px; letter-spacing: .08em; }
+.ninth-ticket small { display: block; font-size: 13px; color: #fff; text-shadow: 0 1px 4px #000; }
+.ninth-ticket b { font-size: 24px; }
+.ninth-ticket:hover { box-shadow: 0 0 15px #fcfcfc48; }

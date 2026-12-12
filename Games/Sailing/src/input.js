@@ -52,6 +52,7 @@ export function createInput(root) {
   canvas.addEventListener('pointermove', (e) => moveDrag(e.clientX));
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('lostpointercapture', endDrag);
 
   let autoTrim = true;
   let lockTrim = false;

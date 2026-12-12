@@ -1848,8 +1848,10 @@
   function frame(timestamp) {
     var dt = lastFrame === 0 ? 16 : Math.min(80, timestamp - lastFrame);
     lastFrame = timestamp;
-    update(dt);
-    draw();
+    if (!spiritCourt.open) {
+      update(dt);
+      draw();
+    }
     global.requestAnimationFrame(frame);
   }
 
@@ -1873,6 +1875,7 @@
   }
 
   document.addEventListener('keydown', function (event) {
+    if (spiritCourt.open) return;
     if (settingsOpen() || handbookOpen()) return;
     if (document.querySelector('[data-clubhouse-lore-modal="1"]')) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.defaultPrevented) return;
@@ -2454,6 +2457,12 @@
     setupCanvas(player.next, player.nextCtx, PREVIEW_CELL * 1.5, PREVIEW_CELL * 6.2);
   });
 
+  const spiritCourt = document.getElementById('spirit-court');
+  document.getElementById('spirit-gate').addEventListener('click', () => {
+    releaseInputs();
+    closeSettings();
+    global.openSpiritCourt(toggleMute);
+  });
   career = loadCareer();
   applySavedPrefs();
   refreshMissionSelect();

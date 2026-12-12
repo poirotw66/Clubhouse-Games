@@ -7,6 +7,7 @@ import {
   playGoal,
   playMove,
   playPaddleHit,
+  playTone,
   playScore,
   playWin,
 } from '@clubhouse/shared/synthAudio';
@@ -52,6 +53,8 @@ export function sfxUnlock() {
   playWin();
 }
 
-export function sfxCountdown() {
-  playMove();
+export function sfxCountdown(remaining) {
+  const ready = remaining <= 0;
+  playTone(ready ? 880 : 440, 'sine', ready ? .24 : .09, 0, .065);
+  if (ready) playTone(1320, 'triangle', .18, .035, .025);
 }

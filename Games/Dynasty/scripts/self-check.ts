@@ -1,4 +1,5 @@
 import * as assert from 'node:assert/strict';
+import { firstWinter, manage, readWinter, quote, balance } from '../src/game/winter.js';
 import {
   CAREER_CHALLENGES,
   EMPTY_CHALLENGE_PROGRESS,
@@ -1860,7 +1861,39 @@ function expectMultiContractTriage(): void {
   assert.equal(s3.contractsTriageTotal, 0);
 }
 
+function expectWinter() {
+  const pick = manage(firstWinter(), 0);
+  const offer = quote(pick, 0, 0);
+  const dealt = manage(pick, 0);
+  assert.equal(balance(dealt), offer.funds);
+  assert.equal(dealt.players[0].name, '黃沉星');
+  assert.equal(pick.players[0].name, '秦光明');
+  assert.equal(manage(dealt, 1), dealt, 'over-budget coaching must be blocked');
+  assert.deepEqual(readWinter('[0,0,1]'), []);
+  const path = [0,0,2,0, 0,0,0,0, 1,0,2,0];
+  const champions = readWinter(JSON.stringify(path)).reduce(manage, firstWinter());
+  assert.equal(champions.phase, 'end');
+  assert.equal(champions.history.filter(h => h.title).length, 3);
+  assert.equal(manage(champions, 0), champions);
+  let terminals = 0;
+  function checkWinter(state: ReturnType<typeof firstWinter>) {
+    if (state.phase === 'end') { terminals++; return; }
+    let choices = 0;
+    for (let i = -1; i < (state.phase === 'trade' ? state.players.length*2 : 3); i++) {
+      const next = manage(state, i);
+      if (next === state) continue;
+      assert.ok(balance(next) >= 0);
+      choices++;
+      checkWinter(next);
+    }
+    assert.ok(choices > 0, 'every winter state must remain playable');
+  }
+  checkWinter(firstWinter());
+  console.log('Winter decisions verified:', terminals, 'legal paths.');
+}
+
 const checks: [string, () => void][] = [
+  ['winter meeting budgets, deals and replay', expectWinter],
   ['deterministic tenures', expectDeterministicTenures],
   ['seeds and choices matter', expectSeedsAndChoicesMatter],
   ['choices change the outcome, not just the transcript', expectChoicesChangeTheOutcome],

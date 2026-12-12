@@ -4,9 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>羽毛球接殺訓練 — 雙翼電競座艙</title>
-    <!-- Loaded without blocking rendering -->
-    <link rel="stylesheet" media="print" onload="this.media='all'"
-          href="https://fonts.googleapis.com/css2?family=Teko:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap">
     <style>
         :root {
             --court-green: #1a472a;
@@ -590,7 +587,7 @@
         #mobile-touch-bar {
             display: none;
             position: absolute;
-            bottom: 12px;
+            bottom: max(12px, env(safe-area-inset-bottom));
             left: 50%;
             transform: translateX(-50%);
             width: 94%;
@@ -611,7 +608,8 @@
             border: 1px solid var(--neon-green);
             border-radius: 10px;
             color: #fff;
-            touch-action: manipulation;
+            touch-action: none;
+            user-select: none;
             display: flex;
             align-items: center;
             justify-content: center;

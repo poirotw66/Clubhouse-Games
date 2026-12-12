@@ -1,3 +1,4 @@
+import { gameOutput } from '@clubhouse/shared/mix';
 // Boxing-specific synth tones — same Web Audio approach as @clubhouse/shared/synthAudio.
 
 type ToneType = OscillatorType;
@@ -31,7 +32,7 @@ function playTone(
   oscillator.type = type;
   oscillator.frequency.value = frequency;
   oscillator.connect(gain);
-  gain.connect(context.destination);
+  gain.connect(gameOutput(context));
   const start = context.currentTime + delay;
   gain.gain.setValueAtTime(0, start);
   gain.gain.linearRampToValueAtTime(volume, start + 0.01);

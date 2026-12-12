@@ -25,6 +25,12 @@ const cases = [
   ['Coin-Cascade', '.festival-gate', '.reef-table canvas'],
   ['Connect-Four', '.aurora-link', '.au-board'],
   ['Every-Corner', '.orbit-gate', '.orbit-relay'],
+  ['Toy-Boxing', '.belt-gate', 'dialog.belt-ring[open]'],
+  ['Baseball-Life', '.ninth-ticket', '.ninth-stage'],
+  ['Dynasty', '.winter-ticket', '.winter-desk'],
+  ['Danmaku-Abyss', '.eclipse-entry', '.eclipse-dock'],
+  ['Switchpoint-Run', '.rift-entry', '.rift-dock'],
+  ['Puyo-Puyo', '#spirit-gate', '#spirit-court[open]'],
 ];
 
 const requested = process.argv.slice(2);
@@ -43,7 +49,9 @@ try {
     try {
       await page.addInitScript(() => {
         for (const key of ['clubhouse-koi-koi-howto-seen', 'clubhouse-toy-baseball-howto-seen',
-          'brick-kart-racing:howto-seen', 'clockwork-keep:howto-seen', 'clubhouse-big-two-howto-seen']) {
+          'brick-kart-racing:howto-seen', 'clockwork-keep:howto-seen', 'clubhouse-big-two-howto-seen',
+          'clubhouse-toy-boxing-howto-seen', 'clubhouse:baseball-life:howto-seen', 'clubhouse:dynasty:howto-seen',
+          'danmaku-abyss:howto-seen', 'clubhouse:switchpoint-run:first-run-guide']) {
           localStorage.setItem(key, '1');
         }
         localStorage.setItem('wallflip.viewMode', '2d');

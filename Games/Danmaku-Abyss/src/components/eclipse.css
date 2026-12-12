@@ -1,0 +1,189 @@
+.eclipse {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: radial-gradient(ellipse at 50% 35%, #492661, #100e29 56%, #070917);
+  color: #fbf4ff;
+  font: 14px/1.5 system-ui;
+}
+.eclipse header,
+.eclipse footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(96vw, 960px);
+  gap: 8px;
+}
+.eclipse header b {
+  letter-spacing: 0.25em;
+  font-size: 18px;
+}
+.eclipse footer {
+  width: min(95vw, 428px);
+}
+.eclipse button {
+  padding: 9px 16px;
+  border: 1px solid #75629199;
+  background: #1d1837;
+  border-radius: 13px;
+  color: #eee9ff;
+  min-height: 44px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.eclipse button:enabled:hover,
+.eclipse button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px #feabff;
+  border-color: #ffbdf4;
+}
+.eclipse .ec-skill,
+.eclipse .ec-start {
+  color: #241133;
+  background: linear-gradient(110deg, #ffb8ec, #c4beff);
+  flex: 1;
+}
+.eclipse .ec-skill:disabled {
+  color: #cfc4ee;
+  background: #251e40;
+}
+.ec-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(99vw, 1130px);
+  gap: 1.5vw;
+}
+.ec-glass {
+  width: min(calc((100dvh - 128px) * 0.75), 47vw);
+  flex-shrink: 0;
+  border: 1px solid #e69aff6e;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 0 54px #b13ac233;
+}
+.ec-glass canvas {
+  width: 100%;
+  display: block;
+  touch-action: none;
+}
+.ec-panel {
+  width: 22%;
+  font-variant-numeric: tabular-nums;
+  padding: 18px 12px;
+  border-block: 1px solid #ffc7fe40;
+}
+.ec-panel h2,
+.eclipse-dock h2 {
+  font-size: clamp(22px, 2.4vw, 34px);
+  font-weight: 900;
+}
+.ec-panel progress {
+  width: 100%;
+  height: 9px;
+  margin: 12px 0;
+}
+.ec-panel p,
+.eclipse-dock p {
+  color: #d9cdec;
+}
+.ec-help {
+  font-size: 13px;
+  margin-top: 24px;
+}
+.ec-panel small,
+.eclipse-dock small {
+  color: #ecb3ff;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.ec-scrim {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  background: #08051bb8;
+  overflow: auto;
+  padding: 10px;
+  touch-action: pan-y;
+}
+.eclipse-dock {
+  margin: auto;
+  width: min(100%, 430px);
+  padding: clamp(12px, 4vw, 26px);
+  border: 1px solid #ffbcff70;
+  background: linear-gradient(130deg, #35234d, #0d0c21);
+  border-radius: 22px;
+  display: grid;
+  gap: 10px;
+  box-shadow: 0 8px 72px #060115cc;
+}
+.eclipse-dock button {
+  padding: 10px 5px;
+  font-size: clamp(12px, 3.6vw, 15px);
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  .ec-stage {
+    flex-direction: column;
+    gap: 5px;
+  }
+  .ec-panel {
+    display: flex;
+    align-items: center;
+    width: 96%;
+    gap: 6px;
+    padding: 4px 0;
+    justify-content: space-between;
+    border: 0;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .ec-panel h2 {
+    font-size: 14px;
+  }
+  .ec-panel progress {
+    margin: 0;
+    width: 35%;
+  }
+  .ec-panel:not(.ec-vitals) small,
+  .ec-help {
+    display: none;
+  }
+  .ec-panel:not(.ec-vitals) {
+    flex-wrap: wrap;
+  }
+  .ec-panel:not(.ec-vitals) p {
+    order: 4;
+    width: 100%;
+    text-align: center;
+    font-size: 13px;
+    color: #ffe7ad;
+  }
+  .ec-glass {
+    width: min(100vw, calc((100dvh - 220px) * 0.75));
+  }
+  .ec-panel small {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+}
+@media (max-height: 440px) {
+  .eclipse {
+    gap: 0;
+  }
+  .ec-panel {
+    width: 27%;
+    padding: 4px;
+    font-size: 12px;
+  }
+  .ec-panel h2 {
+    font-size: 16px;
+  }
+  .ec-help {
+    display: none;
+  }
+  .ec-glass {
+    width: calc((100dvh - 94px) * 0.75);
+  }
+}

@@ -45,10 +45,13 @@ import type { GameState, Position } from './game/types';
 import { CreateScreen } from './components/CreateScreen';
 import { FirstRunGuide } from './components/FirstRunGuide';
 import { PlayScreen } from './components/PlayScreen';
-import { SummaryScreen } from './components/SummaryScreen';
+
 import { TitleScreen } from './components/TitleScreen';
 
-type Screen = 'title' | 'create' | 'play' | 'summary';
+const SummaryScreen = React.lazy(() => import('./components/SummaryScreen').then(module => ({ default: module.SummaryScreen })));
+const Ninth = React.lazy(() => import('./components/Ninth'));
+
+type Screen = 'ninth' | 'title' | 'create' | 'play' | 'summary';
 
 /** `?seed=64aa2bl7` opens the title screen on someone else's world. */
 function seedFromUrl(): string {
@@ -322,8 +325,14 @@ export default function App(): React.ReactElement {
       {showLore && (
         <OriginLoreModal dossier={BASEBALL_LIFE_LORE} onClose={() => setShowLore(false)} />
       )}
+      {screen === 'ninth' && (
+        <React.Suspense fallback={<p className="pt-24 text-center" role="status">開場準備中…</p>}>
+          <Ninth onLeave={() => setScreen('title')} />
+        </React.Suspense>
+      )}
       {screen === 'title' && (
         <TitleScreen
+          onFeature={() => setScreen('ninth')}
           initialSeed={seedCode}
           saved={saved}
           archive={archive}
@@ -379,20 +388,22 @@ export default function App(): React.ReactElement {
       )}
 
       {screen === 'summary' && state && (
-        <SummaryScreen
-          state={state}
-          unlocked={justUnlocked}
-          challenge={activeChallenge}
-          challengeCleared={challengeResult}
-          onRestart={backToTitle}
-          onSameSeed={() => {
-            setActiveChallengeId(null);
-            setChallengeResult(null);
-            setState(null);
-            setScreen('create');
-          }}
-          onRetryChallenge={activeChallenge ? retryChallenge : undefined}
-        />
+        <React.Suspense fallback={<p role="status" className="pt-24 text-center">整理生涯戰報…</p>}>
+          <SummaryScreen
+            state={state}
+            unlocked={justUnlocked}
+            challenge={activeChallenge}
+            challengeCleared={challengeResult}
+            onRestart={backToTitle}
+            onSameSeed={() => {
+              setActiveChallengeId(null);
+              setChallengeResult(null);
+              setState(null);
+              setScreen('create');
+            }}
+            onRetryChallenge={activeChallenge ? retryChallenge : undefined}
+          />
+        </React.Suspense>
       )}
     </>
   );
