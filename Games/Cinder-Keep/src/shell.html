@@ -255,6 +255,22 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-ac
   #ck-guide-btn{min-height:44px;width:44px;font-size:16px}
   .ck-grid{grid-template-columns:1fr}
 }
+#ck-result {
+  width:min(360px, calc(100vw - 32px)); max-height:calc(100dvh - 32px);
+  box-sizing:border-box; padding:22px; border:1px solid #aa7648; border-radius:14px;
+  background:linear-gradient(150deg,#36241f,#191619 65%); color:#fce6c2;
+  font:15px/1.6 var(--ck-font); text-align:center; touch-action:pan-y; overflow:auto;
+}
+#ck-result::backdrop { background:#110d10ad }
+#ck-result h2 { color:#ffd08a; margin:0 0 4px; font-size:24px }
+#ck-result p { margin:0 0 14px }
+#ck-loss { padding:12px; background:#08060963; border-radius:8px; text-align:left }
+#ck-result button {
+  display:block; width:100%; min-height:46px; border:1px solid #9c7a59;
+  border-radius:8px; color:inherit; background:#362b28; font:inherit; cursor:pointer;
+}
+#ck-result button:focus-visible { outline:2px solid white; outline-offset:2px }
+#ck-result #ck-retry { margin-bottom:10px; color:#291707; background:#ffbf69; font-weight:bold }
 </style>
 </head>
 <body>
@@ -294,6 +310,14 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-ac
   </div>
   <button id="ck-guide-btn" type="button" aria-label="說明與典故" title="說明與典故">?</button>
 </div>
+
+<dialog id="ck-result" data-ck-ui="1" aria-labelledby="ck-result-title" aria-describedby="ck-score ck-loss">
+  <h2 id="ck-result-title">烽火失守</h2>
+  <p id="ck-score"></p>
+  <p id="ck-loss"></p>
+  <button id="ck-retry" type="button" autofocus>原地圖從第一波再試</button>
+  <button id="ck-watch" type="button">下一張地圖交給指揮官</button>
+</dialog>
 
 <div id="ck-modal-backdrop" data-ck-ui="1" hidden>
   <div id="ck-modal" role="dialog" aria-modal="true" aria-labelledby="ck-modal-title">

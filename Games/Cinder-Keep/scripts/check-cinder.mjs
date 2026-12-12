@@ -5,8 +5,33 @@
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import path from 'node:path';
 import { build, GAME_ROOT } from '../build.mjs';
+
+// Exercise the frame loop with reproducible timestamps independent of GPU speed.
+function profileFrames(intervals, { reading = false, hidden = false, noscale = false } = {}) {
+  const noop = () => {};
+  const R = { quality: 1, fade: 1, renderer: { info: { render: { calls: 0 } } } };
+  const context = {
+    PI: Math.PI, THREE: { Vector3: class {}, Matrix4: class {}, Quaternion: class {} },
+    R, G: { speed: 1, mons: [] }, HASH: { noscale }, document: { hidden },
+    UI: { isGuideOpen: () => reading, resultOpen: () => false, draw: noop }, requestAnimationFrame: noop,
+    renderFrame: noop, resizeRenderer: noop, noop,
+  };
+  const source = fs.readFileSync(path.join(GAME_ROOT, 'src/90-main.js'), 'utf8');
+  vm.runInNewContext(source + '\napplyCamera = step = noop;', context);
+  let now = 0;
+  for (const ms of intervals) context.frame(now += ms);
+  return R.quality;
+}
+
+const slow = Array(16).fill(300);
+assert.equal(profileFrames([3000, ...Array(400).fill(16)]), 1);
+assert.equal(profileFrames(slow, { hidden: true }), 1);
+assert.equal(profileFrames(slow, { reading: true }), 1);
+assert.equal(profileFrames(slow, { noscale: true }), 1);
+assert.ok(profileFrames(slow) < 1, 'sustained slow frames should reduce render resolution');
 
 const REPO_ROOT = path.resolve(GAME_ROOT, '..', '..');
 const CODE_CDN =

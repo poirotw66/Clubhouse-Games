@@ -108,7 +108,8 @@ export default function App(): ReactElement {
           setSelectedTowerId={session.setSelectedTowerId}
           shakeClass={session.shakeClass}
           message={session.message}
-          paused={session.paused && !reading}
+          paused={session.paused}
+          reading={reading}
           gameSpeed={session.gameSpeed}
           bossAlertActive={session.bossAlertActive}
           activeMission={activeMission}

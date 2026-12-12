@@ -127,15 +127,21 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (now - _last < 10.5) return;
   const raw = (now - _last) / 1000, rdt = Math.min(.05, Math.max(.001, raw)); _last = now; R.frameDt = rdt;
-  if (!UI.isGuideOpen()) {
+  // The guide and result are DOM-only. Keep the last frame unless the backing buffers changed.
+  if (document.hidden) return;
+  const reading = UI.isGuideOpen() || UI.resultOpen();
+  if (reading && !R.needsRedraw) return;
+  if (!reading) {
     if (G.paused) { updateCamera(rdt); UI.update(rdt); }
-    else for (let i = 0; i < G.speed; i++) step(rdt);
+    else for (let i = 0; i < G.speed && !UI.resultOpen(); i++) step(rdt);
   }
   R.fade = Math.min(1, R.fade + rdt * 1.6);
   applyCamera(); renderFrame(); UI.draw();
-  if (document.hidden || raw > .25) { _acc = 0; _frames = 0; return; }
+  R.needsRedraw = false;
+  if (reading) return;
+  // Keep slow GPUs in the sample. A single stall cannot fill a window on its own.
   _acc += raw; _frames++;
-  if (_acc >= 2) {
+  if (_acc >= 2 && _frames >= 2) {
     const ms = _acc / _frames * 1000;
     R.fpsText = (1000 / ms).toFixed(0) + ' fps  ' + R.iw + 'x' + R.ih + '  calls ' + R.renderer.info.render.calls + '  mons ' + G.mons.length;
     if (ms > 22.5) { _slow++; _fast = 0; } else { _slow = 0; _fast = ms < 18.6 ? _fast + 1 : 0; }

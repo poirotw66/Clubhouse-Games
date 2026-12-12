@@ -3,7 +3,7 @@
  * End-to-end Playwright verification for Games/Cinder-Keep across desktop (1280x800)
  * and mobile touch (390x844). Verifies lobby navigation, default Ashen Pass biome,
  * AI defense, manual tower build + handback to AI, 5-biome switcher, guide/lore modal,
- * hub return link non-overlap + navigation back to #game-search, and captures screenshots
+ * hub return link non-overlap + navigation back to #flagship-showcase, and captures screenshots
  * into os.tmpdir().
  */
 import assert from 'node:assert/strict';
@@ -139,9 +139,9 @@ async function runDesktopCheck(browser, baseUrl, outPath) {
 
   // 1. Navigate from main lobby to Games/Cinder-Keep/
   await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' });
-  const tilePlay = page.locator('.game-tile[data-folder="Cinder-Keep"] .tile-play');
+  const tilePlay = page.locator('[data-flagship="Cinder-Keep"] .flagship-play');
   await tilePlay.scrollIntoViewIfNeeded();
-  await tilePlay.click({ force: true });
+  await tilePlay.click();
   await page.waitForURL(/\/Games\/Cinder-Keep\/$/);
   await waitGameReady(page);
 
@@ -240,10 +240,10 @@ async function runDesktopCheck(browser, baseUrl, outPath) {
   assert.ok(battleState.towers >= 2, 'Active battle screenshot should show built towers');
   await page.screenshot({ path: outPath });
 
-  // 10. Click native hub return link and verify return to #game-search
+  // 10. Click native hub return link and verify return to #flagship-showcase
   const backLink = page.getByRole('link', { name: '返回總覽' });
   await backLink.click();
-  await page.locator('#game-search').waitFor({ state: 'visible', timeout: 15_000 });
+  await page.locator('#flagship-showcase').waitFor({ state: 'visible', timeout: 15_000 });
 
   assert.deepEqual(errors, [], `Desktop browser errors: ${errors.join('; ')}`);
   await context.close();
@@ -312,9 +312,9 @@ async function runMobileCheck(browser, baseUrl, outPath) {
   await page.locator('#ck-modal-close').tap();
   await dialog.waitFor({ state: 'hidden' });
 
-  // Tap hub return link on touch mobile and verify navigation to #game-search
+  // Tap hub return link on touch mobile and verify navigation to #flagship-showcase
   await page.getByRole('link', { name: '返回總覽' }).tap();
-  await page.locator('#game-search').waitFor({ state: 'visible', timeout: 15_000 });
+  await page.locator('#flagship-showcase').waitFor({ state: 'visible', timeout: 15_000 });
 
   assert.deepEqual(errors, [], `Mobile browser errors: ${errors.join('; ')}`);
   await context.close();

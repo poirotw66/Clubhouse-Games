@@ -39,6 +39,7 @@ export interface PlayingHudProps {
   shakeClass: string;
   message: string | null;
   paused: boolean;
+  reading: boolean;
   gameSpeed: 1 | 2 | 3;
   bossAlertActive: boolean;
   activeMission: MissionDef | null;
@@ -76,6 +77,7 @@ export function PlayingHud({
   shakeClass,
   message,
   paused,
+  reading,
   gameSpeed,
   bossAlertActive,
   activeMission,
@@ -302,6 +304,7 @@ export function PlayingHud({
         data-testid="battlefield-container"
       >
         <Battlefield
+          frozen={paused || reading}
           state={state}
           hoverCell={hoverCell}
           selectedTowerType={selectedTowerType}
@@ -409,7 +412,7 @@ export function PlayingHud({
         />
       </div>
 
-      {paused && !isOver && (
+      {paused && !reading && !isOver && (
         <dialog
           aria-label="已暫停"
           ref={dialog => { if (dialog && !dialog.open) dialog.showModal(); }}
