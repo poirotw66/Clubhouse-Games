@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import {
   applyDraw,
   canAutoComplete,
+  canFinishWithCollector,
   canMoveToFoundation,
   canMoveToTableau,
   findFoundationAutoMove,
@@ -268,6 +269,29 @@ function card(suit, rank, faceUp = true) {
 // 4. Foundation Auto-Complete Safety & Premature Move Prevention
 // ============================================================================
 {
+  // Two spades remain. Draw-three repeatedly covers the queen with the king.
+  const fullPile = suit => ['A','2','3','4','5','6','7','8','9','10','J','Q','K'].map(rank => card(suit, rank));
+  const endgame = {
+    foundation: [fullPile('spades').slice(0, 11), ...['clubs', 'hearts', 'diamonds'].map(fullPile)],
+    tableau: Array.from({ length: 7 }, () => []),
+    stock: [card('spades', 'K', false), card('spades', 'Q', false)],
+    waste: [],
+  };
+  const original = JSON.stringify(endgame);
+  assert.equal(canFinishWithCollector(endgame, 3, null), false);
+  assert.equal(canFinishWithCollector(endgame, 1, 0), true);
+  assert.equal(JSON.stringify(endgame), original);
+  const buried = { ...endgame, ...applyDraw(endgame.stock, [], 3) };
+  assert.equal(canFinishWithCollector(buried, 1, 0), false);
+  assert.equal(canFinishWithCollector(buried, 1, 1), true);
+  assert.equal(canFinishWithCollector(buried, 3, 2), false);
+  const reversed = { ...endgame, stock: endgame.stock.slice().reverse() };
+  assert.equal(canFinishWithCollector(reversed, 3, 0), true);
+  const tableauEnd = { ...endgame, stock: [], tableau: [[card('spades','K'), card('spades','Q')], ...endgame.tableau.slice(1)] };
+  assert.equal(canFinishWithCollector(tableauEnd, 3, 0), true);
+  tableauEnd.tableau[0][0].faceUp = false;
+  assert.equal(canFinishWithCollector(tableauEnd, 3, 0), false);
+
   // canAutoComplete: only true when EVERY tableau card is face-up
   assert.equal(canAutoComplete([[card('hearts', '5')], [card('spades', '6')]]), true);
   assert.equal(canAutoComplete([[card('hearts', '5', false)], [card('spades', '6')]]), false);

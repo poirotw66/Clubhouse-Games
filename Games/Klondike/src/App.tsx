@@ -1,3 +1,4 @@
+import { useTableClock } from '@clubhouse/shared/useTableClock';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { ResultOverlay } from '@clubhouse/shared/ResultOverlay';
@@ -23,7 +24,7 @@ import {
   canMoveToTableau,
   canMoveToFoundation,
   applyDraw,
-  canAutoComplete,
+  canFinishWithCollector,
   findFoundationAutoMove,
   findHint,
   isValidTableauStack,
@@ -32,6 +33,7 @@ import {
 } from './utils/gameLogic';
 import {
   canRecycle,
+  maxRecycles,
   clampScore,
   initialScore,
   pointsFromFoundation,
@@ -124,7 +126,6 @@ export default function App() {
   const [moveCount, setMoveCount] = useState(0);
   const [recycleCount, setRecycleCount] = useState(0);
   const [usedUndo, setUsedUndo] = useState(false);
-  const [elapsedSec, setElapsedSec] = useState(0);
   const [timePenaltyThrough, setTimePenaltyThrough] = useState(0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(false);
   const [isAutoCompleting, setIsAutoCompleting] = useState(false);
@@ -149,10 +150,8 @@ export default function App() {
   const [reshuffleNotice, setReshuffleNotice] = useState<string | null>(null);
 
   const noProgressCount = useRef(0);
-  const autoCompleteIdle = useRef(0);
   const prevWonRef = useRef(false);
   const prevNoMovesRef = useRef(false);
-  const timerActiveRef = useRef(true);
   const foundationRefs = useRef<(HTMLDivElement | null)[]>([]);
   const scoreRef = useRef(score);
   const moveRef = useRef(moveCount);
@@ -164,6 +163,13 @@ export default function App() {
   const scoreMode = settings.scoreMode;
   const isBusy = isAutoPlaying || isAutoCompleting;
   const isGameWon = gameState.foundation.every((pile) => pile.length === 13);
+  const { elapsedSec, paused, resetClock } = useTableClock(
+    isGameWon || isGameOverNoMoves || isRulesOpen || isStatsOpen,
+  );
+  const canFinish = React.useMemo(() => {
+    const limit = maxRecycles(scoreMode, drawCount);
+    return canFinishWithCollector(gameState, drawCount, limit === null ? null : Math.max(0, limit - recycleCount));
+  }, [gameState, drawCount, recycleCount, scoreMode]);
   const todayKey = dateKey();
   const dailyStreak = computeStreak(dailyRecords, todayKey);
   const todayBest = todaysBest(dailyRecords, todayKey);
@@ -208,7 +214,7 @@ export default function App() {
     setUsedUndo(false);
     setUsedReshuffle(false);
     setReshuffleNotice(null);
-    setElapsedSec(0);
+    resetClock();
     setTimePenaltyThrough(0);
     setIsAutoPlaying(false);
     setIsAutoCompleting(false);
@@ -220,8 +226,6 @@ export default function App() {
     setFlights([]);
     metaHistory.current = [];
     noProgressCount.current = 0;
-    autoCompleteIdle.current = 0;
-    timerActiveRef.current = true;
     prevWonRef.current = false;
   };
 
@@ -481,7 +485,7 @@ export default function App() {
   const handleAutoCollect = useCallback(() => {
     if (isBusy || isGameWon) return;
     clearHint();
-    if (canAutoComplete(gameState.tableau)) {
+    if (canFinish) {
       setIsAutoCompleting(true);
       setFlash({ text: '全解自動收牌中', tone: 'good', key: Date.now() });
       return;
@@ -494,7 +498,7 @@ export default function App() {
       playError();
       setFlash({ text: '暫無可收進基座之牌', tone: 'neutral', key: Date.now() });
     }
-  }, [isBusy, isGameWon, gameState, scoreMode]);
+  }, [isBusy, isGameWon, gameState, scoreMode, canFinish]);
 
   const handleDragStart = (e: React.DragEvent, source: DragSource) => {
     e.dataTransfer.setData('application/json', JSON.stringify(source));
@@ -623,6 +627,7 @@ export default function App() {
         setFlash({ text: String(tax), tone: 'bad', key: Date.now() });
       }
     }
+    setSelectedSource(null);
     setUsedUndo(true);
   };
 
@@ -707,12 +712,6 @@ export default function App() {
     findHint(state, canRecycle(scoreMode, drawCount, recycleCount)) !== null;
 
   useEffect(() => {
-    if (!timerActiveRef.current || isGameWon || isGameOverNoMoves) return;
-    const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [isGameWon, isGameOverNoMoves]);
-
-  useEffect(() => {
     if (scoreMode !== 'standard' || isGameWon || isGameOverNoMoves) return;
     const { penalty, appliedThroughSec } = standardTimePenaltyTicks(elapsedSec, timePenaltyThrough);
     if (penalty !== 0) {
@@ -745,7 +744,6 @@ export default function App() {
     haptic('success');
     shake(boardRef.current, 0.8);
     particles('confetti');
-    timerActiveRef.current = false;
     setIsAutoCompleting(false);
     setIsAutoPlaying(false);
 
@@ -854,51 +852,34 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    if (isGameWon || isAutoPlaying || isGameOverNoMoves || isAutoCompleting) return;
-    if (!canAutoComplete(gameState.tableau)) return;
-    const offFoundation =
-      gameState.tableau.some((col) => col.length > 0) ||
-      gameState.stock.length > 0 ||
-      gameState.waste.length > 0;
-    if (offFoundation) {
-      autoCompleteIdle.current = 0;
-      setIsAutoCompleting(true);
+    if (paused || isAutoPlaying) return;
+    if (!canFinish) {
+      if (isAutoCompleting) setIsAutoCompleting(false);
+      return;
     }
-  }, [gameState, isGameWon, isAutoPlaying, isGameOverNoMoves, isAutoCompleting]);
-
-  useEffect(() => {
-    if (!isAutoCompleting || isGameWon) return;
+    if (!isAutoCompleting) {
+      setIsAutoCompleting(true);
+      return;
+    }
     const timer = window.setTimeout(() => {
       const move = findFoundationAutoMove(gameState);
       if (move) {
-        autoCompleteIdle.current = 0;
         executeMove(move.source, { type: 'foundation', index: move.foundationIndex }, move.cards);
-        return;
-      }
-      if (gameState.stock.length > 0) {
-        autoCompleteIdle.current += 1;
-        if (autoCompleteIdle.current > 60) {
-          setIsAutoCompleting(false);
-          return;
-        }
+      } else if (gameState.stock.length) {
         drawCard();
-        return;
-      }
-      if (gameState.waste.length > 0 && canRecycle(scoreMode, drawCount, recycleCount)) {
-        autoCompleteIdle.current += 1;
-        if (autoCompleteIdle.current > 60) {
-          setIsAutoCompleting(false);
-          return;
-        }
+      } else {
         recycleWaste();
-        return;
       }
-      setIsAutoCompleting(false);
     }, 140);
     return () => window.clearTimeout(timer);
-  }, [isAutoCompleting, gameState, isGameWon, scoreMode, drawCount, recycleCount]);
+  }, [paused, canFinish, isAutoPlaying, isAutoCompleting, gameState, scoreMode, drawCount, recycleCount]);
 
   const reshuffleBoard = () => {
+    metaHistory.current.push({
+      score: scoreRef.current,
+      moves: moveRef.current,
+      recycles: recycleRef.current,
+    });
     setUsedReshuffle(true);
     setReshuffleNotice('⚠️ 已使用重新洗牌：本局失去「純技連勝」與「真才實學（無洗牌）」挑戰資格');
     setFlash({
@@ -1041,7 +1022,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!isAutoPlaying || isGameWon || isAutoCompleting) return;
+    if (!isAutoPlaying || paused || isAutoCompleting) return;
     if (noProgressCount.current > 100) {
       setIsAutoPlaying(false);
       noProgressCount.current = 0;
@@ -1049,7 +1030,7 @@ export default function App() {
     }
     const timer = setTimeout(() => makeAutoMove(), 150);
     return () => clearTimeout(timer);
-  }, [isAutoPlaying, gameState, isGameWon, isAutoCompleting]);
+  }, [isAutoPlaying, gameState, paused, isAutoCompleting]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1207,7 +1188,7 @@ export default function App() {
   const canAutoCollect = Boolean(
     !isBusy &&
       !isGameWon &&
-      (canAutoComplete(gameState.tableau) || findFoundationAutoMove(gameState)),
+      (canFinish || findFoundationAutoMove(gameState)),
   );
 
   const modeBest = stats.byMode[`${drawCount}-${scoreMode}`];
@@ -1224,7 +1205,7 @@ export default function App() {
         ].join(', '),
       }}
     >
-      <BackToMenu onBackToTitle={startNewGame} titleLabel="回到主選單" />
+      <BackToMenu className="solitaire-nav" />
       <div className="max-w-[1540px] mx-auto relative">
         {flash && (
           <div className="absolute left-1/2 top-24 -translate-x-1/2 z-30 w-40 h-20">

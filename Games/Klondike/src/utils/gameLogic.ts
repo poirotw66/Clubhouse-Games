@@ -172,6 +172,44 @@ export function findFoundationAutoMove(state: BoardSnapshot): FoundationAutoMove
   return null;
 }
 
+/**
+ * Dry-run the same actions as the collector. An exposed tableau alone says
+ * nothing about buried waste cards, especially in draw-three and Vegas.
+ */
+export function canFinishWithCollector(
+  state: BoardSnapshot,
+  drawCount: DrawCount,
+  remainingRecycles: number | null,
+): boolean {
+  if (!canAutoComplete(state.tableau) || isGameWon(state.foundation)) return false;
+  const board: BoardSnapshot = {
+    tableau: state.tableau.map(col => col.slice()),
+    foundation: state.foundation.map(pile => pile.slice()),
+    stock: state.stock.slice(),
+    waste: state.waste.slice(),
+  };
+  let recycledSinceMove = false;
+  while (!isGameWon(board.foundation)) {
+    const move = findFoundationAutoMove(board);
+    if (move) {
+      const { source, foundationIndex } = move;
+      const pile = source.type === 'tableau' ? board.tableau[source.colIndex] : board.waste;
+      board.foundation[foundationIndex].push(pile.pop()!);
+      recycledSinceMove = false;
+    } else if (board.stock.length) {
+      Object.assign(board, applyDraw(board.stock, board.waste, drawCount));
+    } else {
+      // A complete pass with no collection would repeat the same order forever.
+      if (!board.waste.length || recycledSinceMove || remainingRecycles === 0) return false;
+      if (remainingRecycles !== null) remainingRecycles--;
+      board.stock = board.waste.reverse().map(card => ({ ...card, faceUp: false }));
+      board.waste = [];
+      recycledSinceMove = true;
+    }
+  }
+  return true;
+}
+
 /** Prefer foundation plays, then tableau builds, then draw/recycle. */
 export function findHint(state: BoardSnapshot, recycleAllowed = true): HintMove | null {
   let alternateBuild: HintMove | null = null;

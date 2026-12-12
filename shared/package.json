@@ -22,6 +22,7 @@
     "./synthAudio": "./synthAudio.ts",
     "./juice": "./juice.ts",
     "./JuiceSettings": "./JuiceSettings.tsx",
+    "./useTableClock": "./useTableClock.ts",
     "./shuffle": "./shuffle.ts",
     "./MatchSession": "./MatchSession.ts",
     "./opponentLadder": "./opponentLadder.ts",
