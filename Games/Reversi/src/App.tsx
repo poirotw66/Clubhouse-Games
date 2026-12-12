@@ -258,7 +258,7 @@ export default function App() {
   const humanCanClick =
     state.phase === 'playing' && isHumanTurn && !isBotTurn && !puzzleFailed;
   const showLegalHints = humanCanClick;
-  const canUndo = history.length > 0 && !isBotTurn && state.phase === 'playing';
+  const canUndo = history.length > 0 && !isBotTurn && (state.phase === 'playing' || puzzleFailed);
   const canHint = humanCanClick && legalMoves.length > 0;
 
   const activeFocusCell = hoveredCell ?? cursorCell;
@@ -441,7 +441,7 @@ export default function App() {
 
   // Bot / puzzle reply
   useEffect(() => {
-    if (!isBotTurn || botScheduled.current) return;
+    if (!isBotTurn || showRules || showAnalysis || showShortcutsModal || botScheduled.current) return;
     botScheduled.current = true;
     const timer = window.setTimeout(() => {
       const botColor: Piece =
@@ -488,6 +488,9 @@ export default function App() {
     };
   }, [
     isBotTurn,
+    showRules,
+    showAnalysis,
+    showShortcutsModal,
     state.board,
     state.currentTurn,
     playMode,
@@ -591,7 +594,7 @@ export default function App() {
         if (state.currentTurn !== playerSide) return;
       }
       if (playMode === 'puzzle' && puzzle) {
-        if (state.currentTurn !== puzzle.side) return;
+        if (state.currentTurn !== puzzle.side || puzzlePlies >= puzzle.maxPlies) return;
       }
       if (!legalSet.has(`${r},${c}`)) return;
 
@@ -604,7 +607,7 @@ export default function App() {
             setLastMove(refutation.counterMove);
             setPuzzleRefutation(refutation);
             const refAlg = toAlgebraic(refutation.counterMove[0], refutation.counterMove[1]);
-            failPuzzle(`此手失著！對手於 ${refAlg} 致命反擊，無法達成目標。`);
+            failPuzzle(`你下在 ${toAlgebraic(r, c)}，對手回應 ${refAlg}，使你無法達成目標。`);
             setState((s) => ({
               ...s,
               board: refutation.boardAfterRefutation,
@@ -655,13 +658,6 @@ export default function App() {
         }
 
         const nextTurn: Piece = color === 'black' ? 'white' : 'black';
-        // Budget exhausted and it would be the player's turn again → fail.
-        if (nextPlies >= puzzle.maxPlies && nextTurn === puzzle.side && playerLegal.length > 0) {
-          failPuzzle('手數用盡，尚未達成目標。');
-          setState((s) => ({ ...s, board: nextBoard, currentTurn: nextTurn }));
-          return;
-        }
-
         applyMoveAndAdvance(nextBoard, nextTurn, '電腦應手…');
         return;
       }
@@ -699,8 +695,13 @@ export default function App() {
   // Puzzle: after game becomes terminal via bot replies, check goal
   useEffect(() => {
     if (playMode !== 'puzzle' || !puzzle || puzzleFailed || puzzleSolved) return;
-    if (state.phase !== 'over') return;
-    if (puzzleSolved || puzzleFailed) return;
+    if (state.phase !== 'over') {
+      // Check after automatic passes and replies, only when another player move is needed.
+      if (state.currentTurn === puzzle.side && legalMoves.length && puzzlePlies >= puzzle.maxPlies) {
+        failPuzzle('手數用盡，尚未達成目標。');
+      }
+      return;
+    }
     const winner = state.winner;
     const { black: b, white: w } = countPieces(state.board);
     const diff = puzzle.side === 'black' ? b - w : w - b;
@@ -719,6 +720,9 @@ export default function App() {
     puzzle,
     puzzleFailed,
     puzzleSolved,
+    puzzlePlies,
+    state.currentTurn,
+    legalMoves.length,
     state.phase,
     state.winner,
     state.board,
@@ -736,7 +740,7 @@ export default function App() {
   }, [state.phase, state.currentTurn, legalMoves.length, playMode, playerSide, puzzle, pushHistory]);
 
   const handleUndo = useCallback(() => {
-    if (history.length === 0 || isBotTurn || state.phase === 'over') return;
+    if (!canUndo) return;
     const prev = history[history.length - 1];
     setHistory((h) => h.slice(0, -1));
     setState(prev.state);
@@ -762,7 +766,7 @@ export default function App() {
     botScheduled.current = false;
     statsRecordedRef.current = false;
     prevPhaseRef.current = 'playing';
-  }, [history, isBotTurn, state.phase, playMode]);
+  }, [history, canUndo, playMode]);
 
   const handleHint = useCallback(() => {
     if (state.phase !== 'playing' || isBotTurn) return;
@@ -1044,6 +1048,13 @@ export default function App() {
       ) {
         return;
       }
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if ((e.key === ' ' || e.key === 'Enter') && (e.target as HTMLElement)?.closest('button, a')) return;
+      if (puzzleFailed && canUndo && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        handleUndo();
+        return;
+      }
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         if (playMode === 'puzzle' && puzzleSolved && puzzle && puzzle.index < PUZZLES.length - 1) {
@@ -1053,9 +1064,9 @@ export default function App() {
         replaySame();
       }
     };
-    window.addEventListener('keydown', handleOverKeyDown);
-    return () => window.removeEventListener('keydown', handleOverKeyDown);
-  }, [state.phase, showRules, showShortcutsModal, showAnalysis, playMode, puzzleSolved, puzzle, startPuzzle, replaySame]);
+    window.addEventListener('keydown', handleOverKeyDown, true);
+    return () => window.removeEventListener('keydown', handleOverKeyDown, true);
+  }, [state.phase, showRules, showShortcutsModal, showAnalysis, playMode, puzzleSolved, puzzleFailed, canUndo, handleUndo, puzzle, startPuzzle, replaySame]);
 
   // Subtle coordinate & flip readout for hovered/focused cell
   const reticleReadout = useMemo(() => {
@@ -1512,7 +1523,7 @@ export default function App() {
               : playMode === 'puzzle' && puzzle
                 ? puzzleSolved
                   ? `${puzzle.tip}（無提示／無悔棋可拿滿星）`
-                  : puzzle.tip
+                  : `${state.message} ${puzzle.tip}`
                 : activeOpponent
                   ? state.winner === playerSide
                     ? activeOpponent.catchphrases.lose
@@ -1555,8 +1566,8 @@ export default function App() {
             }
             replaySame();
           }}
-          onSecondary={backToMenu}
-          secondaryLabel="回到主選單"
+          onSecondary={puzzleFailed && canUndo ? handleUndo : backToMenu}
+          secondaryLabel={puzzleFailed && canUndo ? "悔棋 (Z)" : "回到主選單"}
         />
       )}
 

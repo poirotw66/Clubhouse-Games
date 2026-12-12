@@ -19,7 +19,6 @@ import {
   boardKey,
   createInitialBoard,
   getLegalMoves,
-  getLegalMovesFrom,
   applyMove,
   countPieces,
   getWinner,
@@ -123,7 +122,6 @@ interface GameState {
   currentTurn: PieceColor;
   phase: GamePhase;
   winner: PieceColor | 'draw' | null;
-  continuationFrom: [number, number] | null;
   noProgressPlies: number;
   positionCounts: Record<string, number>;
 }
@@ -147,7 +145,6 @@ function getInitialState(ruleset: RulesetId): GameState {
     currentTurn: 'black',
     phase: 'playing',
     winner: null,
-    continuationFrom: null,
     noProgressPlies: 0,
     positionCounts: { [boardKey(board, 'black')]: 1 },
   };
@@ -160,7 +157,7 @@ function nextDrawTracking(
   nextBoard: Board,
   nextTurn: PieceColor,
 ): { noProgressPlies: number; positionCounts: Record<string, number>; currentPositionCount: number } {
-  const madeProgress = isProgressMove(boardBefore, move) || Boolean(prevState.continuationFrom);
+  const madeProgress = isProgressMove(boardBefore, move);
   const noProgressPlies = madeProgress ? 0 : prevState.noProgressPlies + 1;
   const key = boardKey(nextBoard, nextTurn);
   const baseCounts = madeProgress ? {} : prevState.positionCounts;
@@ -170,14 +167,6 @@ function nextDrawTracking(
     positionCounts: { ...baseCounts, [key]: currentPositionCount },
     currentPositionCount,
   };
-}
-
-function getMovesForState(state: GameState, ruleset: RulesetId): Move[] {
-  if (state.continuationFrom) {
-    const [r, c] = state.continuationFrom;
-    return getLegalMovesFrom(state.board, state.currentTurn, r, c, ruleset);
-  }
-  return getLegalMoves(state.board, state.currentTurn, ruleset);
 }
 
 function getLandingSet(moves: Move[]): Set<string> {
@@ -243,6 +232,15 @@ export default function App() {
   const [match, setMatch] = useState<MatchState>(() => createMatch(matchTarget));
   const [state, setState] = useState<GameState>(() => getInitialState(ruleset));
   const [selected, setSelected] = useState<[number, number] | null>(null);
+  const [routes, setRoutes] = useState<Move[]>([]);
+  const routeDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!routes.length) return;
+    const dialog = routeDialog.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [routes]);
+
   const [showRules, setShowRules] = useState(false);
   const [rulesInitialTab, setRulesInitialTab] = useState<'origin' | 'rules'>('origin');
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -267,11 +265,9 @@ export default function App() {
   const [activeMove, setActiveMove] = useState<Move | null>(null);
   const [shatterEvents, setShatterEvents] = useState<ShatterEvent[]>([]);
   const [coronationEvent, setCoronationEvent] = useState<CoronationEvent | null>(null);
-  const botScheduled = useRef(false);
   const prevPhaseRef = useRef<GamePhase>('playing');
   const prevAlertRef = useRef('');
   const statsRecordedRef = useRef(false);
-  const animLock = useRef(false);
   const boardShellRef = useRef<HTMLDivElement | null>(null);
   const practiceButton = useRef<HTMLButtonElement>(null);
   const restorePracticeFocus = useRef(false);
@@ -308,7 +304,7 @@ export default function App() {
     state.currentTurn !== playerSide &&
     (gameMode === 'bot' || gameMode === 'series' || gameMode === 'puzzle');
 
-  const moves = state.phase === 'playing' ? getMovesForState(state, ruleset) : [];
+  const moves = state.phase === 'playing' ? getLegalMoves(state.board, state.currentTurn, ruleset) : [];
   const originSet = getOriginSet(moves);
   const mustCapture = moves.length > 0 && isCaptureMove(moves[0]);
   const movesFromSelected = selected
@@ -339,9 +335,7 @@ export default function App() {
     ((gameMode === 'bot' || gameMode === 'series' || gameMode === 'puzzle') &&
       state.currentTurn === playerSide);
 
-  const autoSelectKey = state.continuationFrom
-    ? sq(state.continuationFrom[0], state.continuationFrom[1])
-    : mustCapture && originSet.size === 1
+  const autoSelectKey = mustCapture && originSet.size === 1
       ? (originSet.values().next().value as string)
       : null;
 
@@ -354,7 +348,7 @@ export default function App() {
         boardEl?.querySelector(`[data-ck-cell="${lr},${lc}"]`) ?? null;
 
       setActiveMove(move);
-      window.setTimeout(() => setActiveMove(null), Math.max(hops * 240, ANIM_MS));
+      window.setTimeout(() => setActiveMove(prev => prev === move ? null : prev), Math.max(hops * 240, ANIM_MS));
 
       if (hops > 0) {
         playCapture();
@@ -389,7 +383,7 @@ export default function App() {
           fx.add(sq(cap[0], cap[1]));
         }
         setCaptureFx(fx);
-        window.setTimeout(() => setCaptureFx(new Set()), 420);
+        window.setTimeout(() => setCaptureFx(prev => prev === fx ? new Set() : prev), 420);
 
         if (hops >= 2) {
           haptic('combo');
@@ -462,88 +456,43 @@ export default function App() {
     setSelected((prev) => (prev?.[0] === r && prev?.[1] === c ? prev : [r, c]));
   }, [state.phase, autoSelectKey, humanCanPlay, isBotTurn]);
 
+  // Legal moves already include the complete sequence of jumps. Commit once per turn.
+  const commitTurn = useCallback((move: Move) => {
+    const {board: boardBefore, currentTurn: color} = state;
+    const board = applyMove(boardBefore, move, ruleset);
+    const [r, c] = move.path[move.path.length - 1];
+    const promoted = !boardBefore[move.from[0]][move.from[1]]?.king && !!board[r][c]?.king;
+    const nextTurn = color === 'black' ? 'white' : 'black';
+    const tracking = nextDrawTracking(state, boardBefore, move, board, nextTurn);
+    const winner = getWinner(board, nextTurn, ruleset, {
+      noProgressPlies: tracking.noProgressPlies,
+      positionCount: tracking.currentPositionCount,
+    });
+    setPlies(prev => [...prev, {color, move, boardBefore}]);
+    playMoveJuice(boardBefore, move, {won: winner != null && winner !== 'draw', promoted});
+    setState({
+      board, currentTurn: nextTurn, phase: winner ? 'over' : 'playing', winner,
+      noProgressPlies: tracking.noProgressPlies,
+      positionCounts: tracking.positionCounts,
+    });
+    setLastMove({path: move.path, captured: move.captures});
+    setSelected(null);
+    setHintMove(null);
+    setHintReason(null);
+  }, [state, ruleset, playMoveJuice]);
+
   useEffect(() => {
-    if (practiceOpen || !isBotTurn || botScheduled.current || animLock.current) return;
-    botScheduled.current = true;
-    const timer = setTimeout(() => {
-      const botColor: PieceColor = playerSide === 'black' ? 'white' : 'black';
+    if (!isBotTurn || practiceOpen || showRules) return;
+    const timer = window.setTimeout(() => {
       const move = pickBotMove(
-        state.board,
-        botColor,
-        state.continuationFrom,
+        state.board, state.currentTurn, null,
         gameMode === 'puzzle' ? 'hard' : opponent.difficulty,
-        ruleset,
-        gameMode === 'puzzle' ? PUZZLE_BOT_STYLE : opponent.style,
+        ruleset, gameMode === 'puzzle' ? PUZZLE_BOT_STYLE : opponent.style,
       );
-      if (!move) {
-        botScheduled.current = false;
-        return;
-      }
-      const boardBefore = state.board;
-      const nextBoard = applyMove(state.board, move, ruleset);
-      const [lastR, lastC] = move.path[move.path.length - 1];
-      const pieceBefore = boardBefore[move.from[0]][move.from[1]];
-      const promoted = !!(
-        pieceBefore &&
-        !pieceBefore.king &&
-        nextBoard[lastR][lastC]?.king
-      );
-      const moreCaptures = getLegalMovesFrom(nextBoard, botColor, lastR, lastC, ruleset).filter(
-        (m) => isCaptureMove(m),
-      );
-      setPlies((p) => [...p, { color: botColor, move, boardBefore }]);
-      if (moreCaptures.length > 0) {
-        playMoveJuice(boardBefore, move, { promoted });
-        setState({
-          board: nextBoard,
-          currentTurn: botColor,
-          phase: 'playing',
-          winner: null,
-          continuationFrom: [lastR, lastC],
-          noProgressPlies: 0,
-          positionCounts: state.positionCounts,
-        });
-      } else {
-        const nextTurn: PieceColor = botColor === 'black' ? 'white' : 'black';
-        const drawTrack = nextDrawTracking(state, boardBefore, move, nextBoard, nextTurn);
-        const winner = getWinner(nextBoard, nextTurn, ruleset, {
-          noProgressPlies: drawTrack.noProgressPlies,
-          positionCount: drawTrack.currentPositionCount,
-        });
-        playMoveJuice(boardBefore, move, { won: winner != null && winner !== 'draw', promoted });
-        setState({
-          board: nextBoard,
-          currentTurn: nextTurn,
-          phase: winner ? 'over' : 'playing',
-          winner,
-          continuationFrom: null,
-          noProgressPlies: drawTrack.noProgressPlies,
-          positionCounts: drawTrack.positionCounts,
-        });
-        setLastMove({
-          path: move.path,
-          captured: isCaptureMove(move) ? captureHopCount(move) : 0,
-        });
-      }
-      setSelected(null);
-      botScheduled.current = false;
+      if (move) commitTurn(move);
     }, BOT_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-      botScheduled.current = false;
-    };
-  }, [
-    practiceOpen,
-    isBotTurn,
-    state.board,
-    state.currentTurn,
-    state.continuationFrom,
-    playerSide,
-    opponent,
-    ruleset,
-    playMoveJuice,
-    gameMode,
-  ]);
+    return () => window.clearTimeout(timer);
+  }, [practiceOpen, showRules, isBotTurn, state, opponent, ruleset, commitTurn, gameMode]);
 
   useEffect(() => {
     if (state.phase !== 'over' || prevPhaseRef.current === 'over') {
@@ -627,70 +576,11 @@ export default function App() {
     puzzleUndosUsed,
   ]);
 
-  const applyPlayerMove = useCallback(
-    (move: Move) => {
-      if (!state.continuationFrom) {
-        setHistory((h) => [...h, { state, lastMove, plies, puzzleMoves }]);
-      }
-      setHintMove(null);
-      setHintReason(null);
-      const boardBefore = state.board;
-      const nextBoard = applyMove(state.board, move, ruleset);
-      const [lastR, lastC] = move.path[move.path.length - 1];
-      const pieceBefore = boardBefore[move.from[0]][move.from[1]];
-      const promoted = !!(
-        pieceBefore &&
-        !pieceBefore.king &&
-        nextBoard[lastR][lastC]?.king
-      );
-      const moreCaptures = getLegalMovesFrom(
-        nextBoard,
-        state.currentTurn,
-        lastR,
-        lastC,
-        ruleset,
-      ).filter((m) => isCaptureMove(m));
-      setPlies((p) => [...p, { color: state.currentTurn, move, boardBefore }]);
-      if (gameMode === 'puzzle' && state.currentTurn === playerSide && !state.continuationFrom) {
-        setPuzzleMoves((n) => n + 1);
-      }
-      if (moreCaptures.length > 0) {
-        playMoveJuice(boardBefore, move, { promoted });
-        setState({
-          board: nextBoard,
-          currentTurn: state.currentTurn,
-          phase: 'playing',
-          winner: null,
-          continuationFrom: [lastR, lastC],
-          noProgressPlies: 0,
-          positionCounts: state.positionCounts,
-        });
-      } else {
-        const nextTurn: PieceColor = state.currentTurn === 'black' ? 'white' : 'black';
-        const drawTrack = nextDrawTracking(state, boardBefore, move, nextBoard, nextTurn);
-        const winner = getWinner(nextBoard, nextTurn, ruleset, {
-          noProgressPlies: drawTrack.noProgressPlies,
-          positionCount: drawTrack.currentPositionCount,
-        });
-        playMoveJuice(boardBefore, move, { won: winner != null && winner !== 'draw', promoted });
-        setState({
-          board: nextBoard,
-          currentTurn: nextTurn,
-          phase: winner ? 'over' : 'playing',
-          winner,
-          continuationFrom: null,
-          noProgressPlies: drawTrack.noProgressPlies,
-          positionCounts: drawTrack.positionCounts,
-        });
-        setLastMove({
-          path: move.path,
-          captured: isCaptureMove(move) ? captureHopCount(move) : 0,
-        });
-      }
-      setSelected(null);
-    },
-    [state, lastMove, plies, puzzleMoves, ruleset, playMoveJuice, gameMode, playerSide],
-  );
+  const applyPlayerMove = useCallback((move: Move) => {
+    setHistory(h => [...h, {state, lastMove, plies, puzzleMoves}]);
+    if (gameMode === 'puzzle') setPuzzleMoves(n => n + 1);
+    commitTurn(move);
+  }, [state, lastMove, plies, puzzleMoves, gameMode, commitTurn]);
 
   const handleCellClick = useCallback(
     (r: number, c: number) => {
@@ -703,19 +593,11 @@ export default function App() {
         const candidates = (selected ? movesFromSelected : moves).filter(
           (m) => m.path[m.path.length - 1][0] === r && m.path[m.path.length - 1][1] === c,
         );
-        if (candidates.length >= 1 && (candidates.length === 1 || selected)) {
-          applyPlayerMove(candidates[0]);
-          return;
-        }
+        if (candidates.length === 1) applyPlayerMove(candidates[0]);
+        else if (candidates.length > 1) setRoutes(candidates);
         return;
       }
       if (piece && piece.color === state.currentTurn) {
-        if (
-          state.continuationFrom &&
-          (r !== state.continuationFrom[0] || c !== state.continuationFrom[1])
-        ) {
-          return;
-        }
         const hasMoves = originSet.has(cellKey);
         if (hasMoves) {
           playTactileClick();
@@ -732,7 +614,6 @@ export default function App() {
       state.phase,
       state.board,
       state.currentTurn,
-      state.continuationFrom,
       selected,
       landingSet,
       movesFromSelected,
@@ -755,7 +636,6 @@ export default function App() {
       currentTurn: puzzle.sideToMove,
       phase: 'playing',
       winner: null,
-      continuationFrom: null,
       noProgressPlies: 0,
       positionCounts: { [boardKey(initialBoard, puzzle.sideToMove)]: 1 },
     });
@@ -771,7 +651,6 @@ export default function App() {
     setPuzzleHintsUsed(0);
     setPuzzleUndosUsed(0);
     setEarnedStars(null);
-    botScheduled.current = false;
     statsRecordedRef.current = false;
     prevPhaseRef.current = 'playing';
     setPlayerSide(puzzle.sideToMove);
@@ -795,7 +674,6 @@ export default function App() {
     setPuzzleHintsUsed(0);
     setPuzzleUndosUsed(0);
     setEarnedStars(null);
-    botScheduled.current = false;
     statsRecordedRef.current = false;
     prevPhaseRef.current = 'playing';
   }, [gameMode, ruleset, activePuzzle, startPuzzle]);
@@ -818,7 +696,6 @@ export default function App() {
       setPuzzleHintsUsed(0);
       setPuzzleUndosUsed(0);
       setEarnedStars(null);
-      botScheduled.current = false;
       statsRecordedRef.current = false;
       prevPhaseRef.current = 'playing';
       if (gameMode === 'puzzle') setGameMode('bot');
@@ -834,6 +711,11 @@ export default function App() {
     if (!canUndo) return;
     const prev = history[history.length - 1];
     setHistory((h) => h.slice(0, -1));
+    setActiveMove(null);
+    setHopDest(null);
+    setShatterEvents([]);
+    setCoronationEvent(null);
+    setCaptureFx(new Set());
     setState(prev.state);
     setLastMove(prev.lastMove);
     setPlies(prev.plies);
@@ -842,21 +724,20 @@ export default function App() {
     setSelected(null);
     setHintMove(null);
     setHintReason(null);
-    botScheduled.current = false;
   }, [canUndo, history, gameMode]);
 
   const handleHint = useCallback(() => {
     if (!canHint) return;
-    const hint = getHint(state.board, state.currentTurn, state.continuationFrom, ruleset);
+    const hint = getHint(state.board, state.currentTurn, null, ruleset);
     if (hint) {
       setHintMove(hint.move);
       setHintReason(hint.reason);
       if (gameMode === 'puzzle') setPuzzleHintsUsed((n) => n + 1);
     }
-  }, [canHint, state.board, state.currentTurn, state.continuationFrom, ruleset, gameMode]);
+  }, [canHint, state.board, state.currentTurn, ruleset, gameMode]);
 
   useEffect(() => {
-    if (practiceOpen) return;
+    if (practiceOpen || routes.length) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       // Preserve browser shortcuts and native form/button keyboard controls.
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented) return;
@@ -940,6 +821,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     practiceOpen,
+    routes,
     showRules,
     focusedSquare,
     selected,
@@ -991,9 +873,7 @@ export default function App() {
         ? 'bg-sky-900/50 border-sky-600/40'
         : mustCapture
           ? 'bg-rose-900/50 border-rose-500/40'
-          : state.continuationFrom
-            ? 'bg-amber-900/60 border-amber-500/40'
-            : 'bg-stone-800/60 border-stone-600/30';
+          : 'bg-stone-800/60 border-stone-600/30';
 
   const bannerText =
     state.phase === 'over'
@@ -1002,9 +882,7 @@ export default function App() {
         : state.winner === 'black'
           ? '⚫ 黑方獲勝'
           : '⚪ 白方獲勝'
-      : state.continuationFrom
-        ? '🔁 繼續跳吃'
-        : mustCapture && isMyTurn
+      : mustCapture && isMyTurn
           ? '⚠️ 必須吃子'
           : isBotTurn
             ? gameMode === 'puzzle'
@@ -1084,6 +962,24 @@ export default function App() {
       }}
     >
       <BackToMenu onBackToTitle={resetGame} />
+      {routes.length > 0 && (
+        <dialog ref={routeDialog} aria-label="選擇跳吃路線" onCancel={() => setRoutes([])}
+          className="m-auto max-h-[85dvh] w-[min(22rem,92vw)] overflow-auto rounded-2xl border border-amber-700 bg-stone-950 p-4 text-stone-100 backdrop:bg-black/70">
+          <h2 className="font-bold text-amber-200">選擇跳吃路線</h2>
+          <p className="mt-1 mb-3 text-sm">終點相同，請選擇要經過的格子。</p>
+          {routes.map(move => (
+            <button type="button" key={move.path.join('/')}
+              className="mb-2 block min-h-12 w-full rounded-lg border border-amber-600/50 bg-stone-800 px-3 py-2 text-left focus-visible:outline-amber-300"
+              onClick={() => { setRoutes([]); applyPlayerMove(move); }}>
+              <strong>{move.path.map(([r,c]) => labels[c] + (size-r)).join(' → ')}</strong>
+              <span className="block text-sm text-amber-200">
+                吃掉 {getCapturedSquaresForMove(state.board, move).map(([r,c]) => labels[c] + (size-r)).join('、')}
+              </span>
+            </button>
+          ))}
+          <button type="button" className="min-h-11 w-full rounded-lg bg-stone-700" onClick={() => setRoutes([])}>取消</button>
+        </dialog>
+      )}
 
       <div className="ck-cockpit-shell">
         {/* Left Wing: Tactical Radar & Telemetry */}

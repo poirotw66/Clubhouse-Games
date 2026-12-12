@@ -855,6 +855,100 @@ test('checkers: variants, two-player opening, undo, and new game', async ({ page
   await expect(page.getByRole('button', { name: 'black man at B4', exact: true })).toHaveCount(0);
 });
 
+for (const [size, moves] of [
+  [8, '52-43 23-34 61-52 21-30 56-45 34-56 67-45 25-36 65-56 36-47 74-65 16-25 52-41 30-74 72-61 12-21 50-41 21-32 43-21 10-72 54-43 14-23 45-36 27-67 70-61 74-56 43-34 72-50 34-16 07-25 76-65 56-74'],
+  [10, '63-54 34-45 72-63 23-34 61-52 36-47 54-58 30-41 52-30 12-23 30-12 03-21 63-54 32-41 58-49 27-36 49-45 34-56 67-45 21-32 69-58 23-34 45-23 01-12 23-01 25-34 01-45 14-23 45-12 10-21 12-52 32-43 52-34 18-27 34-67 09-18 81-72 05-14 78-69 27-36 67-12 14-23 12-05 29-38 05-49 18-29 58-47 29-38 49-16 07-25 72-61 25-36 47-25'],
+]) {
+  test('checkers: finish and replay on size ' + size, async ({ page, isMobile }) => {
+    test.skip(!includesGame('Checkers'), 'selective CI');
+    test.setTimeout(90000);
+    await page.goto('./Games/Checkers/');
+    if (size === 10) await activate(page.getByRole('button', { name: /國際式 10×10/ }), isMobile);
+    await activate(page.getByRole('button', { name: /對戰・|雙人對戰|系列賽|謎題/ }).first(), isMobile);
+    await activate(page.getByRole('button', { name: '雙人', exact: true }), isMobile);
+    // Each pair is a zero-based row and column, first the origin and then the landing.
+    for (const xy of moves.split(/[ -]/)) {
+      await activate(page.locator('[data-ck-cell="' + xy.split('').join(',') + '"]'), isMobile);
+    }
+    const dialog = page.getByRole('dialog');
+    await activate(dialog.getByRole('button', { name: /再玩一局/ }), isMobile);
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: /black man at/ })).toHaveCount(size === 10 ? 20 : 12);
+  });
+}
+
+test('checkers: choose either jump route to the same destination', async ({ page, isMobile }) => {
+  test.skip(!includesGame('Checkers'), 'selective CI');
+  await page.goto('./Games/Checkers/');
+  await activate(page.getByRole('button', { name: /對戰・|雙人對戰|系列賽|謎題/ }).first(), isMobile);
+  await activate(page.getByRole('button', { name: '雙人', exact: true }), isMobile);
+  const square = xy => page.locator('[data-ck-cell="' + xy.split('').join(',') + '"]');
+  const move = async pair => {
+    for (const xy of pair.split('-')) await activate(square(xy), isMobile);
+  };
+  for (const pair of '52-43 23-32 56-47 25-34 43-25 16-34 65-56 05-16 54-45 27-36 45-05'.split(' ')) {
+    await move(pair);
+  }
+  const dialog = page.getByRole('dialog', { name: '選擇跳吃路線' });
+  await activate(dialog.getByRole('button', { name: '取消' }), isMobile);
+  await activate(square('05'), isMobile);
+  await activate(dialog.getByRole('button', { name: /H6/ }), isMobile);
+  await expect(square('34')).toHaveAttribute('aria-label', /white man at E5/);
+  await expect(square('36')).toHaveAttribute('aria-label', /Empty G5/);
+  await expect(square('05')).toHaveAttribute('aria-label', /black king at F8/);
+  await activate(page.getByRole('button', { name: '悔棋', exact: true }), isMobile);
+  await move('45-05');
+  await activate(dialog.getByRole('button', { name: /D6/ }), isMobile);
+  await expect(square('34')).toHaveAttribute('aria-label', /Empty E5/);
+  await expect(square('36')).toHaveAttribute('aria-label', /white man at G5/);
+});
+
+test('reversi: solve all fourteen puzzles and recover from a counterplay', async ({ page, isMobile }) => {
+  test.skip(!includesGame('Reversi'), 'selective CI');
+  test.setTimeout(90000);
+  await page.goto('./Games/Reversi/');
+  await activate(page.getByRole('button', { name: '殘局謎題' }), isMobile);
+  await activate(page.getByRole('button', { name: /1\. 角地到手/ }), isMobile);
+  const play = (r, c) => activate(page.getByRole('button', {
+    name: '可下於第 ' + r + ' 列 ' + c + ' 欄', exact: true,
+  }), isMobile);
+  const dialog = page.getByRole('dialog');
+  const answers = ['11', '18', '88', '81', '75', '44 88', '27 44', '44 85',
+    '17 82', '44 88', '56', '11 18', '28', '43 46'];
+  for (const [index, answer] of answers.entries()) {
+    if (index === 4) {
+      await play(8, 5);
+      await expect(dialog).toContainText(/E8.*E7/i);
+      if (isMobile) await activate(dialog.getByRole('button', { name: /悔棋/ }), isMobile);
+      else await page.keyboard.press('z');
+      await expect(dialog).toBeHidden();
+    }
+    for (const cell of answer.split(' ')) await play(...cell);
+    await expect(dialog).toHaveAttribute('aria-label', /謎題完成/);
+    if (index < answers.length - 1) await activate(dialog.getByRole('button', { name: /下一題/ }), isMobile);
+  }
+});
+
+test('checkers: a quiet step cannot capture again before the opponent moves', async ({ page, isMobile }) => {
+  test.skip(!includesGame('Checkers'), 'selective CI');
+  await page.goto('./Games/Checkers/');
+  const press = name => activate(page.getByRole('button',{name,exact:true}),isMobile);
+  await activate(page.getByRole('button', { name: /對戰・|雙人對戰|系列賽|謎題/ }).first(), isMobile);
+  await press('雙人');
+  await press('black man at A3');
+  await press('Empty B4');
+  await press('white man at D6');
+  await press('Empty C5');
+  // White could now jump back onto A3, but Black must have the next turn.
+  await press('black man at B4');
+  await press('Empty D6');
+  await expect(page.getByRole('button',{name:'black man at D6'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Empty C5'})).toBeVisible();
+  await press('悔棋');
+  await expect(page.getByRole('button',{name:'white man at C5'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'black man at B4'})).toBeVisible();
+});
+
 test('checkers: puzzle mode unlock ladder and first puzzle board', async ({ page, isMobile }) => {
   test.skip(!includesGame('Checkers'), 'selective CI');
   await page.goto('./Games/Checkers/');
