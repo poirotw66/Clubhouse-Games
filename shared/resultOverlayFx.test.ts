@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { __resetJuiceForTests, saveJuiceSettings } from './juice.ts';
 import {
+  countUpStat,
   formatCountedValue,
   parseStatValue,
   resolveEmphasis,
@@ -41,6 +42,34 @@ describe('formatCountedValue', () => {
   it('reassembles prefix and suffix', () => {
     const parsed = parseStatValue('$12');
     assert.equal(formatCountedValue(parsed, 7), '$7');
+  });
+});
+
+describe('countUpStat', () => {
+  it('never crosses zero when a frame predates the animation, and restores the supplied precision', t => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, 'requestAnimationFrame', original);
+      else Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
+    });
+    t.mock.method(performance, 'now', () => 100);
+    let frame: FrameRequestCallback;
+    globalThis.requestAnimationFrame = callback => {
+      frame = callback;
+      return 1;
+    };
+    for (const [raw, initial, middle] of [[50, '0', '44'], [-40, '0', '-35'],
+      ['$937.5', '$0.0', '$820.3'], ['0.125 秒', '0.00 秒', '0.11 秒']] as const) {
+      const el = { textContent: String(raw), classList: { add() {}, remove() {} } } as unknown as HTMLElement;
+      countUpStat(el, raw, { durationMs: 1000 });
+      assert.equal(el.textContent, initial);
+      frame!(84);
+      assert.equal(el.textContent, initial);
+      frame!(600);
+      assert.equal(el.textContent, middle);
+      frame!(1100);
+      assert.equal(el.textContent, String(raw));
+    }
   });
 });
 

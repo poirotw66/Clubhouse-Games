@@ -74,3 +74,68 @@ test('dominoes: the CPU waits for the first-run guide', async ({ page, isMobile 
   else await close.click();
   await expect(played).toHaveCount(2);
 });
+
+// Repeat the same deal in every round. This makes a lost or double-counted
+// round visible without replacing the bot decisions or injecting match scores.
+for (const { rule, shuffle, line, scores } of [
+  {
+    rule: '五倍數', shuffle: 0.117,
+    line: '0-5左 0-4左 抽牌 5-6右 1-2左 2-6左',
+    scores: [[50, 40], [100, 80]],
+  },
+  {
+    rule: '封鎖制', shuffle: 0.341,
+    line: '2-3左 0-0右 1-5左',
+    scores: [[0, 23], [0, 46], [0, 69]],
+  },
+]) {
+  test('dominoes: partners race to 61, settle once and replay ' + rule, async ({ page, isMobile }) => {
+    test.setTimeout(90_000);
+    if (isMobile) await page.setViewportSize({ width: 360, height: 780 });
+    await page.addInitScript(value => {
+      Math.random = () => value;
+      localStorage.setItem('clubhouse-dominoes-howto-seen', '1');
+    }, shuffle);
+    await page.goto('./Games/Dominoes/');
+    const press = loc => isMobile ? loc.tap() : loc.click();
+    const button = name => page.getByRole('button', { name, exact: true });
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('clubhouse-dominoes-match')));
+    const result = page.getByRole('dialog');
+    await press(button('四人搭檔'));
+    if (rule === '封鎖制') await press(button(rule));
+    await press(page.locator('summary').filter({ hasText: '更多賽制' }));
+    await press(button('61 分'));
+    const initial = await saved();
+    expect(initial).toMatchObject({
+      scores: [0, 0], target: 61, round: 1, gameMode: 'partners', playerCount: 4,
+      ruleVariant: rule === '封鎖制' ? 'block' : 'fives',
+    });
+
+    for (const [index, totals] of scores.entries()) {
+      await expect(page.getByText('第 ' + (index + 1) + ' 局 · 先達 61 分', { exact: true })).toBeVisible();
+      for (const step of line.split(' ')) {
+        if (step === '抽牌') {
+          await press(button(step));
+          continue;
+        }
+        await press(handOf(page).getByRole('button', { name: step.slice(0, -1), exact: true }));
+        await press(endsOf(page).getByRole('button', { name: new RegExp('出在' + step.at(-1)) }));
+      }
+      await expect(result).toContainText(totals.join(' — '), { timeout: 12_000 });
+      if (index < scores.length - 1) {
+        expect((await saved()).scores).toEqual(totals);
+        await press(result.getByRole('button', { name: /下一局/ }));
+      }
+    }
+
+    const won = scores.at(-1)[0] > scores.at(-1)[1];
+    await expect(result).toHaveAttribute('aria-label', won ? /比賽勝利/ : /比賽敗北/);
+    expect(await saved()).toBeNull();
+    await press(result.getByRole('button', { name: /再打一場/ }));
+    await expect(result).toBeHidden();
+    await expect(page.getByText('第 1 局 · 先達 61 分', { exact: true })).toBeVisible();
+    expect(await saved()).toEqual(initial);
+    const stats = await page.evaluate(() => JSON.parse(localStorage.getItem('clubhouse-dominoes-stats')));
+    expect(stats).toMatchObject({ matches: 1, wins: Number(won), losses: Number(!won) });
+  });
+}

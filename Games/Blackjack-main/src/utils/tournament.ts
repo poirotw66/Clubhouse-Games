@@ -396,7 +396,7 @@ export function loadTournamentBest(): TournamentBest {
     const parsed = JSON.parse(raw) as Partial<TournamentBest>;
     return {
       bestRank: Math.max(1, Math.floor(Number(parsed.bestRank) || 99)),
-      bestBalance: Math.max(0, Math.floor(Number(parsed.bestBalance) || 0)),
+      bestBalance: Number.isFinite(parsed.bestBalance) ? Math.max(0, parsed.bestBalance ?? 0) : 0,
       wins: Math.max(0, Math.floor(Number(parsed.wins) || 0)),
       entries: Math.max(0, Math.floor(Number(parsed.entries) || 0)),
     };
