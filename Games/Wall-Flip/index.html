@@ -4,27 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0c0d0f">
-<title>宙返りロードスター 2D · 牆上翻滾</title>
+<title>牆上翻滾 2D · Wall Flip</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏎️</text></svg>">
 <script src="leaderboard-config.js"></script>
 <script src="leaderboard.js"></script>
 <script src="origin-lore.js"></script>
-<script>
-/* Prefer 3D when remembered and WebGL is available (hub entry lands here). */
-(function () {
-  try {
-    if (localStorage.getItem('wallflip.viewMode') !== '3d') return;
-    var c = document.createElement('canvas');
-    var gl = c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl');
-    if (gl) {
-      location.replace('index-3d.html' + (location.search || '') + (location.hash || ''));
-      return;
-    }
-    localStorage.setItem('wallflip.viewMode', '2d');
-    sessionStorage.setItem('wallflip.webglFallback', '1');
-  } catch (e) {}
-})();
-</script>
 <style>
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0c0d0f; color: #fff;
     font-family: "IBM Plex Sans", "PingFang TC", "Noto Sans TC", sans-serif; }
@@ -47,21 +31,6 @@
   .wf-row { display: flex; gap: 12px; margin-top: 16px; align-items: center; }
   .wf-btn { flex: 1; height: 36px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #b4b4b4; font: 600 14px "IBM Plex Sans", "PingFang TC", sans-serif; cursor: pointer; }
   .wf-btn.primary { background: #fff; color: #111; }
-  .wf-view-switch {
-    position: fixed; top: 6px; right: 12px; z-index: 32;
-    display: flex; align-items: center; height: 36px; gap: 0;
-    padding: 3px; border-radius: 999px; background: #15171a; border: 1px solid #2a2a2a;
-  }
-  .wf-view-switch button {
-    height: 30px; min-width: 40px; padding: 0 12px; border: 0; border-radius: 999px;
-    background: transparent; color: #b4b4b4;
-    cursor: pointer; font: 600 13px/1 "IBM Plex Sans", "PingFang TC", sans-serif;
-  }
-  .wf-view-switch button[aria-pressed="true"] {
-    color: #0c0d0f; background: #6ff0d0;
-    box-shadow: 0 0 16px rgba(111, 240, 208, .45);
-  }
-  .wf-view-switch button:focus-visible { outline: 2px solid #6ff0d0; outline-offset: 2px; }
   .wf-view-toast {
     position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom));
     transform: translateX(-50%); z-index: 35; max-width: min(92vw, 420px);
@@ -70,51 +39,6 @@
     opacity: 0; pointer-events: none;
   }
   .wf-view-toast.on { opacity: 1; }
-  /* Start-panel 2D / 3D mode cards (DOM over canvas READY sheet) */
-  #startModePick {
-    position: fixed; z-index: 25; left: 50%; top: 0;
-    transform: translateX(-50%); width: min(440px, calc(100vw - 48px));
-    margin: 0; text-align: center; pointer-events: auto;
-  }
-  #startModePick[hidden] { display: none !important; }
-  .wf-mode-pick-label {
-    margin: 0 0 10px; font: 600 11px/1.2 "IBM Plex Sans", "PingFang TC", sans-serif;
-    letter-spacing: .12em; text-transform: uppercase; color: #949494;
-  }
-  .wf-mode-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .wf-mode-card {
-    position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
-    min-height: 88px; padding: 14px 10px 12px; border-radius: 16px; border: 1px solid rgba(255,255,255,.14);
-    background: rgba(12,13,15,.72); color: #b4b4b4; cursor: pointer;
-    font: 500 13px/1.25 "IBM Plex Sans", "PingFang TC", sans-serif;
-    transition: border-color .2s ease, box-shadow .2s ease, color .2s ease, transform .2s ease;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .wf-mode-card .ico { font-size: 22px; line-height: 1; filter: grayscale(.35); opacity: .85; }
-  .wf-mode-card .ttl { font: 600 15px/1.2 "IBM Plex Sans", "PingFang TC", sans-serif; color: inherit; }
-  .wf-mode-card .dsc { font: 400 11px/1.35 "IBM Plex Sans", "PingFang TC", sans-serif; color: #949494; }
-  .wf-mode-card[aria-pressed="true"] {
-    color: #fff; border-color: rgba(111,240,208,.9);
-    background: linear-gradient(160deg, rgba(111,240,208,.16), rgba(12,13,15,.85) 55%);
-    box-shadow: 0 0 0 1px rgba(111,240,208,.35), 0 0 28px rgba(111,240,208,.4), inset 0 0 22px rgba(111,240,208,.08);
-    animation: wf-mode-pulse 2.2s ease-in-out infinite;
-  }
-  .wf-mode-card[aria-pressed="true"] .ico { filter: none; opacity: 1; text-shadow: 0 0 12px rgba(111,240,208,.8); }
-  .wf-mode-card[aria-pressed="true"] .dsc { color: #b4b4b4; }
-  .wf-mode-card:hover { border-color: rgba(255,255,255,.28); color: #fff; }
-  .wf-mode-card:focus-visible { outline: 2px solid #6ff0d0; outline-offset: 3px; }
-  @keyframes wf-mode-pulse {
-    0%, 100% { box-shadow: 0 0 0 1px rgba(111,240,208,.35), 0 0 22px rgba(111,240,208,.32), inset 0 0 18px rgba(111,240,208,.06); }
-    50% { box-shadow: 0 0 0 1px rgba(111,240,208,.55), 0 0 36px rgba(111,240,208,.55), inset 0 0 26px rgba(111,240,208,.12); }
-  }
-  @media (max-width: 420px) {
-    .wf-mode-card { min-height: 80px; padding: 12px 8px 10px; }
-    .wf-mode-card .ttl { font-size: 14px; }
-    .wf-mode-card .dsc { font-size: 10px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .wf-mode-card[aria-pressed="true"] { animation: none; }
-  }
 </style>
 <link rel="stylesheet" href="launch-screen.css">
 <script src="scenery.js"></script>
@@ -135,37 +59,8 @@
   <button type="button" id="btnLore2d" style="display:none;touch-action:manipulation;" aria-haspopup="dialog" aria-label="文化源流與玩法圖鑑">📜 圖鑑</button>
   <a href="../../" id="backlink">← 返回總覽</a>
 </nav>
-<div id="viewSwitch" class="wf-view-switch" data-testid="view-mode-switch" role="group" aria-label="顯示模式">
-  <button type="button" data-view="2d" data-testid="view-mode-2d" aria-pressed="true">2D</button>
-  <button type="button" data-view="3d" data-testid="view-mode-3d" aria-pressed="false">3D</button>
-</div>
-<div id="startModePick" class="wf-mode-pick" data-testid="start-mode-pick" role="group" aria-label="顯示模式" hidden>
-  <p class="wf-mode-pick-label" id="startModePickLabel"></p>
-  <div class="wf-mode-cards">
-    <button type="button" class="wf-mode-card" data-view="2d" data-testid="start-mode-2d" aria-pressed="true">
-      <span class="ico" aria-hidden="true">▣</span>
-      <span class="ttl" data-role="title"></span>
-      <span class="dsc" data-role="desc"></span>
-    </button>
-    <button type="button" class="wf-mode-card" data-view="3d" data-testid="start-mode-3d" aria-pressed="false">
-      <span class="ico" aria-hidden="true">◈</span>
-      <span class="ttl" data-role="title"></span>
-      <span class="dsc" data-role="desc"></span>
-    </button>
-  </div>
-</div>
-<main id="wfLaunch" aria-label="Wall Flip launch"></main>
+<main id="wfLaunch" aria-label="Wall Flip 2D"></main>
 <div id="viewToast" class="wf-view-toast" role="status" aria-live="polite"></div>
-<div id="viewConfirm" class="wf-panel" data-testid="view-mode-confirm">
-  <div class="wf-card">
-    <h3 id="viewConfirmTitle"></h3>
-    <p class="wf-hint" id="viewConfirmHint" style="margin-top:0"></p>
-    <div class="wf-row">
-      <button id="viewConfirmOk" class="wf-btn primary" type="button"></button>
-      <button id="viewConfirmCancel" class="wf-btn" type="button"></button>
-    </div>
-  </div>
-</div>
 <!-- online leaderboard DOM panels: rank API settings + score name entry (hidden by default) -->
 <div id="apiPanel" class="wf-panel">
   <div class="wf-card">
@@ -227,7 +122,7 @@ const STR = {
     suckOn: '◉ 吸附中',
     mLaunch: '起飛！單鍵翻滾、雙鍵減速', mPeel: '剝離墜落！', mStall: '失速了！滑回地面再衝一次', mNoAir: '空氣用盡！', mGrip: '沒按住吸附會剝離！',
     mLand: (s, l) => `著地！SOFT ${s}/30 · LEVEL ${l}/20`,
-    mAch: (n) => `成就解鎖：${n}`, achJoin: '、', mCopied: '成績已複製到剪貼簿！',
+    mCopied: '成績已複製到剪貼簿！',
     win: '著陸成功', lose: '克拉希…',
     rFall: '從牆上剝離了。反翹段要一直按住吸附。', rWall: '撞上牆壁了。',
     rHard: (k) => `落地速度 ${k} km/h——要更早用雙鍵減速。`, rTilt: (d) => `以傾斜 ${d}° 的姿態觸地了。`,
@@ -250,13 +145,6 @@ const STR = {
     apiPlaceholder: 'https://',
     apiHint: '貼上你的排名 API 網址；留空＝僅本機排行',
     apiSaved: '已儲存', colTime: '時間',
-    viewModeLabel: '顯示模式', view2d: '2D', view3d: '3D',
-    viewModePickLabel: '選擇顯示模式',
-    view2dTitle: '2D 經典', view2dDesc: '平面畫布 · 輕量流暢',
-    view3dTitle: '3D 立體', view3dDesc: '立體場景 · 多視角',
-    viewConfirmTitle: '切換為 3D？',
-    viewConfirmHint: '切換會結束目前這局並重新載入。',
-    viewConfirmOk: '切換', viewConfirmCancel: '取消',
     webglFallback: '此裝置不支援 WebGL，已改用 2D 模式。',
     alignSafe: '姿態對齊', alignInverted: '倒掛特技中', alignWarn: '傾角過大',
     vviSoft: '柔軟著地 (+30)', vviHard: '減速不足', vviHazard: '墜毀預警 (雙鍵減速)',
@@ -303,7 +191,7 @@ const STR = {
     suckOn: '◉ STICKING',
     mLaunch: 'Airborne! ←/→ to roll, both to brake', mPeel: 'Peeled off!', mStall: 'Stalled! Slide back down and retry', mNoAir: 'Out of air!', mGrip: 'Hold Stick or you peel off!',
     mLand: (s, l) => `Landed! SOFT ${s}/30 · LEVEL ${l}/20`,
-    mAch: (n) => `Achievement unlocked: ${n}`, achJoin: ', ', mCopied: 'Result copied to clipboard!',
+    mCopied: 'Result copied to clipboard!',
     win: 'NAILED IT!!', lose: 'CRASHED…',
     rFall: 'You peeled off the wall. Keep holding Stick on the overhang.', rWall: 'You hit the wall.',
     rHard: (k) => `You hit the ground at ${k} km/h. Brake earlier with both thrusters.`, rTilt: (d) => `You touched down tilted ${d}°.`,
@@ -326,13 +214,6 @@ const STR = {
     apiPlaceholder: 'https://',
     apiHint: 'Paste your rank API URL; empty = local ranking only',
     apiSaved: 'Saved', colTime: 'TIME',
-    viewModeLabel: 'View mode', view2d: '2D', view3d: '3D',
-    viewModePickLabel: 'Choose view mode',
-    view2dTitle: '2D Classic', view2dDesc: 'Flat canvas · light & smooth',
-    view3dTitle: '3D Stereo', view3dDesc: 'Multiple camera angles',
-    viewConfirmTitle: 'Switch to 3D?',
-    viewConfirmHint: 'This ends the current run and reloads the other view.',
-    viewConfirmOk: 'Switch', viewConfirmCancel: 'Cancel',
     webglFallback: 'WebGL is unavailable on this device — stayed on 2D.',
     alignSafe: 'ALIGNED', alignInverted: 'INVERTED', alignWarn: 'TILT WARNING',
     vviSoft: 'SOFT ZONE (+30)', vviHard: 'FIRM DESCENT', vviHazard: 'CRASH HAZARD (BRAKE)',
@@ -377,33 +258,10 @@ function setLang(l) {
   lang = l;
   try { localStorage.setItem('wallflip2.lang', l); } catch (e) {}
   try { sfx.click(); } catch (e) {}
-  syncViewModeChrome();
 }
 
-// ---------- 2D / 3D view preference (shared key across both entry pages) ----------
-const VIEW_MODE_KEY = 'wallflip.viewMode';
-const VIEW_HERE = '2d';
-const MODE_PICK_H = 118; // reserved gap in canvas READY sheet for #startModePick
-const viewSwitchEl = document.getElementById('viewSwitch');
-const startModePickEl = document.getElementById('startModePick');
-const startModePickLabelEl = document.getElementById('startModePickLabel');
 const viewToastEl = document.getElementById('viewToast');
-const viewConfirmEl = document.getElementById('viewConfirm');
-const viewConfirmTitleEl = document.getElementById('viewConfirmTitle');
-const viewConfirmHintEl = document.getElementById('viewConfirmHint');
-const viewConfirmOkEl = document.getElementById('viewConfirmOk');
-const viewConfirmCancelEl = document.getElementById('viewConfirmCancel');
-let pendingViewTarget = null;
 let viewToastTimer = 0;
-function supportsWebGL() {
-  try {
-    const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'));
-  } catch (e) { return false; }
-}
-function writeViewMode(mode) {
-  try { localStorage.setItem(VIEW_MODE_KEY, mode === '3d' ? '3d' : '2d'); } catch (e) {}
-}
 function showViewToast(msg) {
   if (!viewToastEl) return;
   viewToastEl.textContent = msg;
@@ -411,104 +269,6 @@ function showViewToast(msg) {
   clearTimeout(viewToastTimer);
   viewToastTimer = setTimeout(() => viewToastEl.classList.remove('on'), 4200);
 }
-function syncViewModeButtons(root) {
-  if (!root) return;
-  for (const btn of root.querySelectorAll('button[data-view]')) {
-    const mode = btn.getAttribute('data-view');
-    const on = mode === VIEW_HERE;
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    if (btn.classList.contains('wf-mode-card')) {
-      const ttl = btn.querySelector('[data-role="title"]');
-      const dsc = btn.querySelector('[data-role="desc"]');
-      if (ttl) ttl.textContent = mode === '3d' ? t('view3dTitle') : t('view2dTitle');
-      if (dsc) dsc.textContent = mode === '3d' ? t('view3dDesc') : t('view2dDesc');
-    } else {
-      btn.textContent = mode === '3d' ? t('view3d') : t('view2d');
-    }
-  }
-}
-function syncViewModeChrome() {
-  if (viewSwitchEl) {
-    viewSwitchEl.setAttribute('aria-label', t('viewModeLabel'));
-    syncViewModeButtons(viewSwitchEl);
-  }
-  if (startModePickEl) {
-    startModePickEl.setAttribute('aria-label', t('viewModeLabel'));
-    if (startModePickLabelEl) startModePickLabelEl.textContent = t('viewModePickLabel');
-    syncViewModeButtons(startModePickEl);
-  }
-  if (viewConfirmTitleEl) viewConfirmTitleEl.textContent = t('viewConfirmTitle');
-  if (viewConfirmHintEl) viewConfirmHintEl.textContent = t('viewConfirmHint');
-  if (viewConfirmOkEl) viewConfirmOkEl.textContent = t('viewConfirmOk');
-  if (viewConfirmCancelEl) viewConfirmCancelEl.textContent = t('viewConfirmCancel');
-}
-function setStartModePickVisible(on) {
-  if (!startModePickEl) return;
-  if (on) startModePickEl.removeAttribute('hidden');
-  else startModePickEl.setAttribute('hidden', '');
-}
-function layoutStartModePick(topCssPx) {
-  if (!startModePickEl) return;
-  startModePickEl.style.top = Math.round(topCssPx) + 'px';
-}
-function navigateToView(mode) {
-  writeViewMode(mode);
-  if (mode === VIEW_HERE) return;
-  if (mode === '3d' && !supportsWebGL()) {
-    writeViewMode('2d');
-    showViewToast(t('webglFallback'));
-    syncViewModeChrome();
-    return;
-  }
-  const dest = mode === '3d' ? 'index-3d.html' : './';
-  location.href = dest + (location.search || '') + (location.hash || '');
-}
-function closeViewConfirm() {
-  pendingViewTarget = null;
-  if (viewConfirmEl) viewConfirmEl.classList.remove('on');
-}
-function requestViewMode(mode) {
-  if (mode === VIEW_HERE) return;
-  if (state === ST.RUN) {
-    pendingViewTarget = mode;
-    syncViewModeChrome();
-    if (viewConfirmEl) viewConfirmEl.classList.add('on');
-    return;
-  }
-  navigateToView(mode);
-}
-function bindViewModeGroup(el) {
-  if (!el) return;
-  el.addEventListener('pointerdown', e => e.stopPropagation());
-  el.addEventListener('click', e => {
-    e.stopPropagation();
-    const btn = e.target && e.target.closest && e.target.closest('button[data-view]');
-    if (!btn) return;
-    try { sfx.click(); } catch (err) {}
-    requestViewMode(btn.getAttribute('data-view'));
-  });
-  el.addEventListener('keydown', e => {
-    if (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight' && e.code !== 'ArrowUp' && e.code !== 'ArrowDown') return;
-    const buttons = [...el.querySelectorAll('button[data-view]')];
-    const i = buttons.indexOf(document.activeElement);
-    if (i < 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const dir = (e.code === 'ArrowRight' || e.code === 'ArrowDown') ? 1 : -1;
-    buttons[(i + dir + buttons.length) % buttons.length].focus();
-  });
-}
-bindViewModeGroup(viewSwitchEl);
-bindViewModeGroup(startModePickEl);
-if (viewConfirmOkEl) viewConfirmOkEl.addEventListener('click', () => {
-  const mode = pendingViewTarget; closeViewConfirm(); if (mode) navigateToView(mode);
-});
-if (viewConfirmCancelEl) viewConfirmCancelEl.addEventListener('click', closeViewConfirm);
-if (viewConfirmEl) viewConfirmEl.addEventListener('click', e => {
-  if (e.target === viewConfirmEl) closeViewConfirm();
-});
-// Do not stamp VIEW_HERE on load — that races the <head> 3D redirect.
-syncViewModeChrome();
 try {
   if (sessionStorage.getItem('wallflip.webglFallback') === '1') {
     sessionStorage.removeItem('wallflip.webglFallback');
@@ -600,7 +360,7 @@ const POINTS = [
 ];
 // courses: A 宙返り = the original wall; B 長空 = taller/longer (more airtime, more rolls)
 const COURSES = [
-  { name: '宙返り', nameEn: 'Loop', arcDeg: 165, arcR: 10.5, straight: 8.8, wind: 0 },
+  { name: '迴旋', nameEn: 'Loop', arcDeg: 165, arcR: 10.5, straight: 8.8, wind: 0 },
   { name: '長空', nameEn: 'Long Sky', arcDeg: 172, arcR: 11.5, straight: 14, wind: 0 },
   { name: '疾風跳躍', nameEn: 'Gale Leap', arcDeg: 158, arcR: 9.6, straight: 12.0, wind: -2.0 },
   { name: '超重力巨塔', nameEn: 'Hyper Spire', arcDeg: 175, arcR: 12.5, straight: 16.5, wind: 1.5 },
@@ -629,7 +389,7 @@ let courseGeo = null; // truss-tower anchors in drawRoad, derived from the cours
 let courseIdx = 0;
 try {
   const ci = +localStorage.getItem('wallflip2.course');
-  if (ci >= 0 && ci < COURSES.length) courseIdx = ci;
+  if (Number.isInteger(ci) && ci >= 0 && ci < COURSES.length) courseIdx = ci;
 } catch (e) {}
 // rebuild the track polyline and every value derived from it for a course
 function buildCourse(idx) {
@@ -659,10 +419,10 @@ function buildCourse(idx) {
   // project the ribbon once per course; drawRoad only walks these points
   const ride = [];
   for (let rx = -700; rx < 0.01; rx += 2) ride.push({ x: rx, y: 0, phi: 0 });
+  // Capture only the approach. The overhang also crosses x = 0.
+  const flat = ride.slice();
   for (let i = 0; i < track.length; i += 2) ride.push(track[i]);
   ride.push(T_TOP);
-  const flat = [];
-  for (let i = 0; i < ride.length; i++) if (ride[i].x <= 0) flat.push(ride[i]);
   const project = (pts, d) => {
     const out = new Array(pts.length);
     for (let i = 0; i < pts.length; i++) {
@@ -672,10 +432,10 @@ function buildCourse(idx) {
     return out;
   };
   roadTop = project(ride, 0);
-  roadBot = project(ride, -1.2);
-  roadDash = project(ride, -0.62);
+  roadBot = project(ride, 1.2);
+  roadDash = project(ride, 0.62);
   roadHazIn = project(flat, 0.02);
-  roadHazOut = project(flat, -1.25);
+  roadHazOut = project(flat, 1.18);
 }
 buildCourse(courseIdx);
 
@@ -728,14 +488,14 @@ const car = {
   air: AIR_MAX, airTime: 0, time: 0,
   acc: 0, suck: false, drive: false, slip: false, onWall: false,
   clear: false, peeled: false, lifted: false, launched: false,
-  land: null, crash: null, pw: 0, flipT: 1, squash: 0, squashV: 0,
+  land: null, crash: null, pw: 0, loadPitch: 0, squash: 0, squashV: 0,
   events: [],
   spinTotal: 0, rollsAccum: 0, spinRight: 0, spinLeft: 0,
   hasSwitchedDir: false, phase: 'upright',
   comboMult: 1.0, hasSkimmed: false, skimTime: 0, hasInverted: false, invertTime: 0, stallWarn: false,
 };
 const inp = { drive: false, stick: false, left: false, right: false, brake:false };
-const stats = { rolls: 0, rollPts: 0, soft: 0, level: 0, stuntPts: 0, comboMult: 1, hasSkimmed: false, hasInverted: false, hasSwitchedDir: false, total: 0, fall: 0, tilt: 0, dist: 0, reason: '', win: false };
+const stats = { rolls: 0, rollPts: 0, soft: 0, level: 0, comboMult: 1, hasSkimmed: false, hasInverted: false, hasSwitchedDir: false, total: 0, fall: 0, tilt: 0, dist: 0, reason: '', win: false };
 let best = 0, rankOn = false, rankHi = -1, boardView = [];
 function bestKey() { return vehicleRecordKey('wallflip2.best.' + (['A', 'B', 'C', 'D'][courseIdx] || ('C' + courseIdx))); }
 function boardKey() { return vehicleRecordKey('wallflip2.board.' + (['A', 'B', 'C', 'D'][courseIdx] || ('C' + courseIdx))); }
@@ -1079,7 +839,7 @@ function noiseBurst(dur, vol, freq) {
   src.connect(f); f.connect(g); g.connect(aM); src.start();
 }
 const sfx = {
-  land: q => { noiseBurst(0.18, 0.25 + q * 0.2, 500); beep(90, 0.22, 'sine', 0.3, 45); if (q > 0.6) { beep(660, 0.12, 'triangle', 0.16); setTimeout(() => beep(880, 0.16, 'triangle', 0.16), 90); } },
+  land: q => { noiseBurst(.09 + .09*(1-q), .32 - q*.18, 620); beep(105, .16, 'sine', .3 - q*.16, 48); if (q > 0.6) { beep(660, 0.12, 'triangle', 0.16); setTimeout(() => beep(880, 0.16, 'triangle', 0.16), 90); } },
   crash: () => { noiseBurst(0.7, 0.5, 300); beep(70, 0.5, 'sawtooth', 0.3, 30); },
   peel: () => { noiseBurst(0.25, 0.3, 700); beep(300, 0.3, 'sawtooth', 0.12, 90); },
   click: () => beep(700, 0.06, 'square', 0.1),
@@ -1150,15 +910,11 @@ function domTyping(e) {
   const tag = el.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'SUMMARY') return true;
   if (el.isContentEditable) return true;
-  if (el.closest && el.closest('input, textarea, select, button, [contenteditable="true"], .wf-view-switch, .wf-mode-pick, .wf-panel, .clubhouse-lore-overlay')) return true;
+  if (el.closest && el.closest('input, textarea, select, button, a, summary, [contenteditable="true"], .wf-panel, .clubhouse-lore-overlay')) return true;
   return apiPanel.classList.contains('on') || namePanel.classList.contains('on') ||
-    (viewConfirmEl && viewConfirmEl.classList.contains('on')) ||
     !!document.querySelector('[data-clubhouse-lore-modal="1"]');
 }
 addEventListener('keydown', e => {
-  if (e.code === 'Escape' && viewConfirmEl && viewConfirmEl.classList.contains('on')) {
-    closeViewConfirm(); e.preventDefault(); return;
-  }
   if (domTyping(e)) return;
   if (keySet(e, true)) e.preventDefault();
 });
@@ -1289,7 +1045,7 @@ function reset(ready) {
   car.air = AIR_MAX; car.airTime = 0; car.time = 0;
   car.suck = car.drive = car.slip = car.onWall = false;
   car.clear = false; car.peeled = car.lifted = car.launched = false;
-  car.land = null; car.crash = null; car.pw = 0; car.flipT = 0;
+  car.land = null; car.crash = null; car.pw = 0; car.loadPitch = 0;
   car.squash = 0; car.squashV = 0;
   msgs.length = 0; pops.length = parts.length = 0;
   for (const k in saidOnce) delete saidOnce[k];
@@ -1308,6 +1064,7 @@ function reset(ready) {
   cam.snap = false; cam.lead = cam.lift = 0;
   if (!ready) flightCoach.begin(!botOn);
   state = ready ? ST.READY : ST.RUN;
+  if (ready) preview.invalidate();
   stateT = 0;
   const btnToTitle = document.getElementById('btnToTitle');
   if (btnToTitle) btnToTitle.style.display = ready ? 'none' : 'inline-flex';
@@ -1372,40 +1129,6 @@ let launchX = 0;
 let slipWordAt = -9;
 
 // ---------- achievements / share / haptics (P4) ----------
-const ACH = [
-  { id: 'land' }, { id: 'roll1' }, { id: 'roll2' }, { id: 'roll3' },
-  { id: 'soft30' }, { id: 'legend' }, { id: 'far100' }, { id: 'eco' },
-];
-let achUnlocked = new Set();
-try { achUnlocked = new Set(JSON.parse(localStorage.getItem('wallflip2.ach') || '[]')); } catch (e) {}
-function achTest(id, s) {
-  switch (id) {
-    case 'land': return true;
-    case 'roll1': return s.rolls >= 1;
-    case 'roll2': return s.rolls >= 2;
-    case 'roll3': return s.rolls >= 3;
-    case 'soft30': return s.soft >= 30;
-    case 'legend': return s.total >= 140;
-    case 'far100': return s.dist >= 100;
-    case 'eco': return car.air >= 60;
-  }
-  return false;
-}
-function unlockAchievements() {
-  const gained = [];
-  for (const a of ACH) {
-    if (achUnlocked.has(a.id)) continue;
-    if (achTest(a.id, stats)) {
-      achUnlocked.add(a.id);
-      gained.push(a.id);
-      pop(car.x + rand(-1.5, 1.5), car.y + rand(2, 4), t('ach_' + a.id), '#ffffff');
-    }
-  }
-  if (gained.length) {
-    try { localStorage.setItem('wallflip2.ach', JSON.stringify([...achUnlocked])); } catch (e) {}
-    say(t('mAch', gained.map(id => t('ach_' + id)).join(t('achJoin'))), '#ffd166', 2.6);
-  }
-}
 function vib(pattern) {
   try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
 }
@@ -1443,6 +1166,7 @@ function stepRoad(dt) {
   let N = car.v * car.v * sm.k + G * cos(sm.phi) - THRUST * Z;
   const aT = (car.v - (car.prevV || 0)) / dt;
   car.prevV = car.v;
+  car.loadPitch += (clamp(aT * .001, -.025, .03) - car.loadPitch) * (1 - Math.exp(-9 * dt));
   car.gForce = clamp(Math.hypot(N, aT) / G, 0, 9.9);
   car.peakG = Math.max(car.peakG || 1.0, car.gForce);
   const grip = car.onWall ? clamp((N + A) / (G * 1.5), 0, 1) : 1;
@@ -1507,7 +1231,7 @@ function stepAir(dt) {
         car.collectedRings.push(ring.id);
         car.ringsCount = (car.ringsCount || 0) + 1;
         car.ringBonus = (car.ringBonus || 0) + ring.pts;
-        pop(ring.x, ring.y + 1.2, `+${ring.pts} RING!`, '#ffd166');
+        pop(ring.x, ring.y + 1.2, `◎ ${car.ringsCount}`, '#ffd166');
         try { sfx.stuntWhoosh(car.comboMult || 1); } catch (e) {}
         shakeT = 0.2; shakeA = 0.2;
       }
@@ -1617,7 +1341,7 @@ function stepAir(dt) {
   const fall = -(car.vy + car.rw * offX);
   if (low.pt[2] !== 1 || tilt > LAND_TILT) { doCrash('tilt'); return; }
   if (fall > LAND_SPEED || Math.abs(car.rw) > LAND_SPIN) { doCrash('hard'); return; }
-  if (!LANDING_ASSIST && car.lifted && car.x <= 0) { // soft re-touch after a ground hop
+  if (car.lifted && car.x <= 0) { // soft re-touch after a ground hop
     car.mode = 'road'; car.u = Math.max(-RUNUP, car.x); car.v = car.vx; car.rw = 0;
     car.spinTotal = 0; car.rollsAccum = 0; car.spinRight = 0; car.spinLeft = 0;
     car.hasSwitchedDir = false; car.phase = 'upright';
@@ -1628,8 +1352,8 @@ function stepAir(dt) {
   }
   car.mode = 'landed';
   car.landPhi = Math.round(car.phi / Math.PI) * Math.PI; // snap to wheels-down
-  car.flipT = 0;
-  car.squashV = clamp(fall / 6, 0, 1.4);
+  car.loadPitch = 0;
+  car.squashV = clamp(.48 + fall * .45, .48, 2.7);
   stats.rolls = Math.max(rollsCount(car.phi, car.phiL), car.rollsAccum || 0);
   stats.fall = fall * 3.6;
   stats.tilt = tilt / DEG;
@@ -1637,21 +1361,17 @@ function stepAir(dt) {
   stats.soft = Math.round(30 * clamp(1 - fall / LAND_SPEED, 0, 1));
   stats.level = Math.round(20 * clamp(1 - tilt / LAND_TILT, 0, 1));
   stats.rollPts = 50 * stats.rolls;
-  const stuntBase = (car.hasSkimmed ? 25 : 0) + (car.hasInverted ? 20 : 0) + (car.hasSwitchedDir ? 20 : 0);
   stats.comboMult = car.comboMult || 1;
   stats.hasSkimmed = !!car.hasSkimmed;
   stats.hasInverted = !!car.hasInverted;
   stats.hasSwitchedDir = !!car.hasSwitchedDir;
-  stats.stuntPts = stuntBase > 0 ? Math.round(stuntBase * stats.comboMult) : 0;
   const pad = typeof TARGET_PAD !== 'undefined' ? TARGET_PAD : null;
   const inTargetZone = !!pad && car.x <= pad.xMax && car.x >= pad.xMin;
   const inSweetSpot = inTargetZone && car.x <= pad.sweetMax && car.x >= pad.sweetMin;
   stats.targetZone = inTargetZone;
   stats.sweetSpot = inSweetSpot;
   stats.rings = car.ringsCount || 0;
-  stats.ringPts = car.ringBonus || 0;
-  stats.targetPts = inTargetZone ? (inSweetSpot ? 40 : 20) : 0;
-  stats.total = Math.round(stats.rollPts + stats.soft + stats.level + stats.stuntPts + stats.ringPts + stats.targetPts);
+  stats.total = stats.rollPts + stats.soft + stats.level;
   stats.win = true;
   stats.time = car.time;
   stats.newTimeRecord = false;
@@ -1661,7 +1381,6 @@ function stepAir(dt) {
     try { bestTime = +localStorage.getItem(tk) || 0; } catch (e) {}
     stats.newTimeRecord = !bestTime || stats.time < bestTime;
     if (stats.newTimeRecord) { try { localStorage.setItem(tk, stats.time.toFixed(2)); } catch (e) {} }
-    unlockAchievements();
   }
   vib(stats.total >= 95 ? [20, 30, 20] : 25);
   const q = (stats.soft + stats.level) / 50;
@@ -1682,9 +1401,6 @@ function stepLanded(dt) {
   const k = Math.min(1, dt * 12);
   car.phi += (car.landPhi - car.phi) * k;
   car.rw = 0; car.vy = 0; car.y = CAR.H;
-  car.flipT = Math.min(1, car.flipT + dt * 3.2);
-  car.squashV += -car.squash * 90 * dt - car.squashV * 9 * dt;
-  car.squash += car.squashV * dt;
   const E = 7 * dt;
   car.vx = Math.abs(car.vx) <= E ? 0 : car.vx - Math.sign(car.vx) * E;
   car.x += car.vx * dt;
@@ -1693,7 +1409,7 @@ function stepLanded(dt) {
     skids.push({ x: car.x - CAR.WHEEL_X, a: 0.45 }, { x: car.x + CAR.WHEEL_X, a: 0.45 });
   }
   if (Math.abs(car.vx) > 3 && Math.random() < 0.4) dust(car.x - Math.sign(car.vx) * 1.6, 0.05, 1, 1);
-  if (state === ST.RUN && stateT > 1.6) showResult();
+  if (state === ST.RUN && stateT > .88) showResult();
 }
 
 // ---------- physics: crash tumble (original P) ----------
@@ -1726,7 +1442,7 @@ function stepCrash(dt) {
   }
   if (Math.random() < 0.2) smoke(car.x + rand(-1, 1), car.y + rand(0, 1), 1);
   if (Math.random() < 0.15) fire(car.x + rand(-1, 1), car.y + rand(0, .6), 1);
-  if (state === ST.RUN && stateT > 1.7) showResult();
+  if (state === ST.RUN && stateT > .62) showResult();
 }
 
 function showResult() {
@@ -1742,7 +1458,7 @@ function showResult() {
     }
 
   } else {
-    stats.soft = 0; stats.level = 0; stats.rollPts = 0; stats.stuntPts = 0; stats.total = 0;
+    stats.soft = 0; stats.level = 0; stats.rollPts = 0; stats.total = 0;
   }
   flightCoach.finish({...stats, air:car.air}, !botOn);
   state = ST.RESULT; stateT = 0;
@@ -1769,7 +1485,7 @@ function stepPhysics(dt) {
         +(car.mode === 'road' ? car.th : car.phi).toFixed(3)]);
     }
   }
-  car.squashV += -car.squash * 90 * dt - car.squashV * 9 * dt;
+  car.squashV += -car.squash * 150 * dt - car.squashV * 13 * dt;
   car.squash += car.squashV * dt;
   stepParts(dt);
   for (let i = msgs.length - 1; i >= 0; i--) { msgs[i].t += dt; if (msgs[i].t > msgs[i].life) msgs.splice(i, 1); }
@@ -1892,7 +1608,7 @@ function drawSky(t) {
   const sky = scenery.panorama();
   const scale = Math.max(W()/sky.width, H()/sky.height);
   const margin = sky.width * scale - W();
-  const offset = clamp(margin * .5 + cam.x * scale * 1.4, 0, margin);
+  const offset = clamp(margin * (scenery.id === 'canyon' ? .23 : .5) + cam.x * scale * 1.4, 0, margin);
   ctx.drawImage(sky, -offset, H() - sky.height * scale, sky.width * scale, sky.height * scale);
 }
 function drawScenery() {
@@ -1925,8 +1641,8 @@ function drawRoad(t) {
   ctx.stroke();
   // boundary posts along the runway and approach road (far side)
   for (let x = -680; x < -2; x += 8) {
-    ctx.fillStyle = lipColor; ctx.fillRect(x, 0.62, 0.22, 0.6);
-    ctx.fillStyle = edge; ctx.fillRect(x + 2, 0.62, 0.22, 0.6);
+    ctx.fillStyle = lipColor; ctx.fillRect(x, -1.1, 0.22, 0.36);
+    ctx.fillStyle = edge; ctx.fillRect(x + 2, -1.1, 0.22, 0.36);
   }
   // distance milestone markers along the extended landing runway
   ctx.save();
@@ -1936,7 +1652,9 @@ function drawRoad(t) {
   for (let d = 50; d <= 650; d += 50) {
     const mx = -RUNUP - d;
     ctx.fillRect(mx - 0.08, 0, 0.16, 0.9);
-    ctx.fillText(`${d}m`, mx, 1.4);
+    ctx.save(); ctx.scale(1, -1);
+    ctx.fillText(`${d}m`, mx, -1.4);
+    ctx.restore();
   }
   ctx.restore();
   // road ribbon: dark rain-slicked cyber asphalt with glowing neon edge aura
@@ -1974,8 +1692,8 @@ function drawRoad(t) {
     const p = trackAt(u);
     const wave = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 4.5 - frac * 8.5));
     ctx.save();
-    ctx.translate(p.x - sin(p.th) * 0.28, p.y + cos(p.th) * 0.28);
-    ctx.rotate(p.th);
+    ctx.translate(p.x + sin(p.phi) * 0.6, p.y - cos(p.phi) * 0.6);
+    ctx.rotate(p.phi);
     ctx.strokeStyle = frac > 0.65 ? `rgba(242, 62, 145, ${wave})` : `rgba(56, 232, 255, ${wave})`;
     ctx.lineWidth = 0.12;
     ctx.beginPath();
@@ -1993,7 +1711,7 @@ function drawRoad(t) {
   const lip = trackAt(T_LEN);
   ctx.save();
   ctx.translate(lip.x, lip.y);
-  ctx.rotate(lip.th);
+  ctx.rotate(lip.phi);
   const pulse = 0.7 + 0.3 * Math.sin(t * 6);
   ctx.fillStyle = `rgba(255, 66, 152, ${0.35 * pulse})`;
   ctx.beginPath(); ctx.arc(0, 0, 1.45, 0, TAU); ctx.fill();
@@ -2056,7 +1774,7 @@ function drawAerialRings(t) {
       ctx.font = 'bold 0.9px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`+${ring.pts}`, ring.x, ring.y);
+      ctx.fillText('◌', ring.x, ring.y);
     }
     ctx.restore();
   }
@@ -2164,11 +1882,7 @@ function drawCar(t) {
   ctx.translate(car.x, car.y);
   const ang = car.mode === 'road' ? car.th : car.phi;
   ctx.rotate(ang);
-  const m = car.mode === 'landed' ? 1 - 2 * car.flipT : 1;
-  const sx = Math.max(0.08, Math.abs(m)) * (m < 0 ? -1 : 1);
-  ctx.scale(sx, 1);
-  const sq = clamp(car.squash, -0.4, 0.4);
-  ctx.scale(1 + sq * 0.3, 1 - sq);
+  const sq = clamp(car.squash, -.04, .15);
   const hw = CAR.LEN / 2, wr = CAR.WHEEL_R;
   const axle = -(CAR.H - wr); // wheel axle y in the body-center frame
 
@@ -2210,7 +1924,11 @@ function drawCar(t) {
     flame(0.8, axle - 0.05, 2.25 + 0.45 * Math.sin(t * 42 + 1), 0.36, true);
   }
 
+  ctx.save();
+  ctx.translate(0, -sq);
+  if (car.mode === 'road') ctx.rotate(car.loadPitch);
   window.WallFlipGarage.draw2d(ctx, garage.active, window.WallFlipGarage.paintColor(garage.active,clubPaint));
+  ctx.restore();
   for(const wx of (garage.active.id==='mars'?[-CAR.WHEEL_X,0,CAR.WHEEL_X]:[-CAR.WHEEL_X,CAR.WHEEL_X]))window.WallFlipGarage.drawWheel2d(ctx,wx,axle,wr,car.od||0,garage.active.finish.wheel);
   ctx.restore();
 }
@@ -2279,7 +1997,6 @@ function wrapText(text, maxW) {
   return lines.slice(0, 3);
 }
 const navBar2d = document.querySelector('nav.back-to-menu-nav');
-const viewSwitch2d = document.getElementById('viewSwitch');
 function drawHUD() {
   screenTransform();
   const vw = W();
@@ -2311,17 +2028,13 @@ function drawHUD() {
   if (!narrow && document.body.dataset.telemetry === 'open' && state !== ST.READY) cols.push([t('best'), String(best)]);
   cols.push([t('hudRolls'), rolls]);
 
-  // Measure actual DOM controls so canvas telemetry NEVER overlaps nav, 儀表, or 2D/3D switch.
+  // Measure actual DOM controls so canvas telemetry NEVER overlaps nav, 儀表,.
   const navRect = navBar2d ? navBar2d.getBoundingClientRect() : null;
   const toolsRect = toolsBar && !toolsBar.hidden ? toolsBar.getBoundingClientRect() : null;
-  const switchRect = viewSwitch2d ? viewSwitch2d.getBoundingClientRect() : null;
   const leftClear = narrow ? 14 : Math.max(140, Math.ceil((navRect ? navRect.right : 120) + 20));
   const rightDomLeft = narrow
     ? vw - 14
-    : Math.min(
-        toolsRect && toolsRect.width > 0 ? toolsRect.left : vw - 110,
-        switchRect && switchRect.width > 0 ? switchRect.left : vw - 110,
-      ) - 20;
+    : (toolsRect && toolsRect.width > 0 ? toolsRect.left : vw) - 20;
   const colW = narrow ? 78 : Math.min(112, Math.max(82, Math.floor((rightDomLeft - leftClear - 280) / Math.max(1, cols.length))));
   const clusterRight = rightDomLeft;
   const clusterX = clusterRight - cols.length * colW;
@@ -2391,7 +2104,6 @@ function drawHUD() {
     rolls: rollsBox,
     nav: navRect ? { left: navRect.left, right: navRect.right, top: navRect.top, bottom: navRect.bottom } : null,
     tools: toolsRect ? { left: toolsRect.left, right: toolsRect.right, top: toolsRect.top, bottom: toolsRect.bottom } : null,
-    viewSwitch: switchRect ? { left: switchRect.left, right: switchRect.right, top: switchRect.top, bottom: switchRect.bottom } : null,
   };
 
   if (narrow) ctx.translate(0, -topY);
@@ -2615,9 +2327,8 @@ function drawReady() {
   screenTransform();
   ctx.fillStyle = 'rgba(7,14,22,.32)';
   ctx.fillRect(0, 0, W(), H());
-  setStartModePickVisible(true);
   launchHost.hidden = rankOn;
-  launchScreen.update(lang, courseName(COURSES[courseIdx]), ghostOn, ACH.map(a => (achUnlocked.has(a.id) ? '✓ ' : '○ ') + t('ach_' + a.id)));
+  launchScreen.update(lang, courseName(COURSES[courseIdx]) + ' · ' + COURSES[courseIdx].arcDeg + '°', ghostOn);
 }
 
 function drawResult() {
@@ -2639,7 +2350,6 @@ function drawResult() {
     [t('rowRolls', stats.rolls), '+' + stats.rollPts],
     [t('rowSoft'), stats.soft + ' / 30'],
     [t('rowLevel'), stats.level + ' / 20'],
-    ...(stats.stuntPts > 0 ? [[t('rowStunt', stats.comboMult.toFixed(1)), '+' + stats.stuntPts]] : []),
   ] : [];
   const ph = 24 + 28 + subLines.length * 18 + (stats.win ? 36 + 16 + rows.length * 28 + 28 : 56) + 20;
   const py = -ph + (Math.max(64, H() * 0.12) + ph) * slide;
@@ -2902,7 +2612,7 @@ function drawRun(t) {
   cam.x = ox; cam.y = oy;
   screenTransform();
   drawPops();
-  setStartModePickVisible(false); launchHost.hidden = true;
+  launchHost.hidden = true;
   if (state === ST.RUN) drawHUD();
   if (state === ST.RESULT) drawResult();
 
@@ -2911,8 +2621,15 @@ function drawRun(t) {
 // ---------- main loop ----------
 const DEMO = new URLSearchParams(location.search).get('demo');
 let last = performance.now(), acc = 0, autoRetryT = 0;
+const preview = window.WallFlipLaunch.preview();
 function frame(now) {
   try {
+    if (document.hidden || (state === ST.READY && !rankOn && !preview.needsPaint())) {
+      last = now;
+      requestAnimationFrame(frame);
+      return;
+    }
+    preview.painted();
     let dt = clamp((now - last) / 1000, 0, 0.05);
     last = now;
     const t = now / 1000;

@@ -51,7 +51,7 @@ test('unset and explicit full profiles preserve the same complete inventory', ()
   assert.deepEqual(defaultTests, fullTests);
   assert.ok(fullTests.length > 300);
   assert.ok(fullTests.some((entry) => entry.title.includes('daily ghost race records best')));
-  assert.ok(fullTests.some((entry) => entry.title.includes('focused start-mode card Space')));
+  assert.ok(fullTests.some((entry) => entry.title.includes('Wall Flip editions use distinct URLs and keyboard-accessible links')));
 });
 
 test('quick covers every registered game and three playable Coin Cascade entry paths', () => {

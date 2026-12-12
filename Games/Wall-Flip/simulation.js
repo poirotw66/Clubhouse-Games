@@ -66,16 +66,21 @@ const CAR = {
   ],
 };
 const ROAD_W = 4.6;
-const TRACK_DEF = [[165, 10.5], ['straight', 4.4 * 2]];
 const SAMPLE = .05;
 
 // ---------- courses, aerial rings and target landing pad ----------
 const COURSES = Object.freeze([
-  Object.freeze({ name: '宙返り', nameEn: 'Loop', arcDeg: 165, arcR: 10.5, straight: 8.8, wind: 0 }),
+  Object.freeze({ name: '迴旋', nameEn: 'Loop', arcDeg: 165, arcR: 10.5, straight: 8.8, wind: 0 }),
   Object.freeze({ name: '長空', nameEn: 'Long Sky', arcDeg: 172, arcR: 11.5, straight: 14, wind: 0 }),
   Object.freeze({ name: '疾風跳躍', nameEn: 'Gale Leap', arcDeg: 158, arcR: 9.6, straight: 12.0, wind: -2.0 }),
   Object.freeze({ name: '超重力巨塔', nameEn: 'Hyper Spire', arcDeg: 175, arcR: 12.5, straight: 16.5, wind: 1.5 }),
 ]);
+
+// The road mesh and collision samples must use the same course on page load.
+const requested = typeof location === 'undefined' ? 0 : Number(new URLSearchParams(location.search).get('course'));
+const courseIndex = Number.isInteger(requested) && COURSES[requested] ? requested : 0;
+const course = COURSES[courseIndex];
+const TRACK_DEF = [[course.arcDeg, course.arcR], ['straight', course.straight]];
 
 const AERIAL_RINGS = Object.freeze([
   Object.freeze({ id: 'ring-1', x: -18, y: 22, z: 0, r: 3.5, pts: 30 }),
@@ -388,7 +393,7 @@ function createSim(hooks = {}, consts = null) {
     };
     if (low.pt[3] !== 'wheel' || tilt > I.LAND_TILT) { doCrash('tilt', low.w[0], 0); return; }
     if (fall > I.LAND_SPEED || Math.abs(s.rw) > I.LAND_SPIN) { doCrash('hard', low.w[0], 0); return; }
-    if (!I.LANDING_ASSIST && s.lifted && s.x <= 0 && Math.abs(s.z) < ROAD_W / 2) {
+    if (s.lifted && s.x <= 0 && Math.abs(s.z) < ROAD_W / 2) {
       s.land = null; s.mode = 'road';
       s.u = Math.max(-I.RUNUP, s.x); s.v = s.vx * tcos(s.yaw);
       s.z = 0; s.vz = 0; s.rw = 0;
@@ -460,20 +465,14 @@ function createSim(hooks = {}, consts = null) {
 function scoreOf(land) {
   const c = v => Math.max(0, Math.min(1, v));
   const roll = 50 * land.rolls;
-  const soft = 30 * c(1 - land.fall / BASE.LAND_SPEED);
-  const level = 20 * c(1 - land.tilt / BASE.LAND_TILT);
-  const stuntBase = (land.hasSkimmed ? 25 : 0) + (land.hasInverted ? 20 : 0) + (land.hasSwitchedDir ? 20 : 0);
-  const comboMult = land.comboMult ?? 1;
-  const stunt = stuntBase > 0 ? Math.round(stuntBase * comboMult) : 0;
-  const ringBonus = land.ringBonus ?? ((land.rings || 0) * 30);
-  const targetBonus = land.targetZone ? (land.sweetSpot ? 40 : 20) : 0;
-  const total = Math.round(roll + soft + level + stunt + ringBonus + targetBonus);
-  return { roll, soft, level, stunt, rings: ringBonus, target: targetBonus, total };
+  const soft = Math.round(30 * c(1 - land.fall / BASE.LAND_SPEED));
+  const level = Math.round(20 * c(1 - land.tilt / BASE.LAND_TILT));
+  return { roll, soft, level, total: roll + soft + level };
 }
 
 
 globalThis.WallFlipSimulation = Object.freeze({
-  TAU, BASE, CAR, ROAD_W, TRACK_DEF, track, trackAt, bodyPose, localToWorld,
+  TAU, BASE, CAR, ROAD_W, courseIndex, TRACK_DEF, track, trackAt, bodyPose, localToWorld,
   closestOnTrack, rollsCount, createSim, scoreOf, tsin, tcos, tatan, atan2p,
   COURSES, AERIAL_RINGS, TARGET_PAD
 });
