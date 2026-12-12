@@ -136,11 +136,11 @@ export const PUZZLES: PuzzleDef[] = [
   {
     id: 'edge-run',
     title: '邊線貫通',
-    brief: '黑先・1 手取勝並擴大勝差',
+    brief: '黑先・連下 2 手取得最大勝差',
     goal: 'maximize',
     side: 'black',
     maxPlies: 2,
-    tip: '穩固的邊能連成牆，限制對手的活動空間。',
+    tip: '對手無子可下時，輪到你繼續。再掃一次四角。',
     rows: rows(
       'BBBBBBBB',
       'BWWWWWWB',
@@ -159,7 +159,7 @@ export const PUZZLES: PuzzleDef[] = [
     goal: 'maximize',
     side: 'black',
     maxPlies: 2,
-    tip: '同樣能勝，落點不同勝差差很多——練「最大化」。',
+    tip: '比較先下中央和先下邊角附近，哪種順序能多翻幾子？',
     rows: rows(
       'BBBBBBBB',
       'BWWWWW.B',
@@ -193,7 +193,7 @@ export const PUZZLES: PuzzleDef[] = [
   {
     id: 'sweep',
     title: '兩路皆通',
-    brief: '黑先・任選一角路線取勝',
+    brief: '黑先・從上邊或下邊開始取勝',
     goal: 'win',
     side: 'black',
     maxPlies: 2,
@@ -212,10 +212,10 @@ export const PUZZLES: PuzzleDef[] = [
   {
     id: 'white-win',
     title: '白方制勝',
-    brief: '白先・1 手內取勝',
+    brief: '白先・2 手內取勝',
     goal: 'win',
     side: 'white',
-    maxPlies: 1,
+    maxPlies: 2,
     tip: '執白時同樣要盯角與邊，規則完全對稱。',
     rows: rows(
       'WWWWWWWW',
@@ -250,11 +250,11 @@ export const PUZZLES: PuzzleDef[] = [
   {
     id: 'two-corners',
     title: '雙角可取',
-    brief: '黑先・取任一角即勝',
+    brief: '黑先・連下兩角取勝',
     goal: 'win',
     side: 'black',
     maxPlies: 2,
-    tip: '兩個角都合法時，先想對手下一手會不會佔另一角。',
+    tip: '第一角落子後，對手只能跳過。別忘了把另一角也收下。',
     rows: rows(
       '.WWWWWW.',
       'BWWWWWWB',

@@ -20,6 +20,8 @@ export type Board = Cell[][];
 
 /** Move: path[0]=from, path[1..]=landing squares (captures between hops). */
 export interface Move {
+  /** Flying kings can travel multiple empty squares without a capture. */
+  captures: number;
   from: [number, number];
   path: [number, number][];
 }
@@ -121,7 +123,7 @@ function cloneBoard(board: Board): Board {
 }
 
 function captureCount(move: Move): number {
-  return Math.max(0, move.path.length - 1);
+  return move.captures;
 }
 
 export function findCapturedOnHop(
@@ -251,21 +253,23 @@ function collectShortCaptures(
     anyJump = true;
     const newPath: [number, number][] = [...path, [toR, toC]];
     const newBoard = cloneBoard(board);
-    newBoard[midR][midC] = null;
+    if (rules.id === 'american') {
+      newBoard[midR][midC] = null;
+      const kingRow = piece.color === 'black' ? 0 : rules.size - 1;
+      if (!piece.king && toR === kingRow) {
+        results.push({ from: path[0], path: newPath, captures: newPath.length - 1 });
+        continue;
+      }
+    }
     newBoard[r][c] = null;
-    // American: crown immediately on landing (stops further man jumps as king).
-    const crown =
-      piece.king ||
-      (piece.color === 'black' && toR === 0) ||
-      (piece.color === 'white' && toR === rules.size - 1);
-    newBoard[toR][toC] = { color: piece.color, king: crown };
+    newBoard[toR][toC] = piece;
     const nextKeys = new Set(capturedKeys);
     nextKeys.add(midKey);
     collectShortCaptures(
       newBoard,
       toR,
       toC,
-      { color: piece.color, king: crown },
+      piece,
       rules,
       newPath,
       nextKeys,
@@ -273,7 +277,7 @@ function collectShortCaptures(
     );
   }
   if (!anyJump && path.length >= 2) {
-    results.push({ from: path[0], path });
+    results.push({ from: path[0], path, captures: path.length - 1 });
   }
 }
 
@@ -318,7 +322,7 @@ function collectFlyingCaptures(
       anyJump = true;
       const newPath: [number, number][] = [...path, [lr, lc]];
       const newBoard = cloneBoard(board);
-      newBoard[cr][cc] = null;
+      // Captured pieces block diagonals until the entire international turn ends.
       newBoard[r][c] = null;
       newBoard[lr][lc] = { color: piece.color, king: true };
       const nextKeys = new Set(capturedKeys);
@@ -338,7 +342,7 @@ function collectFlyingCaptures(
     }
   }
   if (!anyJump && path.length >= 2) {
-    results.push({ from: path[0], path });
+    results.push({ from: path[0], path, captures: path.length - 1 });
   }
 }
 
@@ -374,7 +378,7 @@ function getSimpleMoves(board: Board, color: PieceColor, rules: Ruleset): Move[]
           let toR = r + dr;
           let toC = c + dc;
           while (inBounds(rules.size, toR, toC) && isDark(toR, toC) && board[toR][toC] === null) {
-            moves.push({ from: [r, c], path: [[r, c], [toR, toC]] });
+            moves.push({ captures: 0, from: [r, c], path: [[r, c], [toR, toC]] });
             toR += dr;
             toC += dc;
           }
@@ -387,7 +391,7 @@ function getSimpleMoves(board: Board, color: PieceColor, rules: Ruleset): Move[]
           if (!inBounds(rules.size, toR, toC) || !isDark(toR, toC) || board[toR][toC] !== null) {
             continue;
           }
-          moves.push({ from: [r, c], path: [[r, c], [toR, toC]] });
+          moves.push({ captures: 0, from: [r, c], path: [[r, c], [toR, toC]] });
         }
       }
     }
@@ -470,10 +474,8 @@ export function getWinner(
   return null;
 }
 
-/** True when consecutive path squares jump over at least one square (capture hop). */
 export function isCaptureMove(move: Move): boolean {
-  if (move.path.length < 2) return false;
-  return Math.abs(move.path[1][0] - move.path[0][0]) >= 2;
+  return move.captures > 0;
 }
 
 export function captureHopCount(move: Move): number {

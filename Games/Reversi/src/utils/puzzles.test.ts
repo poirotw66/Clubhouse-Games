@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { algebraicToMove, boardFromRows, moveToAlgebraic } from './boardCodec';
-import { countEmpties, createInitialBoard, getLegalMoves, opponent, type Piece } from './reversiLogic';
+import { applyMove, type Board, countEmpties, createInitialBoard, getLegalMoves, opponent, type Piece } from './reversiLogic';
 import {
   ACCEPTABLE_FIRST_MOVES,
   PUZZLES,
+  getPuzzle,
   acceptableFirstMoves,
   assertPuzzleSolvable,
   describePuzzleObjective,
 } from './puzzles';
 import {
+  bestExactReply,
   isOptimalMove,
   solveExact,
   getPuzzleCounterRefutation,
@@ -212,5 +214,29 @@ describe('teaching hints', () => {
   it('returns an opening tip on the initial board', () => {
     const tip = teachingHint(createInitialBoard(), 'black');
     expect(tip?.id).toBe('opening');
+  });
+});
+
+describe('puzzle move budgets', () => {
+  it.each(PUZZLES.map((p, i) => [p.id, i] as const))('%s fits every accepted line', (_, index) => {
+    const puzzle = getPuzzle(index)!;
+    function check(board: Board, turn: Piece, used: number) {
+      const moves = getLegalMoves(board, turn);
+      const other = opponent(turn);
+      if (!moves.length) {
+        if (getLegalMoves(board, other).length) check(board, other, used);
+        return;
+      }
+      if (turn !== puzzle.side) {
+        const [r, c] = bestExactReply(board, turn)!;
+        check(applyMove(board, r, c, turn), other, used);
+        return;
+      }
+      expect(used).toBeLessThan(puzzle.maxPlies);
+      const accepted = moves.filter(move => isOptimalMove(board, turn, move, puzzle.goal));
+      expect(accepted.length).toBeGreaterThan(0);
+      for (const [r, c] of accepted) check(applyMove(board, r, c, turn), other, used + 1);
+    }
+    check(puzzle.board, puzzle.side, 0);
   });
 });

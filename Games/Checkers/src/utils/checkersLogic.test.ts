@@ -12,6 +12,9 @@ import {
   getWinner,
   isDarkSquare,
   isProgressMove,
+  isCaptureMove,
+  captureHopCount,
+  createEmptyBoard,
   pickBotMove,
   DIFFICULTY_BLURBS,
   DRAW_NO_PROGRESS_PLIES,
@@ -109,6 +112,7 @@ describe('forced capture / multi-jump', () => {
     expect(long.path).toHaveLength(3);
 
     const midBoard = applyMove(board, {
+      captures: 1,
       from: long.from,
       path: long.path.slice(0, 2),
     });
@@ -122,7 +126,7 @@ describe('forced capture / multi-jump', () => {
 
   it('crowns a man that lands on the last rank', () => {
     const board = place(emptyBoard(), [[1, 2, { color: 'black', king: false }]]);
-    const move: Move = { from: [1, 2], path: [[1, 2], [0, 3]] };
+    const move: Move = { captures: 0, from: [1, 2], path: [[1, 2], [0, 3]] };
     const after = applyMove(board, move);
     expect(after[0][3]).toEqual({ color: 'black', king: true });
   });
@@ -213,11 +217,11 @@ describe('pickBotMove (adversarial bot)', () => {
       }),
     ).toBe('draw');
 
-    const kingMove: Move = { from: [0, 1], path: [[0, 1], [1, 2]] };
+    const kingMove: Move = { captures: 0, from: [0, 1], path: [[0, 1], [1, 2]] };
     expect(isProgressMove(drawBoard, kingMove)).toBe(false);
 
     const manBoard = place(emptyBoard(), [[5, 2, { color: 'black', king: false }]]);
-    const manMove: Move = { from: [5, 2], path: [[5, 2], [4, 3]] };
+    const manMove: Move = { captures: 0, from: [5, 2], path: [[5, 2], [4, 3]] };
     expect(isProgressMove(manBoard, manMove)).toBe(true);
 
     // No legal moves still awards the win even if draw counters hit the threshold.
@@ -348,6 +352,7 @@ describe('getHopSteps and getCapturedSquaresForMove', () => {
     ]);
 
     const move: Move = {
+      captures: 2,
       from: [5, 2],
       path: [
         [5, 2],
@@ -377,3 +382,44 @@ describe('getHopSteps and getCapturedSquaresForMove', () => {
   });
 });
 
+
+describe('complete capture paths', () => {
+  it('counts long international slides as quiet moves for draws and hints', () => {
+    const board = place(createEmptyBoard(10), [
+      [7, 2, {color:'black', king:true}],
+      [0, 1, {color:'white', king:true}],
+    ]);
+    const moves = getLegalMoves(board, 'black', 'international');
+    expect(moves.some(m => m.path[1][0] === 0)).toBe(true);
+    for (const move of moves) {
+      expect(isCaptureMove(move)).toBe(false);
+      expect(captureHopCount(move)).toBe(0);
+      expect(isProgressMove(board, move)).toBe(false);
+    }
+  });
+
+  it('ends an American turn on promotion even if a new king could jump back', () => {
+    const board = place(emptyBoard(), [
+      [2, 1, {color:'black', king:false}],
+      [1, 2, {color:'white', king:false}],
+      [1, 4, {color:'white', king:false}],
+    ]);
+    const [move] = getLegalMoves(board,'black');
+    expect(move.path).toEqual([[2,1],[0,3]]);
+    expect(applyMove(board,move)[0][3]?.king).toBe(true);
+  });
+
+  it('keeps jumped pieces in the way until an international flying capture ends', () => {
+    const board = place(createEmptyBoard(10), [
+      [5, 4, {color:'black', king:true}],
+      [4, 5, {color:'white', king:false}],
+      [6, 3, {color:'white', king:false}],
+    ]);
+    const moves = getLegalMoves(board,'black','international');
+    expect(moves.length).toBeGreaterThan(1);
+    for (const move of moves) {
+      expect(move.captures).toBe(1);
+      expect(countPieces(applyMove(board,move,'international')).white).toBe(1);
+    }
+  });
+});
