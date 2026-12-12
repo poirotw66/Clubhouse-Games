@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { BookOpen, Play } from 'lucide-react';
 import type { Difficulty, Mode } from '../utils/tetrisLogic';
@@ -10,6 +11,7 @@ const PRACTICE_ORDER: Mode[] = ['cheese', 'tspin'];
 const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard'];
 
 interface TabletopMenuProps {
+  orbitButton: ReactNode;
   mode: Mode;
   difficulty: Difficulty;
   onSelectDifficulty: (d: Difficulty) => void;
@@ -18,6 +20,7 @@ interface TabletopMenuProps {
 }
 
 export function TabletopMenu({
+  orbitButton,
   mode,
   difficulty,
   onSelectDifficulty,
@@ -29,7 +32,7 @@ export function TabletopMenu({
       <BackToMenu />
 
       <div className="w-full max-w-4xl flex flex-col items-center gap-6">
-        {/* Sculpted Walnut Title Placard */}
+        {/* Orbit cabinet title */}
         <header className="tetris-cabinet-frame w-full rounded-3xl px-6 py-5 sm:px-8 sm:py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[#f8f3ea]">
           <div className="flex items-center gap-4">
             <div
@@ -41,13 +44,13 @@ export function TabletopMenu({
             </div>
             <div className="text-center sm:text-left">
               <div className="text-[11px] tracking-[0.22em] uppercase text-[#dfc181] font-semibold">
-                Clubhouse Tabletop Edition
+                Clubhouse · Orbit Series
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-wide text-[#fbf7ef] mt-0.5">
                 俄羅斯方塊
               </h1>
               <p className="text-xs sm:text-sm text-[#d9cbb8] mt-0.5">
-                胡桃木工藝機台 · 經典 SRS 旋轉、每日挑戰與 T-Spin 特訓
+                星軌機台 · 每日挑戰、全消解謎與 T-Spin 特訓
               </p>
             </div>
           </div>
@@ -56,7 +59,7 @@ export function TabletopMenu({
             type="button"
             onClick={onOpenLore}
             aria-label="由來與決策心法"
-            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#c7a257]/60 bg-[#3a2518]/80 hover:bg-[#523523] text-[#f5e7cb] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors touch-manipulation cursor-pointer shrink-0"
+            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#c7a257]/60 bg-[#101d36]/80 hover:bg-[#263c60] text-[#f5e7cb] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors touch-manipulation cursor-pointer shrink-0"
           >
             <BookOpen className="w-4 h-4 text-[#dfc181]" />
             <span>由來與決策心法</span>
@@ -65,6 +68,9 @@ export function TabletopMenu({
 
         {/* Mode Selection Tabletop Board */}
         <div className="tetris-pedestal w-full rounded-3xl p-5 sm:p-6 space-y-5">
+          <div className="flex items-center gap-3 text-sm">
+            {orbitButton} 八關限步解謎，清空盤面收集星星。
+          </div>
           {/* Standard Modes */}
           <section>
             <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#7a6958] mb-2.5 px-0.5">

@@ -321,6 +321,9 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
   .hudtop .hcol{gap:8px;justify-content:flex-end;}
   .hudtop #langbtn,.hudtop #camBtn,.hudtop #qualityBtn,.hudtop #loreBtn3d{display:none;}
   body[data-screen=result] .hudtop #langbtn{display:inline-flex;}
+  /* Keep the scrollable result and record toast below both toolbar rows. */
+  body[data-view-mode="3d"] #resultWrap{top:94px;padding-top:20px;}
+  body[data-view-mode="3d"] #achMsg{top:99px;}
   .hudtop .hrow{gap:4px;}
   .hudtop .hrow button{height:28px;min-height:28px;font-size:10px;padding:0 7px;}
 
@@ -404,3 +407,36 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
   color:#a8e9f7; font-size:13px; text-decoration:underline; text-underline-offset:4px;
 }
 .wf-launch-modes a:focus-visible { outline:2px solid var(--wf-cyan); }
+
+/* The optional skyline challenge never takes over the driver's controls. */
+.wf-sky-option {
+  width:100%;display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:center;
+  text-align:left;padding:9px 12px;margin:8px 0 10px;border:1px solid #455777;
+  background:linear-gradient(118deg,#18243e,#182036);color:#edf8ff;
+  border-radius:6px;cursor:pointer;font:inherit;
+}
+.wf-sky-option b {font-size:13px;letter-spacing:.04em;}
+.wf-sky-option span {grid-area:1/2/3/3;color:#bccbe4;font-size:11px;display:flex;gap:6px;align-items:center;}
+.wf-sky-option span::after {content:"";width:26px;height:14px;border-radius:9px;background:radial-gradient(circle at 7px center,#e9f5ff 4px,transparent 5px),#556886;}
+.wf-sky-option[aria-pressed=true] {border-color:#67e7e0;background:linear-gradient(118deg,#113c44,#122b46);}
+.wf-sky-option[aria-pressed=true] span {color:#83f4ed;}
+.wf-sky-option[aria-pressed=true] span::after {background:radial-gradient(circle at 19px center,#11364b 4px,transparent 5px),#83f4ed;}
+.wf-sky-option small {color:#b9d1e5;font-size:11px;line-height:1.5;}
+.wf-sky-option:focus-visible {outline:2px solid #7bf6ff;outline-offset:2px;}
+.wf-sky-live:not([hidden]) {clear:both;display:grid;gap:4px;padding-top:7px;}
+.wf-sky-live ol {list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3, minmax(54px,1fr));gap:4px;}
+.wf-sky-live li {line-height:1.6;font-size:11px;color:#a2b3cd;border-bottom:2px solid #46597b;text-align:center;}
+.wf-sky-live li.current {color:#ffe0af;background:linear-gradient(#ffcc7240,#ffcc7240) left/var(--progress) 100% no-repeat;border-color:#ffc05b;}
+.wf-sky-live li.done {color:#87f2df;border-color:#87f2df;}
+.wf-sky-live span {color:#d8ebff;font-size:11px;}
+.wf-sky-report {margin:6px 0 10px;padding:8px 10px;background:#ff9e3020;border-left:2px solid #edb068;color:#ffe2b8;font-weight:600;}
+.wf-sky-report.success {background:#133535;color:#a5ffee;border-color:#7bf8ef;}
+#pad button.wf-cue:not(.on) {box-shadow:0 0 0 2px #ffde92,0 0 15px #ffd68782;}
+@media (pointer:coarse) {
+  #pad button small {display:none;}
+  #pad button span {font-size:13px;}
+}
+@media(max-height:430px) {
+  .wf-sky-live span {display:none;}
+  .wf-launch-primary {position:static;}
+}

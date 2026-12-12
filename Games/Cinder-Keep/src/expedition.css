@@ -1,0 +1,151 @@
+#ck-journey, #ck-launch, .ck-atlas button {
+  font: 600 14px/1.2 var(--ck-font);
+  background: #171c28f5;
+  color: #ffe6b3;
+  border: 1px solid #a2824d;
+  min-height: 40px;
+  border-radius: 5px;
+  padding: 0 15px;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+#ck-journey {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: linear-gradient(180deg,#513821,#251a13);
+  border-color: #efb95e;
+  box-shadow: 0 2px 12px #0009, inset 0 1px #fff3;
+}
+#ck-controls .ck-primary, .ck-atlas .ck-primary {
+  background: linear-gradient(#ffe4a5, #e7aa52);
+  color: #291808;
+  border-color: #ffd98d;
+}
+#ck-launch:disabled { filter: saturate(.3) brightness(.78); cursor: default; }
+#ck-controls button:enabled:hover, .ck-atlas button:hover { filter: brightness(1.18); }
+#ck-controls button:focus-visible, .ck-atlas button:focus-visible { outline: 3px solid #fff6ce; outline-offset: 2px; }
+.ck-atlas {
+  --gutter: clamp(14px,3vw,32px);
+  width: min(900px, 94vw);
+  max-width: 94vw;
+  max-height: 94dvh;
+  box-sizing: border-box;
+  background: linear-gradient(140deg,#1c2533,#10141f 50%,#151923);
+  color: #fff4db;
+  border: 1px solid #ad8752;
+  box-shadow: 0 25px 100px #01040cca;
+  border-radius: 15px;
+  padding: 0;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  font-size: 14px;
+  overflow: auto;
+}
+.ck-atlas::backdrop { background: #030812c7; backdrop-filter: blur(6px); }
+.ck-atlas header, .ck-atlas footer, .ck-land { display: flex; align-items: center; gap: 16px; }
+.ck-atlas header { padding: 18px var(--gutter); }
+.ck-atlas h2, .ck-atlas h3 { margin: 0; font-family: "Songti TC",serif; letter-spacing: .06em; }
+.ck-atlas h2 { font-size: clamp(23px,3vw,32px); }
+.ck-atlas h3 { font-size: 22px; }
+.ck-atlas header small { font: 11px Georgia,serif; letter-spacing: .24em; color: #ebb976; }
+#ck-total { color: #ffd785; margin-left: auto; white-space: nowrap; }
+#ck-regions {
+  position: relative;
+  height: clamp(155px, 37.5vw, 360px);
+  background: linear-gradient(#03071216,transparent 45%,#0e1420a8), url(expedition.webp) center/100% 100%;
+  border-block: 1px solid #ffc67670;
+}
+#ck-regions button {
+  position: absolute;
+  transform: translate(-50%,-50%);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 54px;
+  height: 62px;
+  border: none;
+  padding: 0;
+  background: none;
+}
+#ck-regions span {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 38px;
+  height: 38px;
+  box-shadow: 0 1px 7px 3px #000a;
+  border-radius: 50%;
+  background: #111523ee;
+  border: 1px solid #ffe7af;
+  font: bold 17px Georgia,serif;
+}
+#ck-regions button[aria-pressed=true] span {
+  background: #ffe2a1;
+  color: #291600;
+  box-shadow: 0 0 0 3px #46230f,0 0 0 5px #ffdd8f,0 0 20px 5px #ffaf32;
+}
+#ck-regions small { margin-top: 6px; color: #ffdd79; letter-spacing: .08em; border-radius: 6px; padding: 1px 5px; background: #090e17e6; }
+.ck-plan { padding: 22px var(--gutter); display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.ck-land span, .ck-atlas legend { color: #f5c680; font-size: 14px; }
+.ck-goals { padding: 0; list-style: none; margin: 10px 0 0; font-size: 14px; line-height: 1.85; color: #d3d9e7; }
+.ck-goals li::before { content: "☆"; color: #ffd282; margin-right: 10px; }
+.ck-goals .earned::before { content: "★"; }
+.ck-atlas fieldset { min-width: 0; margin: 0; padding: 0; border: none; }
+.ck-atlas label { cursor: pointer; display: flex; align-items: center; gap: 8px; border: 1px solid #42485a; padding: 0 10px; min-height: 43px; margin-top: 7px; border-radius: 6px; font-size: 13px; color: #d9dfef; }
+.ck-atlas label:has(:checked) { border-color: #e4b26d; background: #ffc15c12; }
+.ck-atlas label b { color: #fff0cf; margin-right: 12px; }
+.ck-atlas input { accent-color: #ffcb75; margin: 0; }
+.ck-atlas footer { border-top: 1px solid #ffffff21; padding: 16px var(--gutter); justify-content: flex-end; }
+.ck-atlas p { color: #bcc6d6; line-height: 1.6; margin: 0 auto 0 0; }
+.ck-atlas .ck-primary { min-height: 46px; padding: 0 34px; font-size: 16px; }
+#ck-report { width: min(455px,94vw); }
+#ck-report header {
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 66px;
+  text-shadow: 0 2px 8px #000;
+  background: linear-gradient(transparent,#121826 99%), url(expedition.webp) var(--region-x) center / 200% auto;
+}
+#ck-stars { color: #ffda83; font-size: 35px; line-height: 1; letter-spacing: .12em; }
+#ck-report section { padding: 0 var(--gutter) 22px; }
+#ck-report p { margin-top: 14px; }
+#ck-report footer { justify-content: center; gap: 10px; flex-wrap: wrap; }
+#ck-report button { padding: 0 14px; min-height: 44px; }
+@media (max-width: 820px), (pointer: coarse) and (max-width: 940px) {
+  #ck-controls { bottom: calc(64px + env(safe-area-inset-bottom,0px)); gap: 5px; }
+  #ck-journey, #ck-launch { min-height: 44px; padding: 0 10px; font-size: 13px; }
+}
+@media (max-width: 680px) {
+  .ck-atlas header { gap: 9px; padding-block: 13px; }
+  .ck-atlas header small { font-size: 9px; }
+  .ck-atlas header button { font-size: 13px; padding: 0 9px; }
+  #ck-regions span { width: 31px; height: 31px; font-size: 15px; }
+  #ck-regions small { font-size: 10px; }
+  .ck-plan { grid-template-columns: 1fr; gap: 12px; padding-block: 13px; }
+  .ck-goals { line-height: 1.65; font-size: 13px; margin-top: 6px; }
+  .ck-atlas footer { flex-wrap: wrap; gap: 9px; padding-block: 12px; }
+  .ck-atlas footer p { width: 100%; font-size: 12px; }
+  .ck-atlas footer button { flex: 1; }
+  .ck-atlas .ck-primary { padding: 0 12px; }
+  #ck-report button { padding: 0 6px; font-size: 13px; }
+  .ck-atlas label b { margin-right: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ck-atlas[open] { animation: ckReveal .23s ease-out; }
+  #ck-stars { animation: ckReveal .45s ease-out; }
+  @keyframes ckReveal { from { opacity: 0; transform: translateY(9px); } }
+}
+@media (max-width: 360px) {
+  #ck-regions button { width: 46px; }
+  #ck-total { font-size: 12px; }
+  #ck-map-close { padding: 0 7px; }
+  #ck-journey { gap: 4px; }
+  #ck-launch { padding: 0 8px; }
+  .ck-atlas label { padding: 0 7px; font-size: 12px; }
+}
+@media (max-height: 550px) and (min-width: 681px) {
+  #ck-regions { height: 152px; }
+  .ck-atlas header, .ck-atlas footer, .ck-plan { padding-block: 10px; }
+}

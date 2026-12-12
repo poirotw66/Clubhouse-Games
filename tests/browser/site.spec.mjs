@@ -118,8 +118,7 @@ for (const game of workspaceGames) {
     await expect(back).toBeVisible({ timeout: 45_000 });
     await back.click();
     await expect(page.locator('#flagship-showcase, #game-search')).toBeVisible();
-    const expectedName = game.gameFolder === 'Cinder-Keep' ? '燼火要塞' : game.name;
-    await expect(page.locator('#recent-list')).toContainText(expectedName);
+    await expect(page.locator('#recent-list')).toContainText(game.name);
   });
 }
 

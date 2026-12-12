@@ -1,3 +1,5 @@
+import { cupResult, cupReplay, cupBest, SUNSET_FENCES, CLASSIC_FENCES } from './sunset-cup.js';
+import { SteeplechaseManager } from './steeplechase.js';
 import assert from 'node:assert/strict';
 import {
   TOUR_AI,
@@ -256,3 +258,50 @@ import {
 }
 
 console.log('check-paddock: ok (tournament 3-leg mechanics, duel rules, ghost/battle-code serialization, Supabase leaderboard formatting, warmup gait simulation)');
+
+// Sunset Cup applies the same jumping windows to its own physical fences.
+
+{
+  const course = new SteeplechaseManager();
+  course.pool = Array.from({length:5}, (_,i) => ({
+    id:i+1, group:{position:{}}, barPivot:{rotation:{},position:{}},
+  }));
+  course.reset(true);
+  assert.deepEqual(course.hurdles.map(h => h.group.position.x), SUNSET_FENCES);
+  for (const h of course.hurdles) {
+    const horse = {x:h.x - 2};
+    assert.equal(course.getApproachInfo(horse.x).inPerfectZone, true);
+    assert.equal(course.triggerJump(horse).grade, 'perfect');
+    assert.equal(course.triggerJump(horse).grade, 'free', 'No second award on the same fence');
+  }
+  const perfect = cupResult(course.hurdles, true);
+  assert.equal(perfect.points, 500);
+  assert.equal(perfect.medal, 3);
+  const saved = cupBest(null, perfect, 37.1653);
+  assert.deepEqual(saved, {medal:3, points:500, time:37.17});
+  assert.equal(cupBest(saved, perfect, 37.2), saved);
+  assert.equal(cupBest(saved, perfect, 34).time, 34);
+  assert.equal(cupBest(saved, cupResult(course.hurdles,false), 90), saved);
+  course.reset(true);
+  course.hurdles.forEach((h,i) => course.triggerJump({x:h.x - (i < 2 ? 2 : 3)}));
+  const silver = cupResult(course.hurdles, true);
+  assert.equal(silver.points, 380);
+  assert.equal(silver.medal, 2);
+  course.reset(true);
+  course.checkPassing({x:12,y:1});
+  course.hurdles.slice(1).forEach(h => course.triggerJump({x:h.x - 2}));
+  const bronze = cupResult(course.hurdles, true);
+  assert.equal(bronze.medal, 1);
+  assert.equal(bronze.marks[0], 'hit');
+  assert.equal(cupBest(saved, bronze, 18), saved);
+  course.reset(false);
+  assert.deepEqual(course.hurdles.map(h => h.x), CLASSIC_FENCES);
+  assert.ok(course.pool.slice(3).every(h => !h.group.visible));
+  assert.ok(course.hurdles.every(h => !h.cleared && !h.hit && !h.grade));
+  const frames = Array.from({length:400}, (_,i)=>i);
+  const reel = cupReplay(frames, [{grade:'perfect',frame:70}, {grade:'perfect',frame:125}]);
+  assert.equal(reel.cut, 60);
+  assert.deepEqual(reel.frames, [...frames.slice(107,167), ...frames.slice(-45)]);
+  assert.deepEqual(cupReplay(frames, [{grade:'perfect',frame:370}]), {cut:0, frames:frames.slice(-105)});
+  console.log('Sunset Cup routes, jump grading, rewards, best times and replay edits passed.');
+}

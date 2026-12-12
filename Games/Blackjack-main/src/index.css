@@ -418,3 +418,150 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Dealer's place and foil-printed house mark */
+.bj-welcome-deck {
+  display: grid; place-items: center; width: 100%;
+  height: clamp(56px, 11dvh, 114px); margin: 6px 0;
+}
+.bj-welcome-deck > span {
+  grid-area: 1 / 1; height: 88%; aspect-ratio: .69; border: 3px solid #f5e5c5;
+  border-radius: 9%; display: grid; place-items: center;
+  transform-origin: 50% 110%; transform: rotate(var(--angle, 0deg));
+}
+.bj-welcome-deck > span:first-child { --angle: -26deg; }
+.bj-welcome-deck > span:last-child { --angle: 26deg; }
+.bj-welcome-deck > span:nth-child(2) { z-index: 1; translate: 0 -4%; }
+.bj-welcome-deck i {
+  display: grid; place-items: center; border-radius: 50%; width: 62%; aspect-ratio: 1;
+  font: normal min(3dvh, 30px) Georgia, serif; color: #efd18e; background: #5b1723; border: 1px double #d5ae6a;
+  box-shadow: 0 0 0 2px #561320, 0 0 0 3px #d6a7559e;
+}
+.bj-table-mark { text-align: center; color: #f1d9a8; display: grid; justify-items: center; gap: 6px; }
+.bj-table-heading {
+  font: bold clamp(22px, min(7vw, 5dvh), 55px)/1.1 Georgia, serif; letter-spacing: .18em; padding-left: .18em;
+  text-shadow: 0 2px 0 #3d281c77, 0 4px 12px #0b2a19;
+}
+.bj-table-mark p { font-size: clamp(11px, 1.65dvh, 14px); letter-spacing: .055em; }
+.bj-table-mark button, .bj-review-button {
+  padding: 9px 16px; font-size: 14px; font-weight: 700; cursor: pointer;
+  border-radius: 24px; min-height: 42px; color: #ffe1a2; border: 1px solid #dfbd7c94;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  background: linear-gradient(#164b37, #072c20); box-shadow: 0 3px 9px #030e0a55, inset 0 1px #ffffff29;
+}
+.bj-table-mark button { margin-block: 6px 3px; }
+.bj-table-mark button:hover, .bj-review-button:hover { border-color: #fce5b2; filter: brightness(1.16); }
+.bj-review-button { border-radius: .8rem; }
+.bj-pips { position: absolute; inset: 13% 27%; }
+.bj-pips span { position: absolute; width: 34%; aspect-ratio: 1; translate: -50% -50%; }
+.bj-court { outline: 1px solid #b88c4875; outline-offset: -4px; background: linear-gradient(127deg,#f8ecce,#fffdf7,#dfc28a); }
+.bj-clay-chip::after {
+  content: ''; pointer-events: none; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: inset 0 -3px 2px #0004, inset 0 2px 1px #ffedc790;
+}
+button.bj-clay-chip:active:enabled { scale: .94; }
+@media (prefers-reduced-motion: no-preference) {
+  .bj-stack-chip { animation: bj-place .22s ease-out; }
+  .bj-welcome-deck > span { animation: bj-fan .48s ease-out; }
+  @keyframes bj-place { from { translate: 0 26px; rotate: -22deg; opacity: .5; } }
+  @keyframes bj-fan { from { transform: rotate(0); opacity: .4; } }
+}
+@media (max-height: 750px) {
+  .bj-welcome-deck { height: 60px; margin: 0; }
+  .bj-table-heading { font-size: 23px; }
+  .bj-table-mark { gap: 3px; }
+}
+@media (max-height: 680px) {
+  .bj-welcome-deck, .bj-table-mark p { display: none; }
+}
+@media (max-height: 594px) {
+  .bj-table-heading { display: none; }
+}
+
+/* Isolated decision practice */
+.bj-practice {
+  position: fixed; inset: 0; margin: auto; width: min(94vw, 485px); max-width: none;
+  max-height: 95dvh; overflow-y: auto; overscroll-behavior: contain;
+  color: #faf3e4; border-radius: 22px; padding: clamp(14px, 4vw, 23px);
+  background: radial-gradient(ellipse at 50% 0%, #1b513c, #0b3024 47%, #071e19);
+  border: 1px solid #dbb56fba; box-shadow: 0 20px 80px #000a, inset 0 0 0 5px #061d1455;
+}
+.bj-practice::backdrop { background: #070905ba; backdrop-filter: blur(8px); }
+.bj-practice header, .bj-practice-score, .bj-practice button, .bj-practice-cards, .bj-practice-table {
+  display: flex; align-items: center; gap: 8px;
+}
+.bj-practice header, .bj-practice-score { justify-content: space-between; }
+.bj-practice header small { color: #e8c180; font: bold 11px Georgia, serif; letter-spacing: .22em; }
+.bj-practice h2 { font-size: 22px; font-weight: 700; letter-spacing: .06em; }
+.bj-practice button {
+  justify-content: center; min-height: 44px; min-width: 44px; font-size: 15px; font-weight: 600;
+  border-radius: 10px; cursor: pointer; background: #ffffff0c; border: 1px solid #cfb68966;
+}
+.bj-practice button:focus-visible { outline: 2px solid #f7ddab; outline-offset: 2px; }
+.bj-practice button:hover { filter: brightness(1.12); border-color: #dcbc7a; }
+.bj-practice-score { font-size: 13px; color: #e3d5bf; margin: 18px 0 12px; }
+.bj-practice-score > div { flex: 1; display: flex; gap: 4px; }
+.bj-practice-score i { height: 4px; border-radius: 3px; flex: 1; background: #ffffff30; }
+.bj-practice-score i[data-state="now"] { background: #ffe0a5; }
+.bj-practice-score i[data-state="yes"] { background: #67dfa2; }
+.bj-practice-score i[data-state="no"] { background: #fe9774; }
+.bj-practice-table { background: #031e166b; border: 1px solid #d7c9a536; padding: 18px 5px 24px; border-radius: 15px; justify-content: space-evenly; }
+.bj-practice-table > div { min-width: 0; text-align: center; }
+.bj-practice-table p { font-size: 14px; color: #ead9ba; margin-bottom: 10px; }
+.bj-practice-cards { gap: 0; justify-content: center; }
+.bj-practice-cards .bj-linen-card { flex-shrink: 0; width: clamp(66px, 20vw, 95px); height: auto; aspect-ratio: .69; }
+.bj-practice-cards > div + div { margin-left: -12px; }
+.bj-practice-cards > div:first-child:not(:only-child) { rotate: -5deg; }
+.bj-practice-cards > div:last-child:not(:only-child) { rotate: 5deg; }
+.bj-practice-cards:has(> div:nth-child(4)) { flex-wrap: wrap; padding-left: 32px; row-gap: 6px; }
+.bj-practice-cards:has(> div:nth-child(4)) > div { margin-left: -32px; rotate: 0deg; }
+.bj-practice-decision { margin-top: 18px; font-size: 15px; line-height: 1.55; }
+.bj-practice-decision > p { margin-top: 6px; }
+.bj-practice-decision strong { color: #ffb897; font-size: 16px; }
+.bj-practice-decision strong[data-correct="true"] { color: #95eeb8; }
+.bj-practice-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; margin-top: 13px; }
+.bj-practice-actions button:last-child:nth-child(odd) { grid-column: 1/-1; }
+.bj-practice .bj-practice-primary { width: 100%; background: linear-gradient(#f7da99, #d9ae63); color: #2d1c10; }
+.bj-practice-decision > .bj-practice-primary { margin-top: 16px; }
+.bj-practice footer { text-align: center; color: #b6cabc; font-size: 12px; margin-top: 18px; }
+
+/* A fifth action or an insurance decision must not cover the hand on short phones. */
+@media (max-width: 639px) {
+  fieldset:is([data-phase="playing"], [data-phase="insurance"]) > div { flex-wrap: nowrap; gap: 5px; }
+  fieldset:is([data-phase="playing"], [data-phase="insurance"]) > div > button {
+    flex: auto; padding-inline: 4px; letter-spacing: 0; white-space: nowrap;
+  }
+}
+@media (max-height: 740px) {
+  .bj-playfield:not([data-phase="betting"]) .bj-center { min-height: 1.6rem; }
+  .bj-playfield :is(.bj-hidden-card, .bj-linen-card) { width: min(12dvh, 77px); height: auto; aspect-ratio: .69; }
+  .bj-playfield .bj-linen-card { padding: 5px; }
+  .bj-playfield .bj-linen-card > div > span { font-size: 14px; line-height: 1; }
+  .bj-playfield .bj-court { width: 52%; height: 50%; }
+}
+@media (max-height: 632px) {
+  .bj-playfield :is(.bj-hidden-card, .bj-linen-card) { width: 9dvh; }
+  .bj-playfield .bj-linen-card { padding: 3px; }
+  .bj-playfield .bj-linen-card > div > span { font-size: 12px; }
+  .bj-playfield .bj-linen-card > div > svg { display: none; }
+  .bj-playfield .bj-court > span { display: none; }
+  .bj-playfield .bj-court svg { width: 16px; }
+  .bj-playfield .bj-card-back > div { scale: .74; }
+  .bj-playfield { padding-block: 2px; }
+}
+@media (max-height: 535px) {
+  .bj-felt-well { overflow-y: auto; }
+  .bj-playfield { flex: none; min-height: 280px; }
+  .bj-playfield[data-phase="betting"] { min-height: 198px; }
+}
+.bj-rail-mark {
+  position: absolute;
+  text-align: center;
+  font: bold 18px/1.6 Georgia, serif;
+  color: #edd1929c;
+  border-block: 1px solid #ddbe763b;
+  border-radius: 50%;
+  padding: 7px 42px;
+}
+.bj-rail-mark p { font-size: 12px; letter-spacing: .15em; }
+@media (max-height: 740px) { .bj-rail-mark { display: none; } }

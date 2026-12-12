@@ -413,6 +413,8 @@ export function calculateStability(board: Board): StabilityAnalysis {
 }
 
 export interface CascadeStep {
+  dr?: number;
+  dc?: number;
   stepIndex: number;
   delayMs: number;
 }

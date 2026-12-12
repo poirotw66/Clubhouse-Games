@@ -56,6 +56,13 @@ test('wall-flip garage: local bests are per vehicle and custom cars cannot submi
   await page.addInitScript(()=>{
     localStorage.setItem('wallflip3.best','456');
     localStorage.setItem('wallflip3.best.vehicle.nova','123');
+    // Capture requests before the leaderboard client binds fetch. Scenery can keep loading.
+    window.scorePosts = 0;
+    const original = window.fetch.bind(window);
+    window.fetch = (...args) => {
+      if (args[1]?.method === 'POST' && String(args[0]).includes('wallflip_scores')) window.scorePosts++;
+      return original(...args);
+    };
   });
   await page.goto('./Games/Wall-Flip/index-3d.html');
   await expect(page.locator('#startBtn')).toBeVisible({timeout:15000});
@@ -72,7 +79,7 @@ test('wall-flip garage: local bests are per vehicle and custom cars cannot submi
     window.__sim.state.land={rolls:3};
     window.__submitScore('GarageTest');
   });
-  await page.waitForLoadState('networkidle');
+  expect(await page.evaluate(() => window.scorePosts)).toBe(0);
   expect(posts).toBe(0);
   expect(await page.evaluate(()=>localStorage.getItem('wallflip3.best'))).toBe('456');
   expect(await page.evaluate(()=>localStorage.getItem('wallflip3.subT'))).toBeNull();

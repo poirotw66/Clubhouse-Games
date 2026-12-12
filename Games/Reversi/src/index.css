@@ -468,26 +468,17 @@ body .clubhouse-back-to-menu__btn--hub:focus-visible {
   animation: drop-shockwave 0.34s ease-out forwards;
 }
 
+/* Rotate across the captured line. Keep the old face visible during the
+   cascade delay and avoid filters that flatten the two 3D faces. */
 @keyframes domino-3d-flip {
-  0% {
-    transform: rotateY(-180deg) scale(0.96) translateZ(0px);
-    filter: brightness(0.92);
-  }
-  46% {
-    transform: rotateY(-90deg) scale(1.12) translateZ(20px);
-    filter: brightness(1.16);
-  }
-  82% {
-    transform: rotateY(-8deg) scale(1.01) translateZ(2px);
-  }
-  100% {
-    transform: rotateY(0deg) scale(1) translateZ(0px);
-    filter: brightness(1);
-  }
+  0% { transform: translateZ(0) rotate3d(var(--flip-axis), -180deg); }
+  46% { transform: translateZ(18px) rotate3d(var(--flip-axis), -90deg); }
+  82% { transform: translateZ(2px) rotate3d(var(--flip-axis), 8deg); }
+  100% { transform: translateZ(0) rotate3d(var(--flip-axis), 0deg); }
 }
 
 .piece-domino-flip {
-  animation: domino-3d-flip 0.4s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+  animation: domino-3d-flip .4s cubic-bezier(.36,.1,.28,1) both;
 }
 
 @keyframes cascade-ripple {
@@ -580,3 +571,111 @@ body .clubhouse-back-to-menu__btn--hub:focus-visible {
     transition: none;
   }
 }
+
+/* Recorded position study */
+.rv-study {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(97vw, 29rem);
+  max-width: none;
+  max-height: 96dvh;
+  border-radius: 22px;
+  padding: 10px clamp(10px, 2.5vw, 22px) 18px;
+  color: var(--rv-cream);
+  overscroll-behavior: contain;
+}
+.rv-study::backdrop { background: #0d0806cc; backdrop-filter: blur(7px); }
+.rv-study header, .rv-study nav, .rv-study button:not(.rv-felt-cell) {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.rv-study header { border-bottom: 1px solid #d5b27a38; padding-bottom: 6px; }
+.rv-study h2 { font-size: 19px; font-weight: bold; margin-right: auto; }
+.rv-study nav { justify-content: space-between; font-size: 14px; color: #e7c78f; margin-block: 4px; }
+.rv-study button:not(.rv-felt-cell) { min-width: 42px; min-height: 42px; border-radius: 10px; font-size: 14px; }
+.rv-study button:enabled { cursor: pointer; }
+.rv-study button:disabled:not(.rv-felt-cell) { opacity: .28; }
+.rv-study button:focus-visible { outline: 2px solid #ffe1a1; outline-offset: -2px; }
+.rv-study button:hover:enabled:not(.rv-felt-cell) { background-color: #ffe1a113; }
+.rv-study-jump { color: #efd095; padding-inline: 8px; }
+.rv-study-body { display: grid; align-items: center; gap: 12px; }
+.rv-study .rv-board-size { width: min(100%, max(265px, 96dvh - 362px)); justify-self: center; }
+.rv-study .rv-legal-ring { border-color: #fbe6a3; background-color: #ecc4724d; width: 34%; height: 34%; }
+.rv-study-notes { display: grid; gap: 10px; }
+.rv-study-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rv-study-options button { flex-direction: column; border: 1px solid #e9c0834a; background: #100a0680; padding: 10px 3px; }
+.rv-study-options button[aria-pressed=true] { border-color: #ebc683; background-color: #124630; }
+.rv-study-options span { font-size: 12px; color: #e1cbaa; }
+.rv-study-feedback { min-height: 65px; color: #eddbc4; font-size: 14px; line-height: 1.5; }
+.rv-study-feedback strong { color: #f8d290; }
+.rv-study small { text-align: center; color: #ccb799; font-size: 12px; }
+@media (min-width: 760px) {
+  .rv-study { width: min(94vw, 850px); padding: 16px 24px 24px; }
+  .rv-study-body { grid-template-columns: 1fr 290px; gap: 24px; }
+  .rv-study .rv-board-size { width: min(100%, max(308px, 96dvh - 164px)); }
+  .rv-study-options { grid-template-columns: 1fr; }
+  .rv-study-options button { padding: 16px; }
+  .rv-study-feedback { font-size: 16px; min-height: 90px; }
+}
+
+.rv-study-options button:only-child { grid-column: 1 / -1; }
+.rv-menu { padding-block: 66px 24px; }
+.rv-menu-art {
+  position: relative;
+  width: calc(100% + 3rem);
+  height: clamp(104px, 21dvh, 192px);
+  margin: -1.75rem 0 1rem;
+  border-radius: 26px 26px 0 0;
+  overflow: hidden;
+  background: #103d2b;
+  box-shadow: 0 1px #d8b57b66;
+}
+.rv-menu-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 136%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at center, #297a52, #103b2b 64%);
+  transform: translate(-50%, -50%) perspective(480px) rotateX(46deg) rotateZ(-20deg);
+}
+.rv-menu-board > span {
+  display: grid;
+  place-items: center;
+  border: 1px solid #071f1c9c;
+  padding: 8%;
+}
+.rv-menu-board i {
+  position: relative;
+  width: 100%; aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 3px 3px #ffffff66, 3px 5px #7e6f5c, 4px 10px 8px #06170fab;
+  transform: translateY(-6%);
+}
+.rv-menu-board i.disc-black { box-shadow: inset 0 3px 3px #ffffff38, 3px 5px #111214, 4px 10px 8px #06170fab; }
+.rv-menu-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 43%, transparent 30%, #0617139c 85%), linear-gradient(124deg, #ffdfa32e, transparent 55%);
+}
+@media (min-width: 640px) {
+  .rv-menu-art { width: calc(100% + 4rem); margin-top: -2rem; }
+}
+
+/* Keep the tournament table's palette in the shared score presentation. */
+.rv-tabletop-stage .result-overlay__aurora { background: radial-gradient(ellipse at 50% 36%, #396f5094, transparent 74%); }
+.rv-tabletop-stage .result-overlay--lose .result-overlay__aurora { background: radial-gradient(ellipse at 50% 36%, #87422680, transparent 74%); }
+.rv-tabletop-stage .result-overlay__rays { opacity: .18; }
+.rv-tabletop-stage .result-overlay__char { color: var(--rv-ivory); text-shadow: 0 2px 16px #daa95366; }
+.rv-tabletop-stage .result-overlay__card {
+  background: linear-gradient(165deg,#36251a,#1c120c);
+  border-color: #d5b27a8c;
+}
+.rv-tabletop-stage .result-overlay__stat { background: #190f0a9c; border-color: #d5b27a3d; }
+.rv-tabletop-stage .result-overlay__stat dt, .rv-tabletop-stage .result-overlay__subtitle { color: #e3cfaf; }
+.rv-tabletop-stage .result-overlay__stat-value { color: #f8ebcf; }
+.rv-tabletop-stage .result-overlay__primary { background: linear-gradient(#f6daa4,#ca9a4f); color: #271607; }
+.rv-tabletop-stage .result-overlay__secondary { background: #372519; border-color: #d5b27a6b; color: #eedabc; }

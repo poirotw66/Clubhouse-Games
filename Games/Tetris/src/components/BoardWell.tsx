@@ -78,7 +78,11 @@ export function BoardWell({
           width: widthPx,
         }}
       >
-        {/* Quiet brass / terracotta threshold line at row 4 (16H) */}
+        {clearing?.map(row => (
+          <span key={row} className="orbit-sweep" aria-hidden="true"
+            style={{ top: `calc(5px + (100% - 10px) * ${row / BOARD_SIZE.rows})`, height: '5%' }} />
+        ))}
+        {/* Warn when the stack approaches the top. */}
         {showDangerLine && (
           <div
             className={`absolute left-[5px] right-[5px] top-[20%] pointer-events-none z-10 flex items-center justify-end border-b transition-opacity duration-300 ${
@@ -118,7 +122,7 @@ export function BoardWell({
               : ' tetris-clearing'
             : '';
 
-          let cellClass = 'bg-[#1d2125] border border-white/[0.03]';
+          let cellClass = 'orbit-well-slot';
           let tileStyle: CSSProperties | undefined;
 
           if (cell === 'G') {

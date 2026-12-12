@@ -99,7 +99,7 @@ export const TableTopBar: React.FC<TableTopBarProps> = ({
             )}
             <span
               className={`text-[#9e8c74] ${
-                sideBetsAllowed && sideBet > 0 ? 'hidden sm:inline' : ''
+                sideBetsAllowed && sideBet > 0 ? 'hidden sm:inline' : 'max-[359px]:hidden'
               }`}
             >
               {' '}

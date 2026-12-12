@@ -90,7 +90,7 @@ assert.match(
 // Native hub return link, biome switcher, and guide/lore modal in shell.html
 const shellSrc = fs.readFileSync(path.join(GAME_ROOT, 'src', 'shell.html'), 'utf8');
 assert.match(shellSrc, /<html lang="zh-Hant">/);
-assert.match(shellSrc, /<title>餘燼守城｜Clubhouse Games<\/title>/);
+assert.match(shellSrc, /<title>燼火要塞｜Clubhouse Games<\/title>/);
 assert.match(shellSrc, /id="hub-back"[^>]*href="\.\.\/\.\.\/"[^>]*aria-label="返回總覽"/);
 assert.match(shellSrc, /id="ck-biome-btn"/);
 assert.match(shellSrc, /id="ck-guide-btn"/);
@@ -119,8 +119,48 @@ for (const key of monsterKeys) {
   );
 }
 
+// Campaign progression must not depend on free-play wave counters or a stored object shape.
+const campaignSource = fs.readFileSync(path.join(GAME_ROOT, 'src/63-expedition-rules.js'), 'utf8');
+const rules = vm.runInNewContext(campaignSource + '\nExpeditionRules');
+assert.deepEqual(Array.from(rules.read('{"0":3}')), [0, 0, 0, 0, 0]);
+assert.deepEqual(Array.from(rules.read('[')), [0, 0, 0, 0, 0]);
+assert.deepEqual(Array.from(rules.read('[3,4,-1,"3",2]')), [3, 0, 0, 0, 2]);
+assert.equal(rules.stages.length, 5);
+assert.equal(new Set(rules.stages.map(s => s.seed)).size, 5);
+for (const [index, stage] of rules.stages.entries()) {
+  assert.equal(stage.waves.length, 3);
+  for (const round of [0, 1, 2]) {
+    const queue = rules.arrivals(index, round);
+    assert.deepEqual(queue, rules.arrivals(index, round));
+    assert.equal(queue.filter(e => e.type === stage.boss).length, round === 2 ? 1 : 0);
+    assert.ok(queue.every((e, i) => monsterKeys.includes(e.type) && e.hpMul > 0 && e.t > (queue[i - 1]?.t ?? 0)));
+  }
+  const game = {
+    expedition: { index, peak: 5, sold: false }, lives: 20, maxLives: 20, bossDown: true,
+    towers: [{ kind: 'one', lvl: 2 }, { kind: 'two', lvl: 2 }],
+  };
+  const score = () => Array.from(rules.grade(game));
+  assert.deepEqual(score(), [true, true, true]);
+  game.lives = 15;
+  game.expedition.peak = 6;
+  game.expedition.sold = true;
+  game.towers.pop();
+  assert.deepEqual(score(), [true, false, false]);
+  game.lives = 16;
+  assert.deepEqual(score(), [true, true, false]);
+  game.bossDown = false;
+  assert.deepEqual(score(), [false, false, false]);
+  game.bossDown = true;
+  game.lives = 0;
+  assert.deepEqual(score(), [false, false, false]);
+}
+assert.ok(fs.statSync(path.join(distDir, 'expedition.webp')).size > 1000);
+assert.ok(!html.includes('/*__EXPEDITION_CSS__*/'));
+
 // Strictly zero Simplified Chinese characters in customized Cinder-Keep files and spec
 const filesToScan = [
+  path.join(GAME_ROOT, 'src', '63-expedition-rules.js'),
+  path.join(GAME_ROOT, 'src', '73-expedition.js'),
   path.join(GAME_ROOT, 'src', '71-i18n.js'),
   path.join(GAME_ROOT, 'src', 'shell.html'),
   path.join(GAME_ROOT, 'src', '72-ui.js'),

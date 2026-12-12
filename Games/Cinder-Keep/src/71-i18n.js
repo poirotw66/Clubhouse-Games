@@ -47,7 +47,7 @@ const I18N = (() => {
   };
 
   const LABELS = {
-    Cinderwatch: '餘燼守城',
+    Cinderwatch: '燼火要塞',
     'AI commander': 'AI 守城中',
     'You command': '你在指揮',
     'Tap for the AI': '點此交回 AI',

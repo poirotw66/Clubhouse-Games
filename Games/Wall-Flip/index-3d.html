@@ -2574,6 +2574,7 @@ function botInputs() {
 function makeSimHooks() {
   return {
     onAir: onAirHook,
+    onFlight: flightCoach.skyline.sample,
     onRollMilestone: r => {
       if (r > game.rolls) {
         game.rolls = r;
@@ -4042,6 +4043,7 @@ renderer.setAnimationLoop(now => {
 });
 
 const launchScreen = window.WallFlipLaunch.mount({
+  skyline: flightCoach.skyline,
   host: el.start, mode: '3d',
   onCourse: delta => {
     const url = new URL(location.href);

@@ -23,7 +23,7 @@
   - 7 種形狀：I、J、L、O、S、T、Z，皆由 4 個正方形格子組成。  
 - **操作介面**：  
   - **方向控制**：左鍵左移、右鍵右移、下鍵軟降。
-  - **旋轉**：上鍵逆時針、Z 鍵順時針。
+  - **旋轉**：上鍵或 X 鍵順時針，Z 鍵逆時針。
   - **硬降**：Space 鍵（瞬間落底）。
   - **暫存**：C 鍵（Hold）。
   - **暫停**：P 鍵。  
@@ -126,6 +126,14 @@
 - **任務模式（Mission / Puzzle）**：  
   - 給定特定初始堆疊與限制條件（指定方塊序列、步數限制等），要求在規定條件下達成清盤或指定目標。  
 
+## 星軌全消
+
+從機台、主選單或模式面板可進入八個不計時的 6 × 6 關卡。依序將所有方塊垂直落下，填滿橫行即可消除。最後一塊落下後必須清空盤面。進入解謎時，原局的計時、重力與電腦對手都會暫停。
+
+- 點選欄位或用左右方向鍵移動，按 ↑、X 或 Z 旋轉，按空白鍵落下。
+- 按 H 可依照目前盤面對準下一手，無解時可用退格鍵復原。按 R 重試本關，按 Esc 離開。
+- 通關可得 3 星，使用復原最多 2 星，看過提示最多 1 星。每關只保留最佳星級，獨立儲存於 `clubhouse:tetris-orbit-v1`。
+
 ## 實作狀態（Games/Tetris）
 
 已實作：
@@ -159,7 +167,7 @@
 
 | 項目 | 本實作說明與亮點 |
 |------|------------------|
-| **模式／變體** | 涵蓋六大遊玩模式：**無盡**（Marathon，隨行數升級與重力加速）、**衝刺 40 行**（Sprint，40 行競速計時）、**限時 2 分**（Ultra，兩分鐘衝高分）、**對戰 CPU**（Versus，三檔難度 × 四種戰術風格 × BO3 三戰兩勝系列賽）、**每日挑戰**（Daily Sprint 與 Daily Ultra，Asia/Taipei UTC+8 日曆種子確定性題庫）、**精通訓練**（Cheese 垃圾行挖掘奪星與 T-Spin 實戰殘局題庫）。 |
+| **模式／變體** | 星軌全消與原有六類模式：**無盡**（Marathon，隨行數升級與重力加速）、**衝刺 40 行**（Sprint，40 行競速計時）、**限時 2 分**（Ultra，兩分鐘衝高分）、**對戰 CPU**（Versus，三檔難度 × 四種戰術風格 × BO3 三戰兩勝系列賽）、**每日挑戰**（Daily Sprint 與 Daily Ultra，Asia/Taipei UTC+8 日曆種子確定性題庫）、**精通訓練**（Cheese 垃圾行挖掘奪星與 T-Spin 實戰殘局題庫）。 |
 | **Replay hook** | 完整持久化至 `localStorage`：單人三大模式最佳成績 (`clubhouse:tetris-best`)、對戰勝負／連勝／最佳連勝 (`clubhouse-tetris-versus`)、BO3 系列賽進度與 CPU 戰術偏好 (`clubhouse:tetris-versus-meta-v1`)、每日挑戰成績與連續通關天數 (`clubhouse:tetris-daily-v1`)、訓練模式星級與通關記錄 (`clubhouse:tetris-practice-v1`)。 |
 | **對手／輔助** | 對戰 CPU 搭載三檔難度（簡單／普通／困難）與四種戰術風格（均衡、保守防守、積極挖洞、T-Spin 特化），支援垃圾行攻擊表、相殺抵銷（Cancellation）與佇列推入；雙翼戰術座艙提供 10 列高度等化雷達、空洞數與側井深分析、7-Bag 循環分佈透視、B2B 充能指示、Next 預覽（3～5 步）、連擊狂熱連鎖計（Combo Fever）、消行效率（Tetris Rate %、LPM、PPS）、第 16 行雷射危險警戒線與大師戰術錦囊。 |
 | **回饋（Feedback）** | 採用 `@clubhouse/shared` 標準 `ResultOverlay`（勝負／過關判定、分數、消行數、用時、等級、今日最佳、連續天數、星級、BO3 比分與再玩／分享按鈕）；物理震動方面，硬降觸發 Ground-Slam 物理震動（1.25 強度），四行消行（Tetris）或 T-Spin 消除升級至 2.2 強度並伴隨金色消行閃光（Golden Clearance Flash）；聽覺方面搭載櫻井政博視聽協同優先級（Sakurai coordinate-audio-visual-priority）：Combo 1–8 沿五聲音階（C4、D4、E4、G4、A4、C5、D5、E5）階梯式音高遞增，四行 Tetris 與 T-Spin 觸發大三和弦凱旋慶祝排鐘與慶祝星芒光效（Celebratory Sparkles）；動態視覺包含 Guideline 計分 Callout 浮動動畫（`T-SPIN DOUBLE`、`B2B`、`N COMBO`、`+分數`）與鍵盤 HUD 即時按鍵微光。 |

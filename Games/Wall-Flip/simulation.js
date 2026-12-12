@@ -323,6 +323,7 @@ function createSim(hooks = {}, consts = null) {
       }
     }
     const levelCos = tcos(s.roll) * tcos(s.pitch);
+    hooks.onFlight?.(dt, altM, levelCos, s.rw);
     if (levelCos <= -0.55 && altM > 3.0) {
       s.invertTime = (s.invertTime || 0) + dt;
       if (s.invertTime >= 0.35 && !s.hasInverted) {

@@ -1,3 +1,4 @@
+import { createInitialBoard } from '../utils/reversiLogic';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { BookOpen, Brain, Puzzle, ScrollText, Swords, Users } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -75,32 +76,27 @@ export function MenuScreen({
   const starMax = puzzleCount() * 3;
 
   return (
-    <div className="rv-tabletop-stage min-h-screen text-[#f4ead8] flex flex-col items-center justify-center p-4 sm:p-6 min-w-0">
+    <div className="rv-tabletop-stage rv-menu min-h-screen text-[#f4ead8] flex flex-col items-center justify-center p-4 sm:p-6 min-w-0">
       <BackToMenu />
 
       <div className="rv-walnut-panel w-full max-w-[420px] rounded-[26px] px-6 py-7 sm:px-8 sm:py-8 flex flex-col items-center text-center relative">
-        {/* Decorative inlaid 2x2 Reversi tabletop crest */}
-        <div
-          className="rv-walnut-frame w-16 h-16 rounded-2xl p-1.5 mb-4 flex items-center justify-center"
-          aria-hidden="true"
-        >
-          <div className="rv-felt-surface w-full h-full rounded-[9px] grid grid-cols-2 grid-rows-2 p-1 gap-1">
-            <span className="rv-mini-disc-white rounded-full w-full h-full" />
-            <span className="rv-mini-disc-black rounded-full w-full h-full" />
-            <span className="rv-mini-disc-black rounded-full w-full h-full" />
-            <span className="rv-mini-disc-white rounded-full w-full h-full" />
+        {view === 'home' && (
+          <div className="rv-menu-art" aria-hidden="true">
+            <div className="rv-menu-board">
+              {createInitialBoard().flat().map((cell, index) => (
+                <span key={index}>{cell && <i className={`disc-${cell}`} />}</span>
+              ))}
+            </div>
           </div>
-        </div>
-
-        <p className="rv-mono text-[10px] tracking-[0.26em] uppercase text-[#c7a56e] mb-1">
-          TOURNAMENT TABLETOP · 8×8
-        </p>
-        <h1 className="rv-serif text-3xl font-bold tracking-wide text-[#faf2e3] mb-1.5">
+        )}
+        <p className="rv-mono text-[11px] tracking-[0.3em] text-[#dbbb83]">REVERSI　·　8 × 8</p>
+        <h1 className="rv-serif text-4xl font-bold tracking-widest text-[#faf2e3] mb-2 mt-1.5">
           黑白棋
         </h1>
-        <p className="text-[#b8a184] text-xs mb-6 rv-mono">
-          連勝 {winStreak} · 最佳 {bestStreak} · 勝差 {bestMargin} · 謎題 {solvedCount}/{puzzleCount()} · ★ {starTotal}/{starMax}
-        </p>
+        <div className="text-[#d3ba96] text-xs mb-5 rv-mono leading-relaxed">
+          <p>連勝 {winStreak} · 最佳 {bestStreak} · 勝差 {bestMargin}</p>
+          <p>謎題 {solvedCount}/{puzzleCount()} · ★ {starTotal}/{starMax}</p>
+        </div>
 
         {view === 'home' && (
           <div className="flex flex-col gap-2.5 w-full">

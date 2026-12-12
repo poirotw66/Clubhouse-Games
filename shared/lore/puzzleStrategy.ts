@@ -476,7 +476,7 @@ export const TETRIS_LORE: GameLoreDossier = {
 
 export const CINDER_KEEP_LORE: GameLoreDossier = {
   gameId: 'cinder-keep',
-  gameTitle: '餘燼守城',
+  gameTitle: '燼火要塞',
   gameSubtitle: '3D 微縮模型築迷宮塔防 · 發條扭力網絡與巨獸動態尋路博弈',
   badge: '文化源流與玩法圖鑑',
   themeColor: 'amber',
@@ -489,7 +489,7 @@ export const CINDER_KEEP_LORE: GameLoreDossier = {
         badge: '工藝源流',
         content: [
           '自達蓋爾發明立體透視模型（Diorama）以來，將宏大戰役濃縮於方寸桌面的微縮景觀始終牽動著軍事沙盤與玩具工藝的靈魂。',
-          '《餘燼守城》融合了《Cinderwatch》極簡立體透視美學與發條機械科技：浮空高聳的十二乘八岩石要塞、旋轉發條弩塔、餘燼迫擊砲與風暴電塔在方寸棋盤上交織出立體火力網，讓每一次建造都宛如在精雕細琢的機械沙盤上落子。',
+          '《燼火要塞》融合了《Cinderwatch》極簡立體透視美學與發條機械科技：浮空高聳的十二乘八岩石要塞、旋轉發條弩塔、餘燼迫擊砲與風暴電塔在方寸棋盤上交織出立體火力網，讓每一次建造都宛如在精雕細琢的機械沙盤上落子。',
         ],
       },
       {

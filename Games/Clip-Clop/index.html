@@ -441,6 +441,7 @@ canvas{display:block}
 #lbBot{bottom:0;pointer-events:auto;cursor:pointer}
 .lbLabel{color:var(--gold-bright);font-weight:800;letter-spacing:.5em;font-size:14px}
 .lbSkip{color:var(--cream);opacity:.85;font-weight:700;font-size:13px;text-decoration:underline}
+@media (pointer: coarse){.retry-hint{display:none}}
 
 /* Share & Battle code modals */
 .shareCard{max-width:640px}
@@ -704,6 +705,7 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
 
   <div id="raceProgress" class="hidden" aria-label="50公尺賽程進度">
     <span class="prog-end">0m</span>
+    <span id="cupCue" hidden></span>
     <div class="prog-track">
       <div id="progFill" class="prog-fill"></div>
       <span id="progH1" class="prog-hurdle" style="left:44%" title="22m"></span>
@@ -843,6 +845,18 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
             <button id="titleGuideToggle" type="button" class="guide-toggle" aria-pressed="true" data-i18n="coach_guide"></button>
           </div>
         </div>
+        <button type="button" id="cupStart">
+          <svg viewBox="0 0 54 42" width="54" height="42" aria-hidden="true">
+            <circle cx="27" cy="20" r="16" fill="#ffba6c"/>
+            <path d="M1 23Q11 19 27 23T53 23V40H1" fill="#783f55"/>
+            <path d="M4 32Q15 27 31 31T50 28" fill="none" stroke="#ffa66e" stroke-width="2"/>
+            <path d="M18 13v19m18-19v19M17 17h20" stroke="#ffe9b3" stroke-width="3"/>
+            <path d="M18 17h18" stroke="#a64f47" stroke-width="3" stroke-dasharray="3 3"/>
+          </svg>
+          <span><b id="cupName"></b><small id="cupBrief"></small></span>
+          <span aria-hidden="true">↗</span>
+        </button>
+        <button type="button" id="cupSilks" aria-pressed="false" hidden></button>
         <div class="paddock-opponents">
           <span class="paddock-label" data-i18n="paddock_opponent">選個對手</span>
           <div class="modeRow" id="aiRow" role="group" aria-label="Opponent">
@@ -971,6 +985,11 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
         <div><span data-i18n="st_steps"></span><b id="stSteps">–</b></div>
         <div><span data-i18n="st_speed"></span><b id="stSpeed">–</b></div>
       </div>
+      <section id="cupReport" hidden>
+        <strong id="cupPoints"></strong>
+        <ol id="cupBreakdown"></ol>
+        <p id="cupAdvice"></p>
+      </section>
       <div id="nameRow" class="nameRow hidden">
         <input id="nameInput" maxlength="10" data-i18n-ph="name_ph">
         <button id="saveScoreBtn" class="btn small" data-i18n="save_score"></button>
@@ -981,10 +1000,10 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
       <div id="achToastRow" class="achToastRow"></div>
       <div class="btnRow">
         <button id="retryBtn" class="btn" data-i18n="retry"></button>
-        <button id="resultToTitleBtn" class="btn alt">回到主選單</button>
+        <button id="resultToTitleBtn" class="btn alt" data-i18n="pause_menu">回到主選單</button>
         <button id="shareBtn" class="btn alt" data-i18n="share"></button>
       </div>
-      <div class="retry-hint" style="font-size:12px;color:rgba(47,34,23,0.72);margin-top:6px;text-align:center;">
+      <div class="retry-hint" data-i18n="retry_hint" style="font-size:12px;color:rgba(47,34,23,0.72);margin-top:6px;text-align:center;">
         Space / Enter / R 鍵立即再跑一次
       </div>
     </div>

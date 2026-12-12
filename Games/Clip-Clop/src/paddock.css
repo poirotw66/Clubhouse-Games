@@ -161,3 +161,43 @@ body:has(#titleScreen:not(.hidden)) #corner{z-index:12}
   .paddock-links{width:100%;justify-content:space-between}
 }
 @media(prefers-reduced-motion:reduce){.horse-leg,.horse-hoof,.paddock-beat{transition:none}}
+
+/* Sunset Cup invitation, timing strip and finish ribbon. */
+#cupStart {
+  display:grid; grid-template-columns:48px 1fr auto; align-items:center;
+  gap:8px; padding:8px 12px 8px 5px; margin-top:9px; width:100%;
+  background:linear-gradient(108deg,#3d273e,#592f42 45%,#834732);
+  color:#fff5e5; border:1px solid #61343d; border-radius:11px; cursor:pointer;
+  font:inherit; text-align:left; line-height:1.35;
+}
+#cupStart b {display:block;font-size:15px;color:#ffdea3;letter-spacing:.03em}
+#cupStart small {display:block;font-size:11px;margin-top:2px}
+#cupStart:hover {filter:brightness(1.12)}
+#cupSilks:not([hidden]){
+  display:flex;align-items:center;gap:6px;margin-top:8px;padding:7px 13px;
+  border-radius:18px;background:#fff7df;color:#522837;border:1px solid #87582a;
+  font-family:inherit;font-weight:700;font-size:13px;cursor:pointer;align-self:flex-start;
+}
+#cupSilks::before {content:'✦';color:#af6910}
+#cupSilks[aria-pressed=true]{background:#53253b;color:#ffe0a4}
+#cupSilks[aria-pressed=true]::before {content:'✓';color:#ffcf72}
+#cupStart:focus-visible,#cupSilks:focus-visible{outline:3px solid #1b4332;outline-offset:2px}
+#cupCue {color:#612e42;font-size:11px;font-weight:900;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:68px;text-align:center}
+#cupCue.perfect {background:#ffd266;border-radius:8px;padding:2px 3px}
+#cupReport {
+  background:linear-gradient(140deg,#34273d,#603044);color:#fff6e9;
+  margin:10px auto;padding:12px 14px;border-radius:13px;
+}
+#cupPoints {color:#ffda92;display:block;font-size:17px;font-variant-numeric:tabular-nums}
+#cupBreakdown {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;margin:10px 0;padding:0}
+#cupBreakdown li {padding:5px 0;font-size:11px;font-weight:800;border-radius:6px;background:#fff2;color:#f1e2e5;}
+#cupBreakdown li.perfect {background:#ffe0a0;color:#492336}
+#cupBreakdown li.clear,#cupBreakdown li.great {background:#d8f0da;color:#20442c}
+#cupBreakdown li.hit {color:#ffbfb8}
+#cupBreakdown small {display:block;font-size:10px;opacity:.8;margin-bottom:3px}
+#cupAdvice {font-size:12px;line-height:1.5;margin:0;text-align:left}
+@media (max-width:460px) {
+  #resultScreen .card:has(#cupReport:not([hidden])) {padding:14px 12px}
+  #resultScreen .card:has(#cupReport:not([hidden])) .rankIcon {font-size:44px;margin:3px}
+  #cupReport {padding:9px}
+}

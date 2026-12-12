@@ -200,6 +200,6 @@ function boot() {
 }
 function start() {
   try { boot(); }
-  catch (e) { const ld = document.getElementById('load'); if (ld) ld.innerHTML = '餘燼守城無法啟動。<br><small>需要開啟 WebGL 2 的瀏覽器才能執行。</small>'; throw e; }
+  catch (e) { const ld = document.getElementById('load'); if (ld) ld.innerHTML = '燼火要塞無法啟動。<br><small>需要開啟 WebGL 2 的瀏覽器才能執行。</small>'; throw e; }
 }
 if (HASH.manual || HASH.ff) start(); else requestAnimationFrame(() => setTimeout(start, 0));

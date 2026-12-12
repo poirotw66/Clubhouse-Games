@@ -1,4 +1,4 @@
-This game (Cinder Keep / 餘燼守城) is built natively from the MIT-licensed
+This game (Cinder Keep / 燼火要塞) is built natively from the MIT-licensed
 modular source of Cinderwatch by Kevin Ngo:
 
   Upstream repository: https://github.com/kevintngo/cinderwatch

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CLASSIC_FENCES, SUNSET_FENCES } from './sunset-cup.js';
 
 /**
  * Steeplechase hurdle obstacle manager for Royal Derby.
@@ -7,7 +8,7 @@ import * as THREE from 'three';
  */
 export class SteeplechaseManager {
   constructor() {
-    this.hurdlePositions = [22.0, 32.0, 42.0];
+    this.hurdlePositions = CLASSIC_FENCES;
     this.hurdles = [];
     this.scene = null;
     this.particles = [];
@@ -19,6 +20,7 @@ export class SteeplechaseManager {
   init(scene) {
     this.scene = scene;
     this.createHurdles();
+    this.reset();
     this.createParticleSystem();
   }
 
@@ -33,7 +35,7 @@ export class SteeplechaseManager {
     const barTex = this.createStripedTexture(256, 32);
     const barMat = new THREE.MeshStandardMaterial({ map: barTex, roughness: 0.65 });
 
-    this.hurdles = this.hurdlePositions.map((x, idx) => {
+    this.pool = SUNSET_FENCES.map((x, idx) => {
       const group = new THREE.Group();
       group.position.set(x, 0, 0);
 
@@ -177,8 +179,16 @@ export class SteeplechaseManager {
     }
   }
 
-  reset() {
-    for (const h of this.hurdles) {
+  reset(sunset = false) {
+    this.hurdlePositions = sunset ? SUNSET_FENCES : CLASSIC_FENCES;
+    this.hurdles = this.pool.slice(0, this.hurdlePositions.length);
+    for (const [i, h] of this.pool.entries()) {
+      h.group.visible = i < this.hurdles.length;
+      if (!h.group.visible) continue;
+      h.x = this.hurdlePositions[i];
+      h.group.position.x = h.x;
+      h.grade = null;
+      h.frame = null;
       h.cleared = false;
       h.hit = false;
       h.knockRot = 0;
@@ -194,7 +204,7 @@ export class SteeplechaseManager {
 
   getNextHurdle(horseX) {
     for (const h of this.hurdles) {
-      if (horseX < h.x + 0.8) {
+      if (!h.hit && !h.cleared && horseX < h.x + 0.8) {
         return h;
       }
     }
@@ -211,7 +221,7 @@ export class SteeplechaseManager {
     // Window: 6m approach down to 0m
     const frac = THREE.MathUtils.clamp(1 - dist / 6.0, 0, 1);
     const inPerfectZone = dist >= 1.2 && dist <= 2.8;
-    const inGreatZone = (dist >= 0.5 && dist < 1.2) || (dist > 2.8 && dist <= 3.8);
+    const inGreatZone = (dist >= 0.4 && dist < 1.2) || (dist > 2.8 && dist <= 4.0);
     return {
       active: true,
       dist,
@@ -229,11 +239,13 @@ export class SteeplechaseManager {
 
     if (dist >= 1.2 && dist <= 2.8) {
       next.cleared = true;
+      next.grade = 'perfect';
       this.burstGoldSparkles(next.x, horse.z || 0);
       return { grade: 'perfect', boost: 0.9, hurdle: next };
     }
     if ((dist >= 0.4 && dist < 1.2) || (dist > 2.8 && dist <= 4.0)) {
       next.cleared = true;
+      next.grade = 'great';
       return { grade: 'great', boost: 0.4, hurdle: next };
     }
     return { grade: 'free' };

@@ -90,7 +90,7 @@ export const TableActionDock: React.FC<TableActionDockProps> = ({
   onFinishSpecialBankrupt,
 }) => {
   return (
-    <fieldset disabled={resolving} aria-busy={resolving} className="min-w-0 w-full max-w-xl bj-walnut-surface rounded-2xl px-2.5 py-2 sm:px-4 sm:py-3 z-20 shrink-0">
+    <fieldset data-phase={gameState} disabled={resolving} aria-busy={resolving} className="min-w-0 w-full max-w-xl bj-walnut-surface rounded-2xl px-2.5 py-2 sm:px-4 sm:py-3 z-20 shrink-0">
       {isBankrupt ? (
         <div className="flex flex-col items-center gap-2.5 py-1.5">
           <p className="text-[#e2857f] font-bold tracking-widest text-sm">籌碼不足（破產）</p>

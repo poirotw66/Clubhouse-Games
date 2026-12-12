@@ -75,6 +75,7 @@ export function build(root = GAME_ROOT) {
 
   // Use replacer callbacks so '$' sequences inside minified code are never interpreted.
   const html = shell
+    .replace('/*__EXPEDITION_CSS__*/', () => fs.readFileSync(path.join(root, 'src', 'expedition.css'), 'utf8'))
     .replace('/*__THREE__*/', () => threeCode)
     .replace('/*__GAME__*/', () => gameCode);
 
@@ -82,6 +83,7 @@ export function build(root = GAME_ROOT) {
   fs.mkdirSync(distDir, { recursive: true });
   const outHtml = path.join(distDir, 'index.html');
   fs.writeFileSync(outHtml, html, 'utf8');
+  fs.copyFileSync(path.join(root, 'src', 'expedition.webp'), path.join(distDir, 'expedition.webp'));
 
   fs.copyFileSync(path.join(root, 'LICENSE'), path.join(distDir, 'LICENSE'));
   fs.copyFileSync(

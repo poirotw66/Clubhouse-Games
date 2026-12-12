@@ -1,4 +1,4 @@
-import type { ReactElement, Ref } from 'react';
+import type { CSSProperties, ReactElement, Ref } from 'react';
 import type { Board, Cell } from '../utils/reversiLogic';
 import { SIZE } from '../utils/reversiLogic';
 import {
@@ -205,9 +205,11 @@ export function BoardGrid({
                               ? 'ring-2 ring-[#e5c68c]/90 shadow-[0_0_12px_rgba(229,198,140,0.45)]'
                               : ''
                           }`}
+                          key={cell}
                           style={{
                             animationDelay: cascadeStep ? `${cascadeStep.delayMs}ms` : undefined,
-                          }}
+                            '--flip-axis': `${-(cascadeStep?.dr ?? 0)}, ${cascadeStep?.dc ?? 1}, 0`,
+                          } as CSSProperties}
                         >
                           {/* Front Face (Current disc color) */}
                           <div

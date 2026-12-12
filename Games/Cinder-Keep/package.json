@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "餘燼守城 (Cinder Keep) — native modular 3D isometric tower defense built from MIT kevintngo/cinderwatch",
+  "description": "燼火要塞 (Cinder Keep) — native modular 3D isometric tower defense built from MIT kevintngo/cinderwatch",
   "scripts": {
     "dev": "node build.mjs",
     "build": "node build.mjs",

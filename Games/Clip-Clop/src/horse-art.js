@@ -169,9 +169,10 @@ export function buildSculptedHorse(root, tiltGroup, opts = {}) {
   /* ----------------------------------------------------------------
      2. Heritage Saddle Pad, Contoured Racing Saddle & Stirrups
   ---------------------------------------------------------------- */
+  let padSideMat, padTex;
   if (!ghost) {
-    const padTex = createSaddleClothTexture(raceNumber, '#faf3e5', silkAccent, silkPrimary);
-    const padSideMat = new THREE.MeshStandardMaterial({ map: padTex, roughness: 0.86 });
+    padTex = createSaddleClothTexture(raceNumber, '#faf3e5', silkAccent, silkPrimary);
+    padSideMat = new THREE.MeshStandardMaterial({ map: padTex, roughness: 0.86 });
     const padTrimMat = M(silkAccent, 0.85);
 
     // Draped saddle cloth placed cleanly aft so the racing number sits behind the stirrup & boot
@@ -460,6 +461,17 @@ export function buildSculptedHorse(root, tiltGroup, opts = {}) {
     const bootMat = M(0x231710, 0.42, 0.12);
     const skinMat = M(0xf0c6a4, 0.82);
     const helmetMat = M(silkPrimary, 0.24, 0.18);
+    let goldSilks, goldSaddle;
+    out.setGoldSilks = enabled => {
+      if (enabled) {
+        goldSilks ??= createSilksTexture('#ffce5f', '#282b51', '#993d56');
+        goldSaddle ??= createSaddleClothTexture('★', '#302644', '#e7ae4b', '#ffdd8b');
+      }
+      padSideMat.map = enabled ? goldSaddle : padTex;
+      silksMat.map = enabled ? goldSilks : silksTex;
+      helmetMat.color.set(enabled ? '#ffd265' : silkPrimary);
+      sleeveMat.color.set(enabled ? '#652345' : silkAccent);
+    };
     const visorMat = M(0x1b2620, 0.35, 0.2);
     const goggleMat = M(0x2a4552, 0.14, 0.7);
     const gloveMat = M(0x362015, 0.75);

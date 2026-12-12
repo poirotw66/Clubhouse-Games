@@ -48,6 +48,7 @@ export interface AnalysisDrawerProps {
   puzzlePlies: number;
   stabilityAnalysis?: StabilityAnalysis;
   teachTip?: { title: string; detail: string } | null;
+  onReview?: () => void;
   onOpenShortcuts: () => void;
 }
 
@@ -121,6 +122,7 @@ export function AnalysisDrawer({
   puzzlePlies,
   stabilityAnalysis,
   teachTip,
+  onReview,
   onOpenShortcuts,
 }: AnalysisDrawerProps): ReactElement | null {
   const [expandedNote, setExpandedNote] = useState<string | null>('quiet-moves');
@@ -175,6 +177,11 @@ export function AnalysisDrawer({
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[#eadbc3]">
+          {onReview && (
+            <button type="button" onClick={onReview} className="rv-baize-cta w-full p-3 rounded-xl text-sm font-bold">
+              對局複盤 · 試下另一手
+            </button>
+          )}
           {/* Board Heatmap / Tactical Overlay Toggle */}
           <button
             type="button"

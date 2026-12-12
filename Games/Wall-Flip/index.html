@@ -1482,7 +1482,10 @@ function stepPhysics(dt) {
     const moving = car.mode === 'road' || car.mode === 'air';
     car.time += dt;
     if (car.mode === 'road') stepRoad(dt);
-    else if (car.mode === 'air') stepAir(dt);
+    else if (car.mode === 'air') {
+      flightCoach.skyline.sample(dt, car.y - CAR.H, cos(car.phi), car.rw);
+      stepAir(dt);
+    }
     else if (car.mode === 'landed') stepLanded(dt);
     else stepCrash(dt);
     if (moving && (car.mode === 'landed' || car.mode === 'crash')) settleRun();
@@ -2329,6 +2332,7 @@ function drawHUD() {
 const RANKS = [[140, 'LEGEND!!!', '#ffd166'], [95, 'PERFECT!!', '#ff9f43'], [80, 'GREAT!', '#9fe8ff'], [0, 'GOOD!', '#cfe3f5']];
 const launchHost = document.getElementById('wfLaunch');
 const launchScreen = window.WallFlipLaunch.mount({
+  skyline: flightCoach.skyline,
   host: launchHost, mode: '2d', club: stuntClub, garage, onStart: () => { ensureAudio(); pressStart(); },
   onLanguage: () => setLang(lang === 'tc' ? 'en' : 'tc'),
   onCourse: (delta) => setCourse(courseIdx + delta),

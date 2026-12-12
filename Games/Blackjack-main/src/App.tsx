@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
 import { BLACKJACK_LORE } from '@clubhouse/shared/lore/cardsBoard';
+import { PRACTICE_SET, type PracticeSpot } from './utils/decisionPractice';
 import { ResultOverlay } from '@clubhouse/shared/ResultOverlay';
 import { haptic, particles, shake } from '@clubhouse/shared/juice';
 import { playLose, playWin } from '@clubhouse/shared/synthAudio';
@@ -114,6 +115,8 @@ import { useKeyboardControls } from './hooks/useKeyboardControls';
 import { getStreakPrestige } from './utils/telemetry';
 import { motion, AnimatePresence, useReducedMotion, MotionConfig } from 'motion/react';
 
+const DecisionPractice = React.lazy(() => import('./components/DecisionPractice'));
+
 type TableMode = 'career' | 'daily' | 'tournament';
 
 const DAILY_TABLE: TableTier = {
@@ -178,6 +181,7 @@ export default function App() {
   const [showRules, setShowRules] = useState(false);
   const [showLore, setShowLore] = useState(false);
   const [showStats, setShowStats] = useState(false);
+  const [practice, setPractice] = useState<PracticeSpot[] | null>(null);
   const [showModes, setShowModes] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -214,6 +218,15 @@ export default function App() {
   const tableModeRef = useRef<TableMode>('career');
   const sessionClosingRef = useRef(false);
   const feltRef = useRef<HTMLDivElement | null>(null);
+  const handStrip = useRef<HTMLDivElement | null>(null);
+
+  // Center the active split hand within its own scrollport, leaving the table fixed.
+  useEffect(() => {
+    const strip = handStrip.current;
+    const target = strip?.querySelector<HTMLElement>('[data-active-hand="true"]');
+    if (!strip || !target || strip.scrollWidth <= strip.clientWidth) return;
+    strip.scrollLeft = target.offsetLeft + (target.offsetWidth - strip.clientWidth) / 2;
+  }, [activeHandIndex, playerHands, gameState]);
 
   const rules = settings.rules;
   const table =
@@ -366,6 +379,7 @@ export default function App() {
         phase,
         playerCards: cloneCards(hand.cards),
         dealerUpcard: { ...upcard },
+        canInsure: phase === 'insurance' && balance >= Math.floor(hand.bet / 2),
         canDouble: extras?.canDouble ?? false,
         canSplit: extras?.canSplit ?? false,
         canSurrender: extras?.canSurrender ?? false,
@@ -835,8 +849,8 @@ export default function App() {
 
     clearHint();
     recordDecision(asStrategyAction('surrender'), gameState === 'insurance' ? 'insurance' : 'playing', hand, {
-      canDouble: false,
-      canSplit: false,
+      canDouble: canDoubleActive(),
+      canSplit: canSplitActive(),
       canSurrender: true,
     });
     const refund = surrenderRefund(hand.bet);
@@ -1406,7 +1420,7 @@ export default function App() {
     canUndoBet,
     canHint: !!canHint,
     gameState,
-    hasOpenModal: holeCardSuspense || drawerOpen || showRules || showLore || showStats || showModes || showShortcuts || !!sessionResult,
+    hasOpenModal: !!practice || holeCardSuspense || drawerOpen || showRules || showLore || showStats || showModes || showShortcuts || !!sessionResult,
   });
 
   const feltRuleStamp =
@@ -1467,7 +1481,7 @@ export default function App() {
           />
 
           {/* Serene Expansive Baize Felt Playfield */}
-          <main className="flex-1 min-h-0 w-full max-w-4xl flex flex-col items-center justify-between py-1.5 sm:py-3 relative z-10">
+          <main data-phase={gameState} className="bj-playfield flex-1 min-h-0 w-full max-w-4xl flex flex-col items-center justify-between py-1.5 sm:py-3 relative z-10">
             {/* Dealer Zone */}
             <div className="flex flex-col items-center gap-1.5 sm:gap-2 shrink-0">
               <div className="inline-flex items-center gap-2 bg-[#23150d]/85 px-3 py-1 rounded-full border border-[#c8a45c]/35 shadow-md">
@@ -1517,13 +1531,10 @@ export default function App() {
                   </AnimatePresence>
                 </div>
               ) : (
-                <div
-                  aria-hidden="true"
-                  className="mt-0.5 w-[4.2rem] h-[4.2rem] sm:w-[5rem] sm:h-[5.6rem] md:h-[6.4rem] rounded-xl border border-dashed border-[#c8a45c]/25 bg-[#0a291f]/30 flex items-center justify-center"
-                >
-                  <span className="text-[10px] tracking-[0.2em] text-[#c8a45c]/45 font-bold">
-                    莊家位
-                  </span>
+                <div className="bj-welcome-deck" aria-hidden="true">
+                  {[0, 1, 2].map((id) => (
+                    <span key={id} className="bj-card-back"><i>♠</i></span>
+                  ))}
                 </div>
               )}
 
@@ -1539,54 +1550,23 @@ export default function App() {
             </div>
 
             {/* Center Open Felt Band: Brass-Printed Table Legend + Editorial Status Banner */}
-            <div className="flex-1 min-h-[2.75rem] w-full relative flex flex-col items-center justify-center px-3">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 760 120"
-                preserveAspectRatio="xMidYMid meet"
-                className="pointer-events-none absolute inset-0 m-auto w-full max-w-2xl h-full max-h-[6.5rem] opacity-[0.28] select-none"
-              >
-                <defs>
-                  <path id="bj-felt-arc-top" d="M 110 38 Q 380 96 650 38" />
-                  <path id="bj-felt-arc-bottom" d="M 150 64 Q 380 116 610 64" />
-                </defs>
-                <path
-                  d="M 45 14 Q 380 86 715 14"
-                  fill="none"
-                  stroke="#c8a45c"
-                  strokeWidth="1.1"
-                  strokeDasharray="3 6"
-                />
-                <path
-                  d="M 105 52 Q 380 112 655 52"
-                  fill="none"
-                  stroke="#c8a45c"
-                  strokeWidth="0.9"
-                  opacity="0.7"
-                />
-                <text
-                  fill="#e4c680"
-                  fontSize="15"
-                  fontWeight="700"
-                  letterSpacing="5"
-                  fontFamily="Georgia, serif"
-                >
-                  <textPath href="#bj-felt-arc-top" startOffset="50%" textAnchor="middle">
-                    BLACKJACK PAYS {rules.bjPayout === '6:5' ? '6 TO 5' : '3 TO 2'}
-                  </textPath>
-                </text>
-                <text
-                  fill="#d8bc7e"
-                  fontSize="12"
-                  fontWeight="600"
-                  letterSpacing="2.5"
-                >
-                  <textPath href="#bj-felt-arc-bottom" startOffset="50%" textAnchor="middle">
-                    {feltRuleStamp} · 保險賠付 2:1
-                  </textPath>
-                </text>
-              </svg>
+            <div className="bj-center flex-1 min-h-[2.75rem] w-full relative flex flex-col items-center justify-center px-3">
+              {gameState === 'betting' && !isBankrupt && (
+                <div className="bj-table-mark">
+                  <div className="bj-table-heading" aria-hidden="true">BLACKJACK</div>
+                  <p>{feltRuleStamp} · 天生二十一點賠付 {rules.bjPayout}</p>
+                  <button type="button" onClick={() => setPractice(PRACTICE_SET)}>
+                    <span aria-hidden="true">♠</span> 五手決策練習 <span aria-hidden="true">→</span>
+                  </button>
+                </div>
+              )}
 
+              {gameState === 'playing' && !message && (
+                <div className="bj-rail-mark" aria-hidden="true">
+                  <div>♣　♦　♠　♥</div>
+                  <p>BLACKJACK　·　{rules.bjPayout}</p>
+                </div>
+              )}
               <AnimatePresence mode="wait">
                 {message && (
                   <motion.div
@@ -1651,14 +1631,15 @@ export default function App() {
                   )}
                 </div>
               ) : (
-                <div className="w-full overflow-x-auto flex justify-center">
-                  <div className="flex gap-4 sm:gap-7 justify-center min-w-max px-2">
+                <div ref={handStrip} className="relative w-full overflow-x-auto py-1">
+                  <div className="flex w-max mx-auto gap-4 sm:gap-7 px-2">
                   <AnimatePresence>
                     {playerHands.map((hand, i) => {
                       const isActive = activeHandIndex === i && gameState === 'playing';
                       return (
                         <motion.div
                           key={hand.id}
+                          data-active-hand={isActive}
                           initial={{ opacity: 0, y: 24 }}
                           animate={{ opacity: 1, y: 0 }}
                           className={`flex flex-col items-center gap-1.5 transition-all duration-200 ${
@@ -1835,6 +1816,11 @@ export default function App() {
             onPrimary={() => {
               resetRoundToBetting();
             }}
+            extraAction={settings.feedbackEnabled && handVerdicts.length > 0 && (
+              <button type="button" className="bj-review-button" onClick={() => setPractice(handDecisionsRef.current)}>
+                本局決策複盤
+              </button>
+            )}
             secondaryLabel="遊戲選單"
             onSecondary={() => {
               resetRoundToBetting();
@@ -1856,6 +1842,12 @@ export default function App() {
               void copySessionShare();
             }}
           />
+        )}
+
+        {practice && (
+          <React.Suspense fallback={<p role="status" className="fixed inset-0 z-[100] bg-black/80 grid place-items-center">正在準備練習…</p>}>
+            <DecisionPractice spots={practice} onClose={() => setPractice(null)} />
+          </React.Suspense>
         )}
 
         {showRules && (

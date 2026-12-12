@@ -11,7 +11,7 @@ window.WallFlipLaunch = {
     document.fonts.ready.then(invalidate);
     return { invalidate, needsPaint: () => pending > 0, painted: () => { if (pending) pending--; } };
   },
-  mount({ host, mode, onStart, onLanguage, onCourse, onBoard, onGhost, club, garage }) {
+  mount({ host, mode, onStart, onLanguage, onCourse, onBoard, onGhost, club, garage, skyline }) {
     const old = mode === '3d' ? host.querySelector('.sheet') : null;
     const other = mode === '3d' ? '2d' : '3d';
     const launch = document.createElement('div');
@@ -50,6 +50,7 @@ window.WallFlipLaunch = {
       club.attachLaunch(options);
     }
     const action = launch.querySelector('.wf-launch-action');
+    skyline.attach(launch.querySelector('.wf-launch-primary'));
     const guide = launch.querySelector('.wf-launch-guide-body');
     const extras = launch.querySelector('.wf-launch-extras');
     const course = launch.querySelector('.wf-launch-course');
@@ -97,6 +98,7 @@ window.WallFlipLaunch = {
         launch.querySelector('.wf-launch-course span').textContent = (en ? 'COURSE / ' : '賽道 / ') + name;
         document.title = en ? 'Wall Flip ' + mode.toUpperCase() : '牆上翻滾 ' + mode.toUpperCase() + ' · Wall Flip';
         document.documentElement.lang = en ? 'en' : 'zh-Hant';
+        skyline.refresh();
         const copy = en ? {
           brand:'STUNT CLUB', intro:'Up the wall. Over the top. Land on all four.', mission:'Your first clean landing starts here.', scene:'Scene', title:'Ready to fly?', description:'Hold the throttle. Stick to the wall. Level out and brake before touchdown.', keyHint:'W / SPACE throttle · X suction · ← → roll · B brake', guide:'The 30-second flight guide', credit:'Inspired by tsuyatt.com Wall Flip · Independent recreation.', achievements:'My stunt collection', ranking:'Leaderboard ↗', ghost:'Ghost ' + (ghost ? 'ON' : 'OFF'), lore:'📜 Origin & Strategy', start:'Launch this run →'
         } : {
@@ -109,6 +111,10 @@ window.WallFlipLaunch = {
         if(garage?.active.handling.landingAssist) {
           launch.querySelector('[data-copy="description"]').textContent=en?'Use throttle and suction up the wall. One jet rolls; B / both jets boost. Release for assisted landing. X / ↓ descends faster.':'油門與吸附一起上牆。單側翻滾，B／雙鍵噴射；放開自動回正著陸，X／↓ 快降，近地面自動減速。';
           launch.querySelector('[data-copy="keyHint"]').textContent=en?'W throttle · ← → roll · B boost · X / ↓ descend':'W 油門 · ← → 翻滾 · B 噴射 · X／↓ 快降';
+        }
+        if (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches) {
+          launch.querySelector('[data-copy="keyHint"]').textContent = en ? 'Hold GO · STICK on the wall · ← → to roll' : '按住油門 · 上牆加按吸附 · 左右翻正';
+          if (garage?.active.handling.landingAssist) launch.querySelector('[data-copy="description"]').textContent = en ? 'Roll with one jet. Release to land, or use DESCEND to drop faster.' : '按左或右翻滾，放開自動回正著陸。按快降加速下降。';
         }
         start.textContent=copy.start;
         launch.querySelector('.wf-launch-caption strong').textContent=garage ? garage.active.name+' / '+garage.active[en?'en':'tc'].title : copy.mission;

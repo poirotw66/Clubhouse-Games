@@ -144,7 +144,7 @@ export const FeltChipStack: React.FC<FeltChipStackProps> = ({ amount, denominati
         return (
           <div
             key={`${chip.value}-${i}`}
-            className="bj-clay-chip absolute w-11 h-11 sm:w-12 sm:h-12 rounded-full p-[3.5px] flex items-center justify-center"
+            className="bj-clay-chip bj-stack-chip absolute w-11 h-11 sm:w-12 sm:h-12 rounded-full p-[3.5px] flex items-center justify-center"
             style={{
               ...chipRingStyle(theme),
               transform: `translateY(${-lift}px)`,

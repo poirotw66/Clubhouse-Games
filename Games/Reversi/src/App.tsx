@@ -11,6 +11,7 @@ import {
   Undo2,
   Lightbulb,
 } from 'lucide-react';
+import { ReviewTable } from './components/ReviewTable';
 import { BoardGrid } from './components/BoardGrid';
 import { MenuScreen, type MenuView } from './components/MenuScreen';
 import { RulesModal } from './components/RulesModal';
@@ -85,7 +86,7 @@ import {
 } from './utils/reversiAudio';
 
 const BOT_DELAY_MS = 560;
-const FLIP_MS = 380;
+const FLIP_MS = 410;
 const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard'];
 
 type GamePhase = 'playing' | 'over';
@@ -170,6 +171,7 @@ export default function App() {
   const [state, setState] = useState<GameState>(getInitialState);
   const [showRules, setShowRules] = useState(false);
   const [rulesInitialTab, setRulesInitialTab] = useState<'origin' | 'rules'>('origin');
+  const [showReview, setShowReview] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [tacticalVision, setTacticalVision] = useState(false);
@@ -305,7 +307,7 @@ export default function App() {
         const stepMap = new Map<string, CascadeStep>();
         const flipKeys = new Set<string>();
         for (const item of wave.items) {
-          stepMap.set(item.key, { stepIndex: item.stepIndex, delayMs: item.delayMs });
+          stepMap.set(item.key, item);
           flipKeys.add(item.key);
         }
         setCascadeMap(stepMap);
@@ -936,7 +938,7 @@ export default function App() {
 
   // Physical Keyboard Matrix Navigation & Hotkeys
   useEffect(() => {
-    if (playMode === null) return;
+    if (playMode === null || showReview) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (showRules || showShortcutsModal || showAnalysis) {
@@ -1025,6 +1027,7 @@ export default function App() {
   }, [
     playMode,
     showRules,
+    showReview,
     showShortcutsModal,
     showAnalysis,
     canHint,
@@ -1040,7 +1043,7 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    if (state.phase !== 'over' || showRules || showShortcutsModal || showAnalysis) return;
+    if (state.phase !== 'over' || showReview || showRules || showShortcutsModal || showAnalysis) return;
     const handleOverKeyDown = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLInputElement ||
@@ -1066,7 +1069,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleOverKeyDown, true);
     return () => window.removeEventListener('keydown', handleOverKeyDown, true);
-  }, [state.phase, showRules, showShortcutsModal, showAnalysis, playMode, puzzleSolved, puzzleFailed, canUndo, handleUndo, puzzle, startPuzzle, replaySame]);
+  }, [state.phase, showReview, showRules, showShortcutsModal, showAnalysis, playMode, puzzleSolved, puzzleFailed, canUndo, handleUndo, puzzle, startPuzzle, replaySame]);
 
   // Subtle coordinate & flip readout for hovered/focused cell
   const reticleReadout = useMemo(() => {
@@ -1480,6 +1483,8 @@ export default function App() {
       {/* Optional Slide-Over Analysis Drawer (collapsed by default) */}
       <AnalysisDrawer
         isOpen={showAnalysis}
+        onReview={playMode !== 'puzzle' && reviewLog.some((entry) => entry.byPlayer)
+          ? () => setShowReview(true) : undefined}
         onClose={() => setShowAnalysis(false)}
         board={state.board}
         currentTurn={state.currentTurn}
@@ -1541,7 +1546,7 @@ export default function App() {
               ? [{ label: '系列賽', value: seriesScoreLine(series) }]
               : []),
             ...(review?.mistakes.length
-              ? [{ label: '關鍵失誤', value: review.mistakes.length }]
+              ? [{ label: '關鍵手數', value: review.mistakes.length }]
               : []),
             ...(playMode === 'bot' || playMode === 'ladder'
               ? [
@@ -1567,27 +1572,17 @@ export default function App() {
             replaySame();
           }}
           onSecondary={puzzleFailed && canUndo ? handleUndo : backToMenu}
+          extraAction={review && reviewLog.some((entry) => entry.byPlayer) && (
+            <button type="button" className="rv-baize-cta rounded-xl px-4 py-2 font-bold" onClick={() => setShowReview(true)}>
+              對局複盤
+            </button>
+          )}
           secondaryLabel={puzzleFailed && canUndo ? "悔棋 (Z)" : "回到主選單"}
         />
       )}
 
-      {/* Review Box on Game Over */}
-      {state.phase === 'over' && review && review.lessons.length > 0 && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[min(92vw,24rem)] pointer-events-none">
-          <div className="rv-walnut-panel rounded-xl p-3 text-left text-xs text-[#dfd0b8] pointer-events-auto">
-            <p className="font-semibold text-[#e6c384] mb-1">對局複盤</p>
-            {review.mistakes.slice(0, 2).map((m) => (
-              <p key={`${m.ply}-${m.move.join(',')}`} className="mb-1">
-                · {m.reason}
-              </p>
-            ))}
-            {review.lessons.slice(0, 2).map((l) => (
-              <p key={l.title} className="text-[#b8a184]">
-                <span className="text-[#f0d39a]">{l.title}</span> — {l.detail}
-              </p>
-            ))}
-          </div>
-        </div>
+      {showReview && (
+        <ReviewTable log={reviewLog} marked={review?.mistakes ?? []} onClose={() => setShowReview(false)} />
       )}
 
       {/* Keyboard Shortcuts Modal */}

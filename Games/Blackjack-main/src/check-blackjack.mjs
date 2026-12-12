@@ -15,6 +15,7 @@ import {
   pairRankKey,
 } from './utils/rules.ts';
 import { recommendAction } from './utils/basicStrategy.ts';
+import { PRACTICE_SET, availableActions, explainAction } from './utils/decisionPractice.ts';
 import {
   createShoe,
   createSeededShoe,
@@ -657,6 +658,28 @@ assert(rightStand.correct === true, 'standing hard 17 is correct');
 const summary = summarizeHandFeedback([wrongHit, rightStand]);
 assert(summary.correct === 1 && summary.total === 2, 'feedback tallies 1/2');
 assert(summary.headline.includes('1/2'), 'headline mentions ratio');
+
+// Training offers only the decisions that were possible at the recorded table.
+const trainingSnapshot = JSON.stringify(PRACTICE_SET);
+const practiceTargets = ['stand', 'hit', 'double', 'split', 'surrender'];
+for (const [index, spot] of PRACTICE_SET.entries()) {
+  const target = recommendAction(spot);
+  assert(target === practiceTargets[index], 'practice includes one example for each main action');
+  assert(availableActions(spot).includes(target), 'practice answer must be selectable');
+  assert(explainAction(spot).length > 10, 'each practice choice has an explanation');
+}
+assert(JSON.stringify(PRACTICE_SET) === trainingSnapshot, 'practice must not modify the example hand');
+const restrictedSpot = {
+  ...PRACTICE_SET[3], canSplit: false, canDouble: false, canSurrender: false,
+};
+assert(availableActions(restrictedSpot).join() === 'hit,stand', 'no invalid extra choices');
+assert(recommendAction(restrictedSpot) === 'hit', 'cannot recommend a blocked split');
+const insuranceSpot = { ...restrictedSpot, phase: 'insurance', canInsure: false };
+assert(availableActions(insuranceSpot).join() === 'declineInsurance', 'no unaffordable insurance');
+assert(availableActions({ ...insuranceSpot, canInsure: true, canSurrender: true }).join()
+  === 'takeInsurance,declineInsurance,surrender', 'preserve early surrender');
+assert(availableActions({ ...restrictedSpot, phase: 'evenMoney' }).join()
+  === 'takeEvenMoney,declineEvenMoney', 'natural only offers the two even money choices');
 
 // --- Shoe Penetration, Capacity & Shuffle Trigger Invariants ---
 const shoeConfigs = [

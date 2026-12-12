@@ -99,7 +99,7 @@ node scripts/run-in-games.mjs check Coin Big-Two   # 只跑名稱符合的遊戲
 - [x] [蛇窟迴廊（Roguelike 貪吃蛇）](05-puzzle/roguelike-snake.md) → [Games/Roguelike-Snake/](Games/Roguelike-Snake/)
 - [x] [魔法氣泡](05-puzzle/puyo-puyo.md) → [Games/Puyo-Puyo/](Games/Puyo-Puyo/)
 - [x] [發條守城](05-puzzle/clockwork-keep.md) → [Games/Clockwork-Keep/](Games/Clockwork-Keep/)
-- [x] [餘燼守城](05-puzzle/cinder-keep.md) → [Games/Cinder-Keep/](Games/Cinder-Keep/)
+- [x] [燼火要塞](05-puzzle/cinder-keep.md) → [Games/Cinder-Keep/](Games/Cinder-Keep/)
 - [x] [數字推盤](05-puzzle/fifteen-puzzle.md) → [Games/Fifteen-Puzzle/](Games/Fifteen-Puzzle/)
 - [x] [記憶配對](05-puzzle/memory-match.md) → [Games/Memory-Match/](Games/Memory-Match/)
 - [x] [走透透](05-puzzle/every-corner.md) → [Games/Every-Corner/](Games/Every-Corner/)

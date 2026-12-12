@@ -47,7 +47,7 @@ function rectsOverlap(a, b) {
 async function waitGameReady(page) {
   await page.waitForFunction(
     () => !document.getElementById('load') && Boolean(window.__cw && window.__cw.G && window.__cw.G.B),
-    { timeout: 30_000 },
+    undefined, { timeout: 30_000 },
   );
   await page.waitForTimeout(350);
 }
@@ -221,7 +221,7 @@ async function runDesktopCheck(browser, baseUrl, outPath) {
   const dialog = page.getByRole('dialog');
   await dialog.waitFor({ state: 'visible' });
   const modalText = await dialog.textContent();
-  assert.ok(modalText.includes('餘燼守城'), 'Guide modal should include 餘燼守城');
+  assert.ok(modalText.includes('燼火要塞'), 'Guide modal should include 燼火要塞');
   assert.ok(modalText.includes('灰燼山口') && modalText.includes('埋骨之王'), 'Guide modal should list biomes and bosses');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
@@ -247,6 +247,66 @@ async function runDesktopCheck(browser, baseUrl, outPath) {
 
   assert.deepEqual(errors, [], `Desktop browser errors: ${errors.join('; ')}`);
   await context.close();
+}
+
+async function checkExpedition(page) {
+  const button = id => page.locator('#ck-' + id);
+  await button('journey').tap();
+  await button('map').waitFor();
+  const pins = page.locator('#ck-regions button');
+  assert.equal(await pins.count(), 5);
+  assert.equal(await button('map').evaluate(d => d.scrollWidth <= d.clientWidth + 1), true);
+  await pins.last().tap();
+  assert.equal(await button('region').textContent(), '暮色台地');
+  await button('reserve').check();
+  const best = await page.evaluate(() => window.__cw.G.best);
+  await button('deploy').tap();
+  await page.waitForFunction(() => window.__cw.G.B.bio.key === 'dunes' && window.__cw.UI.manual);
+  const start = await page.evaluate(() => {
+    const { G, step } = window.__cw;
+    for (let i = 0; i < 90; i++) step(1 / 30);
+    // Project the new board after advancing the camera, not through the previous frame.
+    window.__cw.tick(1 / 30, true);
+    return [G.gold, G.towers.length, G.mons.length, G.k, G.B.seed];
+  });
+  assert.deepEqual(start.slice(0, 4), [340, 0, 0, 0]);
+  assert.ok(await button('launch').isDisabled());
+  const site = await findEmptyPadCssCoords(page);
+  assert.ok(site);
+  await page.touchscreen.tap(site.x, site.y);
+  await page.waitForFunction(() => window.__cw.UI.btns.length >= 4);
+  const target = await page.evaluate(() => {
+    const { UI, R } = window.__cw;
+    const b = UI.btns[0];
+    return [(b.x + b.w / 2) / R.dpr, (b.y + b.h / 2) / R.dpr];
+  });
+  await page.touchscreen.tap(...target);
+  await page.touchscreen.tap(...target);
+  await page.waitForFunction(() => window.__cw.G.towers.length === 1);
+  await button('launch').tap();
+  await page.waitForFunction(() => window.__cw.G.spawning);
+  await button('journey').tap();
+  const now = await page.evaluate(() => window.__cw.G.t);
+  await page.waitForTimeout(160);
+  assert.equal(await page.evaluate(() => window.__cw.G.t), now);
+  await button('map-close').tap();
+  // Isolate the result boundary; wave scheduling and star criteria have separate tests.
+  await page.evaluate(() => {
+    const { G, step } = window.__cw;
+    G.lives = 0;
+    for (let i = 0; i < 60; i++) step(1 / 30);
+  });
+  await button('report').waitFor();
+  assert.equal(await button('stars').textContent(), '☆☆☆');
+  await button('again').tap();
+  assert.deepEqual(await page.evaluate(() => {
+    const { G } = window.__cw;
+    return [G.gold, G.k, G.B.seed, G.best, G.expedition.peak, G.expedition.sold];
+  }), [340, 0, start[4], best, 0, false]);
+  await button('journey').tap();
+  await button('leave').tap();
+  await page.waitForFunction(() => !window.__cw.G.expedition && !window.__cw.UI.manual);
+  await button('biome-btn').waitFor();
 }
 
 async function runMobileCheck(browser, baseUrl, outPath) {
@@ -313,6 +373,7 @@ async function runMobileCheck(browser, baseUrl, outPath) {
   await dialog.waitFor({ state: 'hidden' });
 
   // Tap hub return link on touch mobile and verify navigation to #flagship-showcase
+  await checkExpedition(page);
   await page.getByRole('link', { name: '返回總覽' }).tap();
   await page.locator('#flagship-showcase').waitFor({ state: 'visible', timeout: 15_000 });
 

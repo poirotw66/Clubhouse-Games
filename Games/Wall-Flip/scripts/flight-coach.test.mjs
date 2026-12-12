@@ -57,3 +57,61 @@ test('Precision target zone recognizes tilt <= 6.25 deg and descent <= 6 km/h', 
   assert.equal(outsideDescent.targetSlow, false, 'Exceeds precision descent');
   assert.equal(outsideDescent.targetZone, false);
 });
+
+test('skyline needs sustained inversion then recovery at altitude, and a safe landing', () => {
+  const line = sandbox.WallFlipFlight.createSkyline();
+  line.sample(1, 20, 1, 0);
+  line.sample(1, 7, -1, 0);
+  assert.equal(line.stage, 0);
+  line.sample(0.25, 18, -1, 0);
+  line.sample(0.01, 18, 0, 0);
+  line.sample(0.1, 18, -1, 0);
+  assert.equal(line.stage, 0);
+  line.sample(0.25, 18, -1, 0);
+  line.sample(0.3, 18, 1, 3);
+  line.sample(0.3, 7, 1, 0);
+  assert.equal(line.stage, 1);
+  line.sample(0.25, 8, 1, 0);
+  assert.equal(line.stage, 2);
+  assert.equal(line.settle({win:false}), 0);
+  assert.equal(line.settle({win:true, soft:30, level:20}), 0);
+  assert.equal(sandbox.WallFlipFlight.createSkyline().settle({win:true, soft:30, level:20}), 0);
+});
+
+test('a real controlled flight can complete the skyline chain without changing physics', () => {
+  const env = {};
+  vm.runInNewContext(fs.readFileSync(new URL('../simulation.js', import.meta.url), 'utf8'), env);
+  const {createSim, scoreOf} = env.WallFlipSimulation;
+  const line = sandbox.WallFlipFlight.createSkyline();
+  const sim = createSim({onFlight:(...sample) => line.sample(...sample)});
+  const baseline = createSim();
+  const st = sim.state;
+  for (let i = 0; i < 6000 && ['road','air'].includes(st.mode); i++) {
+    const controls = {drive:st.mode==='road', suck:st.mode==='road' && st.u>0, left:false, right:false};
+    if (st.mode==='air' && st.airTime >= 0.4) {
+      const error = st.roll + st.rw / 7 - 2*Math.PI;
+      if (Math.abs(error) > 0.015) {
+        controls.left = error < 0 && st.air > 2;
+        controls.right = error > 0 && st.air > 2;
+      } else if (st.vy < -Math.max(0.3, Math.min(8, (st.y - 0.7) * 1.1)) && st.air > 1) {
+        controls.left = controls.right = true;
+      }
+    }
+    sim.step(1/240, controls);
+    baseline.step(1/240, controls);
+  }
+  assert.equal(st.mode,'landed');
+  assert.deepEqual(st.land, baseline.state.land);
+  const score = scoreOf(st.land);
+  assert.equal(line.settle({win:true, ...score}), 50+score.soft+score.level);
+  assert.equal(line.stage, 3);
+});
+
+test('touch coach highlights actual 2D and 3D control IDs and never suggests inverted braking', () => {
+  const {touchCue} = sandbox.WallFlipFlight;
+  assert.deepEqual([...touchCue('drive')], ['drive']);
+  assert.deepEqual([...touchCue('stick')], ['drive', 'stick', 'suck']);
+  assert.deepEqual([...touchCue('level')], ['left', 'right']);
+  assert.deepEqual([...touchCue('brake')], ['brake']);
+  assert.deepEqual([...touchCue('hold')], []);
+});

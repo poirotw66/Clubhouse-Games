@@ -2,15 +2,15 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<title>餘燼守城｜Clubhouse Games</title>
-<meta name="description" content="餘燼守城：五境 3D 微縮立體透視塔防，AI 自動佈防，點選空塔位即可接手。">
+<title>燼火要塞｜Clubhouse Games</title>
+<meta name="description" content="燼火要塞：五境 3D 微縮立體透視塔防，AI 自動佈防，點選空塔位即可接手。">
 <meta id="vp" name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#020308">
 <meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="餘燼守城">
+<meta name="apple-mobile-web-app-title" content="燼火要塞">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%23090b11'/%3E%3Cpath d='M7 2h2v2h1v2h1v2h1v3h-1v2H9v1H7v-1H5v-2H4V8h1V6h1V4h1z' fill='%23ff8a3c'/%3E%3Cpath d='M7 7h2v2h1v2H9v1H7v-1H6V9h1z' fill='%23ffe2a0'/%3E%3C/svg%3E">
 <style>
@@ -271,6 +271,7 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-ac
 }
 #ck-result button:focus-visible { outline:2px solid white; outline-offset:2px }
 #ck-result #ck-retry { margin-bottom:10px; color:#291707; background:#ffbf69; font-weight:bold }
+/*__EXPEDITION_CSS__*/
 </style>
 </head>
 <body>
@@ -279,6 +280,11 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-ac
 <div id="safe"></div>
 <a id="hub-back" href="../../" aria-label="返回總覽" data-ck-ui="1"><span class="ck-back-chevron" aria-hidden="true">‹</span><span>總覽</span></a>
 <div id="ck-controls" data-ck-ui="1">
+  <button type="button" id="ck-journey" aria-haspopup="dialog">
+    <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3Z M9 2v17m6-14v17"/></svg>
+    <span>五境遠征</span>
+  </button>
+  <button type="button" id="ck-launch" class="ck-primary" hidden>迎戰第 1 波</button>
   <div id="ck-biome-wrap">
     <button id="ck-biome-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="ck-biome-menu" aria-label="切換五境地貌">
       <span class="ck-dot" id="ck-biome-dot" aria-hidden="true"></span>
@@ -311,6 +317,52 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-ac
   <button id="ck-guide-btn" type="button" aria-label="說明與典故" title="說明與典故">?</button>
 </div>
 
+<dialog id="ck-map" class="ck-atlas" data-ck-ui="1" aria-labelledby="ck-map-title">
+  <header>
+    <div><small>CINDER KEEP</small><h2 id="ck-map-title">五境遠征</h2></div>
+    <strong id="ck-total"></strong>
+    <button type="button" id="ck-map-close" autofocus>返回沙盤</button>
+  </header>
+  <div id="ck-regions" role="group" aria-label="選擇遠征地圖"></div>
+  <div class="ck-plan">
+    <section aria-live="polite">
+      <div class="ck-land"><h3 id="ck-region"></h3><span id="ck-boss"></span></div>
+      <ul id="ck-goals" class="ck-goals">
+        <li>守住三波並擊敗首領</li>
+        <li>結算時至少保有 16 點生命</li>
+        <li></li>
+      </ul>
+    </section>
+    <fieldset>
+      <legend>選擇補給</legend>
+      <label><input type="radio" name="ck-supply" id="ck-advance" checked /><span><b>先鋒</b>開局 440 金幣，每波補給 60</span></label>
+      <label><input type="radio" name="ck-supply" id="ck-reserve" /><span><b>商隊</b>開局 340 金幣，每波補給 135</span></label>
+    </fieldset>
+  </div>
+  <footer>
+    <p id="ck-map-warning"></p>
+    <button type="button" id="ck-leave" hidden>回自由觀戰</button>
+    <button type="button" class="ck-primary" id="ck-deploy">開始遠征</button>
+  </footer>
+</dialog>
+<dialog id="ck-report" class="ck-atlas" data-ck-ui="1" aria-labelledby="ck-outcome">
+  <header><strong id="ck-stars"></strong><h2 id="ck-outcome"></h2><span id="ck-summary"></span></header>
+  <section>
+    <ul id="ck-report-goals" class="ck-goals">
+      <li>守住三波並擊敗首領</li>
+      <li>結算時至少保有 16 點生命</li>
+      <li></li>
+    </ul>
+    <p id="ck-debrief"></p>
+    <p id="ck-save-note" hidden>瀏覽器無法儲存紀錄，星等僅保留到此頁關閉。</p>
+  </section>
+  <footer>
+    <button type="button" id="ck-review-map">戰役地圖</button>
+    <button type="button" id="ck-again">同境再戰</button>
+    <button type="button" class="ck-primary" id="ck-next">下一境 →</button>
+  </footer>
+</dialog>
+
 <dialog id="ck-result" data-ck-ui="1" aria-labelledby="ck-result-title" aria-describedby="ck-score ck-loss">
   <h2 id="ck-result-title">烽火失守</h2>
   <p id="ck-score"></p>
@@ -322,14 +374,15 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-ac
 <div id="ck-modal-backdrop" data-ck-ui="1" hidden>
   <div id="ck-modal" role="dialog" aria-modal="true" aria-labelledby="ck-modal-title">
     <div id="ck-modal-head">
-      <h2 id="ck-modal-title">餘燼守城 · 玩法與典故</h2>
+      <h2 id="ck-modal-title">燼火要塞 · 玩法與典故</h2>
       <button id="ck-modal-close" type="button" aria-label="關閉說明">✕</button>
     </div>
     <div id="ck-modal-body">
       <section class="ck-sec">
         <h3>操作指南</h3>
         <ul>
-          <li>開局由 AI 指揮官自動守城；隨時點選空塔位建造防禦塔即可接手指揮，或點擊右上角指揮牌（快捷鍵 <strong>C</strong>）交回 AI。</li>
+          <li>五境遠征由你全程指揮。點選戰役地圖，選擇一境與補給。點金旗建塔，再按迎戰。每波後可繼續建設，最後一波必須守住並擊敗首領。每境的最佳星等儲存在這台裝置。</li>
+          <li>自由觀戰開局由 AI 指揮官自動守城；隨時點選空塔位建造防禦塔即可接手指揮，或點擊右上角指揮牌（快捷鍵 <strong>C</strong>）交回 AI。</li>
           <li>點擊空塔位可選建四種防禦塔（快捷鍵 <strong>1–4</strong>），點擊已建砲塔可升級（<strong>U</strong>）或出售（<strong>X</strong>）。</li>
           <li>拖曳畫面或按 <strong>WASD／方向鍵</strong> 平移視角，滾輪／雙指或 <strong>+／-</strong> 縮放，<strong>F／0</strong> 重設跟隨鏡頭。</li>
           <li><strong>Space</strong> 提前迎戰賺取額外金幣，<strong>Tab</strong> 切換 1×／2×／3× 倍速，<strong>P</strong> 暫停，<strong>M</strong> 靜音，<strong>Esc</strong> 關閉視窗。</li>
@@ -357,14 +410,14 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-ac
       </section>
       <section class="ck-sec">
         <h3>源流與典故</h3>
-        <p>自十八世紀立體透視模型（Diorama）問世以來，將宏大戰役濃縮於方寸桌面的微縮沙盤始終牽動著軍事模型與桌遊工藝的靈魂。《餘燼守城》將懸浮斷崖、瀑布、鵝卵石古道、暖光火盆與移軸景深凝縮成一座持續運轉的活沙盤——即使靜靜觀戰，烽火與防線亦在眼前生生不息。</p>
+        <p>自十八世紀立體透視模型（Diorama）問世以來，將宏大戰役濃縮於方寸桌面的微縮沙盤始終牽動著軍事模型與桌遊工藝的靈魂。《燼火要塞》將懸浮斷崖、瀑布、鵝卵石古道、暖光火盆與移軸景深凝縮成一座持續運轉的活沙盤——即使靜靜觀戰，烽火與防線亦在眼前生生不息。</p>
         <p class="ck-note">本作基於 Kevin Ngo 以 MIT 授權釋出之原版《Cinderwatch》模組原始碼原生建置，搭配繁體中文介面、五境速切與說明典故檢視。</p>
       </section>
     </div>
   </div>
 </div>
 
-<div id="load">餘燼守城<br><small>點燃烽火中…</small></div>
+<div id="load">燼火要塞<br><small>點燃烽火中…</small></div>
 <script>/*__THREE__*/</script>
 <script>/*__GAME__*/</script>
 </body>

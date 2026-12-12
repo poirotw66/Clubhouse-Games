@@ -11,6 +11,7 @@ export interface DecisionRecord {
   phase: StrategyContext['phase'];
   playerCards: Card[];
   dealerUpcard: Card;
+  canInsure?: boolean;
   canDouble: boolean;
   canSplit: boolean;
   canSurrender: boolean;

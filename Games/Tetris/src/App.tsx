@@ -3,12 +3,14 @@ import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { JuiceSettingsPanel } from '@clubhouse/shared/JuiceSettings';
 import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
 import { TETRIS_LORE } from '@clubhouse/shared/lore/puzzleStrategy';
-import { haptic, particles, shake } from '@clubhouse/shared/juice';
+import { haptic, particles, shake, loadJuiceSettings, subscribeJuiceSettings } from '@clubhouse/shared/juice';
 import { ResultOverlay } from '@clubhouse/shared/ResultOverlay';
 import { ScoreFlash } from '@clubhouse/shared/ScoreFlash';
 import { playImpact, playLose, playMove, playWin } from '@clubhouse/shared/synthAudio';
 import { TouchButton, touchControlsWrapClass } from '@clubhouse/shared/TouchButton';
-import { RefreshCw, Pause, Play, CircleHelp, X, BarChart3, ChevronDown, BookOpen } from 'lucide-react';
+import { RefreshCw, Pause, Play, CircleHelp, X, BarChart3, ChevronDown, BookOpen, Orbit, ArrowLeft, ArrowRight, ArrowDown, RotateCcw, RotateCw, ArrowDownToLine } from 'lucide-react';
+import { OrbitPuzzles } from './components/OrbitPuzzles';
+import { loadOrbitRecord } from './utils/orbit';
 import { BoardWell } from './components/BoardWell';
 import { LeftPedestal, MobileSummaryStrip, RightPedestal } from './components/CabinetPedestals';
 import { TabletopDrawer, type DrawerTab } from './components/TabletopDrawer';
@@ -256,6 +258,10 @@ export default function App() {
   const [versusStats, setVersusStats] = useState(readVersusStats);
   const [versusWinner, setVersusWinner] = useState<'player' | 'cpu' | null>(null);
   const [coachOpen, setCoachOpen] = useState(() => !readCoachDismissed());
+  const [orbitOpen, setOrbitOpen] = useState(false);
+  const [orbitRecord, setOrbitRecord] = useState(loadOrbitRecord);
+  const [effects, setEffects] = useState(() => loadJuiceSettings().fx);
+  useEffect(() => subscribeJuiceSettings(settings => setEffects(settings.fx)), []);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('stats');
   const [dropFlashKey, setDropFlashKey] = useState(0);
@@ -304,7 +310,7 @@ export default function App() {
   const isDaily = isDailyMode(mode);
   const isPractice = isPracticeMode(mode);
   const [today, setRunDay] = useState(() => todayKeyUTC8());
-  const suspended = screen !== 'play' || player.paused || drawerOpen || showLore;
+  const suspended = screen !== 'play' || player.paused || drawerOpen || showLore || orbitOpen;
   const suspendedAt = useRef<number | null>(null);
   const releaseInputs = useCallback(() => {
     held.current = { left: false, right: false, down: false };
@@ -320,6 +326,9 @@ export default function App() {
   const activePuzzle: TSpinPuzzle = TSPIN_PUZZLES[puzzleIndex] ?? TSPIN_PUZZLES[0];
   const preset = applyCpuStyle(difficulty, versusMeta.style);
 
+  // Keep the timers independent of the frequent score and gravity renders.
+  const dismissPlayerFlash = useCallback(() => setFlash(null), []);
+  const dismissCpuFlash = useCallback(() => setCpuFlash(null), []);
   const showPlayerFlash = useCallback((breakdown: ScoreBreakdown) => {
     const callouts = formatClearCallouts(breakdown);
     if (callouts.length === 0 && breakdown.total <= 0) return;
@@ -896,7 +905,7 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (screen !== 'play' || showLore) return;
+      if (screen !== 'play' || showLore || orbitOpen) return;
       if (drawerOpen) {
         if (event.key === 'Escape') {
           setDrawerOpen(false);
@@ -1026,7 +1035,7 @@ export default function App() {
       window.removeEventListener('blur', pauseOnLeave);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [startShift, applyMove, applyRotate, hardDrop, holdPiece, mode, screen, showLore, drawerOpen, player.paused, releaseInputs]);
+  }, [startShift, applyMove, applyRotate, hardDrop, holdPiece, mode, screen, showLore, drawerOpen, orbitOpen, player.paused, releaseInputs]);
 
   // Player clear animation finish.
   useEffect(() => {
@@ -1385,7 +1394,7 @@ export default function App() {
       ? Math.floor((availW - 52) / 2)
       : Math.floor(availW - 28);
     const mobileCap = isVersus ? 164 : 232;
-    return Math.max(112, Math.min(mobileCap, maxByHeight, maxByWidth));
+    return Math.max(84, Math.min(mobileCap, maxByHeight, maxByWidth));
   })();
   const nextPreviewCount = isVersus || narrow ? 3 : 5;
 
@@ -1499,11 +1508,18 @@ export default function App() {
     setDrawerOpen(true);
   };
 
-  const touchKeyClass =
-    'rounded-xl border border-[#cbb99b] bg-[#faf6ee] active:bg-[#e8dcc7] text-[#2b221a] font-bold text-sm px-3.5 shadow-[0_2px_0_#c6b292] inline-flex items-center justify-center';
-  const touchAccentClass =
-    'rounded-xl border border-[#c7a257] bg-[#4a3121] active:bg-[#352116] text-[#faf6ee] font-bold text-sm px-4 shadow-[0_2px_0_#2b1a10] inline-flex items-center justify-center';
-
+  const orbitButton = (
+    <button type="button" className="orbit-start" aria-haspopup="dialog" onClick={() => setOrbitOpen(true)}>
+      <Orbit size={17} aria-hidden="true" />星軌全消
+    </button>
+  );
+  const orbitGame = orbitOpen && (
+    <OrbitPuzzles record={orbitRecord} onRecord={setOrbitRecord} effects={effects}
+      onClose={() => {
+        setOrbitOpen(false);
+        if (screen === 'play' && !drawerOpen) boardRef.current?.focus({ preventScroll: true });
+      }} />
+  );
   if (screen === 'menu') {
     return (
       <>
@@ -1511,6 +1527,7 @@ export default function App() {
           mode={mode}
           difficulty={difficulty}
           onSelectDifficulty={setDifficulty}
+          orbitButton={orbitButton}
           onLaunchMode={(nextMode) => {
             setMode(nextMode);
             startRun(nextMode, difficulty);
@@ -1518,6 +1535,7 @@ export default function App() {
           }}
           onOpenLore={() => setShowLore(true)}
         />
+        {orbitGame}
         {showLore && (
           <OriginLoreModal dossier={TETRIS_LORE} onClose={() => setShowLore(false)} />
         )}
@@ -1544,7 +1562,7 @@ export default function App() {
   );
 
   return (
-    <div className="tetris-studio h-[100dvh] md:h-auto md:min-h-screen overflow-hidden md:overflow-visible flex flex-col items-center pt-3 pb-0 md:pb-4 min-w-0">
+    <div data-effects={effects} data-chain={player.combo >= 2 || undefined} className="tetris-studio orbital-play h-[100dvh] md:h-auto md:min-h-screen overflow-hidden md:overflow-visible flex flex-col items-center pt-3 pb-0 md:pb-4 min-w-0">
       {!drawerOpen && !gameOver && <BackToMenu
         onBackToTitle={() => {
           setPlayer((p) => ({ ...p, paused: true }));
@@ -1553,10 +1571,12 @@ export default function App() {
         titleLabel="回到主選單"
       />}
 
-      {/* Quiet Single-Row Tabletop Studio Bar */}
-      <header className="w-full max-w-[1220px] px-2.5 sm:px-6 sm:pl-[252px] shrink-0 flex flex-col gap-1.5 mb-1.5 md:mb-3">
+      {orbitGame}
+      {!drawerOpen && !gameOver && <div className="orbit-launch">{orbitButton}</div>}
+      <header className="orbital-header w-full max-w-[1280px] px-2.5 lg:pl-[264px] shrink-0 flex flex-col gap-1.5 mb-1.5 md:mb-3">
         <div className="flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <span className="hidden lg:inline">{!drawerOpen && !gameOver && orbitButton}</span>
             <h1 className="text-sm sm:text-lg font-bold tracking-tight text-[#2b221a] whitespace-nowrap">
               俄羅斯方塊
             </h1>
@@ -1581,7 +1601,7 @@ export default function App() {
               className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1 rounded-xl bg-[#f7f2e8] hover:bg-[#ece2d0] border border-[#cfc0a8] text-[#3a2b1e] font-semibold touch-manipulation cursor-pointer"
             >
               <BarChart3 className="w-3.5 h-3.5 text-[#8c6626]" />
-              <span className="hidden sm:inline">牌局統計</span>
+              <span className="hidden sm:inline">本局統計</span>
             </button>
             <button
               type="button"
@@ -1621,7 +1641,7 @@ export default function App() {
                 setPlayer((p) => (p.paused ? p : { ...p, paused: true }));
                 setShowLore(true);
               }}
-              className="hidden sm:inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-xl bg-[#efe7d8] hover:bg-[#e5d8c2] border border-[#c7a257]/55 text-[#4a3121] font-semibold touch-manipulation cursor-pointer"
+              className="hidden lg:inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-xl bg-[#efe7d8] hover:bg-[#e5d8c2] border border-[#c7a257]/55 text-[#4a3121] font-semibold touch-manipulation cursor-pointer"
               aria-label="由來與決策心法"
               title="由來與決策心法"
             >
@@ -1633,7 +1653,7 @@ export default function App() {
 
         {/* Contextual sub-bar shown only for T-Spin drills or Versus config */}
         {mode === 'tspin' && (
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="T-Spin 題目">
+          <div className="orbit-options flex flex-wrap items-center gap-1.5" role="group" aria-label="T-Spin 題目">
             {TSPIN_PUZZLES.map((puzzle, index) => {
               const selected = puzzleIndex === index;
               const bestStars = practiceMeta.tspinStars[puzzle.id] ?? 0;
@@ -1659,7 +1679,7 @@ export default function App() {
         )}
 
         {isVersus && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="orbit-options flex flex-wrap items-center gap-1.5">
             <div className="flex flex-wrap gap-1" role="group" aria-label="CPU 難度">
               {DIFFICULTY_ORDER.map((id) => {
                 const selected = difficulty === id;
@@ -1729,7 +1749,7 @@ export default function App() {
       </header>
 
       {/* Centerpiece Tabletop Cabinet Composition */}
-      <div className="w-full max-w-5xl px-2.5 sm:px-6 flex-1 min-h-0 md:flex-none flex flex-col md:flex-row items-center md:items-start justify-center gap-1.5 md:gap-5 md:my-auto">
+      <div data-versus={isVersus || undefined} className="orbit-stage-layout w-full max-w-5xl px-2.5 sm:px-6 flex-1 min-h-0 md:flex-none flex flex-col md:flex-row items-center md:items-start justify-center gap-1.5 md:gap-5 md:my-auto">
         {/* Compact Mobile Hold / Score / Next Tray */}
         <MobileSummaryStrip
           hold={player.hold}
@@ -1792,7 +1812,7 @@ export default function App() {
           className="hidden md:flex w-[196px] shrink-0"
         />
 
-        {/* Center Recessed Walnut Puzzle Well */}
+        {/* Central playfield */}
         <main
           ref={stageRef}
           className="w-full flex-1 min-h-0 md:w-auto md:flex-none flex flex-col items-center justify-center"
@@ -1824,7 +1844,7 @@ export default function App() {
                           ? `挖掉 ${CHEESE_DEFAULT.lineGoal} 行垃圾`
                           : isDaily
                             ? `每日挑戰 · 連勝 ${dailyStreak} 天`
-                            : '典藏盤面'}
+                            : player.combo >= 2 ? `連消 × ${player.combo}` : '星軌機台'}
                 </span>
                 {player.incomingGarbage > 0 ? (
                   <span className="text-[#f7c5be] bg-[#a93c31]/55 px-1.5 py-0.5 rounded text-[10px] font-mono">
@@ -1842,7 +1862,7 @@ export default function App() {
                   text={flash.text}
                   tone={flash.tone}
                   flashKey={flash.key}
-                  onDone={() => setFlash(null)}
+                  onDone={dismissPlayerFlash}
                 />
               )}
 
@@ -1902,7 +1922,7 @@ export default function App() {
                     text={cpuFlash.text}
                     tone={cpuFlash.tone}
                     flashKey={cpuFlash.key}
-                    onDone={() => setCpuFlash(null)}
+                    onDone={dismissCpuFlash}
                   />
                 )}
 
@@ -1935,7 +1955,7 @@ export default function App() {
 
       {/* Compact Collapsible Coach Note + Juice Settings (in-flow on mobile; desktop shows full scoring tips) */}
       {coachOpen && (
-        <div className="w-full max-w-[740px] px-2.5 sm:px-6 md:px-0 shrink-0 mt-1 md:mt-3">
+        <div className="orbit-coach w-full max-w-[740px] px-2.5 sm:px-6 md:px-0 shrink-0 mt-1 md:mt-3">
           <section
             className="w-full tetris-pedestal rounded-xl md:rounded-2xl px-2 py-1 md:px-4 md:py-2.5 text-xs text-[#3a2b1e] relative"
             role="region"
@@ -1951,14 +1971,9 @@ export default function App() {
             </button>
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 md:gap-2.5 pr-8 md:pr-9">
-              <div className="hidden md:block space-y-0.5 leading-snug text-xs text-[#5b4b3c]">
-                <p className="font-bold text-[#2b221a]">計分與對戰要訣</p>
-                <p>
-                  <strong className="text-[#3a2b1e]">T-Spin</strong>：最後一步旋轉卡入空隙；
-                  <strong className="text-[#3a2b1e]">Combo</strong> 連續消行與{' '}
-                  <strong className="text-[#3a2b1e]">B2B</strong> 連續難度消行可倍增加分與抵消垃圾（單次上限{' '}
-                  {PLAYER_GARBAGE_DROP_CAP} 行）。
-                </p>
+              <div className="hidden md:block space-y-0.5 leading-snug text-xs text-[#c4d6ec]">
+                <p className="font-bold text-[#f7d295]">計分與對戰要訣</p>
+                <p>連續消行能累加分數。對戰時，攻擊會先抵消待落的垃圾，每次最多落下 {PLAYER_GARBAGE_DROP_CAP} 行。</p>
               </div>
               <div className="shrink-0">
                 <JuiceSettingsPanel compact hideLegend />
@@ -1975,52 +1990,52 @@ export default function App() {
       >
         <div className="flex gap-2 w-full max-w-sm justify-center">
           <TouchButton
-            label="←"
+            label={<ArrowLeft size={22} />}
             ariaLabel="向左"
             onPress={pressLeft}
             onRelease={releaseLeft}
-            className={`${touchKeyClass} flex-1`}
+            className="orbit-key"
           />
           <TouchButton
-            label="↓"
+            label={<ArrowDown size={22} />}
             ariaLabel="軟降"
             onPress={pressSoft}
             onRelease={releaseSoft}
-            className={`${touchKeyClass} flex-1`}
+            className="orbit-key"
           />
           <TouchButton
-            label="→"
+            label={<ArrowRight size={22} />}
             ariaLabel="向右"
             onPress={pressRight}
             onRelease={releaseRight}
-            className={`${touchKeyClass} flex-1`}
+            className="orbit-key"
           />
         </div>
         <div className="flex gap-2 w-full max-w-sm justify-center">
           <TouchButton
-            label="左轉"
+            label={<><RotateCcw size={16} />左轉</>}
             ariaLabel="逆時針旋轉"
             onClick={() => applyRotate(-1)}
-            className={`${touchKeyClass} flex-1`}
+            className="orbit-key"
           />
           <TouchButton
-            label="右轉"
+            label={<><RotateCw size={16} />右轉</>}
             ariaLabel="順時針旋轉"
             onClick={() => applyRotate(1)}
-            className={`${touchKeyClass} flex-1`}
+            className="orbit-key"
           />
           <TouchButton
-            label="落下"
+            label={<><ArrowDownToLine size={16} />落下</>}
             ariaLabel="瞬間落下"
             onClick={hardDrop}
             accent
-            className={`${touchAccentClass} flex-1`}
+            className="orbit-key orbit-drop"
           />
           <TouchButton
             label="暫存"
             ariaLabel="暫存方塊"
             onClick={holdPiece}
-            className={`${touchKeyClass} flex-1`}
+            className="orbit-key"
           />
         </div>
       </div>
@@ -2048,6 +2063,7 @@ export default function App() {
         onSelectMode={(nextMode, nextDiff, opts) =>
           startRun(nextMode, nextDiff ?? difficulty, opts)
         }
+        orbitButton={orbitButton}
         onSetBo3={setBo3}
         onSetCpuStyle={setCpuStyle}
       />

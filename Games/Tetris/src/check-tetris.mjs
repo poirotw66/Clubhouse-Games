@@ -1,6 +1,10 @@
 // Core pure-logic checks for Tetris (SRS, T-Spin, B2B, garbage, modes, daily/practice).
 import assert from 'node:assert/strict';
 import {
+  EDGE, ORBIT_KEY, SECTORS, aimPiece, awardStars, centerAim, findRoute, land, loadOrbitRecord,
+  project, sectorBoard,
+} from './utils/orbit.ts';
+import {
   BOARD_SIZE,
   COMBO_GARBAGE,
   MODES,
@@ -1695,6 +1699,62 @@ function fillRow(board, row, type = 'I') {
   assert.equal(computeShake({ linesCleared: 3, label: 'TRIPLE' }), 1.25);
   assert.equal(computeShake({ linesCleared: 4, label: 'TETRIS' }), 2.2);
   assert.equal(computeShake({ linesCleared: 2, label: 'T-SPIN DOUBLE' }), 2.2);
+}
+
+// All eight routes must be playable using only rotation, column selection and straight drops.
+{
+  assert.equal(SECTORS.length, 8);
+  assert.equal(new Set(SECTORS.map(s => s.id)).size, SECTORS.length);
+  for (const sector of SECTORS) {
+    let board = sectorBoard(sector.rows);
+    assert.equal(board.length, EDGE);
+    assert.ok(board.every(line => line.length === EDGE && line.includes(null)));
+    let total = 0;
+    for (const [step, type] of sector.queue.entries()) {
+      const route = findRoute(board, sector.queue.slice(step));
+      assert.equal(route?.length, sector.queue.length - step, sector.id);
+      const target = route[0];
+      assert.deepEqual(aimPiece(type, target.col, target.rotation), target);
+      const slots = project(board, type, target);
+      assert.equal(slots?.length, 4);
+      assert.ok(slots.every(({ row, col }) => board[row][col] === null));
+      const original = structuredClone(board);
+      const next = land(board, type, slots);
+      assert.deepEqual(board, original, 'prior board must remain available for undo');
+      assert.equal(next.swept.length, next.linesCleared);
+      assert.ok(next.board.every(line => line.length === EDGE));
+      total += next.linesCleared;
+      board = next.board;
+    }
+    assert.ok(total > 0 && board.flat().every(cell => cell === null), sector.id);
+  }
+  const base = sectorBoard(SECTORS[0].rows);
+  const wrong = land(base, 'I', project(base, 'I', centerAim('I')));
+  assert.equal(findRoute(wrong.board, []), null);
+  assert.equal(project(base, 'I', { col: 3, rotation: 0 }), null);
+  assert.equal(project(sectorBoard(SECTORS[1].rows), 'I', { col: 0, rotation: 1 }), null);
+  assert.deepEqual(aimPiece('I', 5, 0), { col: 2, rotation: 0 });
+  assert.deepEqual(aimPiece('T', -2, 1), { col: 0, rotation: 1 });
+  assert.equal(findRoute(sectorBoard(['#.....', '#.....']), ['I']), null);
+
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  try {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+      getItem(key) {
+        assert.equal(key, ORBIT_KEY);
+        return JSON.stringify({ horizon: 3, arc: -1, beam: '2', missing: 2 });
+      },
+    } });
+    const saved = loadOrbitRecord();
+    assert.deepEqual(saved, { horizon: 3 });
+    assert.deepEqual(awardStars(saved, 'horizon', 1), { horizon: 3 });
+    assert.deepEqual(awardStars(saved, 'arc', 2), { horizon: 3, arc: 2 });
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('blocked'); } });
+    assert.deepEqual(loadOrbitRecord(), {});
+  } finally {
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else delete globalThis.localStorage;
+  }
 }
 
 console.log('check-tetris: ok');

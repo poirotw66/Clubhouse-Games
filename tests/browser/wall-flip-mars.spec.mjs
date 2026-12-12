@@ -76,7 +76,7 @@ for (const mode of ['2d', '3d']) test(`wall-flip Mars rover: ${mode} selects, bu
     expect(stunt.airUsed).toBeCloseTo(5 * 0.45 * 1.2, 5);
     expect(stunt.spinTotal).toBeGreaterThan(Math.PI * 2);
     await expect(page.locator('[data-flight-keys]')).toContainText('快降');
-    await expect(page.locator('[data-flight-keys]')).toHaveText(/←|→|B|保持姿態/);
+    await expect(page.locator('[data-flight-keys]')).toHaveText(isMobile ? '放開著陸 · 按快降加速下降' : /B 噴射.*X.*↓/);
     if (isMobile) await expect(page.locator('#pad [data-act="suck"] span')).toHaveText('快降');
     // Release the controls. The real controller must finish the landing.
     const result = await page.evaluate(() => {
@@ -108,7 +108,7 @@ for (const mode of ['2d', '3d']) test(`wall-flip Mars rover: ${mode} selects, bu
     });
     expect(launchStage).toBe('climb');
     await expect(page.locator('[data-flight-keys]')).toContainText('快降');
-    await expect(page.locator('[data-flight-keys]')).toHaveText(/←|→|B|保持姿態/);
+    await expect(page.locator('[data-flight-keys]')).toHaveText(isMobile ? '放開著陸 · 按快降加速下降' : /B 噴射.*X.*↓/);
     if (isMobile) await expect(page.locator('#pad [data-act="stick"] span')).toHaveText('快降');
     const stats = await page.evaluate(() => {
       window.__wfStep(12);

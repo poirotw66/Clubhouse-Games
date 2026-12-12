@@ -19,6 +19,7 @@ import {
 } from './paddock.js';
 import { HOOF_KEYS, hoofMask, StrideCoach, mountStrideCoach, mountFallReview } from './stride-coach.js';
 import { CFG, LEG_CFG, MOD, dailyInfo, todayStr, makeLegStates, makeHorseState, simHorse, PHYSICS_TIERS, setPhysicsTier } from './physics.js';
+import { createCup, cupReplay } from './sunset-cup.js';
 import { SteeplechaseManager } from './steeplechase.js';
 import { CockpitManager } from './cockpit.js';
 import { SunlitPostFx } from './postfx.js';
@@ -131,7 +132,7 @@ const I18N = {
     opp:'對手', opp_win:'你贏了！', opp_lose:'對手較快…', opp_dnf:'對手未完賽',
     duel:'雙人對戰', duel_next:'換 2P 上場 →', duel_again:'再來一戰！',
     duel_p1win:'1P 獲勝！', duel_p2win:'2P 獲勝！', duel_draw:'平手！',
-    replay_skip:'▶ 略過（Space）',
+    replay_skip:'▶ 略過（Space）', replay_tap:'點一下略過', retry_hint:'Space / Enter / R 鍵立即再跑一次',
     share_title:'SHARE · 分享戰報',
     share_native:'系統分享（含圖卡）', share_copy:'複製戰報', share_download:'下載圖卡',
     share_x:'分享到 X', share_line:'分享到 LINE',
@@ -184,7 +185,7 @@ const I18N = {
     pause:'暫停', pause_title:'比賽暫停', resume:'繼續騎乘', pause_menu:'回到主選單',
     mob_btn_reset:'重整',
     mob_btn_getup:'起身',
-    perfect_hurdle:'★ PERFECT HURDLE 完美跨欄！',
+    perfect_hurdle:'★ 完美跨欄！',
     great_hurdle:'順利跨欄！',
     hurdle_clatter:'💥 撞倒障礙欄架！',
     tier_label:'物理手感模式',
@@ -313,7 +314,7 @@ const I18N = {
     opp:'OPP', opp_win:'You win!', opp_lose:'Opponent was faster…', opp_dnf:'Opponent did not finish',
     duel:'2P Duel', duel_next:"Player 2's turn →", duel_again:'Rematch!',
     duel_p1win:'Player 1 wins!', duel_p2win:'Player 2 wins!', duel_draw:'Draw!',
-    replay_skip:'▶ Skip (Space)',
+    replay_skip:'▶ Skip (Space)', replay_tap:'Tap to skip', retry_hint:'Press Space, Enter or R to retry',
     share_title:'SHARE YOUR RUN',
     share_native:'Share (with card)', share_copy:'Copy result', share_download:'Download card',
     share_x:'Share to X', share_line:'Share to LINE',
@@ -421,12 +422,14 @@ const tr = (k, params) => {
 };
 function applyI18n(){
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = tr(el.dataset.i18n); });
+  if (matchMedia('(pointer: coarse)').matches) $('lbSkip').textContent = tr('replay_tap');
   document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = tr(el.dataset.i18nPh); });
   document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
   langBtn.textContent = lang === 'zh' ? 'EN' : '中';
   if(typeof cockpit !== 'undefined' && cockpit) cockpit.tr = tr;
   if(typeof updateMuteBtnUI === 'function') updateMuteBtnUI();
   refreshPaddock();
+  cup.refresh();
 }
 
 /* ================================================================
@@ -1345,14 +1348,23 @@ function aiTick(dt){
 ================================================================ */
 function startReplay(){
   if(G.dnf||G.rec.length<90)return false;
-  G.replay={active:true,t:0,frames:G.rec.slice(-105)};   // last ~3.5 s
+  const reel = G.sunset ? cupReplay(G.rec, steeplechase.hurdles) : { frames:G.rec.slice(-105), cut:0 };
+  G.replay={active:true,t:0,...reel};
+  // Clear racing controls before letterboxing, including the bottom skip target.
+  for (const node of [hudEl, raceProgressEl, controlDock, keysBar]) node.classList.add('hidden');
+  cockpit.hide();
+  camShake = 0;
+  $('toast').classList.add('hidden');
+  camera.position.set(reel.frames[0][0] - 2.4, 1.18, 6.5);
+  lookCur.set(reel.frames[0][0] + 0.9, 1.05, 0);
+  lbTop.querySelector('.lbLabel').textContent = G.sunset ? cup.replayLabel(reel.cut > 0) : 'REPLAY';
   lbTop.classList.remove('hidden');
   lbBot.classList.remove('hidden');
   return true;
 }
 function endReplay(){
   if(!G.replay)return;
-  G.replay.active=false;
+  G.replay=null;
   G.doneT=0.9;   // result follows almost immediately
   lbTop.classList.add('hidden');
   lbBot.classList.add('hidden');
@@ -1406,9 +1418,9 @@ function perfInit(){   // lazy: `store` is defined further down the module
   applyPerfLevel(PERF.lvl);
   refreshPerfBtn();
 }
-function applyPerfLevel(lvl){
+function applyPerfLevel(lvl, persist = true){
   PERF.lvl=lvl;
-  if (PERF.mode === 'auto') store.set('cc_perf_lvl',lvl);
+  if (persist && PERF.mode === 'auto') store.set('cc_perf_lvl',lvl);
   renderer.setPixelRatio(lvl===0?Math.min(devicePixelRatio,2):1);
   if(lvl<=1){
     sun.castShadow=true;
@@ -1424,11 +1436,24 @@ function applyPerfLevel(lvl){
   postfx.resize(innerWidth, innerHeight, renderer.getPixelRatio());
 }
 function perfTick(dt){
+  if (document.hidden || PERF.mode !== 'auto') {
+    PERF.frames = PERF.secs = PERF.low = 0;
+    return;
+  }
   PERF.frames++; PERF.secs+=dt;
   if(PERF.secs>=1){
     const fps=PERF.frames/PERF.secs;
     PERF.frames=0; PERF.secs=0;
-    if(PERF.mode==='auto'&&(G.state==='run'||G.state==='fallen')){
+    const racing = G.state === 'run' || G.state === 'fallen';
+    if (!racing) {
+      // A slow title scene can delay the start button before the first race.
+      // Adapt for this session only, ignoring one-off shader compilation stalls.
+      PERF.low = fps < 15 ? PERF.low + 1 : 0;
+      if (PERF.low >= 2 && PERF.lvl < 2) {
+        applyPerfLevel(fps < 10 ? 2 : PERF.lvl + 1, false);
+        PERF.low = 0;
+      }
+    } else {
       if(fps < 15) PERF.low = 3;
       else if(fps < 45) PERF.low++;
       else PERF.low = 0;
@@ -1544,7 +1569,7 @@ document.querySelectorAll('#lbTabs [data-lb]').forEach(b=>{
 $('lbRefresh').addEventListener('click',()=>{$('lbRefresh').blur();refreshWorld(true);});
 
 uploadBtn.addEventListener('click',async()=>{
-  if(!LB.ok())return;
+  if(G.sunset||!LB.ok())return;
   const name=(nameInput.value.trim()||store.get('cc_name','')).slice(0,10);
   if(!name){nameInput.focus();toast(tr('lb_need_name'));return;}
   const now=Date.now(),last=store.get('cc_last_upload',0);
@@ -1658,7 +1683,7 @@ const G = {
   fallPose:null, simAcc:0, jumpPending:false,
   doneT:0, finishTime:0, dnf:false, resultShown:false, nPlant:4,
   lastBeepSec:99, countdown:0, lastCount:0,
-  elapsed:0, practice:false, replay:null, daily:false, dailyData:null, weather:'day',
+  elapsed:0, practice:false, sunset:false, replay:null, daily:false, dailyData:null, weather:'day',
   rhythmGuide:store.get('cc_rhythmGuide', true),
   ghostOn:true, ghostData:null, rec:[], recAcc:0,
 };
@@ -1669,13 +1694,42 @@ const held = {
   Space:false, KeyR:false
 };
 const steeplechase = new SteeplechaseManager();
+const cup = createCup({ store, language: () => lang, tier: () => CFG.tier });
+function resetCourse(sunset) {
+  steeplechase.reset(sunset);
+  cup.begin(sunset);
+  const radar = [...document.querySelectorAll('#radarSvg .radar-hurdle')];
+  for (const [i, x] of steeplechase.hurdlePositions.entries()) {
+    if (!progHurdleEls[i]) {
+      const marker = progHurdleEls[0].cloneNode(false);
+      marker.id = 'progH' + (i + 1);
+      progHurdleEls[0].before(marker);
+      progHurdleEls.push(marker);
+      const flag = radar[0].cloneNode(true);
+      flag.querySelector('text').textContent = 'H' + (i + 1);
+      radar.at(-1).after(flag);
+      radar.push(flag);
+    }
+    const marker = progHurdleEls[i];
+    marker.hidden = false;
+    marker.className = 'prog-hurdle';
+    marker.style.left = (x * 100 / CFG.finishX) + '%';
+    marker.title = x + 'm';
+    radar[i].style.display = '';
+    radar[i].setAttribute('transform', 'translate(' + (10 + 140 * x / CFG.finishX) + ',28)');
+  }
+  for (let i = steeplechase.hurdles.length; i < progHurdleEls.length; i++) {
+    progHurdleEls[i].hidden = true;
+    radar[i].style.display = 'none';
+  }
+}
 const cockpit = new CockpitManager({ tr });
 const strideCoach = new StrideCoach();
 const drawStrideCoach = mountStrideCoach({ tr, onRace: () => startRun(false) });
 const drawFallReview = mountFallReview({
   tr,
   onRecover: tryGetUp,
-  onRetry: () => startRun(G.practice, G.daily),
+  onRetry: () => startRun(G.practice, G.daily, G.sunset),
 });
 const runGuideToggle = $('runGuideToggle');
 const guideToggles = [$('titleGuideToggle'), runGuideToggle];
@@ -1710,6 +1764,7 @@ function triggerHurdleJump(){
     G.jumpPending = true;
     G.vy += 2.85;
     const res = steeplechase.triggerJump(G);
+    if (res.hurdle) res.hurdle.frame = G.rec.length;
     world.burstTurf(G.x, 0, res.grade === 'perfect' ? 4 : 2, res.grade === 'perfect');
     if(res.grade === 'perfect'){
       G.vx += res.boost || 0.9;
@@ -1773,14 +1828,15 @@ function resumeRun(){
 }
 $('pauseBtn').addEventListener('click', pauseRun);
 $('runResume').addEventListener('click', resumeRun);
-$('runRetry').addEventListener('click', () => startRun(G.practice, G.daily));
+$('runRetry').addEventListener('click', () => startRun(G.practice, G.daily, G.sunset));
 $('runMenu').addEventListener('click', toTitle);
 runPause.addEventListener('cancel', e => {
   e.preventDefault();
   resumeRun();
 });
 
-function startRun(practice,daily){
+function startRun(practice,daily,sunset=false){
+  G.sunset=sunset;
   setRaceControls(true);
   sfx.crowdStop();
   sfx.ensure();
@@ -1792,7 +1848,7 @@ function startRun(practice,daily){
   MOD.drag=G.daily?G.dailyData.drag:1;
   MOD.fric=G.daily?G.dailyData.fric:1;
   MOD.slope=G.daily?G.dailyData.slope:0;
-  G.weather=G.daily?G.dailyData.weather:(Math.random()<0.85?'day':Math.random()<0.6?'dusk':'rain');
+  G.weather=G.sunset?'dusk':G.daily?G.dailyData.weather:(Math.random()<0.85?'day':Math.random()<0.6?'dusk':'rain');
   applyWeather(G.weather);
   if(G.daily){
     hudDay.textContent=G.dailyData.date.slice(5);
@@ -1802,6 +1858,10 @@ function startRun(practice,daily){
   }else{
     dayPill.classList.add('hidden');
     dailyBannerEl.classList.add('hidden');
+  }
+  if(G.sunset){
+    dailyBannerEl.textContent = cup.intro;
+    dailyBannerEl.classList.remove('hidden');
   }
   G.x=0; G.vx=0; G.vy=0; G.y=CFG.bodyY;
   G.pitch=0; G.pitchV=0; G.roll=0; G.rollV=0; G.yaw=0; G.z=0;
@@ -1817,9 +1877,9 @@ function startRun(practice,daily){
   hideCadenceBanner();
   lbTop.classList.add('hidden');
   lbBot.classList.add('hidden');
-  aiStart(DUEL.on||TOUR.on ? (TOUR.on?TOUR_AI[TOUR.leg-1]:null) : aiSel);
+  aiStart(G.sunset ? null : DUEL.on||TOUR.on ? (TOUR.on?TOUR_AI[TOUR.leg-1]:null) : aiSel);
   const rv=store.get('cc_rival',null);
-  G.ghostData=rv?{t:rv.t/10,pose:rv.pose}:store.get('cc_ghost',null);
+  G.ghostData=G.sunset?null:rv?{t:rv.t/10,pose:rv.pose}:store.get('cc_ghost',null);
   resetLegsNeutral();
   titleScreen.classList.add('hidden');
   resultScreen.classList.add('hidden');
@@ -1830,7 +1890,7 @@ function startRun(practice,daily){
   keysBar.classList.remove('hidden');
   world.resetStartGate(true);
   world.resetFinishTape();
-  steeplechase.reset();
+  resetCourse(G.sunset);
   cockpit.reset();
   cockpit.show();
   drawFallReview(null, G);
@@ -1854,7 +1914,8 @@ function toTitle(){
   strideCoach.reset();
   hideCadenceBanner();
   cockpit.hide();
-  steeplechase.reset();
+  G.sunset = false;
+  resetCourse(false);
   if(balanceMeter)balanceMeter.classList.add('hidden');
   if(keyQ)keyQ.classList.remove('pair-suggest');
   if(keyW)keyW.classList.remove('pair-suggest');
@@ -1905,6 +1966,7 @@ function finishRace(){
   setRaceControls(false);
   G.state='done'; G.doneT=0; G.dnf=false;
   G.finishTime=G.elapsed;
+  if (G.sunset) cup.settle(steeplechase.hurdles, true, G.finishTime);
   if(DUEL.on)duelRecord(G.finishTime);
   hideCadenceBanner();
   if(balanceMeter)balanceMeter.classList.add('hidden');
@@ -1924,7 +1986,9 @@ function finishRace(){
 function timeUp(){
   setRaceControls(false);
   G.state='done'; G.doneT=0; G.dnf=true;
+  $('toast').classList.add('hidden');
   G.finishTime=CFG.timeLimit;
+  if (G.sunset) cup.settle(steeplechase.hurdles, false, G.finishTime);
   if(DUEL.on)duelRecord(G.finishTime);
   hideCadenceBanner();
   if(balanceMeter)balanceMeter.classList.add('hidden');
@@ -1963,7 +2027,7 @@ function showResult(){
   duelRow.classList.add('hidden');
   codeRow.classList.add('hidden');
   uploadRow.classList.add('hidden');
-  const canRace=!G.dnf&&!G.practice&&!DUEL.on&&!TOUR.on;
+  const canRace=!G.dnf&&!G.practice&&!G.sunset&&!DUEL.on&&!TOUR.on;
   const ranked=canRace&&!G.daily;
 
   if(TOUR.on){
@@ -1999,7 +2063,7 @@ function showResult(){
     }
   }else{
     retryBtn.textContent=tr('retry');
-    retryBtn.title='Space / Enter / R 再跑一次';
+    retryBtn.title=tr('retry_hint');
     if(AI.level){
       const at=AI.finishTime;
       let msg;
@@ -2084,6 +2148,7 @@ function showResult(){
   cockpit.hide();
   drawFallReview(null, G);
   aiPill.classList.add('hidden');
+  if (G.sunset) cup.show();
   resultScreen.classList.remove('hidden');
 }
 
@@ -2210,7 +2275,15 @@ function simStep(dt){
 function updateDone(dt){
   if(G.replay&&G.replay.active){
     G.replay.t+=dt*0.5;                    // slow motion
-    if(G.replay.t>=3.5)endReplay();
+    if (G.replay.cut && G.replay.t * 30 >= G.replay.cut) {
+      G.replay.cut = 0;
+      lbTop.querySelector('.lbLabel').textContent = cup.replayLabel(false);
+      // Cut directly to the finish rather than panning across the intervening course.
+      const frame = G.replay.frames[Math.min(Math.floor(G.replay.t * 30), G.replay.frames.length - 1)];
+      camera.position.set(frame[0] - 2.4, 1.18, 6.5);
+      lookCur.set(frame[0] + 0.9, 1.05, 0);
+    }
+    if(G.replay.t>=G.replay.frames.length / 30)endReplay();
     return;
   }
   G.doneT+=dt;
@@ -2238,7 +2311,7 @@ function primaryAction(){
     else if(TOUR.on)tourStart();
     else if(DUEL.on&&DUEL.turn===1){DUEL.turn=2;startRun(false);}
     else if(DUEL.on)duelStart();
-    else startRun(G.practice, G.daily);
+    else startRun(G.practice, G.daily, G.sunset);
   }
 }
 // Name / code fields need Space, Enter, arrows, letter keys; skip game binds
@@ -2280,7 +2353,7 @@ addEventListener('keydown',e=>{
       setHeld('KeyR', true);
       if(G.state==='done'&&G.resultShown)primaryAction();
       else if(G.fallPose||G.state==='fallen')tryGetUp();
-      else if(G.state==='run')startRun(G.practice, G.daily);
+      else if(G.state==='run')startRun(G.practice, G.daily, G.sunset);
     }
     return;
   }
@@ -2331,7 +2404,7 @@ window.__handleMatrixKeyDown = function(code){
     } else if(G.fallPose || G.state === 'fallen'){
       tryGetUp();
     } else if(G.state === 'run'){
-      startRun(G.practice, G.daily);
+      startRun(G.practice, G.daily, G.sunset);
     }
   } else if(code === 'Space'){
     if(G.replay && G.replay.active) endReplay();
@@ -2392,7 +2465,7 @@ function setupMobileCockpitTouch(){
       if(G.fallPose || G.state === 'fallen'){
         tryGetUp();
       } else if(G.state === 'run'){
-        startRun(G.practice, G.daily);
+        startRun(G.practice, G.daily, G.sunset);
       }
     });
     btnReset.addEventListener('pointerup', () => setHeld('KeyR', false));
@@ -2452,7 +2525,7 @@ function setupDockActions(){
       sfx.ensure();
       setHeld('KeyR', true);
       if(G.fallPose || G.state === 'fallen') tryGetUp();
-      else if(G.state === 'run') startRun(G.practice, G.daily);
+      else if(G.state === 'run') startRun(G.practice, G.daily, G.sunset);
     });
     const endR = () => setHeld('KeyR', false);
     actResetBtn.addEventListener('pointerup', endR);
@@ -2480,6 +2553,14 @@ function setupDockActions(){
   }
 }
 
+$('cupStart').addEventListener('click', () => {
+  $('cupStart').blur();
+  startRun(false, false, true);
+});
+$('cupSilks').addEventListener('click', () => {
+  cup.toggle();
+  horseParts.setGoldSilks(cup.wearingGold);
+});
 startBtn.addEventListener('click',()=>{startBtn.blur();startRun(false);});
 practiceBtn.addEventListener('click',()=>{practiceBtn.blur();startRun(true);});
 retryBtn.addEventListener('click',()=>{
@@ -2523,6 +2604,7 @@ document.querySelectorAll('#tierRow .modeChip').forEach(b=>{
     setPhysicsTier(currentTier);
     localStorage.setItem('cc_physics_tier', currentTier);
     refreshTierChips();
+    cup.refresh();
     toast(tr('tier_' + currentTier));
   });
 });
@@ -2603,6 +2685,7 @@ ghostBtn.addEventListener('click',()=>{
 ghostBtn.style.opacity=G.ghostOn?'1':'0.4';
 
 saveScoreBtn.addEventListener('click',()=>{
+  if(G.sunset)return;
   const name=(nameInput.value.trim()||'馬主').slice(0,10);
   store.set('cc_name',name);
   const board=store.get('cc_board',[]);
@@ -2641,6 +2724,8 @@ function shareText(){
     const at=AI.finishTime!=null?AI.finishTime.toFixed(1)+'s':'DNF';
     mode=zh?`vs ${tr('ai_'+AI.level)}（${at}）${tr(aiOutcomeKey())}`
           :`vs ${tr('ai_'+AI.level)} (${at}) — ${tr(aiOutcomeKey())}`;
+  }else if(G.sunset){
+    mode=cup.summary;
   }else if(G.practice){
     mode=zh?'練習模式':'practice';
   }else{
@@ -2706,6 +2791,8 @@ async function makeShareCard(){
   }else if(AI.level){
     const at=AI.finishTime!=null?AI.finishTime.toFixed(1)+'s':'DNF';
     mode=`vs ${tr('ai_'+AI.level)} ${at}s · ${tr(aiOutcomeKey())}`;
+  }else if(G.sunset){
+    mode=cup.summary;
   }else if(G.practice){
     mode=tr('practice');
   }else{
@@ -3063,6 +3150,7 @@ function updateHud(){
     }
   }
 
+  if (G.sunset && riding()) cup.cue(steeplechase.getNextHurdle(G.x), G.x);
   // Unified Bottom Dock Action States (Aero stamina, Hurdle jump window, Pulsing Fall Get-Up)
   if(actAeroBtn){
     actAeroBtn.classList.toggle('is-active', !!cockpit.aeroActive);
@@ -3192,7 +3280,7 @@ function tick(dt, noRender, frameTime = dt){
     }
     const warnOn = G.state === 'run' && G.countdown <= 0 && (Math.abs(G.roll) > 0.32 || Math.abs(G.pitch) > 0.4);
     tipWarnEl.classList.toggle('hidden', !warnOn);
-    if(!G.practice && G.state === 'run' && G.topSpeed >= 2.5) unlock('sprint');
+    if(!G.practice && !G.sunset && G.state === 'run' && G.topSpeed >= 2.5) unlock('sprint');
     // Crowd murmur swells smoothly over the final 15m sprint (35m -> 50m)
     sfx.crowdSet(THREE.MathUtils.clamp((G.x - 35) / 15, 0, 1));
   }
@@ -3238,6 +3326,7 @@ addEventListener('resize', () => {
 ================================================================ */
 buildSpeedLines();
 buildHorse();
+horseParts.setGoldSilks(cup.wearingGold);
 buildGhost();
 buildAIHorse();
 applyWeather('day');
@@ -3282,6 +3371,7 @@ window.__openResultForUpload = async function(opts){
   G.state = 'done';
   G.dnf = false;
   G.practice = false;
+  G.sunset = false;
   G.daily = daily;
   G.dailyData = daily ? dailyInfo() : null;
   G.finishTime = finishTime;

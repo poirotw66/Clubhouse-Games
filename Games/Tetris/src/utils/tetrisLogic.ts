@@ -425,7 +425,7 @@ export interface ClearResult {
 export function clearLines(board: Cell[][]): ClearResult {
   const remaining: Cell[][] = [];
   let cleared = 0;
-  for (let r = 0; r < BOARD_SIZE.rows; r++) {
+  for (let r = 0; r < board.length; r++) {
     const full = board[r].every((cell) => cell !== null);
     if (full) {
       cleared += 1;
@@ -433,8 +433,8 @@ export function clearLines(board: Cell[][]): ClearResult {
       remaining.push(board[r]);
     }
   }
-  while (remaining.length < BOARD_SIZE.rows) {
-    remaining.unshift(Array<Cell>(BOARD_SIZE.cols).fill(null));
+  while (remaining.length < board.length) {
+    remaining.unshift(Array<Cell>(board[0].length).fill(null));
   }
   return { board: remaining, linesCleared: cleared };
 }
@@ -905,8 +905,8 @@ export function tetrominoBlockUrl(type: TetrominoType): string {
   return `${import.meta.env.BASE_URL}blocks/${type.toLowerCase()}.jpg`;
 }
 
-export function getTrimmedShape(type: TetrominoType): boolean[][] {
-  const matrix = getShapeMatrix(type, 0);
+export function getTrimmedShape(type: TetrominoType, rotation: Rotation = 0): boolean[][] {
+  const matrix = getShapeMatrix(type, rotation);
   let top = matrix.length;
   let bottom = -1;
   let left = matrix[0].length;

@@ -82,3 +82,90 @@ if (includes('Baseball-Life')) {
     await expect(page.locator('#name-input')).toBeVisible();
   });
 }
+
+if (includes('Blackjack-main')) {
+  test('blackjack: practicing a missed decision leaves the table and save intact', async ({ page }) => {
+    await page.goto('./Games/Blackjack-main/');
+    const button = (scope, name) => scope.getByRole('button', { name, exact: true });
+    await button(page, '$10').click();
+    const saved = () => page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
+    const before = await saved();
+    await button(page, '五手決策練習').click();
+    const practice = page.locator('dialog.bj-practice');
+    for (const [index, action] of ['要牌', '要牌', '加倍', '分牌', '投降'].entries()) {
+      if (index) await button(practice, '下一手').click();
+      await button(practice, action).click();
+    }
+    await button(practice, '重練錯題（1）').click();
+    await button(practice, '停牌').click();
+    await button(practice, '回到牌桌').click();
+    await expect(practice).toBeHidden();
+    await expect(button(page, '發牌')).toBeEnabled();
+    expect(await saved()).toEqual(before);
+  });
+}
+
+if (includes('Reversi')) {
+  test('reversi: trying another line preserves the live board', async ({ page }) => {
+    await page.goto('./Games/Reversi/');
+    await page.getByRole('button', { name: '雙人對戰', exact: true }).click();
+    const board = page.locator('[data-reversi-cell]');
+    for (let turn = 0; turn < 4; turn++) await page.locator('[data-reversi-cell]:enabled').first().click();
+    const position = () => board.evaluateAll(cells => cells.map(cell => cell.getAttribute('aria-label')));
+    const before = await position();
+    await page.getByRole('button', { name: '對局分析', exact: true }).click();
+    await page.getByText('對局複盤 · 試下另一手').click();
+    const study = page.locator('dialog.rv-study');
+    await study.locator('.rv-study-options button').last().click();
+    await study.getByRole('button', { name: '回到落子前' }).click();
+    await study.getByRole('button', { name: '關閉複盤' }).click();
+    await page.getByRole('button', { name: '關閉對局分析' }).click();
+    await expect(board).toHaveCount(64);
+    expect(await position()).toEqual(before);
+  });
+}
+
+if (includes('Tetris')) {
+  test('tetris: a hinted orbit clear earns one persistent star', async ({ page }) => {
+    await page.goto('./Games/Tetris/');
+    const enter = () => page.getByRole('button', { name: '星軌全消', exact: true }).click();
+    await enter();
+    const puzzle = page.locator('dialog.orbit-dialog');
+    await puzzle.getByRole('button', { name: '提示' }).click();
+    await puzzle.getByRole('button', { name: '落下' }).click();
+    await expect(puzzle.getByLabel('本次獲得 1 星')).toBeVisible();
+    await page.reload();
+    await enter();
+    await expect(puzzle.getByRole('button', { name: /第 1 關 .*1 星/ })).toBeVisible();
+  });
+}
+
+if (includes('Wall-Flip')) {
+  test('wall-flip: skyline goals start fresh after a failed attempt', async ({ page }) => {
+    await page.goto('./Games/Wall-Flip/');
+    const option = page.locator('.wf-sky-option');
+    await option.click();
+    await expect(option).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#launchStart').click();
+    await page.keyboard.down('Space');
+    await page.evaluate(() => window.__wfStep(2));
+    await page.keyboard.up('Space');
+    await page.evaluate(() => window.__wfStep(12));
+    await expect(page.locator('.wf-sky-report')).toContainText(/中斷|incomplete/i);
+    await page.locator('[data-coach-retry]').click();
+    await expect(page.locator('.wf-sky-live li.current')).toHaveCount(1);
+    await expect(page.locator('.wf-sky-live li.done')).toHaveCount(0);
+  });
+}
+
+if (includes('Clip-Clop')) {
+  test('clip-clop: sunset cup starts with all five fences visible', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.addInitScript(() => { window.__manual = true; });
+    await page.goto('./Games/Clip-Clop/');
+    await page.waitForFunction(() => window.__ready);
+    await page.locator('#cupStart').click();
+    await page.evaluate(() => window.__tick(0.05, false));
+    await expect(page.locator('.prog-hurdle:visible')).toHaveCount(5);
+  });
+}

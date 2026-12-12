@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { X, BarChart3, SlidersHorizontal, BookOpen } from 'lucide-react';
 import type { Difficulty, Mode } from '../utils/tetrisLogic';
@@ -58,6 +59,7 @@ function starsLabel(n: number): string {
 }
 
 interface TabletopDrawerProps {
+  orbitButton: ReactNode;
   open: boolean;
   initialTab: DrawerTab;
   onClose: () => void;
@@ -78,6 +80,7 @@ interface TabletopDrawerProps {
 }
 
 export function TabletopDrawer({
+  orbitButton,
   open,
   initialTab,
   onClose,
@@ -109,7 +112,7 @@ export function TabletopDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-[#24180f]/35 backdrop-blur-[2px]"
+      className="fixed inset-0 z-40 flex justify-end bg-[#051124]/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="牌局統計與進階選單"
@@ -119,10 +122,10 @@ export function TabletopDrawer({
     >
       <div className="w-full max-w-md h-full bg-[#f7f2e8] text-[#2b221a] border-l border-[#c7a257]/55 shadow-2xl flex flex-col">
         {/* Drawer Header */}
-        <div className="px-4 py-3.5 border-b border-[#dfd4c2] flex items-center justify-between bg-[#efe8da]">
+        <div className="px-4 py-3.5 border-b border-[#3d5c83] flex items-center justify-between bg-[#162e50]">
           <div>
-            <h2 className="text-sm font-bold text-[#2b221a]">牌局統計與設定</h2>
-            <p className="text-[11px] text-[#6a5b4c]">查看面板時停表。切換模式或難度會重新開局。</p>
+            <h2 className="text-sm font-bold text-[#ffe4b1]">本局統計與設定</h2>
+            <p className="text-[11px] text-[#b5cce8]">查看面板時停表。切換標準模式或難度會重新開局。</p>
           </div>
           <button
             type="button"
@@ -291,6 +294,9 @@ export function TabletopDrawer({
 
           {tab === 'modes' && (
             <div className="space-y-4">
+              <div className="flex items-center gap-3 text-xs">
+                {orbitButton} 八關全消解謎，可隨時返回原局。
+              </div>
               <section className="space-y-2">
                 <h3 className="font-bold text-[#6a5b4c] uppercase tracking-wider text-[11px]">
                   標準模式
