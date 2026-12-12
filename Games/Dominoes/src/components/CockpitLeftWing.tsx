@@ -3,6 +3,7 @@ import type {
   DominoesState,
   EndId,
   RuleVariant,
+  SeatId,
 } from '../utils/dominoesLogic';
 import {
   analyzeBlockadeThreat,
@@ -31,6 +32,7 @@ import {
 
 interface CockpitLeftWingProps {
   state: DominoesState;
+  viewerSeat: SeatId;
   ruleVariant: RuleVariant;
   onSelectPlay?: (tileId: number, end: EndId) => void;
   selectedTileId: number | null;
@@ -44,6 +46,7 @@ interface CockpitLeftWingProps {
 
 export function CockpitLeftWing({
   state,
+  viewerSeat,
   ruleVariant,
   onSelectPlay,
   selectedTileId,
@@ -56,14 +59,14 @@ export function CockpitLeftWing({
 }: CockpitLeftWingProps) {
   const [activeTab, setActiveTab] = useState<'radar' | 'matrix' | 'scoring' | 'craft'>('radar');
 
-  const matrix = useMemo(() => getTileMatrix(state, 0), [state]);
+  const matrix = useMemo(() => getTileMatrix(state, viewerSeat), [state, viewerSeat]);
   const suitAnalysis = useMemo(() => getPipSuitAnalysis(matrix), [matrix]);
   const scoringSims = useMemo(() => {
     if (ruleVariant !== 'fives') return [];
-    return simulateAllFivesScores(state.hands[0] ?? [], state.board);
-  }, [ruleVariant, state.hands, state.board]);
-  const threat = useMemo(() => analyzeBlockadeThreat(state, 0), [state]);
-  const trajectory = useMemo(() => analyzeChainEndsTrajectory(state, 0), [state]);
+    return simulateAllFivesScores(state.hands[viewerSeat] ?? [], state.board);
+  }, [ruleVariant, state.hands, state.board, viewerSeat]);
+  const threat = useMemo(() => analyzeBlockadeThreat(state, viewerSeat), [state, viewerSeat]);
+  const trajectory = useMemo(() => analyzeChainEndsTrajectory(state, viewerSeat), [state, viewerSeat]);
 
   const unseenTotal = useMemo(
     () => matrix.filter((m) => m.status === 'unseen').length,

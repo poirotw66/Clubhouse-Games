@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
 import { BLACKJACK_LORE } from '@clubhouse/shared/lore/cardsBoard';
@@ -15,7 +15,6 @@ import {
   evenMoneyPayout,
   blackjackPayout,
   blackjackPayoutLabel,
-  calculateNetProfitDelta,
   formatHandTotal,
   isPairHand,
   isAcePair,
@@ -207,7 +206,6 @@ export default function App() {
   const handDecisionsRef = useRef<DecisionRecord[]>([]);
   const statsRecordedRef = useRef(false);
   const balanceRef = useRef(balance);
-  const pendingSideBetRef = useRef(0);
   const dailyHandsRef = useRef(0);
   const dailyStratCorrectRef = useRef(0);
   const dailyStratTotalRef = useRef(0);
@@ -469,7 +467,7 @@ export default function App() {
       setHandVerdicts([]);
     }
 
-    const profit = calculateNetProfitDelta(hands, rules.bjPayout);
+    const profit = balanceAfter - handStartBalanceRef.current;
     let outcome: HandOutcome = 'push';
     if (profit > 0) {
       outcome =
@@ -482,12 +480,11 @@ export default function App() {
       outcome = 'push';
     }
 
-    const profitDelta = balanceAfter - handStartBalanceRef.current;
     const mode = tableModeRef.current;
 
     if (mode === 'career') {
       setStats(prev =>
-        recordHandResult(prev, outcome, balanceAfter, profitDelta, feedback.correct, feedback.total),
+        recordHandResult(prev, outcome, balanceAfter, profit, feedback.correct, feedback.total),
       );
       return;
     }
@@ -579,6 +576,7 @@ export default function App() {
     if (!isTableUnlocked(tableId, stats.peakBankroll)) return;
     setStats(prev => ({ ...prev, tableId }));
     setCurrentBet(0);
+    setSideBet(0);
     setBetHistory([]);
   };
 
@@ -602,7 +600,7 @@ export default function App() {
     ) {
       return;
     }
-    if (sessionResult) return;
+    if (sessionResult || gameState !== 'betting' || holeCardSuspense) return;
 
     let currentShoe = maybeReshuffle(shoe);
     if (currentShoe !== shoe) {
@@ -617,7 +615,6 @@ export default function App() {
     setHandVerdicts([]);
     setPeekResolved(false);
     handStartBalanceRef.current = balance;
-    pendingSideBetRef.current = ppStake;
     setBalanceTracked(prev => prev - currentBet - ppStake);
     setSideBet(0);
     setInsuranceBet(0);
@@ -1112,26 +1109,19 @@ export default function App() {
     setGameState('gameOver');
     finalizeHandStats(newHands, balanceRef.current, finalDealerCards, currentShoe ?? shoe);
 
-    if (dBusted) {
-      setMessage('莊家爆牌！你贏了。');
-    } else {
-      const netProfit = calculateNetProfitDelta(newHands, rules.bjPayout);
-      if (netProfit > 0) setMessage('你贏了！');
-      else if (netProfit < 0) setMessage('莊家贏了。');
-      else setMessage('和局。');
-    }
+    const dealerNote = dBusted ? '莊家爆牌。' : '莊家 ' + dScore + ' 點。';
+    setMessage(dealerNote);
   };
 
-  const resultPrompt = useMemo((): 'win' | 'lose' | 'push' | null => {
-    if (gameState !== 'gameOver' || playerHands.length === 0) return null;
-    const profit = calculateNetProfitDelta(playerHands, rules.bjPayout);
-    if (profit > 0) return 'win';
-    if (profit < 0) return 'lose';
-    return 'push';
-  }, [gameState, playerHands, rules.bjPayout]);
+  // Insurance, side bets, splits and even money all affect the actual net result.
+  const roundDelta = balance - handStartBalanceRef.current;
+  const resultPrompt = gameState !== 'gameOver' || !playerHands.length
+    ? null
+    : roundDelta > 0 ? 'win' : roundDelta < 0 ? 'lose' : 'push';
 
   useEffect(() => {
     if (gameState === 'gameOver' && prevGameStateRef.current !== 'gameOver') {
+      setShowModes(false);
       const isNaturalBJ = playerHands.some(
         h => h.status === 'blackjack' && !h.fromSplit,
       );
@@ -1139,7 +1129,7 @@ export default function App() {
         h => (h.status === 'won' || h.status === 'blackjack') && h.isDoubled,
       );
 
-      if (isNaturalBJ || isDoubleWin) {
+      if (resultPrompt === 'win' && (isNaturalBJ || isDoubleWin)) {
         // Natural Blackjack win or winning Double Down hand: celebratory impact
         playWin();
         triggerChipFountain();
@@ -1169,6 +1159,8 @@ export default function App() {
     const career = loadBalance();
     setBalanceTracked(career);
     setSessionStartBalance(career);
+    setHandVerdicts([]);
+    clearHint();
     setCurrentBet(0);
     setSideBet(0);
     setBetHistory([]);
@@ -1195,6 +1187,8 @@ export default function App() {
     if (gameState !== 'betting' || tableMode !== 'career') return;
     sessionClosingRef.current = false;
     setSessionResult(null);
+    setHandVerdicts([]);
+    clearHint();
     setTableMode('daily');
     tableModeRef.current = 'daily';
     setShoe(createDailyShoe(todayKey));
@@ -1222,6 +1216,8 @@ export default function App() {
     if (career < TIN_BUY_IN) return;
     if (gameState !== 'betting' || tableMode !== 'career') return;
     saveBalance(career - TIN_BUY_IN);
+    setHandVerdicts([]);
+    clearHint();
     sessionClosingRef.current = false;
     setSessionResult(null);
     const seed = tournamentSeed(`${Date.now()}:${career}`);
@@ -1280,10 +1276,11 @@ export default function App() {
   };
 
   const resetRoundToBetting = () => {
-    if (sessionResult) return;
+    if (sessionResult || gameState !== 'gameOver') return;
     setGameState('betting');
     setPlayerHands([]);
     setDealerCards([]);
+    if (currentBet > balance) setCurrentBet(0);
     setMessage(shoe.needsReshuffle ? '牌靴將於下局洗切。' : '');
     setInsuranceBet(0);
     setPeekPending(false);
@@ -1406,7 +1403,7 @@ export default function App() {
     canUndoBet,
     canHint: !!canHint,
     gameState,
-    hasOpenModal: showRules || showLore || showStats || showModes || showShortcuts || !!sessionResult,
+    hasOpenModal: holeCardSuspense || drawerOpen || showRules || showLore || showStats || showModes || showShortcuts || !!sessionResult,
   });
 
   const feltRuleStamp =
@@ -1419,7 +1416,9 @@ export default function App() {
         data-bj-felt="1"
         className="h-dvh min-h-screen max-h-screen w-full bj-walnut-frame p-1.5 sm:p-2.5 md:p-3.5 text-[#faf6ee] overflow-hidden relative flex flex-col"
       >
-        <BackToMenu onBackToTitle={() => setShowModes(true)} titleLabel="遊戲選單" />
+        {gameState !== 'gameOver' && !showModes && (
+          <BackToMenu onBackToTitle={() => setShowModes(true)} titleLabel="遊戲選單" />
+        )}
 
         {/* Inner Brass-Trimmed Emerald Baize Tabletop */}
         <div className="flex-1 min-h-0 w-full rounded-[16px] sm:rounded-[22px] bj-felt-well relative overflow-hidden flex flex-col items-center justify-between px-2.5 py-2 sm:px-5 sm:py-3.5 md:px-6 md:py-4">
@@ -1732,6 +1731,7 @@ export default function App() {
 
           {/* Tactile Action Dock */}
           <TableActionDock
+            resolving={holeCardSuspense}
             gameState={gameState}
             tableMode={tableMode}
             table={table}
@@ -1812,7 +1812,7 @@ export default function App() {
             variant={resultPrompt === 'win' ? 'win' : resultPrompt === 'lose' ? 'lose' : 'neutral'}
             stats={[
               { label: '餘額', value: `$${balance}` },
-              { label: '本局', value: `$${currentBet}` },
+              { label: '本局淨額', value: (roundDelta < 0 ? '−' : roundDelta > 0 ? '+' : '') + '$' + Math.abs(roundDelta) },
               ...(tableMode === 'career'
                 ? [{ label: '連勝', value: String(stats.streak) }]
                 : [{ label: '進度', value: modeProgressLabel ?? '—' }]),
@@ -1833,7 +1833,10 @@ export default function App() {
               resetRoundToBetting();
             }}
             secondaryLabel="遊戲選單"
-            onSecondary={() => setShowModes(true)}
+            onSecondary={() => {
+              resetRoundToBetting();
+              setShowModes(true);
+            }}
           />
         )}
 
@@ -1871,6 +1874,7 @@ export default function App() {
 
         <ModesPanel
           open={showModes}
+          canChangeMode={gameState === 'betting' && !holeCardSuspense}
           onClose={() => setShowModes(false)}
           careerBalance={tableMode === 'career' ? balance : loadBalance()}
           dailyPersist={dailyPersist}

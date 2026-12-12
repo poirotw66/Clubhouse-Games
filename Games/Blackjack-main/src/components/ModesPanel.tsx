@@ -21,6 +21,7 @@ import {
 
 interface ModesPanelProps {
   open: boolean;
+  canChangeMode: boolean;
   onClose: () => void;
   careerBalance: number;
   dailyPersist: DailyPersist;
@@ -62,6 +63,7 @@ async function copyText(text: string): Promise<boolean> {
 
 export const ModesPanel: React.FC<ModesPanelProps> = ({
   open,
+  canChangeMode,
   onClose,
   careerBalance,
   dailyPersist,
@@ -135,6 +137,11 @@ export const ModesPanel: React.FC<ModesPanelProps> = ({
           </div>
         </div>
 
+        {!canChangeMode && (
+          <p role="status" className="mb-3 text-sm text-[#f3dfb4]">
+            本局進行中，請先完成這一手再切換模式。
+          </p>
+        )}
         {activeMode !== 'career' && (
           <div className="mb-3 rounded-xl border border-[#c8a45c]/45 bg-[#c8a45c]/12 p-3">
             <p className="text-sm font-bold text-[#f3dfb4]">
@@ -142,8 +149,9 @@ export const ModesPanel: React.FC<ModesPanelProps> = ({
             </p>
             <button
               type="button"
+              disabled={!canChangeMode}
               onClick={onReturnCareer}
-              className="mt-2 w-full min-h-[44px] rounded-xl bg-[#342217] hover:bg-[#442d1f] border border-[#c8a45c]/30 text-[#f5ede0] font-bold touch-manipulation"
+              className="mt-2 disabled:opacity-40 w-full min-h-[44px] rounded-xl bg-[#342217] hover:bg-[#442d1f] border border-[#c8a45c]/30 text-[#f5ede0] font-bold touch-manipulation"
             >
               返回生涯桌（不計完整通關）
             </button>
@@ -185,7 +193,7 @@ export const ModesPanel: React.FC<ModesPanelProps> = ({
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={activeMode !== 'career'}
+              disabled={!canChangeMode || activeMode !== 'career'}
               onClick={onStartDaily}
               className="flex-1 min-h-[44px] rounded-xl bg-[#1f6b4b] hover:bg-[#26805a] border border-[#8fd3ae]/30 disabled:opacity-40 text-[#faf6ee] font-black tracking-widest touch-manipulation"
             >
@@ -223,7 +231,7 @@ export const ModesPanel: React.FC<ModesPanelProps> = ({
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={activeMode !== 'career' || !canEnterTournament}
+              disabled={!canChangeMode || activeMode !== 'career' || !canEnterTournament}
               onClick={onStartTournament}
               className="flex-1 min-h-[44px] rounded-xl bg-gradient-to-b from-[#d9b66b] to-[#b78a3a] hover:from-[#e3c47d] hover:to-[#c49644] disabled:opacity-40 text-[#23140b] font-black tracking-widest touch-manipulation"
             >
