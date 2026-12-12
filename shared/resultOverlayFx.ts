@@ -89,6 +89,7 @@ export function countUpStat(
   const duration = Math.max(480, Math.min(1500, opts.durationMs ?? 980 * fxMultiplier()));
   const start = performance.now();
   const from = 0;
+  el.textContent = formatCountedValue(parsed, from);
   const to = parsed.value;
   let raf = 0;
   let cancelled = false;
@@ -101,13 +102,15 @@ export function countUpStat(
 
   const tick = (now: number) => {
     if (cancelled) return;
-    const t = Math.min(1, (now - start) / duration);
+    // rAF timestamps refer to the frame start, which can predate this mount.
+    const t = Math.max(0, Math.min(1, (now - start) / duration));
     const eased = 1 - (1 - t) ** 3;
     const current = from + (to - from) * eased;
-    el.textContent = formatCountedValue(parsed, current);
-    if (t < 1) raf = requestAnimationFrame(tick);
-    else {
-      el.textContent = formatCountedValue(parsed, to);
+    if (t < 1) {
+      el.textContent = formatCountedValue(parsed, current);
+      raf = requestAnimationFrame(tick);
+    } else {
+      el.textContent = parsed.text;
       punch();
     }
   };

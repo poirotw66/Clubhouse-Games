@@ -295,7 +295,7 @@ export function resultOverlayChromeCss(p: string): string {
     0 0 72px rgba(45, 212, 191, 0.38),
     0 0 110px rgba(244, 114, 182, 0.16),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  animation: ${p}-card-in 640ms cubic-bezier(0.12, 0.9, 0.2, 1) 60ms both;
+  animation: ${p}-card-in 200ms ease-out both;
   isolation: isolate;
 }
 .${p}__card::before {
@@ -587,8 +587,9 @@ export function resultOverlayChromeCss(p: string): string {
   to { opacity: 1; transform: none; }
 }
 @keyframes ${p}-card-in {
-  from { opacity: 0; transform: translate3d(0, 28px, 0) scale(0.9); }
-  to { opacity: 1; transform: none; }
+  /* Keep action hit areas stationary while the score panel appears. */
+  from { opacity: 0.55; }
+  to { opacity: 1; }
 }
 @keyframes ${p}-sheen {
   from { transform: translate3d(-80%, 0, 0); opacity: 0; }

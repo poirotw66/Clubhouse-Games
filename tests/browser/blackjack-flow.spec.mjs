@@ -100,3 +100,55 @@ test('blackjack: complete twenty daily hands once and return with career chips i
   expect(day).toMatchObject({ completed: true, attempts: 1, handsPlayed: 20 });
   expect(await career()).toEqual(before);
 });
+
+test('blackjack: settle all fifteen Tin Cup hands and keep the exact result after re-entry', async ({ page, isMobile }) => {
+  test.setTimeout(150_000);
+  const { press, result } = table(page, isMobile);
+  const standings = page.locator('[aria-label="錫標賽排名"]');
+  const balance = () => page.evaluate(() => Number(localStorage.getItem('clubhouse-blackjack-balance')));
+  const entry = () => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('clubhouse-blackjack-tournament:v1')));
+  const buyIn = async () => {
+    await press('買入 $500');
+    await expect(page.getByText('錫標 0/15', { exact: true })).toBeVisible();
+    await expect(standings.locator(':scope > *').filter({ hasText: /\$1000$/ })).toHaveCount(5);
+  };
+
+  await page.clock.setFixedTime(new Date('2026-01-03T04:00:00Z'));
+  await page.goto('./Games/Blackjack-main/');
+  await press('模式');
+  await buyIn();
+  expect(await balance()).toBe(500);
+  await press('$25');
+  for (let hand = 1; hand <= 15; hand++) {
+    await press('發牌');
+    await standToResult(page, press, result);
+    if (hand === 15) break;
+    await expect(result).toContainText('錫標 ' + hand + '/15');
+    expect(await balance()).toBe(500);
+    await press('下一局', result);
+  }
+
+  await expect(standings).toContainText('#4 你 $937.5');
+  await expect(result).toHaveAttribute('data-variant', 'lose');
+  await expect(result).toContainText('淨損 $375');
+  await expect(result.locator('dd')).toHaveText(['第 4', '$937.5', '$125', '$625']);
+  await press('返回生涯桌', result);
+  expect(await balance()).toBe(625);
+  await page.reload();
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async text => { window.copiedResult = text; } },
+  }));
+  await press('模式');
+  const cup = page.locator('section').filter({ has: page.getByRole('heading', { name: '錫標賽' }) });
+  await press('複製分享', cup);
+  await expect.poll(() => page.evaluate(() => window.copiedResult)).toContain('終點籌碼 $937.5');
+  await buyIn();
+  expect(await balance()).toBe(125);
+  expect(await entry()).toMatchObject({ entries: 1, bestRank: 4, bestBalance: 937.5, wins: 0 });
+  await press('模式');
+  await press(/返回生涯桌/);
+  await expect(page.getByRole('button', { name: '$10', exact: true })).toBeVisible();
+  expect(await balance()).toBe(125);
+});

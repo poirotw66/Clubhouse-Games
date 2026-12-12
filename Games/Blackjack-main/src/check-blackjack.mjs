@@ -33,6 +33,8 @@ import {
 import { evaluateDecision, summarizeHandFeedback } from './utils/feedback.ts';
 import { hiLoValue, runningCountDelta, trueCount } from './utils/hiLo.ts';
 import {
+  loadBalance,
+  saveBalance,
   recordHandResult,
   EMPTY_STATS,
   applyRecovery,
@@ -45,6 +47,8 @@ import {
   previousDayKey,
   dailySeed,
   createDailyShoe,
+  loadDailyPersist,
+  saveDailyPersist,
   mergeDailyAttempt,
   formatDailyShareText,
   currentStreak,
@@ -69,6 +73,8 @@ import {
   buildStandings,
   prizeForRank,
   tinPotSize,
+  loadTournamentBest,
+  saveTournamentBest,
   mergeTournamentResult,
 } from './utils/tournament.ts';
 import { simulateRound } from './utils/simulateRound.ts';
@@ -1024,6 +1030,32 @@ assert(
 const standings = buildStandings(1500, '你', rivals1);
 assert(standings[0].rank === 1, 'rank 1 assigned');
 assert(standings.some((r) => r.isPlayer), 'player in standings');
+// A $25 natural pays $37.50. Reloading a table must not discard that half chip.
+{
+  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const data = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, String(value)),
+  } });
+  try {
+    const career = 1000 - 25 + blackjackPayout(25, '3:2');
+    saveBalance(career);
+    assert(loadBalance() === 1037.5, 'career balance retains half chip');
+    const dailyResult = mergeDailyAttempt(EMPTY_DAILY, '2026-01-03', career, 10, 20, 20, true);
+    saveDailyPersist(dailyResult);
+    const restored = loadDailyPersist();
+    assert(restored.days['2026-01-03'].bestBalance === 1037.5, 'daily best retains half chip');
+    const retry = mergeDailyAttempt(restored, '2026-01-03', 1037, 20, 20, 20, true);
+    assert(retry.days['2026-01-03'].strategyCorrect === 10, 'lower whole result cannot tie a higher fractional one');
+    saveTournamentBest(mergeTournamentResult(loadTournamentBest(), 4, 937.5));
+    assert(loadTournamentBest().bestBalance === 937.5, 'tournament best retains half chip');
+  } finally {
+    if (oldStorage) Object.defineProperty(globalThis, 'localStorage', oldStorage);
+    else delete globalThis.localStorage;
+  }
+}
+
 const tb = mergeTournamentResult({ bestRank: 99, bestBalance: 0, wins: 0, entries: 0 }, 1, 1800);
 assert(tb.wins === 1 && tb.bestRank === 1 && tb.entries === 1, 'tournament best merge');
 

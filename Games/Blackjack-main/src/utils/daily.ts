@@ -85,7 +85,7 @@ export function loadDailyPersist(): DailyPersist {
         const v = value as Partial<DailyRunRecord>;
         days[key] = {
           date: typeof v.date === 'string' ? v.date : key,
-          bestBalance: Math.max(0, Math.floor(num(v.bestBalance, 0))),
+          bestBalance: Math.max(0, num(v.bestBalance, 0)),
           strategyCorrect: Math.max(0, Math.floor(num(v.strategyCorrect, 0))),
           strategyTotal: Math.max(0, Math.floor(num(v.strategyTotal, 0))),
           handsPlayed: Math.max(0, Math.floor(num(v.handsPlayed, 0))),
@@ -133,7 +133,7 @@ export function mergeDailyAttempt(
   completed: boolean,
 ): DailyPersist {
   const existing = prev.days[date];
-  const balance = Math.max(0, Math.floor(endingBalance));
+  const balance = Math.max(0, num(endingBalance, 0));
   const better =
     !existing ||
     balance > existing.bestBalance ||

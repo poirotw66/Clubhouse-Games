@@ -103,7 +103,7 @@ export function loadBalance(): number {
     const raw = localStorage.getItem(BALANCE_STORAGE_KEY);
     if (raw == null) return DEFAULT_BALANCE;
     const n = Number(raw);
-    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : DEFAULT_BALANCE;
+    return Number.isFinite(n) && n >= 0 ? n : DEFAULT_BALANCE;
   } catch {
     return DEFAULT_BALANCE;
   }
@@ -111,7 +111,8 @@ export function loadBalance(): number {
 
 export function saveBalance(balance: number): void {
   try {
-    localStorage.setItem(BALANCE_STORAGE_KEY, String(Math.floor(balance)));
+    if (!Number.isFinite(balance) || balance < 0) return;
+    localStorage.setItem(BALANCE_STORAGE_KEY, String(balance));
   } catch {
     // ignore quota / private mode
   }

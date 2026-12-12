@@ -195,7 +195,7 @@ export default function App() {
   const [tinHandsPlayed, setTinHandsPlayed] = useState(0);
   const [tinRivals, setTinRivals] = useState<RivalState[]>([]);
   const [sessionResult, setSessionResult] = useState<{
-    kind: 'daily' | 'tournament';
+    variant: 'win' | 'lose' | 'neutral';
     title: string;
     subtitle: string;
     shareText: string;
@@ -394,7 +394,7 @@ export default function App() {
       const day = next.days[todayKey];
       const streak = currentStreak(next, todayKey);
       setSessionResult({
-        kind: 'daily',
+        variant: 'neutral',
         title: completed ? '每日牌靴完成' : '每日牌靴結束',
         subtitle: completed
           ? `打完 ${DAILY_HANDS} 手`
@@ -429,15 +429,18 @@ export default function App() {
     const playerRow = standings.find(r => r.isPlayer);
     const rank = playerRow?.rank ?? standings.length;
     const prize = prizeForRank(rank);
+    const net = prize - TIN_BUY_IN;
     const career = loadBalance() + prize;
     saveBalance(career);
     const merged = mergeTournamentResult(loadTournamentBest(), rank, playerBalance);
     saveTournamentBest(merged);
     setTournamentBest(merged);
     setSessionResult({
-      kind: 'tournament',
+      variant: net > 0 ? 'win' : net < 0 ? 'lose' : 'neutral',
       title: rank === 1 ? '錫標賽冠軍！' : `錫標賽 · 第 ${rank} 名`,
-      subtitle: prize > 0 ? `獎金 $${prize} 已匯入生涯籌碼` : '未進獎，買入已消耗',
+      subtitle: `扣除買入 $${TIN_BUY_IN}，生涯籌碼` + (
+        net > 0 ? `淨增 $${net}` : net < 0 ? `淨損 $${-net}` : '持平'
+      ),
       shareText: formatTournamentShare(rank, playerBalance, prize),
       stats: [
         { label: '名次', value: `第 ${rank}` },
@@ -1844,7 +1847,7 @@ export default function App() {
           <ResultOverlay
             title={sessionResult.title}
             subtitle={sessionResult.subtitle}
-            variant={sessionResult.kind === 'tournament' ? 'win' : 'neutral'}
+            variant={sessionResult.variant}
             stats={sessionResult.stats}
             primaryLabel="返回生涯桌"
             onPrimary={returnToCareer}

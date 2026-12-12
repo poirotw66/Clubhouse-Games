@@ -57,6 +57,19 @@ test('result overlay mist-neon chrome + juice particles on connect-four end', as
   await expect(result).toHaveAttribute('data-result-overlay', '1');
   const replay = result.getByRole('button', { name: '再玩一局' });
   await expect(replay).toBeFocused();
+  // Sample the opening and settled frames even if the runner mounted the overlay slowly.
+  const travel = await replay.evaluate(button => {
+    const card = button.closest('.result-overlay__card, .clubhouse-result-overlay__card');
+    const entrance = card.getAnimations().find(a => a.animationName?.endsWith('-card-in'));
+    if (!entrance) throw new Error('Missing score card entrance');
+    entrance.pause();
+    entrance.currentTime = 0;
+    const start = button.getBoundingClientRect();
+    entrance.finish();
+    const end = button.getBoundingClientRect();
+    return Math.max(...['left', 'top', 'right', 'bottom'].map(k => Math.abs(start[k] - end[k])));
+  });
+  expect(travel).toBeLessThan(1);
   await page.keyboard.press('Shift+Tab');
   expect(await result.evaluate(el => el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Tab');
