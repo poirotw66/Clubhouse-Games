@@ -26,6 +26,7 @@ import {
 } from './game/circuitAudio';
 import { DAILY_DIFFICULTY, dailySeed, dateKey, formatDuration, summarise } from './game/daily';
 import { DIFFICULTIES, DIFFICULTY_ORDER, generate } from './game/generate';
+import { checkRoute } from './game/route';
 import { analyzeCircuit } from './game/circuit';
 import { buildNeighbours, colOf, playableCount, rowOf, wallKey } from './game/grid';
 import { HINT_SEQUENCE, computeHint } from './game/hint';
@@ -81,6 +82,7 @@ export default function App(): React.ReactElement {
   const [isDaily, setIsDaily] = useState(false);
   const [isWeekly, setIsWeekly] = useState(false);
   const [weeklyDayIndex, setWeeklyDayIndex] = useState<number | null>(null);
+  const [activeWaypoints, setActiveWaypoints] = useState(false);
   const [blockedCount, setBlockedCount] = useState(0);
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
   const [path, setPath] = useState<CellId[]>([]);
@@ -179,6 +181,7 @@ export default function App(): React.ReactElement {
   );
 
   useEffect(() => {
+    if (screen === 'title') setResumable(loadGame());
     window.scrollTo(0, 0);
   }, [screen]);
 
@@ -189,7 +192,7 @@ export default function App(): React.ReactElement {
 
   // Tick only while a puzzle is open and unsolved.
   useEffect(() => {
-    if (screen !== 'play' || complete) return;
+    if (screen !== 'play' || complete || showLore) return;
     startedAt.current = Date.now() - elapsedMs;
     let hiddenAt = document.hidden ? Date.now() : null;
     const tick = () => {
@@ -214,7 +217,7 @@ export default function App(): React.ReactElement {
       document.removeEventListener('visibilitychange', onVisibility);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, complete]);
+  }, [screen, complete, puzzle, showLore]);
 
   useEffect(() => {
     if (screen === 'play' && puzzle && !complete) {
@@ -224,11 +227,12 @@ export default function App(): React.ReactElement {
         isDaily,
         isWeekly,
         weeklyDayIndex,
-        blockedCount: puzzle.blocked.length,
+        blockedCount,
+        waypointMode: activeWaypoints,
         progress: { path, hintsUsed, elapsedMs, solved: false },
       });
     }
-  }, [screen, puzzle, path, hintsUsed, elapsedMs, isDaily, isWeekly, weeklyDayIndex, solved, complete]);
+  }, [screen, puzzle, activeWaypoints, blockedCount, path, hintsUsed, elapsedMs, isDaily, isWeekly, weeklyDayIndex, solved, complete]);
 
   const recorded = useRef(false);
   const sfxDone = useRef(false);
@@ -256,7 +260,7 @@ export default function App(): React.ReactElement {
     };
 
     let streak = dailyStats.streak;
-    if (isDaily) {
+    if (isDaily && puzzle.seedCode === dailySeed(today)) {
       const updatedDaily = recordDaily({ date: today, elapsedMs, hintsUsed });
       setDailyRecords(updatedDaily);
       streak = summarise(updatedDaily, today).streak;
@@ -264,7 +268,7 @@ export default function App(): React.ReactElement {
 
     const priorWeeklyComplete = thisWeek.completed;
     let weeklyJustFinished = false;
-    if (isWeekly && weeklyDayIndex !== null) {
+    if (isWeekly && weeklyDayIndex !== null && puzzle.seedCode === weeklySeed(currentWeek, weeklyDayIndex)) {
       const updated = recordWeeklyDay(currentWeek, {
         dayIndex: weeklyDayIndex,
         elapsedMs,
@@ -305,6 +309,8 @@ export default function App(): React.ReactElement {
   useEffect(() => {
     if (!gaveUp || sfxDone.current) return;
     sfxDone.current = true;
+    clearGame();
+    setResumable(null);
     playLose();
     haptic('error');
     shake(boardRef.current, 0.35);
@@ -341,7 +347,7 @@ export default function App(): React.ReactElement {
       } = {},
     ) => {
       const holes = options.blocked ?? 0;
-      const useWaypoints = options.waypointMode ?? (waypointTwist && !options.daily && !options.weekly);
+      const useWaypoints = options.waypointMode ?? false;
       const built = generate({
         seedCode: code,
         difficulty: level,
@@ -349,11 +355,14 @@ export default function App(): React.ReactElement {
         waypointMode: useWaypoints,
       });
       setPuzzle(built);
-      setPath(options.restore?.path ?? []);
+      const restored = options.restore?.path ?? [];
+      const checked = checkRoute(built, restored);
+      setPath(restored.slice(0, checked.keep));
+      setActiveWaypoints(useWaypoints);
       setHintsUsed(options.restore?.hintsUsed ?? 0);
       setElapsedMs(options.restore?.elapsedMs ?? 0);
-      setHintStep(0);
-      setHintMessage(null);
+      setHintStep(Math.min(options.restore?.hintsUsed ?? 0, HINT_SEQUENCE.length - 1));
+      setHintMessage(checked.message);
       setRevealed([]);
       setGaveUp(false);
       setShowResult(false);
@@ -383,9 +392,31 @@ export default function App(): React.ReactElement {
     playScore();
   }, [puzzle, path, hintStep]);
 
+  const changeRoute = useCallback((proposed: CellId[]) => {
+    if (!puzzle || complete) return;
+    const { keep, message } = checkRoute(puzzle, proposed);
+    const next = proposed.slice(0, keep);
+    setHintMessage(message);
+    setRevealed([]);
+    if (message) {
+      haptic('error');
+      shake(boardRef.current, 0.12);
+    } else if (next.length > path.length) {
+      const checkpoint = puzzle.checkpoints[next[next.length - 1]] !== undefined;
+      playCircuitExtend(next.length, checkpoint);
+      haptic(checkpoint ? 'success' : 'tap');
+      shake(boardRef.current, checkpoint ? 0.22 : 0.08);
+      if (checkpoint) particles('sparkle');
+    } else if (next.length < path.length) {
+      playCircuitRetract();
+      haptic('tap');
+    }
+    setPath(next);
+  }, [puzzle, complete, path.length]);
+
   // Keyboard: arrows extend the path, Backspace steps back.
   useEffect(() => {
-    if (screen !== 'play' || !puzzle || complete) return;
+    if (screen !== 'play' || !puzzle || complete || showLore) return;
     const holes = new Set(puzzle.blocked);
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -394,9 +425,7 @@ export default function App(): React.ReactElement {
 
       if (event.key === 'Backspace' || event.key === 'z' || event.key === 'Z') {
         event.preventDefault();
-        playCircuitRetract();
-        haptic('tap');
-        setPath((p) => p.slice(0, -1));
+        changeRoute(path.slice(0, -1));
         return;
       }
       if (event.key === 'r' || event.key === 'R') {
@@ -423,49 +452,22 @@ export default function App(): React.ReactElement {
       if (!delta) return;
       event.preventDefault();
 
-      setPath((current) => {
-        if (current.length === 0) {
-          const start = Object.entries(puzzle.checkpoints).find(([, n]) => n === 1);
-          if (start) {
-            const startCell = Number(start[0]);
-            playCircuitExtend(1, true);
-            haptic('success');
-            shake(boardRef.current, 0.22);
-            particles('sparkle');
-            return [startCell];
-          }
-          return current;
-        }
-        const last = current[current.length - 1];
-        const row = rowOf(puzzle.size, last) + delta[0];
-        const col = colOf(puzzle.size, last) + delta[1];
-        if (row < 0 || col < 0 || row >= puzzle.size.rows || col >= puzzle.size.cols) return current;
-        const next = row * puzzle.size.cols + col;
-        if (holes.has(next)) return current;
-        if (current.length >= 2 && next === current[current.length - 2]) {
-          playCircuitRetract();
-          haptic('tap');
-          return current.slice(0, -1);
-        }
-        if (current.includes(next)) return current;
-        if (puzzle.walls.includes(wallKey(last, next))) return current;
-
-        const isCp = puzzle.checkpoints[next] !== undefined;
-        playCircuitExtend(current.length + 1, isCp);
-        if (isCp) {
-          haptic('success');
-          shake(boardRef.current, 0.22);
-          particles('sparkle');
-        } else {
-          haptic('tap');
-          shake(boardRef.current, 0.08);
-        }
-        return [...current, next];
-      });
+      if (!path.length) {
+        changeRoute([puzzle.solution[0]]);
+        return;
+      }
+      const last = path[path.length - 1];
+      const row = rowOf(puzzle.size, last) + delta[0];
+      const col = colOf(puzzle.size, last) + delta[1];
+      if (row < 0 || col < 0 || row >= puzzle.size.rows || col >= puzzle.size.cols) return;
+      const next = row * puzzle.size.cols + col;
+      if (holes.has(next) || puzzle.walls.includes(wallKey(last, next))) return;
+      if (next === path[path.length - 2]) changeRoute(path.slice(0, -1));
+      else if (!path.includes(next)) changeRoute([...path, next]);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, puzzle, useHint, complete]);
+  }, [screen, puzzle, useHint, complete, changeRoute, path, showLore]);
 
   // Rapid Retry on result overlay
   useEffect(() => {
@@ -482,6 +484,7 @@ export default function App(): React.ReactElement {
             weekly: isWeekly,
             weeklyDay: weeklyDayIndex,
             blocked: blockedCount,
+            waypointMode: activeWaypoints,
           });
         } else if (solved) {
           if (isWeekly) {
@@ -489,6 +492,7 @@ export default function App(): React.ReactElement {
           } else {
             open(randomSeedCode(), puzzle.difficulty, {
               blocked: puzzle.variant === 'blocked' ? blockedCount : 0,
+              waypointMode: activeWaypoints,
             });
           }
         }
@@ -496,7 +500,7 @@ export default function App(): React.ReactElement {
     };
     window.addEventListener('keydown', handleOverlayKey);
     return () => window.removeEventListener('keydown', handleOverlayKey);
-  }, [showResult, solved, gaveUp, puzzle, isDaily, isWeekly, weeklyDayIndex, blockedCount, open]);
+  }, [showResult, solved, gaveUp, puzzle, isDaily, isWeekly, weeklyDayIndex, blockedCount, activeWaypoints, open]);
 
   const modeLabel = (): string => {
     if (!puzzle) return '';
@@ -518,12 +522,6 @@ export default function App(): React.ReactElement {
                 已解鎖 {stats.achievements.length} / {ACHIEVEMENTS.length}・累計完成 {stats.totalSolved} 題
               </p>
             </div>
-            <TouchButton
-              label="回選單"
-              ariaLabel="回到選單"
-              onClick={() => setScreen('title')}
-              className="rounded-lg border border-slate-700 bg-slate-800/70 px-3 text-xs font-semibold text-slate-300"
-            />
           </header>
           <ul className="flex flex-col gap-2">
             {ACHIEVEMENTS.map((ach) => {
@@ -629,42 +627,39 @@ export default function App(): React.ReactElement {
 
   if (screen === 'title') {
     return (
-      <div
-        className="ec-title-shell min-h-screen"
-        style={{
-          backgroundImage: [
-            'linear-gradient(rgba(12, 9, 22, 0.52), rgba(12, 9, 22, 0.94))',
-            `url(${import.meta.env.BASE_URL}title-bg.jpg)`,
-          ].join(', '),
-        }}
-      >
+      <div className="ec-title-shell min-h-screen">
         <BackToMenu />
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pb-16 pt-14">
-          <header className="ec-title-hero mt-3 text-center">
-            <p className="text-sm tracking-[0.4em] text-cyan-400 font-mono">CYBER CIRCUIT OVERDRIVE</p>
+          <header className="ec-title-hero text-center">
+            <p className="text-xs tracking-[0.3em] text-cyan-300 font-mono">EVERY CORNER</p>
             <h1 className="mt-2 text-4xl font-black text-violet-300 sm:text-5xl">走透透</h1>
-            <p className="mt-3 text-sm leading-relaxed text-slate-300">
+            <p className="mt-2 text-sm leading-relaxed text-slate-300">
               從 1 開始畫一條線，依序經過每個數字，
               <br />
               而且要走滿每一格。不能交叉，不能穿牆。
             </p>
-            <p className="mt-3 text-[11px] text-slate-500">
+            <p className="mt-2 text-xs text-slate-300">
               累計 {stats.totalSolved} 題・成就 {stats.achievements.length}/{ACHIEVEMENTS.length}
               {dailyStats.streak > 0 && `・連勝 ${dailyStats.streak} 天`}
             </p>
-            <div className="mt-3 flex justify-center">
-              <button
-                type="button"
-                onClick={() => setShowLore(true)}
-                className="min-h-[44px] px-4 py-2 rounded-xl border border-violet-400/50 bg-violet-950/60 hover:bg-violet-900/70 text-violet-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors touch-manipulation shadow-md"
-                aria-label="由來與決策心法"
-              >
-                <span>📜</span>
-                <span>由來與決策心法</span>
-              </button>
-            </div>
           </header>
-
+            {resumable && (
+              <TouchButton
+                label={`繼續上次 · ${DIFFICULTIES[resumable.difficulty].label} · 已走 ${resumable.progress.path.length} 格`}
+                ariaLabel="繼續上次那一題"
+                onClick={() =>
+                  open(resumable.seedCode, resumable.difficulty, {
+                    daily: resumable.isDaily && resumable.seedCode === dailySeed(today),
+                    weekly: resumable.isWeekly && resumable.weeklyDayIndex !== null && resumable.seedCode === weeklySeed(currentWeek, resumable.weeklyDayIndex),
+                    weeklyDay: resumable.weeklyDayIndex,
+                    blocked: resumable.blockedCount,
+                    waypointMode: resumable.waypointMode,
+                    restore: resumable.progress,
+                  })
+                }
+                className="w-full rounded-xl border border-cyan-400/60 bg-cyan-950 px-4 text-sm font-bold text-slate-100"
+              />
+            )}
           <section className="ec-card p-4">
             <h2 className="text-sm font-bold text-slate-200">每日挑戰</h2>
             <p className="mt-1 text-xs text-slate-400">
@@ -781,28 +776,21 @@ export default function App(): React.ReactElement {
               onClick={() => setScreen('achievements')}
               className="w-full rounded-xl border border-slate-600 bg-slate-800 px-4 text-sm font-bold text-slate-100"
             />
-            {resumable ? (
-              <TouchButton
-                label="繼續上次"
-                ariaLabel="繼續上次那一題"
-                onClick={() =>
-                  open(resumable.seedCode, resumable.difficulty, {
-                    daily: resumable.isDaily,
-                    weekly: resumable.isWeekly,
-                    weeklyDay: resumable.weeklyDayIndex,
-                    blocked: resumable.blockedCount,
-                    restore: resumable.progress,
-                  })
-                }
-                className="w-full rounded-xl border border-slate-600 bg-slate-800 px-4 text-sm font-bold text-slate-100"
-              />
-            ) : (
-              <div />
-            )}
+            <div className="flex">
+              <button
+                type="button"
+                onClick={() => setShowLore(true)}
+                className="min-h-[44px] px-4 py-2 rounded-xl border border-violet-400/50 bg-violet-950/60 hover:bg-violet-900/70 text-violet-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors touch-manipulation shadow-md"
+                aria-label="由來與決策心法"
+              >
+                <span>📜</span>
+                <span>由來與決策心法</span>
+              </button>
+            </div>
           </div>
 
           <section className="ec-card p-4">
-            <h2 className="text-sm font-bold text-slate-200 mb-2">打擊回饋偏好</h2>
+            <h2 className="text-sm font-bold text-slate-200 mb-2">操作回饋偏好</h2>
             <JuiceSettingsPanel compact />
           </section>
         </div>
@@ -832,6 +820,7 @@ export default function App(): React.ReactElement {
                 </span>
               </h1>
               <p className="text-[11px] text-slate-400">
+                {activeWaypoints && <span className="text-amber-300">方向限制 · </span>}
                 電路種子碼 <span className="font-mono text-violet-300">{puzzle.seedCode}</span>
                 {puzzle.blocked.length > 0 && (
                   <span className="ml-2 text-rose-300">缺口孔洞 {puzzle.blocked.length}</span>
@@ -1065,8 +1054,9 @@ export default function App(): React.ReactElement {
 
             {/* Compact Mobile Gesture Hints Bar (Always visible on mobile & narrow screens) */}
             <div className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 text-[11px] font-medium text-slate-300 bg-slate-900/80 rounded-xl border border-slate-700/60 text-center select-none shadow-sm mb-2.5">
-              <span className="text-cyan-400 font-bold">💡 操作：</span>
-              <span>點擊數字格回退、拖曳回拉擦除</span>
+              <span role="status" className={hintMessage ? 'text-amber-200' : 'text-slate-200'}>
+                {hintMessage ?? (path.length === 0 ? '從 1 開始拖曳，依序連線，最後一格才進終點' : '點已走過的數字回退，或往回拖曳擦除')}
+              </span>
             </div>
 
             {/* Board Container */}
@@ -1075,26 +1065,7 @@ export default function App(): React.ReactElement {
                 puzzle={puzzle}
                 path={path}
                 revealed={revealed}
-                onPathChange={(next) => {
-                  if (next.length > path.length) {
-                    const lastCell = next[next.length - 1];
-                    const isCp = puzzle.checkpoints[lastCell] !== undefined;
-                    playCircuitExtend(next.length, isCp);
-                    if (isCp) {
-                      haptic('success');
-                      shake(boardRef.current, 0.22);
-                      particles('sparkle');
-                    } else {
-                      haptic('tap');
-                      shake(boardRef.current, 0.08);
-                    }
-                  } else if (next.length < path.length) {
-                    playCircuitRetract();
-                    haptic('tap');
-                  }
-                  setPath(next);
-                  setRevealed([]);
-                }}
+                onPathChange={changeRoute}
                 solved={solved}
                 onTraceComplete={onTraceComplete}
                 isolatedCells={strictMode ? undefined : circuit?.isolatedCells}
@@ -1124,10 +1095,7 @@ export default function App(): React.ReactElement {
                 <TouchButton
                   label="退一步"
                   ariaLabel="退回上一步"
-                  onClick={() => {
-                    playCircuitRetract();
-                    setPath((p) => p.slice(0, -1));
-                  }}
+                  onClick={() => changeRoute(path.slice(0, -1))}
                   disabled={path.length === 0 || complete}
                   className="rounded-lg border border-slate-600 bg-slate-800 px-2 sm:px-3 py-1.5 text-xs font-bold text-slate-200"
                 />
@@ -1165,11 +1133,6 @@ export default function App(): React.ReactElement {
               </div>
             </div>
 
-            {hintMessage && !complete && (
-              <p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
-                {hintMessage}
-              </p>
-            )}
           </div>
 
           {/* Right Wing: 繼電節點與指令 (Desktop Only) */}
@@ -1264,12 +1227,14 @@ export default function App(): React.ReactElement {
                 weekly: isWeekly,
                 weeklyDay: weeklyDayIndex,
                 blocked: blockedCount,
+                waypointMode: activeWaypoints,
               })
             }
             secondaryLabel="換一題"
             onSecondary={() =>
               open(randomSeedCode(), puzzle.difficulty, {
                 blocked: puzzle.variant === 'blocked' ? blockedCount : 0,
+                waypointMode: activeWaypoints,
               })
             }
           />
@@ -1300,6 +1265,7 @@ export default function App(): React.ReactElement {
               else
                 open(randomSeedCode(), puzzle.difficulty, {
                   blocked: puzzle.variant === 'blocked' ? blockedCount : 0,
+                  waypointMode: activeWaypoints,
                 });
             }}
             secondaryLabel="回到主選單"

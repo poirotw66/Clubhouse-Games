@@ -6,6 +6,7 @@ interface TacticalTickerProps {
   danRank: DanRankStatus;
   bestReactionMs: number | null;
   combo: number;
+  onPause: () => void;
   onToggleLeftWing?: () => void;
   onToggleRightWing?: () => void;
   onOpenLore?: () => void;
@@ -16,6 +17,7 @@ export const TacticalTicker: React.FC<TacticalTickerProps> = ({
   danRank,
   bestReactionMs,
   combo,
+  onPause,
   onToggleLeftWing,
   onToggleRightWing,
   onOpenLore,
@@ -23,7 +25,7 @@ export const TacticalTicker: React.FC<TacticalTickerProps> = ({
 }) => {
   return (
     <div
-      className={`w-full bg-slate-950/90 border-b border-slate-800/80 px-3 py-1.5 flex items-center justify-between text-xs font-display backdrop-blur-md z-30 select-none ${className}`}
+      className={`w-full bg-slate-950/90 border-b border-slate-800/80 px-2 min-[641px]:pl-[250px] py-1.5 flex items-center justify-between text-xs font-display backdrop-blur-md z-30 select-none ${className}`}
     >
       <div className="flex items-center gap-3 overflow-hidden">
         {/* Dan Rank */}
@@ -57,6 +59,9 @@ export const TacticalTicker: React.FC<TacticalTickerProps> = ({
 
       {/* Drawer Toggle buttons for Mobile/Tablet & Lore Dossier */}
       <div className="flex items-center gap-1.5 shrink-0">
+        <button type="button" onClick={onPause}
+          className="min-h-[44px] px-2 rounded border border-slate-600 text-xs font-bold bg-slate-950 text-white"
+          aria-label="暫停遊戲">暫停</button>
         {onOpenLore && (
           <button
             type="button"
@@ -66,14 +71,14 @@ export const TacticalTicker: React.FC<TacticalTickerProps> = ({
             title="由來與決策心法"
           >
             <span>📜</span>
-            <span>心法</span>
+            <span>由來</span>
           </button>
         )}
         {onToggleLeftWing && (
           <button
             type="button"
             onClick={onToggleLeftWing}
-            className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 border border-cyan-500/40 text-cyan-300 hover:bg-slate-800 text-[11px] font-display transition-colors"
+            className="flex items-center gap-1 px-2 py-1 min-h-[44px] rounded bg-slate-900 border border-cyan-500/40 text-cyan-300 hover:bg-slate-800 text-[11px] font-display transition-colors"
           >
             <Activity size={12} />
             <span className="hidden xs:inline">神經</span>光譜
@@ -83,7 +88,7 @@ export const TacticalTicker: React.FC<TacticalTickerProps> = ({
           <button
             type="button"
             onClick={onToggleRightWing}
-            className="flex items-center gap-1 px-2 py-1 rounded bg-slate-900 border border-emerald-500/40 text-emerald-300 hover:bg-slate-800 text-[11px] font-display transition-colors"
+            className="flex items-center gap-1 px-2 py-1 min-h-[44px] rounded bg-slate-900 border border-emerald-500/40 text-emerald-300 hover:bg-slate-800 text-[11px] font-display transition-colors"
           >
             <BookOpen size={12} />
             <span className="hidden xs:inline">劍豪</span>心法

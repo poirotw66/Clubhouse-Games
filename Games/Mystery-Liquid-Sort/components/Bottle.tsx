@@ -129,10 +129,9 @@ export const Bottle: React.FC<BottleProps> = ({
         ${isPouringSource ? 'z-40' : ''}
       `}
       style={{
-        width: '68px',
-        height: '185px',
-        minWidth: '68px',
-        minHeight: '185px',
+        width: 'var(--tube-width, 68px)',
+        height: 'var(--tube-height, 185px)',
+        flexShrink: 0,
         transform: isFlying
           ? 'translateY(-60vh) scale(0.3)'
           : tiltTransform,

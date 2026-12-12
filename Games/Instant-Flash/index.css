@@ -228,3 +228,9 @@
   background: rgba(56, 189, 248, 0.6);
 }
 
+
+@media (max-height: 600px) {
+  .flash-stage { min-height: 0; padding-bottom: 32px; }
+  .flash-actor { height: clamp(100px, 38dvh, 210px); width: min(30vw, 24dvh); }
+  .flash-keys { display: none; }
+}

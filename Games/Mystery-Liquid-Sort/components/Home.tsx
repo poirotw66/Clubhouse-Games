@@ -250,7 +250,7 @@ export const Home: React.FC = () => {
         <Background background={currentBackground} />
 
         {/* --- Top Right UI (Coins & Missions) - Mobile Optimized --- */}
-        <div className="absolute top-4 right-4 md:top-6 md:right-6 z-50 flex items-center gap-2 md:gap-3 safe-top safe-right">
+        <div className="mls-home-tools absolute top-4 right-4 md:top-6 md:right-6 z-50 flex items-center gap-2 md:gap-3 safe-top safe-right">
              {/* Coins Badge */}
              <div className="flex items-center bg-black/30 backdrop-blur-md rounded-full pl-1 md:pl-1.5 pr-3 md:pr-4 py-1 md:py-1.5 border border-white/10 shadow-lg animate-fade-in-down">
                 <div className="w-7 h-7 md:w-8 md:h-8 bg-gradient-to-br from-yellow-300 to-yellow-600 rounded-full flex items-center justify-center mr-1.5 md:mr-2 shadow-inner border border-yellow-200">
@@ -370,7 +370,7 @@ export const Home: React.FC = () => {
                         <div className="flex flex-col items-start">
                             <span className="text-lg md:text-xl font-bold tracking-wide text-white">冒險模式</span>
                             <span className="text-blue-200 text-[10px] md:text-xs">
-                                {savedLevel > 1 ? `繼續第 ${savedLevel} 關` : '開始旅程・第 4 關起混色'}
+                                {savedLevel > 1 ? `繼續第 ${savedLevel} 關` : '從第 1 關開始・第 4 關解鎖混色'}
                             </span>
                         </div>
                     </div>

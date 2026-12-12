@@ -243,7 +243,9 @@ export default function App() {
     };
   })();
 
+  const [attempt, setAttempt] = useState(0);
   const restartSame = () => {
+    setAttempt(n => n + 1);
     if (playMode === 'practice') startPractice();
     else if (playMode === 'versus') startVersus();
     else if (playMode === 'daily') startDaily();
@@ -275,7 +277,7 @@ export default function App() {
   }, [gameState, lastStats, resultPrimary]);
 
   return (
-    <div className="w-full min-h-dvh h-screen bg-slate-950 flex flex-col overflow-hidden font-sans text-slate-200 select-none">
+    <div className="w-full h-dvh bg-slate-950 flex flex-col overflow-hidden font-sans text-slate-200 select-none">
       <BackToMenu
         onBackToTitle={
           gameState !== GameState.MENU
@@ -293,7 +295,7 @@ export default function App() {
         <div className="absolute inset-0 flex items-start justify-center z-40 overflow-y-auto">
           <div
             className="fixed inset-0 bg-[#12182a] bg-cover bg-center"
-            style={{ backgroundImage: `url(${import.meta.env.BASE_URL}dojo-bg.jpg)` }}
+            style={{ backgroundImage: `url(${import.meta.env.BASE_URL}dojo.webp)` }}
           />
           <div className="fixed inset-0 bg-slate-950/55" />
           <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_top,_#3d4f6f55_0%,_transparent_55%)]" />
@@ -690,7 +692,7 @@ export default function App() {
         <GameCanvas
           key={
             gameState === GameState.PLAYING
-              ? `playing-${playMode}-${ladderIndex}-${baseTier}-${activeScenario}-${runSeed ?? 'r'}`
+              ? `playing-${attempt}-${playMode}-${ladderIndex}-${baseTier}-${activeScenario}-${runSeed ?? 'r'}`
               : 'over'
           }
           gameActive={gameState === GameState.PLAYING}

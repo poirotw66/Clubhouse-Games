@@ -263,3 +263,41 @@ test('danmaku pause prevents stock loss and ignores queued inputs', async ({ pag
   else await page.keyboard.press('z');
   await expect(stock).not.toHaveText(before);
 });
+
+test('Instant-Flash freezes health during drawer and blur, clears hold and restarts with R', async ({page,isMobile}) => {
+  test.skip(!includes('Instant-Flash'), 'selective CI');
+  await page.goto('./Games/Instant-Flash/');
+  const press = async name => {
+    const item = page.getByRole('button',{name}).first();
+    if (isMobile) await item.tap();
+    else await item.click();
+  };
+  await press(/^對決階梯$/);
+  await press(/^挑戰$/);
+  const health = page.locator('[aria-label="剩餘體力"]');
+  await expect(health).toHaveText('100');
+  await press(/光譜$/);
+  await frozen(page, health, 4500);
+  await press(/^關閉$/);
+  await page.keyboard.down('a');
+  await expect(page.getByText(/集中·/).first()).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(page.getByRole('dialog',{name:'已暫停'})).toBeVisible();
+  await page.keyboard.up('a');
+  await frozen(page, health, 4500);
+  await press(/^繼續遊戲$/);
+  await expect(page.getByText(/集中·/)).toHaveCount(0);
+  await expect(health).not.toHaveText('100',{timeout:10000});
+  await page.keyboard.press('r');
+  await expect(health).toHaveText('100');
+  await press(/^暫停遊戲$/);
+  await expect(page.getByRole('dialog',{name:'已暫停'})).toBeVisible();
+  await press(/^繼續遊戲$/);
+  if (isMobile) await page.setViewportSize({width:844,height:390});
+  const actors = page.locator('.flash-actor img');
+  await expect(actors).toHaveCount(2);
+  for (const actor of await actors.all()) {
+    await expect(actor).toBeInViewport({ratio:0.99});
+    await expect.poll(() => actor.evaluate(el => el.naturalWidth)).toBeGreaterThan(0);
+  }
+});

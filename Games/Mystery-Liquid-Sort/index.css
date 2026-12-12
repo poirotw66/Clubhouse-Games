@@ -274,3 +274,77 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Keep the shared navigation clear and size each row to the space left after orders. */
+#root > .mls-play.h-screen { height: 100dvh; padding-top: 0; }
+.mls-play .mls-toolbar { padding-top: max(56px, env(safe-area-inset-top)); }
+.mls-racks {
+  container-type: size;
+  min-height: 0;
+  justify-content: safe center;
+  overflow: auto;
+}
+.mls-racks > div {
+  flex: none;
+  padding-top: 32px;
+  padding-bottom: 4px;
+  --tube-height: clamp(76px, calc(100cqh / var(--rows) - 58px), 185px);
+  --tube-width: clamp(40px, min(calc(100cqw / var(--columns) - 9px), calc(var(--tube-height) * .58)), 68px);
+}
+.mls-racks > div > div:first-child { column-gap: 8px; }
+@media (max-width: 767px) {
+  .mls-home-tools { padding-top: 0; top: 58px; right: 0; }
+  .mls-toolbar > div { padding: 4px 8px; gap: 6px; }
+  .mls-toolbar .mls-coins { position: fixed; top: 12px; right: 9px; padding: 6px 8px; }
+  .mls-toolbar h1 { font-size: 14px; }
+}
+@media (min-width: 768px) {
+  .mls-play .mls-toolbar { padding: 0 0 0 248px; }
+  .mls-toolbar > div { padding-block: 6px; }
+}
+@media (max-height: 900px), (max-width: 767px) {
+  .mls-orders { flex-direction: row; padding: 0; gap: 6px; }
+  .mls-orders > div:first-child { width: auto; flex-direction: column; gap: 3px; padding: 6px; margin: 0; white-space: nowrap; }
+  .mls-orders > div:last-child { min-width: 0; padding: 4px; overflow-x: auto; }
+  .mls-orders > div:last-child > div { justify-content: safe center; gap: 6px; }
+  .mls-play .safe-bottom { padding: 5px 8px max(8px, env(safe-area-inset-bottom)); }
+  .mls-play .safe-bottom > div { padding-block: 6px; }
+}
+@media (max-height: 580px) and (max-width: 699px) {
+  #root:has(.mls-play) { overflow-y: auto; height: 100dvh; touch-action: pan-y; }
+  #root .mls-play { min-height: 660px; }
+}
+
+@media (min-width: 700px) and (max-height: 580px) {
+  .mls-play { --panel: min(40vw, 340px); }
+  .mls-play .mls-toolbar { padding: 0 0 0 242px; }
+  .mls-toolbar > div { padding-block: 4px; }
+  .mls-toolbar .mls-coins { position: static; }
+  .mls-play #cockpit-stage { padding: 0 8px; }
+  .mls-play #cockpit-stage > div:not(.mls-board) { display: none; }
+  .mls-play .mls-board {
+    max-width: none;
+    align-items: flex-start;
+    overflow-y: auto;
+    padding-bottom: 94px;
+    margin-right: calc(100% - var(--panel));
+  }
+  .mls-board > div:not(.mls-racks) { flex-shrink: 0; }
+  .mls-orders > div:last-child > div { min-height: 54px; }
+  .mls-racks {
+    position: absolute;
+    inset: 0 0 0 calc(var(--panel) + 12px);
+    width: auto;
+  }
+  .mls-play #cockpit-stage { position: relative; }
+  .mls-play .safe-bottom {
+    position: absolute;
+    bottom: 0;
+    left: 8px;
+    width: var(--panel);
+    padding-inline: 0;
+    z-index: 11;
+    background: #151026;
+  }
+  .mls-play .safe-bottom button { width: 44px; height: 44px; }
+}

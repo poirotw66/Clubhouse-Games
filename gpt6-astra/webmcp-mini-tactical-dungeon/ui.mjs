@@ -38,6 +38,16 @@ const sprite = (name, cls = "") =>
   `<svg class="sprite ${cls}" viewBox="0 0 32 32" aria-hidden="true"><use href="#sprite-${name}"></use></svg>`;
 const error = (message, extra = {}) => ({ success: false, error: message, ...extra });
 
+let pendingMode = null;
+function selectMode(mode) {
+  for (const btn of document.querySelectorAll('[data-start-mode]')) {
+    const selected = btn.dataset.startMode === mode;
+    btn.classList.toggle('active', selected);
+    btn.setAttribute('aria-pressed', String(selected));
+  }
+  $('seed-input').hidden = mode !== 'campaign';
+}
+
 class ActionQueue {
   constructor(engine) {
     this.engine = engine;
@@ -71,9 +81,11 @@ class ActionQueue {
           if (name === "game_reset" || name === "dungeon_start_run") {
             UI.mode = "move";
             UI.overlayDismissed = false;
+            pendingMode = null;
           }
           e.event(source, name, formatArgs(snapshot) || "Observe / execute shared capability");
           result = e.invoke(name, snapshot, source);
+          if (result.success !== false && ['player_attack','player_use_skill','game_end_turn','dungeon_choose_reward'].includes(name)) UI.mode = 'move';
           if (result.success === false) e.event(source, "action_rejected", result.error);
           if (source === "WebMCP" && result.success !== false) {
             UI.trail.push(toolSummary(name, snapshot));
@@ -220,8 +232,8 @@ class GameRenderer {
           : s.awaitingReward
             ? "Floor cleared · choose a reward"
             : s.inventory.ancient_crystal
-              ? `Crystal secured → portal (${s.exit.x},${s.exit.y})`
-              : s.objective
+              ? `已取得水晶 → 傳送門 (${s.exit.x},${s.exit.y})`
+              : "取得遠古水晶，再前往傳送門"
       }</div>`;
 
     $("floor-title").textContent = s.floorName;
@@ -232,9 +244,7 @@ class GameRenderer {
         ? "Collect the Ancient Crystal and reach the exit without dying."
         : `Clear floors 1–${s.floorCount}. Each floor needs the crystal + portal. Final floor has a Boss.`;
 
-    document.querySelectorAll("[data-start-mode]").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.startMode === s.mode);
-    });
+    selectMode(pendingMode ?? s.mode);
     const meta = engine.publicMeta();
     $("records").textContent =
       s.mode === "daily"
@@ -308,8 +318,16 @@ class GameRenderer {
       tile.setAttribute("aria-label", description);
       tile.title = description;
     }
+    const inspected = s.enemies.find(e => e.inspected && e.hp > 0 && same(e, s.selectedTile));
+    const move = document.querySelector('.quick-actions [data-mode="move"]');
+    move.disabled = busy || !engine.active();
+    move.setAttribute("aria-pressed", String(UI.mode === "move"));
+    $("nearby").innerHTML = busy ? "" : [
+      ...(a.canEscape ? [actionButton("離開樓層", "exit_try_leave", {}, "gold")] : []),
+      ...a.pickupItems.map(item => actionButton("拾取" + ({ancient_crystal:"水晶",health_potion:"生命藥水",mana_potion:"魔力藥水"}[s.items.find(i => i.id === item.itemId)?.type] ?? escapeHTML(item.name)), "player_pickup", {itemId:item.itemId})),
+    ].join("");
     $("instruction").textContent = busy
-      ? "Resolving shared capability…"
+      ? "行動結算中…"
       : s.runVictory
         ? "Expedition cleared. Review the event log or start a new run."
         : s.awaitingReward
@@ -318,11 +336,13 @@ class GameRenderer {
             ? "Aria is defeated. Restart or start a new run."
             : (
                 {
-                  move: "Select Aria, then click a cyan tile to move. Click enemies or objects to inspect.",
-                  attack: `Basic Attack selected · Click an enemy within ${p.attackRange} tiles. ${p.attack} damage · 1 AP.`,
+                  move: inspected
+                    ? `${inspected.name} · HP ${inspected.hp}/${inspected.maxHp} · 攻擊 ${inspected.attack} · 範圍 ${inspected.attackRange} 格`
+                    : "點青色格移動，點敵人查看情報。每回合有 2 點行動力。",
+                  attack: `普通攻擊 · 點選 ${p.attackRange} 格內的敵人，消耗 1 點行動力。`,
                   arcane_shot:
-                    "Arcane Shot selected · Click an enemy within 4 tiles. 30 damage · 15 mana · 1 AP.",
-                  dash: "Dash selected · Click a cyan destination within 4 walkable steps. 10 mana · 1 AP.",
+                    "秘法彈 · 點選 4 格內的敵人，消耗 15 魔力、1 點行動力。",
+                  dash: "衝刺 · 點選 4 步內的青色格，消耗 10 魔力、1 點行動力。",
                 }[UI.mode] || "Choose an action."
               );
 
@@ -371,18 +391,18 @@ class GameRenderer {
     const buttons = [
       {
         id: "attack",
-        name: "Basic Attack",
+        name: "普通攻擊",
         icon: "⌁",
-        detail: `${p.attack} dmg · 0 mana`,
+        detail: `${p.attack} 傷害`,
         available: a.attackableEnemies.length > 0,
       },
       ...engine.skills().map((sk) => ({
         id: sk.skill,
-        name: sk.name,
+        name: ({arcane_shot:"秘法彈",dash:"衝刺",heal:"治療",barrier:"護盾"})[sk.skill] ?? sk.name,
         icon: sk.icon,
         detail: sk.remainingCooldown
-          ? `${sk.remainingCooldown} turn cooldown`
-          : `${sk.manaCost} mana · ${sk.range ? sk.range + " range" : "self"}`,
+          ? `冷卻 ${sk.remainingCooldown} 回合`
+          : `${sk.manaCost} 魔力`,
         available: sk.available,
       })),
     ];
@@ -546,7 +566,7 @@ $("board").addEventListener("click", async (event) => {
       await queue.call("player_use_skill", { skill: "arcane_shot", enemyId: enemy.id });
       return;
     }
-    await queue.call("tile_inspect", { x, y });
+    await queue.call("enemy_inspect", { enemyId: enemy.id });
     return;
   }
   if (same(engine.s.player, { x, y })) {
@@ -565,24 +585,13 @@ $("board").addEventListener("click", async (event) => {
   await queue.call("tile_inspect", { x, y });
 });
 
-// Touch-friendly: prevent double-tap zoom delaying clicks on the board.
-$("board").addEventListener(
-  "touchend",
-  (event) => {
-    const tile = event.target.closest(".tile");
-    if (!tile) return;
-    event.preventDefault();
-    tile.click();
-  },
-  { passive: false },
-);
-
+// Native clicks respect scrolling and pointer cancellation.
 document.addEventListener("click", async (event) => {
   const button = event.target.closest("button");
-  if (!button || button.disabled) return;
+  if (!button || button.disabled || queue.pending) return;
   if (button.dataset.startMode) {
-    document.querySelectorAll("[data-start-mode]").forEach((b) => b.classList.remove("active"));
-    button.classList.add("active");
+    pendingMode = button.dataset.startMode;
+    selectMode(pendingMode);
     return;
   }
   if (button.id === "start-run") {
@@ -605,10 +614,10 @@ document.addEventListener("click", async (event) => {
 });
 
 function useAbility(id) {
-  if (queue.pending) return;
+  if (queue.pending || document.querySelector('[data-ability="' + id + '"]')?.disabled) return;
   if (id === "heal" || id === "barrier") queue.call("player_use_skill", { skill: id });
   else {
-    UI.mode = id;
+    UI.mode = UI.mode === id ? "move" : id;
     GameRenderer.render();
   }
 }
@@ -637,7 +646,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (
-    event.target.closest("input,textarea,select") ||
+    event.repeat || event.target.closest("input,textarea,select") ||
     event.ctrlKey ||
     event.metaKey ||
     event.altKey ||

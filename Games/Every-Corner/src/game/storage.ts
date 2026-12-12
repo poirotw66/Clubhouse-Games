@@ -24,6 +24,7 @@ export interface SavedGame {
   isWeekly: boolean;
   weeklyDayIndex: number | null;
   blockedCount: number;
+  waypointMode?: boolean;
   progress: Progress;
 }
 
@@ -75,6 +76,7 @@ export function loadGame(): SavedGame | null {
           : isFiniteNumber(parsed.weeklyDayIndex)
             ? Math.max(0, Math.min(6, Math.floor(parsed.weeklyDayIndex)))
             : null,
+      waypointMode: parsed.waypointMode === true,
       blockedCount: isFiniteNumber(parsed.blockedCount)
         ? Math.max(0, Math.floor(parsed.blockedCount))
         : 0,

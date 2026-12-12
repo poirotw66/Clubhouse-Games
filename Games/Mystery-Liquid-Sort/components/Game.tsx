@@ -87,7 +87,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { sounds } from '../utils/sound';
 import { juice } from '@clubhouse/shared/juice';
 import { getBackgroundByLevel, getSavedBackground } from '../utils/backgrounds';
-import { AlertTriangle, Home, RotateCcw, Repeat, ClipboardList, X, Keyboard } from 'lucide-react';
+import { AlertTriangle, RotateCcw, Repeat, ClipboardList, X, Keyboard } from 'lucide-react';
 
 const POUR_ANIM_MS = 380;
 
@@ -393,18 +393,40 @@ export default function Game() {
       return null;
     });
 
-    // QP timed countdown
+    const panelOpen = isMissionModalOpen || showSettingsModal || showLeftWingModal ||
+        showRightWingModal || showKeypadGuide || showLore;
+    const remainingMs = useRef((initialTimeLimitSec ?? 0) * 1000);
+    const [inBackground, setInBackground] = useState(() => document.hidden);
     useEffect(() => {
-        if (initialQpVariant !== 'timed' || timeLeftSec == null) return;
-        if (gameState.isWin || isLose || processingMatch) return;
-        if (timeLeftSec <= 0) {
-            setIsLose(true);
-            setLoseReason('時間到！訂單還沒交完');
-            return;
-        }
-        const t = window.setTimeout(() => setTimeLeftSec((s) => (s == null ? s : s - 1)), 1000);
-        return () => window.clearTimeout(t);
-    }, [timeLeftSec, initialQpVariant, gameState.isWin, isLose, processingMatch]);
+        const onVisibility = () => setInBackground(document.hidden);
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => document.removeEventListener('visibilitychange', onVisibility);
+    }, []);
+
+    // Preserve fractional seconds across deliveries and panel changes.
+    useEffect(() => {
+        if (initialQpVariant !== 'timed' || !initialTimeLimitSec || gameState.isWin ||
+            isLose || processingMatch || panelOpen || inBackground) return;
+        let previous = performance.now();
+        const account = () => {
+            const now = performance.now();
+            remainingMs.current = Math.max(0, remainingMs.current - (now - previous));
+            previous = now;
+        };
+        const timer = window.setInterval(() => {
+            account();
+            setTimeLeftSec(Math.ceil(remainingMs.current / 1000));
+            if (remainingMs.current <= 0) {
+                window.clearInterval(timer);
+                setIsLose(true);
+                setLoseReason('時間到！訂單還沒交完');
+            }
+        }, 100);
+        return () => {
+            account();
+            window.clearInterval(timer);
+        };
+    }, [initialQpVariant, initialTimeLimitSec, gameState.isWin, isLose, processingMatch, panelOpen, inBackground]);
 
     useEffect(() => {
         if (gameState.isWin && !celebratedWin) {
@@ -646,6 +668,7 @@ export default function Game() {
         setLoseReason('');
         setHintIds(null);
         if (initialQpVariant === 'timed' && initialTimeLimitSec) {
+            remainingMs.current = initialTimeLimitSec * 1000;
             setTimeLeftSec(initialTimeLimitSec);
         }
 
@@ -799,12 +822,20 @@ export default function Game() {
         }
     };
 
+    const cancelPour = () => {
+        if (pourTimerRef.current !== null) window.clearTimeout(pourTimerRef.current);
+        pourTimerRef.current = null;
+        setPourAnim(null);
+    };
+
     const handleRestart = () => {
         if (window.confirm("重新開始本關卡?")) {
+            cancelPour();
             setIsLose(false);
             setLoseReason('');
             setHintIds(null);
             if (initialQpVariant === 'timed' && initialTimeLimitSec) {
+                remainingMs.current = initialTimeLimitSec * 1000;
                 setTimeLeftSec(initialTimeLimitSec);
             }
             if (gameState.initialBoardState) {
@@ -977,6 +1008,11 @@ export default function Game() {
     };
 
     const handleUndo = () => {
+        if (pourAnim) {
+            cancelPour();
+            setGameState(prev => ({ ...prev, selectedBottleId: null }));
+            return;
+        }
         if (processingMatch || isLose) return;
         setGameState(prev => {
             if (prev.history.length === 0) {
@@ -1008,7 +1044,7 @@ export default function Game() {
     };
 
     const handleAddBottle = () => {
-        if (processingMatch || isLose) return;
+        if (pourAnim || processingMatch || isLose) return;
         setGameState(prev => {
             if (prev.coins < COST_ADD_BOTTLE) {
                 sounds.error();
@@ -1044,7 +1080,7 @@ export default function Game() {
     };
 
     const handleShuffle = () => {
-        if (processingMatch || isLose) return;
+        if (pourAnim || processingMatch || isLose) return;
 
         setGameState(prev => {
             if (prev.coins < COST_SHUFFLE) {
@@ -1075,7 +1111,7 @@ export default function Game() {
     };
 
     const handleReveal = () => {
-        if (processingMatch || isLose) return;
+        if (pourAnim || processingMatch || isLose) return;
 
         setGameState(prev => {
             if (prev.coins < COST_REVEAL) {
@@ -1105,7 +1141,7 @@ export default function Game() {
     };
 
     const handleHint = () => {
-        if (processingMatch || gameState.isWin || isLose) return;
+        if (pourAnim || processingMatch || gameState.isWin || isLose) return;
         if (gameState.coins < COST_HINT) {
             sounds.error();
             return;
@@ -1192,7 +1228,7 @@ export default function Game() {
             const target = e.target as HTMLElement | null;
             if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
             if ((e.key === 'Enter' || e.key === ' ') && target?.closest('button, a, [role="button"]')) return;
-            if (isMissionModalOpen || showSettingsModal || showLeftWingModal || showRightWingModal || showKeypadGuide) {
+            if (panelOpen) {
                 if (e.key === 'Escape') {
                     setShowLeftWingModal(false);
                     setShowRightWingModal(false);
@@ -1269,7 +1305,7 @@ export default function Game() {
         gameState.isWin,
         isLose,
         processingMatch,
-        isMissionModalOpen,
+        panelOpen,
         showSettingsModal,
         showLeftWingModal,
         showRightWingModal,
@@ -1281,23 +1317,16 @@ export default function Game() {
     ]);
 
     return (
-        <div className="relative w-full h-screen flex flex-col items-center justify-between text-white overflow-hidden font-sans">
+        <div className="mls-play relative w-full h-screen flex flex-col items-center justify-between text-white overflow-hidden font-sans">
 
             {/* Dynamic Background */}
             <Background background={currentBackground} />
 
             {/* Top Bar Container - Unified Design */}
-            <div className="w-full relative z-50 safe-top">
+            <div className="mls-toolbar w-full relative z-50 safe-top">
                 <div className="w-full flex items-center gap-2 md:gap-3 px-3 md:px-6 pt-3 md:pt-4 pb-2 md:pb-3 safe-left safe-right">
                     {/* Left: Action Buttons - Unified Card Style */}
                     <div className="flex items-center gap-2 flex-shrink-0">
-                        <button
-                            onClick={() => navigate('/')}
-                            className="touch-target w-10 h-10 md:w-11 md:h-11 rounded-xl bg-white/10 backdrop-blur-xl flex items-center justify-center text-white/70 active:bg-white/20 transition-all border border-white/20 shadow-lg touch-active"
-                            aria-label="回主頁"
-                        >
-                            <Home size={18} className="md:w-5 md:h-5" />
-                        </button>
                         <button
                             onClick={handleRestart}
                             className="touch-target w-10 h-10 md:w-11 md:h-11 rounded-xl bg-white/10 backdrop-blur-xl flex items-center justify-center text-white/70 active:bg-white/20 transition-all border border-white/20 shadow-lg touch-active"
@@ -1352,7 +1381,7 @@ export default function Game() {
                 </div>
 
                 {/* Center Core: Reactor Racks & Controls */}
-                <div className="flex-1 w-full max-w-lg flex flex-col items-center justify-start h-full overflow-hidden">
+                <div className="mls-board flex-1 w-full max-w-lg flex flex-col items-center justify-start h-full overflow-hidden">
                     <TargetArea orders={gameState.orders} />
 
                     {mixingOnBoard && (
@@ -1391,7 +1420,8 @@ export default function Game() {
                         </div>
                     )}
 
-                    <div className="w-full flex-1 flex flex-col justify-center items-center py-2 md:py-4 relative overflow-y-auto no-scrollbar gap-y-4 md:gap-y-6">
+                    <div className="mls-racks w-full flex-1 flex flex-col items-center relative"
+                         style={{ '--rows': bottleRows.length, '--columns': Math.max(1, ...bottleRows.map(row => row.length)) } as React.CSSProperties}>
                         {bottleRows.map((row, rowIndex) => (
                             <TestTubeRack key={`rack-row-${rowIndex}`}>
                                 {row.map(bottle => {
@@ -1717,6 +1747,7 @@ export default function Game() {
                           isWin: false,
                         }));
                         if (initialQpVariant === 'timed' && initialTimeLimitSec) {
+                          remainingMs.current = initialTimeLimitSec * 1000;
                           setTimeLeftSec(initialTimeLimitSec);
                         }
                       } else {

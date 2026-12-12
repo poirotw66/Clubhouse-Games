@@ -20,6 +20,7 @@ body {
 
 .ec-title-shell {
   background-color: #0c0916;
+  background-image: radial-gradient(ellipse at top, #28204a, transparent 55%);
   background-position: center;
   background-repeat: no-repeat;
   background-size: cover;
@@ -289,4 +290,10 @@ body {
 .ec-scroll-x {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 640px) {
+  .ec-title-shell > .mx-auto { gap: 12px; padding-top: 8px; }
+  .ec-title-hero, .ec-title-shell .ec-card { padding: 12px; }
+  .ec-title-hero h1 { font-size: 1.85rem; margin-top: 4px; }
 }

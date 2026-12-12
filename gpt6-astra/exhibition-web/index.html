@@ -866,7 +866,10 @@
       const timeInput = document.getElementById("visitTime");
       const message = document.getElementById("form-message");
       const confirmation = document.getElementById("confirmation");
-      const counts = { standard: 1, concession: 0, free: 0 };
+      // Keep each preview independent while visitors compare the programmes.
+      const previews = new Map();
+      let activeExperience = null;
+      let counts = { standard: 1, concession: 0, free: 0 };
       const prices = { exhibition: 18, talk: 8, workshop: 16 };
       let lastTrigger = null;
 
@@ -913,21 +916,26 @@
       }
 
       function updateExperience() {
+        if (activeExperience !== null) {
+          previews.set(activeExperience, { counts, date: dateInput.value, time: timeInput.value });
+        }
+        activeExperience = experience.value;
+        const previous = previews.get(activeExperience);
+        counts = previous?.counts ?? { standard: 1, concession: 0, free: 0 };
         const isExhibition = experience.value === "exhibition";
         document.getElementById("concession-row").hidden = !isExhibition;
         document.getElementById("free-row").hidden = !isExhibition;
         document.getElementById("standard-label").textContent = isExhibition ? "Adult" : "Participant";
         document.getElementById("standard-price").textContent = `${money(prices[experience.value])} per person`;
 
-        if (!isExhibition) {
-          counts.concession = 0;
-          counts.free = 0;
-          if (!counts.standard) counts.standard = 1;
-          dateInput.value = experience.value === "talk" ? "2026-10-24" : "2026-11-07";
-        }
+        dateInput.value = isExhibition ? (previous?.date ?? dateInput.defaultValue)
+          : experience.value === "talk" ? "2026-10-24" : "2026-11-07";
         dateInput.readOnly = !isExhibition;
         message.hidden = true;
         updateTimes();
+        if (previous?.time && Array.from(timeInput.options).some(option => option.value === previous.time)) {
+          timeInput.value = previous.time;
+        }
         updateCounts();
       }
 

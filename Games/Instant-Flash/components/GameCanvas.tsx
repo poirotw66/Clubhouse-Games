@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
   PlayerStance,
   EnemyState,
@@ -183,7 +183,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
   const baseTierRef = useRef<PracticeIntensity>(baseTier);
   baseTierRef.current = baseTier;
   const pausedRef = useRef(paused);
-  pausedRef.current = paused;
+
   const scenarioRef = useRef<PracticeScenario>(scenario);
   scenarioRef.current =
     playMode === 'practice'
@@ -212,6 +212,42 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
   const [perfectShockwave, setPerfectShockwave] = useState(false);
   const [latestRecord, setLatestRecord] = useState<ReactionRecord | null>(null);
   const [mobileDrawer, setMobileDrawer] = useState<'left' | 'right' | null>(null);
+  const [away, setAway] = useState(false);
+  const suspended = paused || away || mobileDrawer !== null;
+  const pauseStart = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    pausedRef.current = suspended;
+    if (suspended) {
+      pauseStart.current = performance.now();
+      activePointer.current = null;
+      versusPointers.current = { left: null, right: null };
+      versusSheathed.current = { p1: false, p2: false };
+      if (playerStance.current === PlayerStance.SHEATHED) playerStance.current = PlayerStance.IDLE;
+      sheathedSide.current = null;
+    } else if (pauseStart.current !== null) {
+      // Background tabs may receive no animation frames for the entire pause.
+      const now = performance.now();
+      const elapsed = now - pauseStart.current;
+      nextAttackTime.current += elapsed;
+      warningStartTime.current += elapsed;
+      impactTime.current += elapsed;
+      lastFrameTime.current = now;
+      pauseStart.current = null;
+    }
+  }, [suspended]);
+
+  useEffect(() => {
+    const pause = () => setAway(true);
+    const check = () => { if (document.hidden) pause(); };
+    check();
+    window.addEventListener('blur', pause);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.removeEventListener('blur', pause);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, []);
   const [ladder] = useState(() => loadLadder());
   const [best] = useState(() => loadBest());
   const [, setRenderTrigger] = useState(0);
@@ -663,6 +699,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (pausedRef.current) return;
+      if (e.code === 'Space' && e.target instanceof HTMLElement && e.target.closest('button')) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (['ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -691,6 +728,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
       if (e.code === 'KeyD' || e.code === 'ArrowRight') handleParryDown('right');
     };
     const onKeyUp = (e: KeyboardEvent) => {
+      if (pausedRef.current) return;
       if (e.code === 'Space' || e.code === 'KeyJ') {
         e.preventDefault();
         handleQuickUp();
@@ -730,13 +768,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     let raf = 0;
 
     const loop = (time: number) => {
-      const deltaTime = time - lastFrameTime.current;
+      const deltaTime = Math.max(0, time - lastFrameTime.current);
       lastFrameTime.current = time;
 
       if (pausedRef.current) {
-        nextAttackTime.current += deltaTime;
-        warningStartTime.current += deltaTime;
-        impactTime.current += deltaTime;
         raf = requestAnimationFrame(loop);
         return;
       }
@@ -940,6 +975,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
   const onSidePointerDown = (side: ParrySide, e: React.PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    if (pausedRef.current || (!isVersus && activePointer.current)) return;
+    if (isVersus && versusPointers.current[side] !== null) return;
     try {
       e.currentTarget.setPointerCapture?.(e.pointerId);
     } catch {
@@ -964,15 +1001,16 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     } catch {
       /* ignore */
     }
+    if (pausedRef.current) return;
     if (isVersus) {
-      if (versusPointers.current[side] != null && versusPointers.current[side] !== e.pointerId) {
+      if (versusPointers.current[side] !== e.pointerId) {
         return;
       }
       versusPointers.current[side] = null;
       handleVersusUp(side === 'left' ? 1 : 2);
     } else {
       if (
-        activePointer.current &&
+        !activePointer.current ||
         (activePointer.current.pointerId !== e.pointerId || activePointer.current.side !== side)
       ) {
         return;
@@ -988,8 +1026,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
     if (isVersus) {
       if (versusPointers.current[side] === e.pointerId) {
         versusPointers.current[side] = null;
+        cancelParry(side);
       }
-      cancelParry(side);
     } else if (activePointer.current?.pointerId === e.pointerId) {
       activePointer.current = null;
       cancelParry(side);
@@ -1040,33 +1078,34 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
       {/* Background scenery */}
       <div className="absolute inset-0 pointer-events-none">
         <div
-          className="absolute inset-0 bg-cover bg-center opacity-45"
-          style={{ backgroundImage: `url(${import.meta.env.BASE_URL}dojo-bg.jpg)` }}
+          className="absolute inset-0 bg-cover bg-center opacity-90"
+          style={{ backgroundImage: `url(${import.meta.env.BASE_URL}dojo.webp)` }}
         />
-        <div className="w-full h-full bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-600/40 via-slate-900/50 to-slate-950/80" />
+        <div className="w-full h-full bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-950/70 via-slate-900/10 to-slate-950/65" />
         <div className="absolute bottom-0 w-full h-1/3 bg-gradient-to-t from-slate-950 to-transparent opacity-80" />
         <div className="absolute top-10 left-1/2 -translate-x-1/2 w-64 h-64 bg-amber-400/15 rounded-full blur-3xl" />
       </div>
 
-      <div
-        className="absolute bottom-0 w-full h-32 bg-cover bg-bottom border-t border-slate-500/20 pointer-events-none"
-        style={{
-          backgroundImage: [
-            'linear-gradient(to top, rgba(12,16,28,0.92), rgba(12,16,28,0.35) 55%, transparent)',
-            `url(${import.meta.env.BASE_URL}floor.jpg)`,
-          ].join(', '),
-        }}
-      />
 
       {/* Top Tactical Ticker */}
       <TacticalTicker
         danRank={danRankStatus}
+        onPause={() => setAway(true)}
         bestReactionMs={currentBestReactionMs}
         combo={stats.current.combo}
         onToggleLeftWing={() => setMobileDrawer((d) => (d === 'left' ? null : 'left'))}
         onToggleRightWing={() => setMobileDrawer((d) => (d === 'right' ? null : 'right'))}
         onOpenLore={onOpenLore}
       />
+
+      {away && !paused && !mobileDrawer && (
+        <div role="dialog" aria-label="已暫停" className="absolute inset-0 z-[80] grid place-content-center text-center gap-4 bg-slate-950/95 text-white">
+          <h2 className="text-xl font-bold">已暫停</h2>
+          <p className="text-sm text-slate-300">繼續後請重新按住左側或右側。</p>
+          <button type="button" autoFocus onClick={() => setAway(false)}
+            className="min-h-[44px] rounded-lg bg-emerald-300 font-bold text-slate-950">繼續遊戲</button>
+        </div>
+      )}
 
       {/* Touch / mouse side zones (pointer capture prevents drift from firing premature releases) */}
       <button
@@ -1095,7 +1134,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
       />
 
       {/* Central Cockpit Layout (Left Wing, Battlefield Center, Right Wing) */}
-      <div className="relative flex-1 w-full flex items-center justify-between px-3 md:px-6 z-20 pointer-events-none">
+      <div className="relative flex-1 min-h-0 w-full flex items-center justify-between px-3 md:px-6 z-20 pointer-events-none">
         {/* Left Wing (Desktop xl) */}
         <div className="hidden xl:flex flex-col w-72 gap-2.5 z-30 pointer-events-auto max-h-[82vh] overflow-y-auto cockpit-scroll my-auto">
           <ReactionSpectrumRadar
@@ -1130,7 +1169,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     style={{ width: `${(hp.current / MAX_HP) * 100}%` }}
                   />
                 </div>
-                <span
+                <span aria-label="剩餘體力"
                   className={`font-display font-bold text-lg md:text-xl ${
                     hp.current < 30 ? 'text-red-500' : 'text-emerald-400'
                   }`}
@@ -1192,7 +1231,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
           </div>
 
           {/* Duel stage characters */}
-          <div className="relative w-full max-w-2xl h-[380px] md:h-[420px] flex items-end justify-between px-6 md:px-12 pb-16 pointer-events-none">
+          <div className="flash-stage relative w-full max-w-2xl h-[380px] md:h-[420px] flex items-end justify-between px-6 md:px-12 pb-16 pointer-events-none">
             {/* Player */}
             <div
               className={`relative group transition-all duration-75 ${
@@ -1216,12 +1255,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
               )}
 
               <div
-                className={`relative w-24 md:w-28 h-48 md:h-52 flex flex-col items-center transition-all duration-200 origin-bottom ${
+                className={`flash-actor relative w-[min(36vw,10rem)] h-56 md:h-64 flex flex-col items-center transition-all duration-200 origin-bottom ${
                   isSheathed ? 'scale-y-[0.92] translate-y-3 rotate-2' : ''
                 } ${isHit ? 'opacity-80' : ''}`}
               >
                 <img
-                  src={`${import.meta.env.BASE_URL}player.jpg`}
+                  src={`${import.meta.env.BASE_URL}player.webp`}
                   alt=""
                   draggable={false}
                   className={`w-full h-full object-contain drop-shadow-[0_8px_24px_rgba(16,185,129,0.35)] select-none ${
@@ -1289,7 +1328,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
               </div>
 
               <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-32 h-4 bg-black/50 blur-md rounded-full scale-y-50" />
-              <div className="absolute -bottom-14 left-1/2 -translate-x-1/2 w-44 text-center">
+              <div className="absolute -bottom-9 left-1/2 -translate-x-1/2 w-36 text-center">
                 {isSheathed && sheathedSide.current ? (
                   <span
                     className={`font-display text-xs md:text-sm tracking-widest animate-pulse drop-shadow-md font-bold ${
@@ -1303,7 +1342,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     集中·{sheathedSide.current === 'guard' ? '中立格擋' : SIDE_LABELS[sheathedSide.current]}
                   </span>
                 ) : (
-                  <span className="text-slate-400 text-[11px] font-display tracking-widest">
+                  <span className="text-slate-100 text-xs font-display tracking-widest">
                     長按左／右待機
                   </span>
                 )}
@@ -1315,8 +1354,8 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
             {/* Enemy */}
             <div className="relative">
               <div
-                className={`relative w-24 md:w-28 h-48 md:h-52 flex flex-col items-center transition-all duration-200 ${
-                  isEnemyAttacking ? 'translate-x-8 skew-x-6' : ''
+                className={`flash-actor relative w-[min(36vw,10rem)] h-56 md:h-64 flex flex-col items-center transition-all duration-200 ${
+                  isEnemyAttacking ? '-translate-x-2' : ''
                 }`}
               >
                 <img
@@ -1341,18 +1380,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
                     }`}
                   />
                 )}
-                <div
-                  className={`absolute top-16 -left-2 w-20 h-3 bg-rose-900/90 origin-right transition-transform duration-100 border border-rose-700/40 rounded-full ${
-                    isEnemyAttacking ? 'rotate-[160deg]' : 'rotate-45'
-                  }`}
-                >
-                  <div className="absolute left-0 w-3.5 h-3.5 bg-rose-200 rounded-full -translate-y-0.5" />
-                </div>
+
               </div>
               <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-24 h-4 bg-black/50 blur-md rounded-full scale-y-50" />
               {opponent && (
                 <div
-                  className="absolute -bottom-14 left-1/2 -translate-x-1/2 text-xs font-display tracking-wider whitespace-nowrap"
+                  className="absolute -bottom-9 left-1/2 -translate-x-1/2 text-xs font-display tracking-wider whitespace-nowrap"
                   style={{ color: opponent.accent }}
                 >
                   {opponent.name}
@@ -1409,7 +1442,10 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
               </button>
             )}
 
-            <KeyboardHud isVersus={isVersus} />
+            <div className="flash-keys hidden md:block"><KeyboardHud isVersus={isVersus} /></div>
+            <p className="md:hidden text-xs text-slate-200 py-2">
+              {isVersus ? '左側 P1 · 右側 P2 · 看到信號後放開' : '按住左側或右側，抓準時機放開'}
+            </p>
           </div>
         </div>
 
@@ -1429,7 +1465,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({
       {/* Mobile / Tablet Slide-in Drawers */}
       {mobileDrawer === 'left' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in pointer-events-auto">
-          <div className="relative w-full max-w-sm bg-slate-900 border border-cyan-500/40 rounded-2xl p-4 shadow-2xl space-y-3">
+          <div className="relative w-full max-w-sm bg-slate-900 border border-cyan-500/40 rounded-2xl p-4 shadow-2xl space-y-3 max-h-[85dvh] overflow-y-auto">
             <div className="flex items-center justify-between pb-2 border-b border-slate-800">
               <span className="font-display text-sm font-bold text-cyan-300">
                 居合反應神經光譜儀

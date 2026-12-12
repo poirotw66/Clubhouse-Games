@@ -1092,6 +1092,7 @@ function showUpgrade() {
 
 function pause() {
   if (state !== "play") return;
+  resetInput();
   state = "pause";
   const mode = getMode(runMode);
   showPanel(`
@@ -1105,6 +1106,7 @@ function pause() {
     <button id="leave" class="secondary">結束本局並保留金幣</button>
   `);
   document.getElementById("resume").onclick = resume;
+  document.getElementById("resume").focus({preventScroll:true});
   document.getElementById("leave").onclick = () => finish(false, true);
 }
 
@@ -2200,7 +2202,7 @@ canvas.addEventListener("contextmenu",e=>e.preventDefault());
 
 window.addEventListener("keydown",e=>{
   const key=e.key.toLowerCase();
-  if(["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","escape"].includes(key))
+  if(state==="play" && ["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright","escape"].includes(key))
     e.preventDefault();
   if(key==="escape" && !e.repeat) {
     if(state==="play") pause();
