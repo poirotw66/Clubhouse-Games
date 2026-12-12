@@ -125,6 +125,8 @@ import {
 } from './telemetry';
 import {
   computeBuntLaunch,
+  sacrificeRunners,
+  walkRunners,
   resolveHitAndRun,
   resolveStealAttempt,
 } from './tactics';
@@ -185,7 +187,7 @@ function CountRow({
   label: string;
 }): React.ReactElement {
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1" role="group" aria-label={label + ' ' + count}>
       {[...Array(max)].map((_, i) => (
         <div
           key={i}
@@ -585,6 +587,14 @@ class GameEngine {
   }
 
   nextBatter() {
+    this.state.resultText = '';
+    this.state.resultTimer = 0;
+    this.state.lastHitType = null;
+    this.state.contactGrade = null;
+    this.state.contactFlash = 0;
+    this.state.hitEffect = 0;
+    this.state.hitTelemetry = null;
+    this.state.pitchTelemetry = null;
     this.state.strikes = 0;
     this.state.balls = 0;
     this.state.atBatOver = false;
@@ -851,9 +861,8 @@ class GameEngine {
   }
 
   processHitPhysics() {
+    // Keep the count until landing. A foul continues this plate appearance.
     this.state.ballState = 'flying';
-    this.state.strikes = 0;
-    this.state.balls = 0;
     this.state.hitEffect = 1.0;
 
     // Plate-relative timing: 0 at the plate, early < 0, late > 0.
@@ -968,12 +977,13 @@ class GameEngine {
         this.state.lastFielderId = '3B';
         haptic('win');
       } else {
-        result = '犧牲短打推進！(SAC BUNT)';
+        result = this.state.outs < 2 && this.state.bases.some(Boolean)
+          ? '犧牲短打推進！(SAC BUNT)' : '短打出局 (OUT)';
         hitType = 'fair';
         this.state.lastLanding = { x, y };
         this.state.lastFielderId = '1B';
         this.state.outs++;
-        this.advanceRunnersOnSacrifice();
+        this.applyRunnerResult(sacrificeRunners(this.state.bases, this.state.outs));
         haptic('impact', 0.5);
       }
     } else {
@@ -1075,6 +1085,10 @@ class GameEngine {
       }
     }
 
+    if (hitType === 'fair') {
+      this.state.balls = 0;
+      this.state.strikes = 0;
+    }
     if (bases > 0) this.advanceRunners(bases, hnr.runnerBonus);
 
     this.state.ballPos = null;
@@ -1132,7 +1146,7 @@ class GameEngine {
     this.state.currentStrikeZonePitch = newPitch;
 
     // Handle Steal Attempt if active
-    if (this.state.stealAttempt && (this.state.bases[0] || this.state.bases[1])) {
+    if (this.state.balls < 4 && this.state.stealAttempt && (this.state.bases[0] || this.state.bases[1])) {
       const stealRes = resolveStealAttempt({
         bases: this.state.bases,
         pitchType: this.state.pitchType ?? 'fastball',
@@ -1186,7 +1200,8 @@ class GameEngine {
       this.state.atBatOver = true;
       this.state.isBunting = false;
     } else if (this.state.balls >= 4) {
-      this.advanceRunners(1);
+      this.state.stealAttempt = false;
+      this.applyRunnerResult(walkRunners(this.state.bases));
       this.state.resultText = '四壞保送 (WALK)';
       this.state.strikes = 0;
       this.state.balls = 0;
@@ -1203,21 +1218,7 @@ class GameEngine {
     this.checkInningEnd();
   }
 
-  advanceRunnersOnSacrifice() {
-    const currentRunners = [...this.state.bases];
-    const newBases: [boolean, boolean, boolean] = [false, false, false];
-    let runs = 0;
-
-    if (currentRunners[2]) {
-      runs += 1;
-    }
-    if (currentRunners[1]) {
-      newBases[2] = true;
-    }
-    if (currentRunners[0]) {
-      newBases[1] = true;
-    }
-
+  applyRunnerResult({ bases, runs }: { bases: [boolean, boolean, boolean]; runs: number }) {
     if (runs > 0) {
       const idx = Math.min(this.state.inning, this.state.inningsLength) - 1;
       if (this.state.halfInning === 0) {
@@ -1229,11 +1230,11 @@ class GameEngine {
       }
       this.state.crowdPulse = Math.max(this.state.crowdPulse, 1.2);
     }
-    this.state.bases = newBases;
+    this.state.bases = bases;
   }
 
   advanceRunners(num: number, runnerBonus: number = 0) {
-    const newBases = [false, false, false];
+    const newBases: [boolean, boolean, boolean] = [false, false, false];
     let runs = 0;
     const currentRunners = [...this.state.bases];
 
@@ -1251,18 +1252,7 @@ class GameEngine {
       newBases[num - 1] = true;
     }
 
-    if (runs > 0) {
-      const idx = Math.min(this.state.inning, this.state.inningsLength) - 1;
-      if (this.state.halfInning === 0) {
-        this.state.score.away += runs;
-        this.state.lineScore.away[idx] = (this.state.lineScore.away[idx] ?? 0) + runs;
-      } else {
-        this.state.score.home += runs;
-        this.state.lineScore.home[idx] = (this.state.lineScore.home[idx] ?? 0) + runs;
-      }
-      this.state.crowdPulse = Math.max(this.state.crowdPulse, 1.2);
-    }
-    this.state.bases = newBases as [boolean, boolean, boolean];
+    this.applyRunnerResult({ bases: newBases, runs });
   }
 
   checkWalkOff() {
@@ -1279,6 +1269,11 @@ class GameEngine {
   checkInningEnd() {
     if (this.state.mode === 'gameOver') return;
     if (this.state.outs >= 3) {
+      if (this.state.inning === this.state.inningsLength &&
+          (this.state.halfInning === 1 || this.state.score.home > this.state.score.away)) {
+        this.state.mode = 'gameOver';
+        return;
+      }
       this.state.outs = 0;
       this.state.strikes = 0;
       this.state.balls = 0;
@@ -1290,19 +1285,6 @@ class GameEngine {
         this.state.inning++;
       }
 
-      // Skip bottom of last if home already ahead after top.
-      if (
-        this.state.inning === this.state.inningsLength
-        && this.state.halfInning === 1
-        && this.state.score.home > this.state.score.away
-      ) {
-        this.state.mode = 'gameOver';
-        return;
-      }
-
-      if (this.state.inning > this.state.inningsLength) {
-        this.state.mode = 'gameOver';
-      }
     }
   }
 
@@ -1822,7 +1804,7 @@ export default function App() {
       const dt = Math.min(0.05, (time - lastTime) / 1000);
       lastTime = time;
       if (!showPracticeRef.current) {
-        if (!showLoreRef.current) engine.update(dt);
+        if (!showLoreRef.current && !document.hidden) engine.update(dt);
         engine.draw(ctx);
       }
       animationFrameId = requestAnimationFrame(loop);

@@ -403,6 +403,7 @@ window.addEventListener('message', (e) => {
   if (e.data.type === 'SET_HANDEDNESS') {
     state.handedness = e.data.payload;
     updateRacketOrientation();
+    frameCourt();
   }
   if (e.data.type === 'SET_MUTE') {
     state.muted = e.data.payload;
@@ -427,10 +428,18 @@ const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.1, 200);
 const baseCamPos = new THREE.Vector3(0, 1.0, 14);
-camera.position.copy(baseCamPos);
-camera.rotation.order = 'YXZ';
-camera.rotation.x = (-10 * Math.PI) / 180;
-camera.rotation.y = 0;
+// Keep the impact plane between the side panels, including on portrait screens.
+function frameCourt() {
+  const wing = document.getElementById('cockpit-wing-right');
+  const inset = wing.offsetWidth ? window.innerWidth - wing.getBoundingClientRect().left : 0;
+  const courtWidth = Math.max(1, window.innerWidth - 2 * inset);
+  const distance = Math.max(10, 17 * window.innerHeight / (courtWidth * Math.tan(camera.fov * Math.PI / 360)));
+  baseCamPos.set(state.handedness === 'right' ? 4 : -4, 1, IMPACT_Z + distance);
+  camera.position.copy(baseCamPos);
+  camera.rotation.x = -Math.atan2(2.5, distance);
+  camera.updateMatrixWorld();
+}
+frameCourt();
 
 const renderer = new THREE.WebGLRenderer({ antialias: false });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -874,9 +883,16 @@ function recordTiming(s, grade) {
 }
 
 // --- INPUT & COCKPIT CONTROLS ---
+const aimRay = new THREE.Vector3();
+const rangeX = 14;
+const rangeY = 6;
 function updatePointer(clientX, clientY) {
-  state.mouse.x = (clientX / window.innerWidth) * 2 - 1;
-  state.mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+  // Intersect the pointer ray with the same plane as the landing rings.
+  aimRay.set(clientX / window.innerWidth * 2 - 1, 1 - clientY / window.innerHeight * 2, 0)
+    .unproject(camera).sub(camera.position);
+  aimRay.multiplyScalar((IMPACT_Z - camera.position.z) / aimRay.z).add(camera.position);
+  state.mouse.x = THREE.MathUtils.clamp((aimRay.x - baseCamPos.x) / rangeX, -1, 1);
+  state.mouse.y = THREE.MathUtils.clamp((aimRay.y + 2 - racketVisuals.position.y) / rangeY, -1, 1);
 }
 
 function trySwing() {
@@ -1291,7 +1307,7 @@ function updatePhaseBanner() {
   const tier = phaseTier();
   if (tier !== state.phaseIndex) {
     state.phaseIndex = tier;
-    if (state.mode === 'drill') showToast(PHASES[tier].label, 'good');
+    if (state.mode === 'drill' && state.toastTimer <= 0) showToast(PHASES[tier].label, 'good');
     else if (state.mode === 'scoreAttack') showToast(`第 ${tier + 1} 波`, 'good');
   }
   const el = document.getElementById('phase-banner');
@@ -1336,7 +1352,7 @@ function updateScoreHud() {
     }
   } else {
     if (scoreLabel) scoreLabel.textContent = '擋下';
-    if (scoreVal) scoreVal.textContent = String(state.hits);
+    if (scoreVal) scoreVal.textContent = String(state.hits + state.blocks);
     if (maxVal) maxVal.textContent = String(state.maxBalls);
     if (missVal) missVal.textContent = String(state.misses);
     if (versusEl) versusEl.style.display = 'none';
@@ -1398,7 +1414,11 @@ function updateWindupVisual(dt) {
   }
 }
 
+let countdownInterval;
+let countdownFinish;
 function runCountdown(callback) {
+  clearInterval(countdownInterval);
+  clearTimeout(countdownFinish);
   state.isInCountdown = true;
   const el = document.getElementById('countdown');
   let count = 3;
@@ -1406,7 +1426,7 @@ function runCountdown(callback) {
   el.style.opacity = 1;
   el.style.transform = 'translate(-50%, -50%) scale(1)';
 
-  const interval = setInterval(() => {
+  countdownInterval = setInterval(() => {
     count--;
     if (count > 0) {
       el.innerText = count;
@@ -1414,9 +1434,9 @@ function runCountdown(callback) {
       el.offsetHeight;
       el.style.animation = null;
     } else {
-      clearInterval(interval);
+      clearInterval(countdownInterval);
       el.innerText = 'SMASH!';
-      setTimeout(() => {
+      countdownFinish = setTimeout(() => {
         el.style.opacity = 0;
         state.isInCountdown = false;
         callback();
@@ -1638,6 +1658,15 @@ function startMatch(opts = {}) {
   state.countersLanded = 0;
   state.habitTempoFlip = false;
   state.currentKmh = 0;
+  state.peakKmh = 0;
+  state.mouse.x = 0;
+  state.mouse.y = 0;
+  state.toastTimer = 0;
+  document.getElementById('hit-toast').classList.remove('show');
+  releaseControls();
+  playerGroup.position.set(baseCamPos.x, -2, IMPACT_Z);
+  playerGroup.rotation.z = 0;
+  wristPivot.rotation.x = 0;
   state.swingTarget = null;
   state.swingEtaAtStart = null;
   state.latencyDirty = true;
@@ -2268,7 +2297,6 @@ function finishMatch() {
       misses: state.misses,
       maxBalls: state.maxBalls,
     });
-    state.hits = state.perfects + state.goods;
     grade = gradeFromAccuracy(acc);
     isRecord = applyDrillResult(stats, {
       difficulty: state.difficulty,
@@ -2279,12 +2307,12 @@ function finishMatch() {
     });
     stats.careerCounters += state.countersLanded;
     summaryTitle = grade.title;
-    document.getElementById('final-hits').innerText = `${state.perfects + state.goods} / ${state.maxBalls}`;
+    document.getElementById('final-hits').innerText = `${state.hits + state.blocks} / ${state.maxBalls}`;
     document.getElementById('final-misses').innerText = String(state.misses);
     document.getElementById('final-accuracy').innerText = `${acc}%`;
     document.getElementById('final-combo').innerText = String(state.maxCombo);
     document.getElementById('final-best').innerText = `${stats.drillBestAcc[`${state.difficulty}:${state.maxBalls}`]}%`;
-    setStatLabels('主動殺回', '成功率', '此設定最佳成功率');
+    setStatLabels(`擋下（含輕擋 ${state.blocks}）`, '成功率', '此設定最佳成功率');
   }
 
   saveStats(stats, storage());
@@ -2330,7 +2358,7 @@ function finishMatch() {
         type: 'DRILL_OVER',
         payload: {
           mode: state.mode,
-          hits: state.hits,
+          hits: state.mode === 'drill' ? state.hits + state.blocks : state.hits,
           misses: state.misses,
           perfects: state.perfects,
           score: state.score,
@@ -2393,8 +2421,18 @@ function animate() {
   requestAnimationFrame(animate);
   if (state.isPaused) return;
 
-  const delta = clock.getDelta();
-  const now = clock.getElapsedTime();
+  // A long frame can skip the racket or reduce a fast shuttle's speed to zero.
+  // Bound catch-up work and render only once after the simulation steps.
+  const elapsed = Math.min(clock.getDelta(), 0.1);
+  const steps = Math.ceil(elapsed * 60);
+  for (let i = 0; i < steps; i++) {
+    simulate(elapsed / steps, clock.elapsedTime - elapsed + (i + 1) * elapsed / steps);
+  }
+  composer.render();
+  updateCockpitTelemetry();
+}
+
+function simulate(delta, now) {
 
   // Hit-stop: freeze sim (camera and shuttle freeze), keep particles and debris flying in 3D (Sakurai fx-005).
   if (state.hitStop > 0) {
@@ -2408,7 +2446,6 @@ function animate() {
       state.shake *= 0.85;
     }
     updateEffects(delta);
-    composer.render();
     return;
   }
 
@@ -2499,8 +2536,6 @@ function animate() {
     // Angle tilt interpolation
     state.currentAngleTilt += (state.targetAngleTilt - state.currentAngleTilt) * 0.2;
 
-    const rangeX = 14;
-    const rangeY = 6;
     const centerX = state.handedness === 'right' ? 4 : -4;
     let targetX = centerX + state.mouse.x * rangeX;
     let targetY = -2 + state.mouse.y * rangeY + state.currentAngleTilt * 3;
@@ -2708,13 +2743,12 @@ function animate() {
     updateEffects(delta);
   }
 
-  composer.render();
-  updateCockpitTelemetry();
 }
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  frameCourt();
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
 });

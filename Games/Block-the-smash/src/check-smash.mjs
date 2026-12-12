@@ -315,7 +315,7 @@ for (const mix of PHASE_MIX) {
   assert(timingLabel(estimatedOffsetMs(peakSec + 0.1, swingDuration)) === '早 100ms', 'early direction');
   assert(timingLabel(estimatedOffsetMs(peakSec - 0.05, swingDuration)) === '晚 50ms', 'late direction');
   assert(missCue(130, swingDuration).includes('等球'), 'early miss');
-  assert(missCue(-90, swingDuration).includes('提早'), 'late miss');
+  assert(missCue(estimatedOffsetMs(0, swingDuration), swingDuration).includes('提早'), 'late miss');
   assert(missCue(0, swingDuration).includes('拍面'), 'aim miss');
 
   // Perfect window: error <= 100ms

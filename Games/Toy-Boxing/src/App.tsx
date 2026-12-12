@@ -420,7 +420,7 @@ export default function ToyBoxing() {
   }, [countdown]);
 
   const pressControl = (code: string) => {
-    if (pausedRef.current || showLoreRef.current) return;
+    if (pausedRef.current || showLoreRef.current || engineRef.current.isKO) return;
     if (['KeyJ', 'KeyK', 'KeyL', 'KeyW', 'KeyI'].includes(code)) {
       if (countdownRef.current !== null) return;
       taps.current.add(code);
@@ -443,6 +443,7 @@ export default function ToyBoxing() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
       if (showLoreRef.current || gameStateRef.current !== 'playing') return;
       if (e.code === 'KeyP' || e.code === 'Escape') {
         e.preventDefault();
@@ -514,7 +515,7 @@ export default function ToyBoxing() {
     };
 
     const update = (time: number) => {
-      const rawDt = Math.min((time - lastTime) / 1000, 0.1);
+      const rawDt = Math.max(0, Math.min((time - lastTime) / 1000, 0.1));
       lastTime = time;
 
       if (pausedRef.current || showLoreRef.current) {
@@ -554,21 +555,24 @@ export default function ToyBoxing() {
           );
         }
 
-        for (const code of taps.current) keysPressed.current.add(code);
-        eng.player = updateBoxerLogic(eng.player, eng.cpu, keysPressed.current, deltaTime);
-        for (const code of taps.current) keysPressed.current.delete(code);
-        taps.current.clear();
-        eng.cpu = updateCpuLogic(
-          eng.cpu,
-          eng.player,
-          deltaTime,
-          settingsRef.current.difficulty,
-          settingsRef.current.playMode === 'league'
-            ? (OPPONENTS[settingsRef.current.leagueIndex]?.id ?? null)
-            : null,
-        );
+        // The knockout is final. Let the effects play without draining stun or accepting new attacks.
+        if (!eng.isKO) {
+          for (const code of taps.current) keysPressed.current.add(code);
+          eng.player = updateBoxerLogic(eng.player, eng.cpu, keysPressed.current, deltaTime);
+          for (const code of taps.current) keysPressed.current.delete(code);
+          taps.current.clear();
+          eng.cpu = updateCpuLogic(
+            eng.cpu,
+            eng.player,
+            deltaTime,
+            settingsRef.current.difficulty,
+            settingsRef.current.playMode === 'league'
+              ? (OPPONENTS[settingsRef.current.leagueIndex]?.id ?? null)
+              : null,
+          );
 
-        checkCollisions();
+          checkCollisions();
+        }
 
         eng.particles = updateParticlePhysics(eng.particles, rawDt);
         eng.floatTexts = updateFloatTexts(eng.floatTexts, rawDt);
@@ -633,7 +637,8 @@ export default function ToyBoxing() {
     if (gameState !== 'game_over') return;
 
     const handleGameOverKeyDown = (e: KeyboardEvent) => {
-      if (showLoreRef.current) return;
+      if (showLoreRef.current || e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code !== 'KeyR' && e.target instanceof Element && e.target.closest('button')) return;
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyR') {
         e.preventDefault();
         keysPressed.current.clear();
@@ -642,9 +647,9 @@ export default function ToyBoxing() {
       }
     };
 
-    window.addEventListener('keydown', handleGameOverKeyDown);
+    window.addEventListener('keydown', handleGameOverKeyDown, true);
     return () => {
-      window.removeEventListener('keydown', handleGameOverKeyDown);
+      window.removeEventListener('keydown', handleGameOverKeyDown, true);
     };
   }, [gameState, playMode, leagueIndex]);
 
@@ -703,8 +708,7 @@ export default function ToyBoxing() {
       setCpuCharId(cpuVisual);
       tip = `${opp.name}：${opp.tagline}　「${opp.catchphrases.intro}」`;
     } else {
-      const prefer = cpuCharId === playerCharId ? 'bear' : cpuCharId;
-      const id = prefer === playerCharId ? 'bear' : prefer;
+      const id = cpuCharId === playerCharId ? (playerCharId === 'bear' ? 'bot' : 'bear') : cpuCharId;
       cpu = createBoxer('cpu', id);
       cpuVisual = id;
       setCpuCharId(id);
@@ -774,6 +778,10 @@ export default function ToyBoxing() {
       action: Action.IDLE,
       actionTimer: 0,
       thinkTimer: 0.2,
+      bufferedKey: null,
+      bufferTimer: 0,
+      height: 'high',
+      facing: b.id === 'player' ? 1 : -1,
       attack: null,
       guardHeight: null,
       feintLeft: 0,
@@ -783,6 +791,8 @@ export default function ToyBoxing() {
     engineRef.current.cpu = heal(engineRef.current.cpu);
     engineRef.current.timeLeft = ROUND_TIME;
     engineRef.current.round += 1;
+    engineRef.current.floatTexts = [];
+    engineRef.current.parryEffect = null;
     engineRef.current.particles = [];
     engineRef.current.screenShake = 0;
     engineRef.current.timeScale = 1.0;
@@ -792,6 +802,8 @@ export default function ToyBoxing() {
     const { player, cpu, round, timeLeft } = engineRef.current;
     setUiState((prev) => ({
       ...prev,
+      playerHeight: player.height,
+      cpuHeight: cpu.height,
       playerHealth: player.health,
       playerStamina: player.stamina,
       playerStun: player.stunMeter,
@@ -894,7 +906,8 @@ export default function ToyBoxing() {
       next.actionTimer > 0;
 
     if (inHitstun || inAttackRecovery || inActionRecovery) {
-      const actionKeys = ['KeyJ', 'KeyK', 'KeyL', 'KeyS', 'KeyW', 'KeyI'];
+      // Guard is held, so never consume or replay it as a buffered tap.
+      const actionKeys = ['KeyJ', 'KeyK', 'KeyL', 'KeyW', 'KeyI'];
       for (const k of actionKeys) {
         if (keys.has(k)) {
           next.bufferedKey = k;
@@ -947,6 +960,12 @@ export default function ToyBoxing() {
 
     const buffered = next.bufferedKey;
     const wantsKey = (k: string) => keys.has(k) || buffered === k;
+
+    // Resolve guard release before consuming a punch tapped in the same frame.
+    if (next.action === Action.BLOCK && !keys.has('KeyS')) {
+      next.action = Action.IDLE;
+      next.guardHeight = null;
+    }
 
     if (next.action === Action.IDLE) {
       const height: Height = stanceLow ? 'low' : 'high';
@@ -1014,9 +1033,6 @@ export default function ToyBoxing() {
         next.stamina -= GUARD_CANCEL_PARRY_STAMINA;
         next.guardHeight = height;
         next.height = height;
-      } else if (!keys.has('KeyS') && buffered !== 'KeyS') {
-        next.action = Action.IDLE;
-        next.guardHeight = null;
       } else {
         next.guardHeight = stanceLow ? 'low' : 'high';
         next.height = next.guardHeight;
@@ -1495,6 +1511,9 @@ export default function ToyBoxing() {
 
   const triggerKO = () => {
     engineRef.current.isKO = true;
+    keysPressed.current.clear();
+    taps.current.clear();
+    setActiveKeySet(new Set());
     engineRef.current.timeScale = 0.28;
     engineRef.current.screenShake = 2.0;
     engineRef.current.hitStop = HIT_STOP_KO;

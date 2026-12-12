@@ -19,11 +19,12 @@ import { normalizeSeedCode, randomSeedCode } from '../game/rng';
 import { hasAnyRecords, totalMilestoneHits } from '../game/records';
 import type { PersonalRecords } from '../game/records';
 import type { ArchiveEntry } from '../game/storage';
+import type { GameState } from '../game/types';
 import { traitById } from '../game/traits';
 
 interface Props {
   initialSeed: string;
-  hasSave: boolean;
+  saved: GameState | null;
   archive: ArchiveEntry[];
   achievements: AchievementProgress;
   records: PersonalRecords;
@@ -39,7 +40,7 @@ interface Props {
 
 export function TitleScreen({
   initialSeed,
-  hasSave,
+  saved,
   archive,
   achievements,
   records,
@@ -109,11 +110,11 @@ export function TitleScreen({
             <div className="bl-ticket-top"><span>CAREER PASS</span><span>01 / 新的篇章</span></div>
             <div className="bl-ticket-diamond" aria-hidden="true"><span>BL</span></div>
             <p className="bl-ticket-kicker">球場已經準備好了</p>
-            <h2>{hasSave ? '你的故事，還沒結束。' : '下一位傳奇，會是你嗎？'}</h2>
+            <h2>{saved ? '你的故事，還沒結束。' : '下一位傳奇，會是你嗎？'}</h2>
             <p className="bl-ticket-description">選擇位置與出身，走進你的第一個賽季。</p>
-            {hasSave && <TouchButton label="繼續上次的人生" ariaLabel="繼續上次的人生" onClick={onContinue} className="bl-career-cta" />}
-            <TouchButton label={hasSave ? '開始新的棒球人生' : '開始新的棒球人生 →'} ariaLabel="開始新的棒球人生" onClick={() => onStart(normalizeSeedCode(seed))} className={hasSave ? 'bl-career-secondary' : 'bl-career-cta'} />
-            {hasSave && <p className="bl-ticket-note">建立新球員後將取代目前的進度。</p>}
+            {saved && <TouchButton label="繼續上次的人生" ariaLabel="繼續上次的人生" onClick={onContinue} className="bl-career-cta" />}
+            <TouchButton label={saved ? '開始新的棒球人生' : '開始新的棒球人生 →'} ariaLabel="開始新的棒球人生" onClick={() => onStart(normalizeSeedCode(seed))} className={saved ? 'bl-career-secondary' : 'bl-career-cta'} />
+            {saved && <p className="bl-ticket-note">{saved.name}・{saved.age} 歲・{saved.retired ? '待查看生涯總結' : saved.decision?.title}。建立新球員後將取代目前的進度。</p>}
             <p className="bl-ticket-note">不用先懂規則。從選一個位置開始。</p>
             <details className="bl-seed-settings">
               <summary>與朋友開啟相同世界 <span>種子設定 ＋</span></summary>

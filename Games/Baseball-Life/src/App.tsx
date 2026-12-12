@@ -23,7 +23,6 @@ import {
   clearGame,
   clearPendingLegacy,
   loadAchievements,
-  loadActiveChallengeId,
   loadArchive,
   loadChallengeProgress,
   loadEncyclopedia,
@@ -32,7 +31,6 @@ import {
   loadRecords,
   pushArchive,
   saveAchievements,
-  saveActiveChallengeId,
   saveChallengeProgress,
   saveEncyclopedia,
   saveGame,
@@ -62,6 +60,16 @@ function seedFromUrl(): string {
   }
 }
 
+function updateSeedUrl(code: string): void {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('seed', code);
+    window.history.replaceState({}, '', url.toString());
+  } catch {
+    // URL write is best-effort cosmetic for shareable replays.
+  }
+}
+
 export default function App(): React.ReactElement {
   const [screen, setScreen] = useState<Screen>('title');
   const [seedCode, setSeedCode] = useState(seedFromUrl);
@@ -80,9 +88,7 @@ export default function App(): React.ReactElement {
   const [challengeProgress, setChallengeProgress] = useState<ChallengeProgress>(() =>
     loadChallengeProgress(),
   );
-  const [activeChallengeId, setActiveChallengeId] = useState<string | null>(() =>
-    loadActiveChallengeId(),
-  );
+  const [activeChallengeId, setActiveChallengeId] = useState<string | null>(null);
   const [challengeResult, setChallengeResult] = useState<boolean | null>(null);
   const [justUnlocked, setJustUnlocked] = useState<Achievement[]>([]);
   // The career invitation teaches progressively; full instructions stay opt-in.
@@ -96,7 +102,8 @@ export default function App(): React.ReactElement {
 
   // Persist after every turn so a closed tab does not cost a career.
   useEffect(() => {
-    if (state && !state.retired) saveGame(state);
+    // The retirement report is resumable until the player opens the summary.
+    if (state) saveGame(state);
   }, [state]);
 
   // Screens are swapped in place, so the window keeps whatever scroll position
@@ -157,7 +164,7 @@ export default function App(): React.ReactElement {
       saveEncyclopedia(nextEncyclopedia);
       setEncyclopedia(nextEncyclopedia);
 
-      const challengeId = loadActiveChallengeId();
+      const challengeId = finished.challengeId;
       const challenge = challengeId ? challengeById(challengeId) : undefined;
       if (challenge) {
         const index = challengeIndexById(challenge.id);
@@ -183,14 +190,6 @@ export default function App(): React.ReactElement {
 
   const beginFreePlay = useCallback((code: string) => {
     const normalized = normalizeSeedCode(code);
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set('seed', normalized);
-      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
-    } catch {
-      // URL write is best-effort cosmetic for shareable replays.
-    }
-    saveActiveChallengeId(null);
     setActiveChallengeId(null);
     setChallengeResult(null);
     setSeedCode(normalized);
@@ -200,7 +199,6 @@ export default function App(): React.ReactElement {
   const beginChallenge = useCallback((challengeId: string) => {
     const challenge = challengeById(challengeId);
     if (!challenge) return;
-    saveActiveChallengeId(challenge.id);
     setActiveChallengeId(challenge.id);
     setChallengeResult(null);
     setSeedCode(challenge.seedCode);
@@ -214,9 +212,11 @@ export default function App(): React.ReactElement {
       originId: string;
       legacy?: LegacyOption | null;
     }) => {
+      if (saved && !window.confirm(`建立新球員會覆蓋 ${saved.name}（${saved.age} 歲）的生涯進度。確定開始？`)) return;
       const challenge = activeChallengeId ? challengeById(activeChallengeId) : null;
       const position = challenge?.position ?? input.position;
       const code = challenge?.seedCode ?? seedCode;
+      updateSeedUrl(code);
       setSeedCode(code);
       const legacy = challenge ? null : input.legacy ?? null;
       setState(
@@ -236,7 +236,7 @@ export default function App(): React.ReactElement {
       setHistory([]);
       setScreen('play');
     },
-    [seedCode, activeChallengeId],
+    [seedCode, activeChallengeId, saved],
   );
 
   const handleChoose = useCallback(
@@ -283,7 +283,6 @@ export default function App(): React.ReactElement {
 
   const backToTitle = useCallback(() => {
     clearGame();
-    saveActiveChallengeId(null);
     setSaved(null);
     setState(null);
     setHistory([]);
@@ -292,6 +291,12 @@ export default function App(): React.ReactElement {
     setSeedCode(randomSeedCode());
     setScreen('title');
   }, []);
+
+  const returnToMenu = useCallback(() => {
+    if (screen === 'play') setSaved(state);
+    if (screen === 'create' && saved) setSeedCode(saved.seedCode);
+    setScreen('title');
+  }, [screen, state, saved]);
 
   const retryChallenge = useCallback(() => {
     if (!activeChallengeId) {
@@ -307,13 +312,12 @@ export default function App(): React.ReactElement {
     setHistory([]);
     setChallengeResult(null);
     setSeedCode(challenge.seedCode);
-    saveActiveChallengeId(challenge.id);
     setScreen('create');
   }, [activeChallengeId, backToTitle]);
 
   return (
     <>
-      <BackToMenu onBackToTitle={screen !== 'title' ? () => setScreen('title') : undefined} />
+      <BackToMenu onBackToTitle={screen !== 'title' ? returnToMenu : undefined} />
       {showFirstRun && <FirstRunGuide onClose={() => setShowFirstRun(false)} />}
       {showLore && (
         <OriginLoreModal dossier={BASEBALL_LIFE_LORE} onClose={() => setShowLore(false)} />
@@ -321,7 +325,7 @@ export default function App(): React.ReactElement {
       {screen === 'title' && (
         <TitleScreen
           initialSeed={seedCode}
-          hasSave={saved !== null}
+          saved={saved}
           archive={archive}
           achievements={achievements}
           records={records}
@@ -336,11 +340,11 @@ export default function App(): React.ReactElement {
             if (!saved) return;
             setState(saved);
             setHistory([]);
+            updateSeedUrl(saved.seedCode);
             setSeedCode(saved.seedCode);
             // The saved career owns its challenge, even if another challenge
             // was previewed and cancelled on the title screen.
             const savedChallengeId = saved.challengeId ?? null;
-            saveActiveChallengeId(savedChallengeId);
             setActiveChallengeId(savedChallengeId);
             setChallengeResult(null);
             setScreen('play');
@@ -354,11 +358,7 @@ export default function App(): React.ReactElement {
           challenge={activeChallenge}
           pendingLegacy={activeChallenge ? null : pendingLegacy}
           onCreate={handleCreate}
-          onBack={() => {
-            saveActiveChallengeId(null);
-            setActiveChallengeId(null);
-            setScreen('title');
-          }}
+          onBack={returnToMenu}
         />
       )}
 
@@ -372,7 +372,9 @@ export default function App(): React.ReactElement {
           canUndo={history.length > 0}
           onOpenLore={() => setShowLore(true)}
           isLoreOpen={showLore}
-          onQuit={backToTitle}
+          onQuit={() => {
+            if (window.confirm(`放棄這段人生會刪除 ${state.name} 的進度。確定放棄？`)) backToTitle();
+          }}
         />
       )}
 
@@ -384,7 +386,6 @@ export default function App(): React.ReactElement {
           challengeCleared={challengeResult}
           onRestart={backToTitle}
           onSameSeed={() => {
-            saveActiveChallengeId(null);
             setActiveChallengeId(null);
             setChallengeResult(null);
             setState(null);
