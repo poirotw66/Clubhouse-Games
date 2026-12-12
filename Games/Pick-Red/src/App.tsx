@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { handProgress, replayHand, type HandProgress } from './game/progress';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { JuiceSettingsPanel } from '@clubhouse/shared/JuiceSettings';
 import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
 import { PICK_RED_LORE } from '@clubhouse/shared/originLoreData';
-import { haptic, particles, shake } from '@clubhouse/shared/juice';
+import { haptic, particles, prefersReducedMotion, shake } from '@clubhouse/shared/juice';
 import {
   playCapture,
   playCard,
@@ -153,7 +154,8 @@ export default function App(): React.ReactElement {
   const [hint, setHint] = useState<HintHighlight | null>(null);
   const [review, setReview] = useState<HandReview | null>(null);
   const [callout, setCallout] = useState<{ text: string; key: number } | null>(null);
-  const [combo, setCombo] = useState(0);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const endStrike = useCallback(() => setActiveStrike(null), []);
   const [resumeAvailable, setResumeAvailable] = useState(false);
   const [captureBurst, setCaptureBurst] = useState(0);
   const [showWings, setShowWings] = useState(true);
@@ -163,13 +165,22 @@ export default function App(): React.ReactElement {
   const [ladder, setLadder] = useState<LadderProgress>(EMPTY_LADDER);
   const [dailyProgress, setDailyProgress] = useState(EMPTY_DAILY);
   const [shareCopied, setShareCopied] = useState(false);
-  const [dailyDate] = useState(() => taipeiDateKey());
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [hidden, setHidden] = useState(() => document.hidden);
+  useEffect(() => {
+    const sync = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, []);
+  const paused = hidden || drawerOpen || showLore || screen !== 'game';
+  const dailyDate = taipeiDateKey();
+  const dailySeed = match?.config.mode === 'daily' ? match.config.seedCode.match(/^prdaily(\d{4})(\d{2})(\d{2})$/) : null;
+  const playedDate = dailySeed ? dailySeed.slice(1).join('-') : dailyDate;
   const [showPairingTip, setShowPairingTip] = useState(true);
   const handRecorded = useRef(false);
   const matchRecorded = useRef(false);
   const resultSoundPlayed = useRef(false);
   const prevLogLen = useRef(0);
-  const comboRef = useRef(0);
   const feltRef = useRef<HTMLElement | null>(null);
   /** Shake intensity queued on captureBurst. */
   const pendingFeltShake = useRef(0);
@@ -202,8 +213,7 @@ export default function App(): React.ReactElement {
       target: saved.lastMatchTarget,
       ladderOpponentId: null,
     });
-    const pending = loadMatch();
-    setResumeAvailable(Boolean(pending && pending.phase !== 'matchOver'));
+    setResumeAvailable(Boolean(loadMatch()));
 
     // Playtest-only: `?demo=mvp` mounts a finished series; `?demo=single`
     // mounts a compact single-hand settlement for screenshots.
@@ -231,23 +241,26 @@ export default function App(): React.ReactElement {
     window.scrollTo(0, 0);
   }, [screen]);
 
-  const beginHand = useCallback((nextMatch: MatchState) => {
-    const dealt = dealHand(nextMatch);
+  const beginHand = useCallback((nextMatch: MatchState, progress?: HandProgress) => {
+    const restored = progress ? replayHand(nextMatch, progress) : null;
+    const dealt = restored?.state ?? dealHand(nextMatch);
     setMatch(nextMatch);
     setState(dealt);
-    setHistory([]);
-    setSelected(null);
+    setHistory(restored?.history ?? []);
+    setSelected(restored?.selected ?? null);
     setHint(null);
     setReview(null);
     setActiveStrike(null);
-    setCombo(0);
-    comboRef.current = 0;
-    setCallout(null);
+    setCallout(progress && !restored ? { text: '存檔無法還原，已重發本局', key: Date.now() } : null);
     handRecorded.current = false;
     resultSoundPlayed.current = false;
-    prevLogLen.current = 0;
-    saveMatch(nextMatch);
+    prevLogLen.current = dealt.log.length;
   }, []);
+
+  useEffect(() => {
+    if (!state || state.phase === 'over' || match?.phase !== 'playing' || screen !== 'game') return;
+    setSaveFailed(!saveMatch(match, handProgress(state, selected)));
+  }, [state, selected, match, screen]);
 
   const startMatch = useCallback(
     (nextConfig: MatchConfig) => {
@@ -301,8 +314,12 @@ export default function App(): React.ReactElement {
   );
 
   const resumeMatch = useCallback(() => {
-    const pending = loadMatch();
-    if (!pending || pending.phase === 'matchOver') return;
+    const saved = loadMatch();
+    if (!saved) {
+      setResumeAvailable(false);
+      return;
+    }
+    const { progress, ...pending } = saved;
     matchRecorded.current = false;
     setConfig(pending.config);
     setScreen('game');
@@ -314,7 +331,7 @@ export default function App(): React.ReactElement {
       beginHand(advanced);
       return;
     }
-    beginHand(pending);
+    beginHand(pending, progress);
   }, [beginHand]);
 
   const humanTurn = state ? state.turn === HUMAN : false;
@@ -322,13 +339,13 @@ export default function App(): React.ReactElement {
     humanTurn && (state?.phase === 'play' || state?.phase === 'pick_play' || state?.phase === 'pick_flip');
 
   useEffect(() => {
-    if (state?.phase !== 'flip') return;
+    if (paused || state?.phase !== 'flip') return;
     const timer = setTimeout(() => setState((current) => (current ? flip(current) : current)), FLIP_DELAY);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [paused, state]);
 
   useEffect(() => {
-    if (!state || state.turn === HUMAN || state.phase === 'over' || state.phase === 'flip') return;
+    if (paused || !state || state.turn === HUMAN || state.phase === 'over' || state.phase === 'flip') return;
     const timer = setTimeout(() => {
       setState((current) => {
         if (!current || current.turn === HUMAN) return current;
@@ -352,7 +369,7 @@ export default function App(): React.ReactElement {
       });
     }, CPU_DELAY);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [paused, state]);
 
   // Juice: react to new log entries with capture anim / combo callouts.
   useEffect(() => {
@@ -379,12 +396,12 @@ export default function App(): React.ReactElement {
         pointsOf(last.played, state.rules.blackAces) === 0 &&
         pointsOf(last.taken, state.rules.blackAces) > 0;
 
-      comboRef.current += 1;
-      const nextCombo = comboRef.current;
-      setCombo(nextCombo);
+      // Only the same player's hand capture and pile capture form a double.
+      const previous = state.log.at(-2);
+      const nextCombo = last.source === 'pile' && previous?.by === last.by && previous.taken ? 2 : 1;
 
-      // Trigger Match-10 Collision Strike
-      setActiveStrike({
+      // Keep routine captures on the felt so the next choice stays visible.
+      if (last.by === HUMAN && flashy && !prefersReducedMotion() && state.phase !== 'over') setActiveStrike({
         id: Date.now(),
         played: last.played,
         target: last.taken,
@@ -404,7 +421,7 @@ export default function App(): React.ReactElement {
             ? '搶 A！'
             : pts >= 30
               ? `大獲 +${pts}`
-              : `連撿 +${pts}`;
+              : `撿牌 +${pts}`;
         setCallout({ text: label, key: Date.now() });
         playImpact(Math.min(1, pts / 40));
         if (pts >= 20) playGoal();
@@ -412,9 +429,9 @@ export default function App(): React.ReactElement {
       } else {
         playCapture();
       }
-      if (nextCombo >= 2) {
+      if (nextCombo === 2) {
         playCombo(nextCombo);
-        if (nextCombo >= 3) setCallout({ text: `${nextCombo} 連撿！`, key: Date.now() });
+        setCallout({ text: (seatNames[last.by] ?? SEAT_NAMES[last.by]) + ' 連撿兩次！', key: Date.now() });
       }
       // Presentation juice only — does not change scores or rules.
       if (flashy || nextCombo >= 2) {
@@ -428,8 +445,6 @@ export default function App(): React.ReactElement {
       }
       playScore();
     } else {
-      comboRef.current = 0;
-      setCombo(0);
       if (isFlashyDiscard(last.played, null, state.rules.blackAces)) {
         setCallout({ text: `丟出 ${cardLabel(last.played)}`, key: Date.now() });
       }
@@ -468,7 +483,8 @@ export default function App(): React.ReactElement {
 
     const nextMatch = applyHandResult(match, result, state.seedCode);
     setMatch(nextMatch);
-    saveMatch(nextMatch);
+    if (nextMatch.phase === 'matchOver') clearSavedMatch();
+    else setSaveFailed(!saveMatch(nextMatch));
     setReview(buildHandReview(state, result));
 
     setStats((prev) => {
@@ -490,13 +506,11 @@ export default function App(): React.ReactElement {
           nextMatch.balances[HUMAN],
           nextMatch.config,
         );
-        clearSavedMatch();
-
         if (nextMatch.config.mode === 'daily') {
           setDailyProgress((dailyPrev) => {
             const updated = recordDailyResult(
               dailyPrev,
-              dailyDate,
+              playedDate,
               nextMatch.balances[HUMAN],
               true,
             );
@@ -525,7 +539,7 @@ export default function App(): React.ReactElement {
       saveStats(next);
       return next;
     });
-  }, [result, state, match, dailyDate]);
+  }, [result, state, match, playedDate]);
 
   const pickPending = state?.phase === 'pick_play' || state?.phase === 'pick_flip';
   const targets = useMemo(() => {
@@ -540,20 +554,15 @@ export default function App(): React.ReactElement {
 
   const commit = useCallback(
     (card: Card, target?: Card, forceDiscard = false) => {
-      setState((current) => {
-        if (!current) return current;
-        pushHistory(current);
-        if (forceDiscard) {
-          return playHandCard(current, card.id, true);
-        }
-        const played = playHandCard(current, card.id);
-        if (played.phase === 'pick_play' && target) return choosePick(played, target.id);
-        return played;
-      });
+      if (!state || state.phase !== 'play' || state.turn !== HUMAN) return;
+      const played = playHandCard(state, card.id, forceDiscard);
+      if (played === state) return;
+      pushHistory(state);
+      setState(played.phase === 'pick_play' && target ? choosePick(played, target.id) : played);
       setSelected(null);
       setHint(null);
     },
-    [pushHistory],
+    [state, pushHistory],
   );
 
   const onHandCard = useCallback(
@@ -605,6 +614,8 @@ export default function App(): React.ReactElement {
     const prev = history[history.length - 1];
     setHistory((h) => h.slice(0, -1));
     setState(prev);
+    setActiveStrike(null);
+    setCallout(null);
     setSelected(null);
     setHint(null);
     prevLogLen.current = prev.log.length;
@@ -649,19 +660,19 @@ export default function App(): React.ReactElement {
   }, [match, beginHand, startMatch, startDaily, startLadder]);
 
   const handleDailyShare = useCallback(async () => {
-    const today = todayDailyRecord(dailyProgress.records, dailyDate);
+    const today = todayDailyRecord(dailyProgress.records, playedDate);
     const chips = match?.balances[HUMAN] ?? today?.bestChips ?? 0;
     const text = buildDailyShareText({
-      date: dailyDate,
-      seedCode: dailyMatchConfig(dailyDate).seedCode,
+      date: playedDate,
+      seedCode: dailyMatchConfig(playedDate).seedCode,
       chips,
       bestChips: today?.bestChips ?? chips,
-      streak: computeDailyStreak(dailyProgress.records, dailyDate),
+      streak: computeDailyStreak(dailyProgress.records, playedDate),
       completed: Boolean(today?.completed) || match?.phase === 'matchOver',
     });
     const ok = await copyText(text);
     setShareCopied(ok);
-  }, [dailyProgress, dailyDate, match]);
+  }, [dailyProgress, playedDate, match]);
 
   useEffect(() => {
     if (!callout) return;
@@ -707,7 +718,7 @@ export default function App(): React.ReactElement {
   }, [state, scoreLeverage]);
 
   useEffect(() => {
-    if (screen !== 'game' || !state || !waitingOnHuman) return;
+    if (paused || !state || !waitingOnHuman) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       // One physical press performs one action; browser shortcuts keep their native behavior.
@@ -724,6 +735,9 @@ export default function App(): React.ReactElement {
       }
 
       const key = e.key.toLowerCase();
+
+      // A pile choice belongs to the table, not the remaining hand.
+      if (pickPending && ['a', 'd', 'arrowleft', 'arrowright'].includes(key)) return;
 
       // Hand card navigation: A / ArrowLeft / D / ArrowRight
       if (key === 'a' || e.key === 'ArrowLeft') {
@@ -846,10 +860,6 @@ export default function App(): React.ReactElement {
       // Deselect or close lore modal: Escape
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (showLore) {
-          setShowLore(false);
-          return;
-        }
         setSelected(null);
         setHint(null);
       }
@@ -865,7 +875,7 @@ export default function App(): React.ReactElement {
     onHandCard,
     pickPending,
     pushHistory,
-    screen,
+    paused,
     selected,
     state,
     targets,
@@ -916,10 +926,11 @@ export default function App(): React.ReactElement {
     : null;
 
   return (
-    <div className="min-h-screen flex flex-col items-center px-2 sm:px-4 pb-8 pt-14 sm:pt-4">
+    <div className="min-h-screen flex flex-col items-center px-2 sm:px-4 pb-8 pt-14">
       <BackToMenu
         onBackToTitle={() => {
-          clearSavedMatch();
+          setActiveStrike(null);
+          setResumeAvailable(Boolean(loadMatch()));
           setScreen('setup');
           setMatch(null);
           setState(null);
@@ -927,6 +938,7 @@ export default function App(): React.ReactElement {
       />
 
       <div className="w-full max-w-7xl flex flex-col items-center">
+        {saveFailed && <p role="alert" className="text-sm text-amber-200">無法儲存進度，離開牌桌後可能無法續局。</p>}
         {/* 茶閣頂部標題列 */}
         <header className="w-full max-w-6xl flex items-center justify-between py-2 px-3 sm:px-4 mb-3 rounded-2xl pr-salon-banner">
           <div className="flex items-center gap-2">
@@ -979,7 +991,7 @@ export default function App(): React.ReactElement {
           )}
 
           {/* 中央主牌桌 */}
-          <main className="w-full max-w-2xl flex flex-col gap-3">
+          <main className="w-full max-w-2xl flex flex-col gap-2 sm:gap-3">
             {ladderOpp && (
               <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-emerald-950/40 border border-emerald-500/30">
                 <div className="flex items-center gap-2.5">
@@ -1005,6 +1017,7 @@ export default function App(): React.ReactElement {
             {/* 行動端戰術速報條 (Mobile) */}
             {scoreLeverage && grandmasterWisdom && (
               <TacticalMobileTicker
+                onDrawerChange={setDrawerOpen}
                 leverage={scoreLeverage}
                 radar={tacticalRadar}
                 projections={handProjections}
@@ -1050,24 +1063,26 @@ export default function App(): React.ReactElement {
                   </div>
                 </div>
 
-                {state.hands.map((_, seat) =>
-                  seat === HUMAN ? null : (
-                    <Pile
-                      key={seat}
-                      name={seatNames[seat] ?? SEAT_NAMES[seat]}
-                      personality={
-                        ladderOpp && seat === 1
-                          ? ladderOpp.tagline
-                          : seatHintBlurb(state, seat)
-                      }
-                      cards={state.captured[seat]}
-                      count={state.hands[seat].length}
-                      blackAces={state.rules.blackAces}
-                      active={state.turn === seat && state.phase !== 'over'}
-                      avatar={avatarForSeat(seat, ladderOpp)}
-                    />
-                  ),
-                )}
+                <div className="order-last flex flex-col gap-2 sm:order-none" aria-label="對手得分牌" role="group">
+                  {state.hands.map((_, seat) =>
+                    seat === HUMAN ? null : (
+                      <Pile
+                        key={seat}
+                        name={seatNames[seat] ?? SEAT_NAMES[seat]}
+                        personality={
+                          ladderOpp && seat === 1
+                            ? ladderOpp.tagline
+                            : seatHintBlurb(state, seat)
+                        }
+                        cards={state.captured[seat]}
+                        count={state.hands[seat].length}
+                        blackAces={state.rules.blackAces}
+                        active={state.turn === seat && state.phase !== 'over'}
+                        avatar={avatarForSeat(seat, ladderOpp)}
+                      />
+                    ),
+                  )}
+                </div>
 
                 {stats.wins + stats.losses + stats.draws === 0 && showPairingTip && (
                   <div className="flex items-center justify-between gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-950/70 border border-emerald-500/30 text-xs text-emerald-200 shadow-sm">
@@ -1111,7 +1126,7 @@ export default function App(): React.ReactElement {
                     <span>桌面 {state.table.length} 張</span>
                     <span className="flex items-center gap-2">
                       牌庫 {state.pile.length}
-                      <CardBack size="sm" />
+                      <span className="hidden sm:block"><CardBack size="sm" /></span>
                     </span>
                   </div>
 
@@ -1157,8 +1172,8 @@ export default function App(): React.ReactElement {
                   seatNames={seatNames}
                 />
 
-                <section aria-label="你的手牌" className="relative">
-                  <div className="flex flex-wrap gap-1.5 justify-center">
+                <section aria-label="你的手牌" className="pr-hand relative">
+                  <div className="flex flex-wrap gap-x-1.5 gap-y-3 justify-center">
                     {state.hands[HUMAN].map((card, idx) => {
                       const hasResonance = hasResonanceWithTable(card, state.table, state.rules.blackAces);
                       return (
@@ -1176,7 +1191,7 @@ export default function App(): React.ReactElement {
                       );
                     })}
                   </div>
-                  <div className="mt-1 flex items-center justify-center gap-2 text-[10px] text-slate-400">
+                  <div className="mt-1 hidden sm:flex items-center justify-center gap-2 text-[10px] text-slate-400">
                     <span>導航：<kbd className="px-1 py-0.5 rounded bg-slate-800 text-slate-300">A</kbd> <kbd className="px-1 py-0.5 rounded bg-slate-800 text-slate-300">D</kbd> 切換</span>
                     <span>·</span>
                     <span>出牌：<kbd className="px-1 py-0.5 rounded bg-slate-800 text-slate-300">Space</kbd></span>
@@ -1258,7 +1273,7 @@ export default function App(): React.ReactElement {
           onContinue={continueAfterReview}
           onSetup={() => {
             setScreen('setup');
-            setResumeAvailable(Boolean(loadMatch() && loadMatch()?.phase !== 'matchOver'));
+            setResumeAvailable(Boolean(loadMatch()));
           }}
           shareLabel={
             match.config.mode === 'daily'
@@ -1275,7 +1290,8 @@ export default function App(): React.ReactElement {
       {activeStrike && (
         <Match10StrikeOverlay
           strike={activeStrike}
-          onComplete={() => setActiveStrike(null)}
+          key={activeStrike.id}
+          onComplete={endStrike}
         />
       )}
 
@@ -1300,7 +1316,7 @@ function ScoreBar({
   const scores = state.hands.map((_, seat) => score(state, seat));
   return (
     <div>
-      <div className="flex justify-between items-baseline text-sm font-bold mb-1 gap-2">
+      <div className="flex flex-wrap justify-between items-baseline text-xs sm:text-sm font-bold mb-1 gap-1">
         {scores.map((points, seat) => (
           <span key={seat} className={seat === HUMAN ? 'text-emerald-300' : 'text-rose-300'}>
             {seatNames[seat] ?? SEAT_NAMES[seat]} {points}
@@ -1442,8 +1458,8 @@ function Status({
     message = `${cardLabel(selected)} 可吃 ${targets.length} 張，按 1～${targets.length} 鍵或點選目標`;
   else if (selected && targets.length === 1)
     message = `再點一次或按 Space 鍵吃進 ${cardLabel(targets[0])}`;
-  else if (selected) message = `${cardLabel(selected)} 撿不到牌，按 Space 鍵打入底牌`;
-  else message = '點選手牌（或使用 A / D 與數字鍵快速選擇）';
+  else if (selected) message = `${cardLabel(selected)} 撿不到牌，再點一次或按 Space 打到桌面`;
+  else message = '點選手牌，查看能撿走的桌牌。';
 
   return (
     <div className="text-center text-sm min-h-[2.5rem] flex flex-col justify-center">

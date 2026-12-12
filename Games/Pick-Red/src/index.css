@@ -224,3 +224,11 @@ kbd {
     transition: none;
   }
 }
+
+/* Six cards per row on a 360px phone, with a full fingertip target. */
+@media (max-width: 639px) {
+  .pr-hand :is(button, [role="img"]) {
+    width: clamp(44px, calc((100vw - 52px) / 6), 56px);
+    height: clamp(64px, 19vw, 80px);
+  }
+}

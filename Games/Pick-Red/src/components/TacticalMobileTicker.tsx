@@ -12,6 +12,7 @@ import { TacticalLeftWing } from './TacticalLeftWing';
 import { TacticalRightWing } from './TacticalRightWing';
 
 interface Props {
+  onDrawerChange: (open: boolean) => void;
   leverage: ScoreLeverage;
   radar: KeyCardInfo[];
   projections: TableProjectionOption[];
@@ -25,6 +26,7 @@ interface Props {
 }
 
 export function TacticalMobileTicker({
+  onDrawerChange,
   leverage,
   radar,
   projections,
@@ -38,6 +40,23 @@ export function TacticalMobileTicker({
 }: Props): React.ReactElement {
   const [activeDrawer, setActiveDrawer] = useState<'left' | 'right' | null>(null);
 
+  React.useEffect(() => {
+    if (!activeDrawer) return;
+    onDrawerChange(true);
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const close = () => setActiveDrawer(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKey);
+    desktop.addEventListener('change', close);
+    return () => {
+      onDrawerChange(false);
+      window.removeEventListener('keydown', onKey);
+      desktop.removeEventListener('change', close);
+    };
+  }, [activeDrawer, onDrawerChange]);
+
   const tableCardsCount = radar.filter((r) => r.location === 'on_table').length;
   const dangerCardsCount = leverage.dangerCardsOnTable;
 
@@ -45,7 +64,7 @@ export function TacticalMobileTicker({
     <div className="w-full lg:hidden flex flex-col gap-2">
       {/* 行動端戰術速報條 */}
       <div className="flex items-center justify-between gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 border border-emerald-500/20 text-xs">
-        <div className="flex items-center gap-1.5 truncate">
+        <div className="flex flex-wrap items-center gap-1">
           <span
             className={`font-black px-1.5 py-0.5 rounded text-[10px] ${
               leverage.margin >= 0
@@ -58,11 +77,11 @@ export function TacticalMobileTicker({
 
           {dangerCardsCount > 0 ? (
             <span className="text-rose-400 font-black text-[11px] truncate flex items-center gap-1 animate-pulse">
-              👑 池有天王牌 ({dangerCardsCount}張)
+              大牌 {dangerCardsCount} 張
             </span>
           ) : tableCardsCount > 0 ? (
             <span className="text-amber-300 font-bold text-[11px] truncate">
-              🎯 池有 {tableCardsCount} 張大分
+              高分牌 {tableCardsCount} 張
             </span>
           ) : (
             <span className="text-slate-400 text-[11px] truncate">
@@ -81,14 +100,14 @@ export function TacticalMobileTicker({
           <button
             type="button"
             onClick={() => setActiveDrawer('left')}
-            className="px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 hover:bg-emerald-500/25 text-[11px] font-bold text-emerald-200 touch-manipulation"
+            className="min-h-11 px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 hover:bg-emerald-500/25 text-[11px] font-bold text-emerald-200 touch-manipulation"
           >
             📊 牌情雷達
           </button>
           <button
             type="button"
             onClick={() => setActiveDrawer('right')}
-            className="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 text-[11px] font-bold text-slate-200 touch-manipulation"
+            className="min-h-11 px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 text-[11px] font-bold text-slate-200 touch-manipulation"
           >
             🕵️ 對手戰情
           </button>
