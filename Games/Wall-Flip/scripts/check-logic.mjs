@@ -262,18 +262,10 @@ assert.equal(two.rollsCount(Math.PI * 2, 0), 1);
 
 console.log('check-logic: ok (2D courses, 3D simulation, resources and landing scores)');
 
-// Escape must close the display-switch dialog even when its button has focus.
-for (const name of ['index.html', 'index-3d.html']) {
+// Each edition has its own URL. Only the 3D edition can request WebGL.
+for (const [name, version] of [['index.html','2D'], ['index-3d.html','3D']]) {
   const source = fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
-  let listener;
-  let closed = false;
-  let prevented = false;
-  vm.runInNewContext(block(source, "\naddEventListener('keydown', e => {", "\naddEventListener('keyup'"), {
-    addEventListener: (_type, callback) => { listener = callback; },
-    domTyping: () => true,
-    viewConfirmEl: { classList: { contains: () => true } },
-    closeViewConfirm: () => { closed = true; },
-  });
-  listener({ code: 'Escape', preventDefault: () => { prevented = true; } });
-  assert.ok(closed && prevented, `${name}: focused dialog closes with Escape`);
+  assert.ok(source.includes(`<title>牆上翻滾 ${version} · Wall Flip</title>`));
+  assert.doesNotMatch(source, /wallflip\.viewMode|id="viewSwitch"/);
+  if (version === '2D') assert.doesNotMatch(source, /three\.module|getContext\(['"]webgl/);
 }

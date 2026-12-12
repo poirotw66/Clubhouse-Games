@@ -4,7 +4,7 @@ const filter=(process.env.CI_GAME_FILTER||'').trim();
 const included=!filter||filter==='*'||filter.toLowerCase()==='full'||filter.split(/[\s,]+/).includes('Wall-Flip');
 test.beforeEach(()=>test.skip(!included,'selective CI'));
 
-for (const mode of ['2d', '3d']) test(`wall-flip Mars rover: ${mode} selects, burns 45% air, and lands with manual controls`, async ({ page, isMobile }, testInfo) => {
+for (const mode of ['2d', '3d']) test(`wall-flip Mars rover: ${mode} selects, burns 45% air, and lands after jet release`, async ({ page, isMobile }, testInfo) => {
   test.setTimeout(45000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -21,7 +21,7 @@ for (const mode of ['2d', '3d']) test(`wall-flip Mars rover: ${mode} selects, bu
   await expect(page.locator('body')).toHaveAttribute('data-vehicle', 'mars');
   await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/assets/mars-royale-surface') && entry.decodedBodySize > 0))).toBe(true);
   await expect(garage).toContainText('尊榮火星車');
-  await expect(garage).toContainText('長程續航・阻尼輔助');
+  await expect(garage).toContainText('自動回正・緩降');
   await expect(garage).toContainText('222%');
   await expect(garage).not.toContainText('833%');
   const endurance = garage.locator('meter[aria-label="空氣續航"]');
@@ -75,29 +75,14 @@ for (const mode of ['2d', '3d']) test(`wall-flip Mars rover: ${mode} selects, bu
     expect(stunt.duration).toBeCloseTo(1.2, 6);
     expect(stunt.airUsed).toBeCloseTo(5 * 0.45 * 1.2, 5);
     expect(stunt.spinTotal).toBeGreaterThan(Math.PI * 2);
-    await expect(page.locator('[data-flight-keys]')).not.toContainText('快降');
+    await expect(page.locator('[data-flight-keys]')).toContainText('快降');
     await expect(page.locator('[data-flight-keys]')).toHaveText(/←|→|B|保持姿態/);
-    if (isMobile) await expect(page.locator('#pad [data-act="suck"] span')).toHaveText('吸附');
-    // Manually maintain roll alignment and apply twin-jet braking to a clean touchdown.
+    if (isMobile) await expect(page.locator('#pad [data-act="suck"] span')).toHaveText('快降');
+    // Release the controls. The real controller must finish the landing.
     const result = await page.evaluate(() => {
       const sim = window.__sim;
-      const step = 1 / 240;
-      const rollDamp = 7 * 1.45;
-      const target = Math.round((sim.state.roll + sim.state.rw / rollDamp) / (2 * Math.PI)) * 2 * Math.PI;
-      for (let i = 0; i < 10000; i++) {
-        const s = sim.state;
-        if (s.mode === 'landed' || s.mode === 'crash') break;
-        const input = { drive: false, suck: false, left: false, right: false };
-        const error = s.roll + s.rw / rollDamp - target;
-        if (Math.abs(error) > 0.05) {
-          input.left = error < 0 && s.air > 2;
-          input.right = error > 0 && s.air > 2;
-        } else if (Math.abs(s.rw) > 1.8) {
-          input.left = input.right = s.vy < -2 && s.air > 1;
-        } else if (s.vy < -Math.max(0.3, Math.min(8, (s.y - 0.7) * 1.1)) && s.air > 1) {
-          input.left = input.right = true;
-        }
-        sim.step(step, input);
+      for (let i = 0; i < 10000 && sim.state.mode === 'air'; i++) {
+        sim.step(1/240, { drive:false, suck:false, left:false, right:false });
       }
       return { mode: sim.state.mode, air: sim.state.air, land: sim.state.land };
     });
@@ -122,37 +107,11 @@ for (const mode of ['2d', '3d']) test(`wall-flip Mars rover: ${mode} selects, bu
       return coach.dataset.flightStage;
     });
     expect(launchStage).toBe('climb');
-    await expect(page.locator('[data-flight-keys]')).not.toContainText('快降');
+    await expect(page.locator('[data-flight-keys]')).toContainText('快降');
     await expect(page.locator('[data-flight-keys]')).toHaveText(/←|→|B|保持姿態/);
-    if (isMobile) await expect(page.locator('#pad [data-act="stick"] span')).toHaveText('吸附');
-    // Manually complete the airborne roll, let damping settle spin, and brake descent using only keyboard input and live coach metrics.
+    if (isMobile) await expect(page.locator('#pad [data-act="stick"] span')).toHaveText('快降');
     const stats = await page.evaluate(() => {
-      const coach = document.querySelector('[data-testid="flight-coach"]');
-      const metric = name => Number.parseFloat(coach.querySelector('[data-coach-metric="' + name + '"]').textContent.match(/-?\d+(?:\.\d+)?/)[0]);
-      const press = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
-      let leftHeld = false;
-      let brakeHeld = false;
-      const setKeys = (left, brake) => {
-        if (left !== leftHeld) { press('ArrowLeft', left); leftHeld = left; }
-        if (brake !== brakeHeld) { press('KeyB', brake); brakeHeld = brake; }
-      };
-      for (let i = 0; i < 400; i++) {
-        const stage = coach.dataset.flightStage;
-        if (stage === 'landed' || stage === 'crash') break;
-        const tiltDeg = metric('tilt');
-        const descentKmh = metric('descent');
-        const spin = metric('spin');
-        if (tiltDeg > 18) {
-          setKeys(spin < 5.5 || tiltDeg > 45, false);
-        } else if (spin > 1.8) {
-          setKeys(false, false);
-        } else {
-          setKeys(false, descentKmh > 9);
-        }
-        window.__wfStep(0.05);
-      }
-      setKeys(false, false);
-      window.__wfStep(2.0);
+      window.__wfStep(12);
       return { ...window.__stats };
     });
     expect(stats.win).toBe(true);

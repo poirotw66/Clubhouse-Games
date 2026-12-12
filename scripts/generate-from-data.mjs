@@ -52,8 +52,9 @@ export const BOUTIQUE_TITLES = [
     en: 'Wall-Flip',
     badge: '反重力賽道翻滾特技',
     tags: ['鎮館旗艦', '反重力特技', '2D / 3D 雙引擎'],
-    pitch: '全速衝上 165° 反翹賽道弧牆，磁力吸附騰空翻滾、雙引擎即時切換。',
+    pitch: '衝上弧牆，倒掛起飛，翻身落地。選擇輕量 2D 或立體 3D。',
     href: './Games/Wall-Flip/',
+    alternate: './Games/Wall-Flip/index-3d.html',
     specPath: '04-sports-arcade/wall-flip.md',
     image: 'assets/flagship/wall-flip',
     accent: '#357599',
@@ -180,11 +181,11 @@ function generateBoutiqueShowcaseHtml() {
             <p class="flagship-pitch font-tc">${escapeHtml(item.pitch)}</p>
             <div class="flagship-foot">
               <a href="${escapeHtml(item.href)}" class="flagship-play font-tc focus-ring" data-game="${escapeHtml(item.name)}">
-                <span>立即開玩</span>
+                <span>${item.alternate ? '輕量 2D' : '立即開玩'}</span>
                 <svg class="flagship-play-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5-5 5M6 12h12" /></svg>
                 <span class="sr-only">：${escapeHtml(item.name)}</span>
               </a>
-              <a href="${escapeHtml(item.specPath)}" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：${escapeHtml(item.name)}</span></a>
+              ${item.alternate ? `<a href="${escapeHtml(item.alternate)}" class="flagship-spec font-tc focus-ring" aria-label="${escapeHtml(item.name)} 3D">立體 3D ↗</a>\n              ` : ''}<a href="${escapeHtml(item.specPath)}" class="flagship-spec font-tc focus-ring">規格<span class="sr-only">：${escapeHtml(item.name)}</span></a>
             </div>
           </div>
         </article>`;

@@ -85,7 +85,7 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
   height:56px;
   min-height:56px;
   margin:0;
-  padding:0 106px 0 var(--wf-nav-w,248px);
+  padding:0 14px 0 var(--wf-nav-w,248px);
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -186,7 +186,7 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
   position:fixed;
   z-index:32;
   top:12px;
-  right:108px;
+  right:14px;
   display:flex;
   align-items:center;
   gap:6px;
@@ -254,7 +254,6 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
 #pad button.on{transform:translateY(2px);background:#a5dfc6;color:#081622;}
 
 #viewSwitch{top:10px;right:12px;height:36px;}
-#viewSwitch.wf-view-switch{border-radius:4px;background:rgba(10,16,30,0.85);border:1px solid rgba(88,222,242,0.28);box-shadow:none;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
 #viewSwitch button{border-radius:3px;}
 #viewSwitch button[aria-pressed=true]{background:var(--wf-cyan);box-shadow:0 0 14px rgba(88,222,242,0.34);color:#081622;}
 .wf-cam-selector{top:64px!important;right:12px!important;z-index:28;}
@@ -300,8 +299,7 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
   }
   #btnLore2d{display:none!important;}
   #viewSwitch{top:5px;right:8px;height:34px;}
-  .wf-view-switch button{min-width:34px;height:28px;padding:0 9px;font-size:12px;}
-  .wf-2d-tools{top:7px;right:94px;}
+  .wf-2d-tools{top:7px;right:10px;}
   .wf-2d-tools button{height:28px;min-height:28px;padding:0 8px;font-size:10.5px;}
 
   .hudtop{
@@ -365,7 +363,7 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
 .wf-launch-primary{background:var(--wf-surface);border-color:#35405a;}
 .wf-launch-action button{border-radius:3px!important;box-shadow:0 3px #236b8c,0 0 24px rgba(88,222,242,0.2)!important;letter-spacing:.04em;}
 .wf-launch-action button:hover{background:#9aeeff!important;box-shadow:0 3px #236b8c,0 0 30px rgba(88,222,242,0.36)!important;}
-.wf-launch .wf-mode-card,.wf-garage,.wf-garage-grid button,.wf-flight-coach,.wf-flight-review{border-radius:4px;}
+.wf-garage,.wf-garage-grid button,.wf-flight-coach,.wf-flight-review{border-radius:4px;}
 .wf-garage{background:#0a1120;border-color:#33405b;}
 .wf-garage-grid button{background:#111c30;}
 .wf-garage-grid button[aria-pressed=true]{border-color:var(--wf-cyan);box-shadow:inset 2px 0 var(--wf-cyan);}
@@ -399,3 +397,10 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
 .wf-flight-coach.compact .wf-flight-body { display:inline-block; line-height:24px; }
 .wf-flight-coach.compact kbd { display:inline-block; margin:0; line-height:16px; }
 .wf-flight-coach:not(.compact) { max-height:calc(100dvh - 180px); overflow:auto; pointer-events:auto; }
+
+.wf-launch-modes { display:flex; justify-content:flex-end; }
+.wf-launch-modes a {
+  display:inline-flex; align-items:center; min-height:38px;
+  color:#a8e9f7; font-size:13px; text-decoration:underline; text-underline-offset:4px;
+}
+.wf-launch-modes a:focus-visible { outline:2px solid var(--wf-cyan); }

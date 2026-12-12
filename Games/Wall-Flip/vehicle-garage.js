@@ -45,9 +45,9 @@
       id:'mars',hullParts:1,hull:[[-2.12,.64,-.16,.08],[-1.73,.9,-.2,.21],[-.82,.94,-.19,.23],[.7,.91,-.18,.2],[1.76,.8,-.16,.12],[2.13,.61,-.12,.015]],name:'MARS ROYALE',number:'05',
       canopy:[[-1.13,.55,.15,.22],[-.72,.69,.15,.46],[.38,.68,.15,.49],[.95,.48,.14,.21]],
       roof:[[-.92,.51,.475,.495],[-.72,.72,.5,.53],[.39,.71,.5,.535],[.72,.48,.48,.5]],
-      handling:{motor:1,rotation:1.05,damping:1.45,thrust:1.2,airUse:.45},
-      tc:{title:'尊榮火星車',role:'長程續航・阻尼輔助',tip:'六輪尊榮座艙，耗氣僅原版的 45% 並附帶柔和轉速阻尼，方便收斂翻滾；仍需手動對正輪胎與雙鍵減速著地。',trade:'不具自動回正或自動煞車，偏斜過大或過晚減速仍會墜毀。'},
-      en:{title:'Royal Mars rover',role:'Long endurance · Damped',tip:'Six wheels with 45% air burn and gentle spin damping to help settle flips. You still steer level and brake touchdowns manually.',trade:'No auto-leveling or auto-braking; late alignment or late braking still crashes.'},
+      handling:{motor:1,rotation:1.05,damping:1.45,thrust:1.2,airUse:.45,landingAssist:true},
+      tc:{title:'尊榮火星車',role:'自動回正・緩降',tip:'離牆後放開噴射，火星車會自動翻正並減速。按住 X／↓ 可快降。耗氣為標準車的 45%。',trade:'輔助會消耗空氣，太晚放開或空氣用盡仍可能墜毀。'},
+      en:{title:'Royal Mars rover',role:'Auto-level and land',tip:'Release the jets after launch to level out and brake automatically. Hold X / ↓ to descend faster. Uses 45% of standard air.',trade:'Assistance needs air and room to recover. Release early.'},
       parts:[[4.2,.38,1.8,0,-.06,0,'body'],[2.08,.36,1.38,-.08,.32,0,'glass'],[.66,.025,1.13,-1.48,.255,0,'dark']],
     },
   ].map(v => Object.freeze({ ...v, finish:Object.freeze(v.finish), handling: Object.freeze(v.handling), hull:Object.freeze(v.hull.map(Object.freeze)), canopy:v.canopy?Object.freeze(v.canopy.map(Object.freeze)):null, roof:v.roof?Object.freeze(v.roof.map(Object.freeze)):null, parts: Object.freeze(v.parts.map(Object.freeze)) }));
@@ -64,10 +64,19 @@
     if(h.landingAssist)tuned.LANDING_ASSIST=true;
     return tuned;
   }
-  function airControl({spin,air,clear},input) {
-    if(input.left!==input.right||air<=0||!clear)return input;
-    // Gentle spin-damping assist only; manual leveling and braking remain required.
-    return {left:input.left,right:input.right,rollAccel:-spin*10};
+  function airControl({angle,spin,y,vy,air,clear},input,{thrust,gravity}) {
+    if(input.left!==input.right||air<=0||(input.left&&input.right&&!input.suck))return input;
+    if(!clear)return {left:false,right:false};
+    // The landing controller can stabilize roll while directing braking thrust upward.
+    const levelRate=12, turn=Math.PI*2;
+    const target=Math.round((angle+spin/(2*levelRate))/turn)*turn;
+    const correction=Math.max(-240,Math.min(240,levelRate**2*(target-angle)-2*levelRate*spin));
+    const rollAccel=Math.abs(correction)>.1?correction:0;
+    const available=2*thrust-gravity;
+    const height=Math.max(0,y-.66-.35);
+    const braking=available*(input.suck ? .65 : .4);
+    const brake=available>0&&vy < -Math.sqrt(1.2**2+2*braking*height);
+    return {left:brake||rollAccel>0,right:brake||rollAccel<0,verticalThrust:brake?2*thrust:0,rollAccel};
   }
   function recordKey(base, id) {
     const vehicle = get(id);
@@ -108,7 +117,9 @@
   function draw2d(ctx, vehicle, color) {
     if(vehicle.id==='mars') {
       if(!roverSurface&&typeof Image!=='undefined') {
-        roverSurface=new Image();roverSurface.src='assets/mars-royale-surface.webp';
+        roverSurface=new Image();
+        roverSurface.onload=()=>global.dispatchEvent(new Event('wallflip-art-ready'));
+        roverSurface.src='assets/mars-royale-surface.webp';
         roverSurface.onerror=()=>{if(roverSurface.src.endsWith('.webp'))roverSurface.src='assets/mars-royale-surface.png';};
       }
     }

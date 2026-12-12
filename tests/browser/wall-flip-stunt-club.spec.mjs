@@ -8,12 +8,14 @@ const profile = page => page.evaluate(() => JSON.parse(localStorage.getItem('wal
 test('wall-flip club: challenge choice survives 2D/3D switching and locked paint stays locked', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('wallflip.viewMode', '2d'));
   await page.goto('./Games/Wall-Flip/');
+  await expect(page.locator('.wf-club')).toBeHidden();
+  await page.locator('.wf-challenges summary').click();
   await expect(page.locator('[data-paint="amber"]')).toBeDisabled();
   await expect(page.locator('[data-paint="violet"]')).toBeDisabled();
   await page.locator('[data-contract="reserve"]').click();
   await expect(page.locator('[data-contract="reserve"]')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('start-mode-3d').click();
-  await expect(page.locator('#startBtn')).toBeVisible({ timeout: 15000 });
+  await page.locator('.wf-challenges summary').click();
   await expect(page.locator('[data-contract="reserve"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('.wf-launch-lang').click();
   await expect(page.locator('[data-contract="reserve"]')).toContainText('Air saver');
@@ -26,6 +28,7 @@ test('wall-flip club: a real landing banks medals once, unlocks paint and a cras
   test.setTimeout(60000);
   await page.goto('./Games/Wall-Flip/index-3d.html');
   await expect(page.locator('#startBtn')).toBeVisible({ timeout: 15000 });
+  await page.locator('.wf-challenges summary').click();
   await page.locator('[data-contract="precision"]').click();
   await page.locator('#startBtn').click();
   // Pilot the actual fixed-step physics using jets; never assign an outcome or score.
@@ -77,6 +80,7 @@ test('wall-flip club: a real landing banks medals once, unlocks paint and a cras
 
   await page.goto('./Games/Wall-Flip/index-3d.html');
   await page.getByTestId('start-mode-2d').click();
+  await page.locator('.wf-challenges summary').click();
   await expect(page.locator('[data-paint="amber"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#launchStart').click();
   await page.keyboard.down('Space');

@@ -64,10 +64,10 @@ test('every car can use twin jets for deliberate upward lift while level',()=>{
   }
 });
 
-test('Mars rover uses 45% air and gentle damping assist without free auto-leveling or auto-braking',()=>{
+test('Mars uses 45% air and lands on release without overriding manual roll',()=>{
   const marsHandling = get('mars').handling;
   assert.equal(marsHandling.airUse, 0.45);
-  assert.ok(!marsHandling.landingAssist, 'Mars no longer enables full auto-landing assist');
+  assert.equal(marsHandling.landingAssist, true);
 
   // Air endurance remains advantageous but bounded (~45% of Roadster burn).
   const sim = createSim({}, tune(BASE, 'mars'));
@@ -77,27 +77,24 @@ test('Mars rover uses 45% air and gentle damping assist without free auto-leveli
   assert.ok(sim.state.spinTotal > Math.PI * 4, 'Manual roll input retains stunt control');
   assert.ok(sim.state.air > 80 && sim.state.air < 95, `Expected bounded Mars air reserve, got ${sim.state.air}`);
 
-  // Hands-off while inverted: gentle damping slows spin, but does NOT auto-level to upright.
-  const inverted = airborne('mars', idle, 0.2, 0);
-  const invertedStart = createSim({}, tune(BASE, 'mars'));
-  Object.assign(invertedStart.state, {mode:'air', x:-100, y:100, roll:Math.PI, pitch:0, yaw:0, rw:0, vy:0, clear:true});
-  for(let i=0; i<120; i++) invertedStart.step(BASE.STEP, idle);
-  assert.ok(Math.abs(invertedStart.state.roll - Math.PI) < 0.05, 'Mars must not auto-level an inverted car without manual input');
-  assert.ok(inverted.vy < -5, 'Mars must fall under gravity without auto-braking when no jets are held');
-
-  // Gentle damping assist settles residual spin faster than Roadster, and airControl never injects verticalThrust.
-  const marsDamped = airborne('mars', idle, 3.0);
-  const roadsterDamped = airborne('roadster', idle, 3.0);
-  assert.ok(marsDamped.rw < roadsterDamped.rw, 'Mars damping assist settles residual spin faster than Roadster');
-  const assistOut = garageContext.WallFlipGarage.airControl(
-    {angle: Math.PI, spin: 2.0, y: 2, vy: -20, air: 80, clear: true},
-    idle,
-    {thrust: BASE.THRUST, gravity: BASE.G0 * BASE.AIR_G},
-  );
-  assert.equal(assistOut.verticalThrust, undefined, 'airControl never applies free vertical braking thrust');
-  assert.equal(assistOut.left, false);
-  assert.equal(assistOut.right, false);
-  assert.ok(assistOut.rollAccel < 0, 'airControl only provides gentle spin damping');
+  for (const suck of [false,true]) {
+    const run = createSim({}, tune(BASE,'mars'));
+    const s = run.state;
+    for (let i=0; i<6000 && !s.land && !s.crash; i++) {
+      const road = s.mode === 'road';
+      run.step(BASE.STEP,{...idle,drive:road,suck:road ? s.u>0 : suck});
+    }
+    assert.equal(s.mode,'landed',s.crash);
+    assert.ok(s.land.fall < 5 && s.land.tilt < .15);
+    assert.ok(s.air > 0 && s.air < 100);
+  }
+  const assist = garageContext.WallFlipGarage.airControl;
+  const falling = {angle:Math.PI,spin:0,y:3,vy:-15,air:50,clear:true};
+  const forces = {thrust:20,gravity:10};
+  const manual = {...idle,left:true};
+  assert.equal(assist(falling,manual,forces), manual);
+  assert.equal(assist({...falling,air:0},idle,forces),idle);
+  assert.equal(assist(falling,idle,forces).verticalThrust,40);
 });
 
 test('every car can launch and land through the real physics without changing the landing envelope', () => {
@@ -144,7 +141,7 @@ test('2D uses the same vehicle modifiers and every shell can land on both course
     +block('// ---------- physics: attached','// ---------- physics: landed rollout');
   const noop=()=>{};
   for(const vehicle of vehicles) {
-    const cases=[0,1].flatMap(course=>['boost','manual'].map(profile=>({course,profile})));
+    const cases=[0,1].flatMap(course=>(vehicle.id==='mars' ? ['boost','manual','auto'] : ['boost','manual']).map(profile=>({course,profile})));
     for(const {course,profile} of cases) {
       // Only audiovisual side effects are stubbed. Track, jets, collisions and scores are actual game code.
       const context={localStorage:{getItem:()=>null},vehicle,
@@ -169,7 +166,7 @@ test('2D uses the same vehicle modifiers and every shell can land on both course
         const s=api.car;
         if(s.mode==='landed'||s.mode==='crash')break;
         const input={drive:s.mode==='road',stick:s.mode==='road'&&s.u>0,left:false,right:false};
-        if(s.mode==='air') {
+        if(s.mode==='air' && profile!=='auto') {
           target ??= Math.ceil((s.phi-1e-6)/(Math.PI*2))*Math.PI*2;
           const error=s.phi+s.rw/api.damping-target;
           if(Math.abs(error)>.015) {input.left=error<0&&s.air>2;input.right=error>0&&s.air>2;}

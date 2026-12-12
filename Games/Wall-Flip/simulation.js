@@ -388,7 +388,7 @@ function createSim(hooks = {}, consts = null) {
     };
     if (low.pt[3] !== 'wheel' || tilt > I.LAND_TILT) { doCrash('tilt', low.w[0], 0); return; }
     if (fall > I.LAND_SPEED || Math.abs(s.rw) > I.LAND_SPIN) { doCrash('hard', low.w[0], 0); return; }
-    if (!I.LANDING_ASSIST && s.lifted && s.x <= 0 && Math.abs(s.z) < ROAD_W / 2) {
+    if (s.lifted && s.x <= 0 && Math.abs(s.z) < ROAD_W / 2) {
       s.land = null; s.mode = 'road';
       s.u = Math.max(-I.RUNUP, s.x); s.v = s.vx * tcos(s.yaw);
       s.z = 0; s.vz = 0; s.rw = 0;
