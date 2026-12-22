@@ -35,7 +35,7 @@ import {
   challengeIndexById,
 } from './game/challenges';
 import type { ChallengeProgress, SeedChallenge } from './game/challenges';
-import { DASH_COST, MAX_FLOOR } from './game/config';
+import { MAX_FLOOR } from './game/config';
 import {
   buildDailyShareText,
   computeDailyStreak,
@@ -43,15 +43,21 @@ import {
   todaySeedKey,
 } from './game/daily';
 import {
+  applyFloorPact,
   buyEnergyUpgrade,
   buyHeal,
   chooseRelic,
   continueEndless,
   createRun,
   dash,
-  PULSE_COST,
+  dashCostFor,
+  isHeavyDashReady,
+  lengthScoreBonusPct,
+  pulseCostFor,
   queueDir,
+  rerollCostFor,
   rerollRelics,
+  skipFloorPact,
   tick,
   venomPulse,
 } from './game/engine';
@@ -107,9 +113,15 @@ function snapshot(state: GameState): HudSnapshot {
     relics: state.relics,
     bossHp: state.boss?.hp ?? 0,
     bossMaxHp: state.boss?.maxHp ?? 0,
+    bossPhase2: Boolean(state.boss?.phase2),
     exitOpen: state.exit !== null,
-    dashReady: state.time >= state.dashReadyAt && (state.energy >= DASH_COST || state.relics.includes('blood')),
-    pulseReady: state.time >= state.pulseReadyAt && state.energy >= PULSE_COST,
+    dashReady: state.time >= state.dashReadyAt && (state.energy >= dashCostFor(state) || state.relics.includes('blood')),
+    pulseReady: state.time >= state.pulseReadyAt && state.energy >= pulseCostFor(state),
+    combo: state.combo,
+    maxCombo: state.maxCombo,
+    lengthBonusPct: lengthScoreBonusPct(state),
+    heavyDashReady: isHeavyDashReady(state),
+    wallBreaks: state.wallBreaks,
     endless: state.endless,
     ironsnake: state.ironsnake,
     daily: state.daily,
@@ -143,9 +155,14 @@ function signatureOf(hud: HudSnapshot): string {
     hud.growth,
     hud.relics.length,
     hud.bossHp,
+    hud.bossPhase2,
     hud.exitOpen,
     hud.dashReady,
     hud.pulseReady,
+    hud.combo,
+    hud.lengthBonusPct,
+    hud.heavyDashReady,
+    hud.wallBreaks,
     hud.endless,
     hud.ironsnake,
     hud.daily,
@@ -1057,15 +1074,35 @@ export default function App() {
         <RelicPicker
           floor={state.floor}
           choices={state.relicChoices}
+          ownedRelics={state.relics}
           coins={state.coins}
           hp={state.hp}
           maxHp={state.maxHp}
           picksLeft={state.pendingPicks}
+          rerollCost={rerollCostFor(state)}
+          floorEvent={state.floorEvent}
+          floorEventResolved={state.floorEventResolved}
           ironsnake={state.ironsnake}
           onChoose={handleChoose}
           onReroll={withState(rerollRelics)}
           onHeal={withState(buyHeal)}
           onEnergyUpgrade={withState(buyEnergyUpgrade)}
+          onPact={(pact) => {
+            const current = stateRef.current;
+            if (!current) return;
+            if (applyFloorPact(current, pact)) {
+              const ev = current.events.pop();
+              if (ev?.text) setFlash({ text: ev.text, tone: 'good', key: Date.now() });
+              playGoal();
+              setHud(snapshot(current));
+            }
+          }}
+          onSkipPact={() => {
+            const current = stateRef.current;
+            if (!current) return;
+            skipFloorPact(current);
+            setHud(snapshot(current));
+          }}
         />
       )}
 

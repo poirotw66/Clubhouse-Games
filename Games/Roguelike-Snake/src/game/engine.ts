@@ -25,6 +25,19 @@ import {
   ENERGY_UPGRADE_COST,
   ENERGY_UPGRADE_AMOUNT,
   BOSS_BREAK_DURATION_MS,
+  COMBO_MAX_BONUS_PCT,
+  COMBO_STEP_PCT,
+  COMBO_WINDOW_MS,
+  HEAVY_DASH_LENGTH,
+  HEAVY_DASH_MAW4_LENGTH,
+  LENGTH_SCORE_MAX_PCT,
+  LENGTH_SCORE_STEP,
+  LENGTH_SCORE_STEP_PCT,
+  PACT_BLOOD_COINS,
+  PACT_FEAST_GROWTH,
+  PACT_FEAST_SCORE,
+  PACT_GILDED_COST,
+  PACT_GILDED_IRONSNAKE_ENERGY,
   SCORE_BOSS,
   SCORE_ESCAPE,
   SCORE_FLOOR,
@@ -40,6 +53,7 @@ import {
 import { DEFAULT_BUILD_ID, buildById } from './builds';
 import {
   CENTER,
+  FLOOR,
   chebyshev,
   collectFloorCells,
   generateTerrain,
@@ -50,11 +64,13 @@ import { paths, type Path } from './eclipse';
 import { RELIC_BY_ID, rollRelicChoices } from './relics';
 import type { ModKey } from './relics';
 import { createRng } from './rng';
+import { synergyTierFor } from './synergies';
 import type {
   Boss,
   Dir,
   Enemy,
   EnemyType,
+  FloorEventId,
   Fruit,
   FruitType,
   GameState,
@@ -132,11 +148,54 @@ function computeInterval(state: GameState): number {
   return Math.max(MIN_MOVE_MS * 0.6, ms);
 }
 
+export function dashCostFor(state: GameState): number {
+  return Math.max(20, DASH_COST - (synergyTierFor(state.relics, 'gale') >= 4 ? 10 : 0));
+}
+
+export function pulseCostFor(state: GameState): number {
+  return Math.max(25, PULSE_COST - (synergyTierFor(state.relics, 'blood') >= 4 ? 10 : 0));
+}
+
+export function rerollCostFor(state: GameState): number {
+  return synergyTierFor(state.relics, 'gilded') >= 4
+    ? Math.max(1, Math.floor(REROLL_COST / 2))
+    : REROLL_COST;
+}
+
+export function heavyDashThreshold(state: GameState): number {
+  return synergyTierFor(state.relics, 'maw') >= 4 ? HEAVY_DASH_MAW4_LENGTH : HEAVY_DASH_LENGTH;
+}
+
+export function isHeavyDashReady(state: GameState): boolean {
+  return state.snake.length >= heavyDashThreshold(state);
+}
+
+export function coinGainPct(state: GameState): number {
+  return relicMod(state, 'coinPct') + (synergyTierFor(state.relics, 'gilded') >= 4 ? 35 : 0);
+}
+
+export function lengthScoreBonusPct(state: GameState): number {
+  const extra = Math.max(0, state.snake.length - START_LENGTH);
+  const steps = Math.floor(extra / LENGTH_SCORE_STEP);
+  const raw = Math.min(LENGTH_SCORE_MAX_PCT, steps * LENGTH_SCORE_STEP_PCT);
+  return Math.round(raw * (synergyTierFor(state.relics, 'maw') >= 2 ? 1.5 : 1));
+}
+
 function scoreMultiplier(state: GameState): number {
   let mult = 1 + state.floor * 0.1;
   if (hasRelic(state, 'torpor')) mult *= 1.3;
   if (hasRelic(state, 'gluttony')) mult *= 1.25;
   mult *= 1 + relicMod(state, 'scorePct') / 100;
+  // Length risk-reward & active eating combo
+  mult *= 1 + lengthScoreBonusPct(state) / 100;
+  if (state.combo > 1) {
+    const comboBonus = Math.min(COMBO_MAX_BONUS_PCT, (state.combo - 1) * COMBO_STEP_PCT);
+    mult *= 1 + comboBonus / 100;
+  }
+  // Blood synergy bonuses
+  const bloodTier = synergyTierFor(state.relics, 'blood');
+  if (bloodTier >= 2) mult *= 1.25;
+  if (bloodTier >= 4 && (state.hp <= 2 || state.ironsnake)) mult *= 1.5;
   return Math.max(0.1, mult);
 }
 
@@ -417,6 +476,12 @@ export function createRun(seed: number, options: CreateRunOptions = {}): GameSta
     ghostUsed: false,
     echoCount: 0,
     dashCount: 0,
+    combo: 0,
+    comboUntil: 0,
+    maxCombo: 0,
+    wallBreaks: 0,
+    floorEvent: null,
+    floorEventResolved: false,
     effects: [],
     events: [],
     nextId: 1,
@@ -484,6 +549,8 @@ function hurt(state: GameState, tip = '遭敵人碰撞。脈衝可以清除身�
   if (state.time < state.invulnUntil) return;
 
   state.hp -= 1;
+  state.combo = 0;
+  state.comboUntil = 0;
   if (!hasRelic(state, 'shed')) truncate(state, HURT_SHRINK);
   state.invulnUntil =
     state.time +
@@ -521,7 +588,7 @@ function removeEnemy(state: GameState, index: number, reward: boolean): void {
   addEffect(state, 'burst', enemy.pos, '#fbbf24', 1, 340);
   if (!reward) return;
   state.kills += 1;
-  state.coins += 1 + Math.round(relicMod(state, 'coinPct') / 100);
+  state.coins += 1 + Math.round(coinGainPct(state) / 100);
   addScore(state, SCORE_KILL);
   state.events.push({ type: 'kill' });
 }
@@ -539,18 +606,29 @@ function shockwave(state: GameState): void {
 
 function eatFruit(state: GameState, fruit: Fruit): void {
   const ascetic = hasRelic(state, 'ascetic');
-  const energyGain = (fruit.type === 'cursed' ? CURSED_ENERGY : FRUIT_ENERGY) * (ascetic ? 2 : 1);
+  const goldenBonus =
+    fruit.type === 'golden' && synergyTierFor(state.relics, 'gilded') >= 2 ? 12 : 0;
+  const energyGain =
+    ((fruit.type === 'cursed' ? CURSED_ENERGY : FRUIT_ENERGY) + goldenBonus) * (ascetic ? 2 : 1);
 
   if (fruit.type === 'cursed') {
     truncate(state, 2);
     addScore(state, 5, false);
     state.events.push({ type: 'cursed' });
   } else {
+    const windowMs = COMBO_WINDOW_MS * (synergyTierFor(state.relics, 'maw') >= 2 ? 1.25 : 1);
+    state.combo = state.time < state.comboUntil ? state.combo + 1 : 1;
+    state.comboUntil = state.time + windowMs;
+    if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+    if (state.combo >= 3 && state.combo % 3 === 0) {
+      state.events.push({ type: 'combo', text: `連段 ×${state.combo}！` });
+    }
+
     if (!ascetic) {
       state.growth += Math.max(0, 1 + (hasRelic(state, 'gluttony') ? 1 : 0) + relicMod(state, 'growth'));
     }
     if (fruit.type === 'golden') {
-      state.coins += 3 + Math.round((3 * relicMod(state, 'coinPct')) / 100);
+      state.coins += 3 + Math.round((3 * coinGainPct(state)) / 100);
       addScore(state, SCORE_FRUIT * 2);
       state.events.push({ type: 'golden' });
     } else {
@@ -605,6 +683,9 @@ function maybeOpenExit(state: GameState): void {
 
 function enterExit(state: GameState): void {
   addScore(state, SCORE_FLOOR * state.floor, false);
+  if (synergyTierFor(state.relics, 'gilded') >= 2) {
+    state.coins += 2;
+  }
   state.exit = null;
   state.events.push({ type: 'exit' });
 
@@ -616,6 +697,13 @@ function enterExit(state: GameState): void {
   }
 
   if (state.eclipse) state.eclipse.altar = true;
+  if (!state.eclipse && !isBossFloor(state.floor) && state.floor % 2 === 0) {
+    state.floorEvent = ['blood_pact', 'feast_pact', 'gilded_pact'];
+    state.floorEventResolved = false;
+  } else {
+    state.floorEvent = null;
+    state.floorEventResolved = true;
+  }
   state.pendingPicks += 1;
   state.relicChoices = rollRelicChoices(state.rng, state.relics, relicOfferCount(state), {
     ironsnake: state.ironsnake,
@@ -792,15 +880,18 @@ function teleportBoss(state: GameState): void {
   addEffect(state, 'ring', boss.pos, '#f472b6', 3, 500);
 }
 
-function damageBoss(state: GameState): void {
+function damageBoss(state: GameState, amount = 1): void {
   const boss = state.boss;
   if (!boss || state.time < boss.hitFlashUntil) return;
 
-  boss.hp -= 1;
+  boss.hp -= amount;
   boss.breakUntil = 0;
   boss.hitFlashUntil = state.time + 500;
-  addEffect(state, 'burst', boss.pos, '#f472b6', 2.5, 480);
-  state.events.push({ type: 'bossHit' });
+  addEffect(state, 'burst', boss.pos, amount > 1 ? '#facc15' : '#f472b6', amount > 1 ? 3.2 : 2.5, 480);
+  state.events.push({
+    type: 'bossHit',
+    text: amount > 1 ? `重鱗撞擊！造成 ${amount} 點傷害！` : undefined,
+  });
 
   if (boss.hp <= 0) {
     state.boss = null;
@@ -817,6 +908,16 @@ function damageBoss(state: GameState): void {
     return;
   }
 
+  const eclipsed = state.eclipse?.seals === 2;
+  if (!eclipsed && !boss.phase2 && boss.hp <= Math.ceil(boss.maxHp / 2)) {
+    boss.phase2 = true;
+    addEffect(state, 'ring', boss.pos, '#fb7185', 4.5, 650);
+    state.events.push({
+      type: 'bossPhase',
+      text: '首領進入狂暴階段！彈幕加速！',
+    });
+  }
+
   teleportBoss(state);
 }
 
@@ -824,12 +925,17 @@ function updateBoss(state: GameState): void {
   const boss = state.boss;
   if (!boss) return;
   const eclipsed = state.eclipse?.seals === 2;
-  if (!eclipsed && state.tick % 20 === 0 && state.enemies.length < 4) spawnEnemy(state, 'stalker');
+  const spawnRate = boss.phase2 ? 15 : 20;
+  const maxAdds = boss.phase2 ? 5 : 4;
+  if (!eclipsed && state.tick % spawnRate === 0 && state.enemies.length < maxAdds) {
+    spawnEnemy(state, boss.phase2 && state.rng() < 0.45 ? 'wisp' : 'stalker');
+  }
   if (!eclipsed && state.tick % 20 === 0 && state.spikes.length < 20) spawnSpikes(state, 1);
 
   // When shielded, boss periodically releases toxic projectiles
   const isVulnerable = boss.breakUntil !== undefined && state.time < boss.breakUntil;
-  if (!isVulnerable && state.tick % (eclipsed ? 8 : 12) === 0) {
+  const fireRate = eclipsed ? 8 : boss.phase2 ? 8 : 12;
+  if (!isVulnerable && state.tick % fireRate === 0) {
     const dirs: Dir[] = eclipsed && boss.hp > 1
       ? state.tick % 16 === 0 ? ['up','down'] : ['left','right']
       : ['up', 'down', 'left', 'right'];
@@ -859,6 +965,9 @@ export function tick(state: GameState): void {
   state.time += state.moveInterval;
   const lunarRegen = state.eclipse && state.boss ? 3 : 0;
   state.energy = Math.min(state.maxEnergy, state.energy + ENERGY_REGEN_PER_TICK + lunarRegen);
+  if (state.combo > 0 && state.time >= state.comboUntil) {
+    state.combo = 0;
+  }
   pruneEffects(state);
 
   const queued = state.pendingDirs.shift();
@@ -880,32 +989,55 @@ export function dash(state: GameState): void {
   if (state.phase !== 'playing') return;
   if (state.time < state.dashReadyAt) return;
 
+  const galeTier = synergyTierFor(state.relics, 'gale');
+  const mawTier = synergyTierFor(state.relics, 'maw');
+  const cost = dashCostFor(state);
   const blood = hasRelic(state, 'blood');
   if (blood) {
     state.dashCount += 1;
     if (state.dashCount % BLOOD_DASH_INTERVAL === 0) payBloodPrice(state);
     if (state.phase !== 'playing') return;
   } else {
-    if (state.energy < DASH_COST) return;
-    state.energy -= DASH_COST;
+    if (state.energy < cost) return;
+    state.energy -= cost;
   }
 
-  state.dashReadyAt = state.time + DASH_COOLDOWN_MS;
+  const cooldown = DASH_COOLDOWN_MS * (galeTier >= 2 ? 0.75 : 1);
+  state.dashReadyAt = state.time + cooldown;
   state.dashUntil = state.time + DASH_INVULN_MS;
   state.invulnUntil = Math.max(state.invulnUntil, state.dashUntil);
   state.events.push({ type: 'dash' });
 
+  const heavy = isHeavyDashReady(state);
   const distance =
-    DASH_DISTANCE + (hasRelic(state, 'core') ? 1 : 0) + relicMod(state, 'dashDistance');
+    DASH_DISTANCE +
+    (hasRelic(state, 'core') ? 1 : 0) +
+    (galeTier >= 2 ? 1 : 0) +
+    relicMod(state, 'dashDistance');
   for (let step = 0; step < distance; step++) {
     const head = state.snake[0];
-    const target = resolveTarget(state, head, state.dir);
-    if (!target) break;
+    let target = resolveTarget(state, head, state.dir);
+    if (!target) {
+      // Maw 4-set: heavy dash shatters interior walls into floor tiles!
+      if (heavy && mawTier >= 4 && state.eclipse?.seals !== 2) {
+        const raw = { x: head.x + DELTA[state.dir].x, y: head.y + DELTA[state.dir].y };
+        const interior = raw.x > 0 && raw.y > 0 && raw.x < GRID - 1 && raw.y < GRID - 1;
+        if (interior && isWall(state.tiles, raw.x, raw.y)) {
+          state.tiles[raw.y * GRID + raw.x] = FLOOR;
+          state.wallBreaks += 1;
+          addEffect(state, 'burst', raw, '#34d399', 2, 420);
+          state.events.push({ type: 'wallBreak', text: '重鱗破壁！' });
+          target = raw;
+        }
+      }
+      if (!target) break;
+    }
 
     if (state.boss && bossCovers(state.boss, target)) {
       const isVulnerable = state.boss.breakUntil !== undefined && state.time < state.boss.breakUntil;
       if (isVulnerable) {
-        damageBoss(state);
+        const eclipsed = state.eclipse?.seals === 2;
+        damageBoss(state, heavy && !eclipsed ? 2 : 1);
       } else {
         addEffect(state, 'ring', state.boss.pos, '#38bdf8', 2.5, 300);
         state.events.push({
@@ -917,9 +1049,14 @@ export function dash(state: GameState): void {
     }
 
     const enemyIndex = state.enemies.findIndex((enemy) => samePos(enemy.pos, target));
-    if (enemyIndex >= 0) removeEnemy(state, enemyIndex, true);
+    if (enemyIndex >= 0) {
+      removeEnemy(state, enemyIndex, true);
+      if (galeTier >= 4) {
+        state.energy = Math.min(state.maxEnergy, state.energy + 15);
+      }
+    }
 
-    addEffect(state, 'slash', target, '#67e8f9', 1, 260);
+    addEffect(state, 'slash', target, heavy ? '#facc15' : '#67e8f9', heavy ? 1.3 : 1, 260);
     advance(state, target);
     consumeFruits(state);
 
@@ -937,10 +1074,12 @@ export const PULSE_RADIUS = 3;
 export function venomPulse(state: GameState): boolean {
   if (state.phase !== 'playing') return false;
   if (state.time < state.pulseReadyAt) return false;
-  if (state.energy < PULSE_COST) return false;
+  const cost = pulseCostFor(state);
+  if (state.energy < cost) return false;
 
-  state.energy -= PULSE_COST;
-  state.pulseReadyAt = state.time + PULSE_COOLDOWN_MS;
+  const bloodTier = synergyTierFor(state.relics, 'blood');
+  state.energy -= cost;
+  state.pulseReadyAt = state.time + PULSE_COOLDOWN_MS * (bloodTier >= 2 ? 0.75 : 1);
 
   const head = state.snake[0];
   if (!head) return false;
@@ -967,6 +1106,7 @@ export function venomPulse(state: GameState): boolean {
   if (state.boss && chebyshev(state.boss.pos, head) <= PULSE_RADIUS + 2) {
     bossBroken = true;
     state.boss.breakUntil = state.time + BOSS_BREAK_DURATION_MS;
+    if (bloodTier >= 4) shockwave(state);
     addEffect(state, 'ring', state.boss.pos, '#facc15', 3, 500);
     addEffect(state, 'burst', state.boss.pos, '#38bdf8', 2.5, 400);
     state.events.push({
@@ -1040,17 +1180,58 @@ export function chooseRelic(state: GameState, id: RelicId): void {
     return;
   }
 
+  state.floorEvent = null;
+  state.floorEventResolved = true;
   buildFloor(state, state.floor + 1);
   state.phase = 'playing';
   state.events.push({ type: 'floor', text: `第 ${state.floor} 層` });
 }
 
 export function rerollRelics(state: GameState): void {
-  if (state.phase !== 'relic' || state.coins < REROLL_COST) return;
-  state.coins -= REROLL_COST;
+  const cost = rerollCostFor(state);
+  if (state.phase !== 'relic' || state.coins < cost) return;
+  state.coins -= cost;
   state.relicChoices = rollRelicChoices(state.rng, state.relics, relicOfferCount(state), {
     ironsnake: state.ironsnake,
   });
+}
+
+export function applyFloorPact(state: GameState, pact: FloorEventId): boolean {
+  if (state.phase !== 'relic' || !state.floorEvent || state.floorEventResolved) return false;
+  if (!state.floorEvent.includes(pact)) return false;
+
+  if (pact === 'blood_pact') {
+    if (state.ironsnake || state.hp <= 1) return false;
+    state.hp -= 1;
+    state.coins += PACT_BLOOD_COINS;
+    state.pendingPicks += 1;
+    state.events.push({ type: 'pact', text: `鮮血契約！獲得 ${PACT_BLOOD_COINS} 金幣與額外 1 次挑選` });
+  } else if (pact === 'feast_pact') {
+    state.growth += PACT_FEAST_GROWTH;
+    addScore(state, PACT_FEAST_SCORE, false);
+    state.energy = state.maxEnergy;
+    state.events.push({ type: 'pact', text: `貪饕試煉！能量補滿 · +${PACT_FEAST_SCORE} 分` });
+  } else if (pact === 'gilded_pact') {
+    if (state.coins < PACT_GILDED_COST) return false;
+    state.coins -= PACT_GILDED_COST;
+    if (state.ironsnake) {
+      state.maxEnergy += PACT_GILDED_IRONSNAKE_ENERGY;
+      state.energy = state.maxEnergy;
+      state.events.push({ type: 'pact', text: `黃金稅吏！能量上限 +${PACT_GILDED_IRONSNAKE_ENERGY}` });
+    } else {
+      state.maxHp += 1;
+      state.hp = Math.min(state.maxHp, state.hp + 1);
+      state.events.push({ type: 'pact', text: '黃金稅吏！最大 HP +1 並回復 1 HP' });
+    }
+  }
+
+  state.floorEventResolved = true;
+  return true;
+}
+
+export function skipFloorPact(state: GameState): void {
+  if (state.phase !== 'relic') return;
+  state.floorEventResolved = true;
 }
 
 export function buyHeal(state: GameState): void {
@@ -1075,6 +1256,8 @@ export function continueEndless(state: GameState): void {
   if (state.phase !== 'won') return;
   state.endless = true;
   state.pendingPicks += 1;
+  state.floorEvent = null;
+  state.floorEventResolved = true;
   state.relicChoices = rollRelicChoices(state.rng, state.relics, relicOfferCount(state), {
     ironsnake: state.ironsnake,
   });

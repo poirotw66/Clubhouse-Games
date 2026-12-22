@@ -2,6 +2,7 @@ import { Coins, Compass, Heart, Layers, Zap } from 'lucide-react';
 import { relicImageUrl } from '../artUrls';
 import type { DirectionClearance, RiskLevel } from '../game/radar';
 import { RELIC_BY_ID } from '../game/relics';
+import { getSynergyStatuses } from '../game/synergies';
 import type { Dir, Phase, RelicId } from '../game/types';
 
 export interface HudSnapshot {
@@ -22,9 +23,15 @@ export interface HudSnapshot {
   relics: RelicId[];
   bossHp: number;
   bossMaxHp: number;
+  bossPhase2: boolean;
   exitOpen: boolean;
   dashReady: boolean;
   pulseReady: boolean;
+  combo: number;
+  maxCombo: number;
+  lengthBonusPct: number;
+  heavyDashReady: boolean;
+  wallBreaks: number;
   endless: boolean;
   ironsnake: boolean;
   daily: boolean;
@@ -49,8 +56,9 @@ interface HudProps {
 
 export function Hud({ hud, seedLabel, onOpenLore }: HudProps) {
   const energyPercent = Math.round((hud.energy / hud.maxEnergy) * 100);
+  const synergies = getSynergyStatuses(hud.relics).filter((s) => s.count > 0);
   const objective = hud.bossMaxHp > 0
-    ? `首領 ${hud.bossHp}/${hud.bossMaxHp}`
+    ? `首領 ${hud.bossHp}/${hud.bossMaxHp}${hud.bossPhase2 ? ' · 狂暴' : ''}`
     : hud.exitOpen
       ? '出口已開啟'
       : `果實 ${Math.min(hud.eaten, hud.quota)}/${hud.quota}`;
@@ -137,7 +145,12 @@ export function Hud({ hud, seedLabel, onOpenLore }: HudProps) {
         <div className="rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs space-y-0.5">
           <div className="flex gap-3">
             <span className="text-slate-400">長度</span>
-            <span className="font-mono tabular-nums">{hud.length}</span>
+            <span className="font-mono tabular-nums">
+              {hud.length}
+              {hud.lengthBonusPct > 0 && (
+                <span className="ml-1 text-emerald-300">+{hud.lengthBonusPct}%</span>
+              )}
+            </span>
           </div>
           <div className="flex gap-3">
             <span className="text-slate-400">種子</span>
@@ -145,6 +158,33 @@ export function Hud({ hud, seedLabel, onOpenLore }: HudProps) {
           </div>
         </div>
       </div>
+
+      {(synergies.length > 0 || hud.combo >= 2 || hud.heavyDashReady) && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {hud.combo >= 2 && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-orange-400/70 bg-orange-950/60 px-2 py-0.5 text-[11px] font-bold text-orange-200">
+              🔥 連段 ×{hud.combo}
+            </span>
+          )}
+          {hud.heavyDashReady && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/70 bg-amber-950/60 px-2 py-0.5 text-[11px] font-bold text-amber-200">
+              ⚡ 重鱗就緒
+            </span>
+          )}
+          {synergies.map(({ def, count, tier }) => (
+            <span
+              key={def.id}
+              title={`2件：${def.tier2Text} / 4件：${def.tier4Text}`}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                tier > 0 ? def.activeClass : def.badgeClass
+              }`}
+            >
+              <span aria-hidden>{def.icon}</span>
+              {def.name} {count}{tier > 0 ? ` · 共鳴${tier}` : ''}
+            </span>
+          ))}
+        </div>
+      )}
 
       {hud.relics.length > 0 && (
         <div className="flex flex-wrap gap-1.5 lg:hidden">

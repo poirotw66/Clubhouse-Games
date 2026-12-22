@@ -42,7 +42,11 @@ export interface Boss {
   hitFlashUntil: number;
   /** Timestamp until which boss defense shield is broken and vulnerable to Dash strikes. */
   breakUntil?: number;
+  /** Enters enraged phase 2 once HP drops to half or below. */
+  phase2?: boolean;
 }
+
+export type FloorEventId = 'blood_pact' | 'feast_pact' | 'gilded_pact';
 
 export type EffectKind = 'ring' | 'burst' | 'slash';
 
@@ -59,14 +63,18 @@ export type GameEventType =
   | 'eat'
   | 'golden'
   | 'cursed'
+  | 'combo'
   | 'hurt'
   | 'kill'
   | 'dash'
+  | 'wallBreak'
   | 'pulse'
   | 'bossHit'
+  | 'bossPhase'
   | 'bossDown'
   | 'bossDeflect'
   | 'bossVulnerable'
+  | 'pact'
   | 'exit'
   | 'floor'
   | 'die'
@@ -140,6 +148,15 @@ export interface GameState {
   ghostUsed: boolean;
   echoCount: number;
   dashCount: number;
+  /** Eating combo counter, deadline timestamp, and run maximum. */
+  combo: number;
+  comboUntil: number;
+  maxCombo: number;
+  /** Interior walls shattered by heavy dash (maw 4-set). */
+  wallBreaks: number;
+  /** Optional between-floor pact event available on the relic screen. */
+  floorEvent: FloorEventId[] | null;
+  floorEventResolved: boolean;
 
   effects: Effect[];
   events: GameEvent[];

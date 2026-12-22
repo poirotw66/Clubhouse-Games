@@ -54,3 +54,20 @@ export const CHALLENGES_STORAGE_KEY = 'clubhouse:roguelike-snake:challenges';
 export const RELIC_CHOICE_COUNT = 3;
 /** Ironsnake hard mode: HP fixed at 1, relic offers are 4-pick-1. */
 export const IRONSNAKE_RELIC_CHOICE_COUNT = 4;
+
+/** Combo & length risk-reward tuning. */
+export const COMBO_WINDOW_MS = 4200;
+export const COMBO_STEP_PCT = 15;
+export const COMBO_MAX_BONUS_PCT = 120;
+export const HEAVY_DASH_LENGTH = 10;
+export const HEAVY_DASH_MAW4_LENGTH = 8;
+export const LENGTH_SCORE_STEP = 3;
+export const LENGTH_SCORE_STEP_PCT = 8;
+export const LENGTH_SCORE_MAX_PCT = 80;
+
+/** Between-floor pact event tuning. */
+export const PACT_BLOOD_COINS = 12;
+export const PACT_FEAST_GROWTH = 3;
+export const PACT_FEAST_SCORE = 350;
+export const PACT_GILDED_COST = 6;
+export const PACT_GILDED_IRONSNAKE_ENERGY = 30;

@@ -1,4 +1,13 @@
 import { altarChoice, remember } from '../src/game/eclipse.js';
+import { previewSynergyGain, synergyTierFor } from '../src/game/synergies.js';
+import {
+  applyFloorPact,
+  dashCostFor,
+  isHeavyDashReady,
+  lengthScoreBonusPct,
+  rerollCostFor,
+  skipFloorPact,
+} from '../src/game/engine.js';
 import * as assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -1037,7 +1046,7 @@ function expectRelicSynergiesAndModCalculations(): void {
   dashState.dashReadyAt = 0;
   setSnake(dashState, [{ x: 2, y: 10 }, { x: 1, y: 10 }], 'right');
   dash(dashState);
-  assert.equal(dashState.snake[0].x, 10, 'Dash with core + kite + tremor should travel 8 units');
+  assert.equal(dashState.snake[0].x, 11, 'Dash with core + kite + tremor + gale(2) should travel 9 units');
 
   const invulnState = createEmptyState();
   invulnState.hp = 5;
@@ -1330,4 +1339,82 @@ assert.equal(spring.hp,3);
 assert.equal(spring.eclipse?.seals,0);
 buildFloor(spring,3);
 assert.equal(spring.boss,null);
-console.log('Roguelike Snake logic self-check passed, including two eclipse clears.');
+
+// Verify relic synergy tags & tiers
+assert.equal(synergyTierFor(['swift', 'tide'], 'gale'), 2);
+assert.equal(synergyTierFor(['swift', 'tide', 'kite', 'warp'], 'gale'), 4);
+assert.equal(previewSynergyGain(['swift'], 'tide')[0]?.triggersTier, 2);
+const gale4 = createRun(42);
+gale4.relics = ['swift', 'tide', 'kite', 'warp'];
+assert.equal(dashCostFor(gale4), 20);
+const gilded4 = createRun(43);
+gilded4.relics = ['mirror', 'lantern', 'gilded', 'compass'];
+assert.equal(rerollCostFor(gilded4), 2);
+
+// Verify eating combo & length score bonus
+const comboRun = createRun(44);
+comboRun.enemies = [];
+comboRun.spikes = [];
+comboRun.fruits = [{ pos: { x: comboRun.snake[0].x + 1, y: comboRun.snake[0].y }, type: 'normal' }];
+tick(comboRun);
+assert.equal(comboRun.combo, 1);
+comboRun.fruits = [{ pos: { x: comboRun.snake[0].x + 1, y: comboRun.snake[0].y }, type: 'normal' }];
+tick(comboRun);
+assert.equal(comboRun.combo, 2);
+comboRun.fruits = [{ pos: { x: comboRun.snake[0].x + 1, y: comboRun.snake[0].y }, type: 'normal' }];
+tick(comboRun);
+assert.equal(comboRun.combo, 3);
+assert.ok(comboRun.events.some((e) => e.type === 'combo'));
+assert.ok(lengthScoreBonusPct({ ...comboRun, snake: Array.from({ length: 10 }, (_, i) => ({ x: i + 1, y: 10 })) }) > 0);
+
+// Verify heavy dash (2 boss damage + boss phase 2) and maw 4-set interior wall shatter
+const heavyRun = createRun(45);
+heavyRun.relics = ['coil', 'hunger', 'echo', 'shed'];
+heavyRun.energy = 100;
+heavyRun.time = 1000;
+heavyRun.dashReadyAt = 0;
+heavyRun.snake = Array.from({ length: 8 }, (_, i) => ({ x: 8 - i, y: 10 }));
+assert.equal(isHeavyDashReady(heavyRun), true);
+heavyRun.tiles[10 * 21 + 9] = 1; // interior wall directly ahead
+heavyRun.boss = null;
+dash(heavyRun);
+assert.equal(heavyRun.tiles[10 * 21 + 9], 0, 'maw(4) heavy dash should shatter interior wall');
+assert.equal(heavyRun.wallBreaks, 1);
+
+const bossRun = createRun(46);
+bossRun.enemies = [];
+bossRun.spikes = [];
+bossRun.energy = 100;
+bossRun.time = 2000;
+bossRun.dashReadyAt = 0;
+bossRun.snake = Array.from({ length: 10 }, (_, i) => ({ x: 10 - i, y: 10 }));
+bossRun.boss = { pos: { x: 12, y: 10 }, hp: 4, maxHp: 4, hitFlashUntil: 0, breakUntil: 5000 };
+dash(bossRun);
+assert.equal(bossRun.boss?.hp, 2, 'heavy dash should deal 2 damage to a vulnerable boss');
+assert.equal(bossRun.boss?.phase2, true, 'boss should enter phase 2 at <= 50% HP');
+assert.ok(bossRun.events.some((e) => e.type === 'bossPhase'));
+
+// Verify between-floor pact events & Ironsnake lockout
+const pactRun = createRun(47);
+pactRun.phase = 'relic';
+pactRun.floorEvent = ['blood_pact', 'feast_pact', 'gilded_pact'];
+pactRun.floorEventResolved = false;
+pactRun.hp = 3;
+pactRun.coins = 0;
+const prevPicks = pactRun.pendingPicks;
+assert.equal(applyFloorPact(pactRun, 'blood_pact'), true);
+assert.equal(pactRun.hp, 2);
+assert.equal(pactRun.coins, 12);
+assert.equal(pactRun.pendingPicks, prevPicks + 1);
+assert.equal(pactRun.floorEventResolved, true);
+assert.equal(applyFloorPact(pactRun, 'feast_pact'), false, 'cannot accept two pacts on the same floor');
+
+const ironPact = createRun(48, { ironsnake: true });
+ironPact.phase = 'relic';
+ironPact.floorEvent = ['blood_pact', 'feast_pact', 'gilded_pact'];
+ironPact.floorEventResolved = false;
+assert.equal(applyFloorPact(ironPact, 'blood_pact'), false, 'ironsnake cannot take blood_pact');
+skipFloorPact(ironPact);
+assert.equal(ironPact.floorEventResolved, true);
+
+console.log('Roguelike Snake logic self-check passed, including synergies, combo, boss phase 2, pacts, and eclipse clears.');
