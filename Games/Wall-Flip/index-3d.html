@@ -4009,7 +4009,8 @@ renderer.setAnimationLoop(now => {
   const parked=sim.state.mode==='road'&&Math.abs(sim.state.v)<.01;
   const waitingEnd = game.endAt !== Infinity;
   const baseInterval=screen!==null||parked?1000/30:1000/60;
-  const adaptiveGap=(smoothRenderMs>28 && !waitingEnd)?Math.min(screen!==null?130:75,smoothRenderMs*(screen!==null?1.35:1.1)):0;
+  const maxGap = screen !== null ? 130 : postFX.isSoftware ? 250 : 75;
+  const adaptiveGap=(smoothRenderMs>28 && !waitingEnd)?Math.min(maxGap,smoothRenderMs*(screen!==null?1.35:1.1)):0;
   const frameInterval=Math.max(baseInterval,adaptiveGap);
   if(now-lastPaint<frameInterval-.5)return;
   const paintStart=performance.now();

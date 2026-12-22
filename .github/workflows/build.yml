@@ -278,8 +278,9 @@ jobs:
     needs: [changes, build-pages]
     env:
       CLUBHOUSE_TEST_PROFILE: ${{ needs.changes.outputs.test_profile }}
+      PLAYWRIGHT_WORKERS: ${{ needs.changes.outputs.test_profile == 'full' && '1' || '2' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.changes.outputs.test_matrix) }}

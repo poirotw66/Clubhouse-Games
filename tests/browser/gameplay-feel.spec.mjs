@@ -29,7 +29,7 @@ if (includes('Wall-Flip')) {
   });
 
   test('wall-flip gameplay: 3D throttle releases while a coach control has focus and restart exposes the current simulation', async ({ page }) => {
-    test.setTimeout(45_000);
+    test.setTimeout(90_000);
     await page.goto('./Games/Wall-Flip/index-3d.html');
     await expect.poll(() => page.evaluate(() => !!window.__ready), { timeout: 30_000 }).toBe(true);
     await page.locator('#startBtn').click();

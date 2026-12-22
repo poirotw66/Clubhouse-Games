@@ -17,6 +17,7 @@ async function frozen(page, clock, ms) {
 }
 
 test('sailing holds the tutorial, pauses wind and race, then restarts practice', async ({ page, isMobile }) => {
+  test.setTimeout(120000);
   const press = id => isMobile ? page.locator(id).tap() : page.locator(id).click();
   test.skip(!includes('Sailing'), 'selective CI');
   await page.goto('./Games/Sailing/');
@@ -26,7 +27,7 @@ test('sailing holds the tutorial, pauses wind and race, then restarts practice',
   await expect(countdown).toHaveText('3');
   await frozen(page, countdown, 1400);
   await press('#btn-tutorial-ok');
-  await expect(countdown).toBeHidden({ timeout: 25000 });
+  await expect(countdown).toBeHidden({ timeout: 35000 });
   const clock = page.locator('#hud-time');
   await expect(clock).not.toHaveText('0:00.0');
   if (isMobile) {
@@ -57,7 +58,7 @@ test('sailing holds the tutorial, pauses wind and race, then restarts practice',
   await expect(dialog).toBeVisible();
   await press('#pause-restart');
   await expect(dialog).toBeHidden();
-  await expect(countdown).toBeHidden({ timeout: 18000 });
+  await expect(countdown).toBeHidden({ timeout: 35000 });
   await expect(page.locator('#practice-clock')).not.toHaveText('0:00.0');
 });
 

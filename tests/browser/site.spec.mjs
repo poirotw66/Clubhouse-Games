@@ -1440,11 +1440,23 @@ test('reversi: juice win shake and vibrate stub', async ({ page, isMobile }) => 
   await activate(page.getByRole('button', { name: /1\. 角地到手/ }), isMobile);
   const corner = page.getByRole('button', { name: '可下於第 1 列 1 欄', exact: true });
   await expect(corner).toBeVisible();
+  // Observe the transient attribute while the winning move is resolving.
+  await page.locator('[data-reversi-board]').evaluate((board) => {
+    window.__reversiBoardShook = board.dataset.juiceShake === '1';
+    if (window.__reversiBoardShook) return;
+    const observer = new MutationObserver(() => {
+      if (board.dataset.juiceShake === '1') {
+        window.__reversiBoardShook = true;
+        observer.disconnect();
+      }
+    });
+    observer.observe(board, { attributes: true, attributeFilter: ['data-juice-shake'] });
+  });
   await activate(corner, isMobile);
   const result = page.getByRole('dialog');
   await expect(result).toBeVisible({ timeout: 10_000 });
   await expect(result).toHaveAttribute('aria-label', /謎題完成/);
-  await expect(page.locator('[data-reversi-board]')).toHaveAttribute('data-juice-shake', '1');
+  await expect.poll(() => page.evaluate(() => window.__reversiBoardShook)).toBe(true);
   const vibrateCount = await page.evaluate(() => window.__vibrateCalls.length);
   expect(vibrateCount).toBeGreaterThan(0);
   expect(page.__runtimeErrors).toEqual([]);
