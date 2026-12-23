@@ -13,13 +13,22 @@ export class SteeplechaseManager {
     this.scene = null;
     this.particles = [];
     this.particleGroup = null;
+    this.featureGroup = null;
+    this.waterPool = [];
+    this.mudPool = [];
+    this.archPool = [];
+    this.carrotPool = [];
+    this.featureParticles = [];
+    this.featureMats = null;
     this.hurdleHeight = 0.46;
     this.clearThreshold = 1.34;
+    this._animTime = 0;
   }
 
   init(scene) {
     this.scene = scene;
     this.createHurdles();
+    this.createCourseFeaturePools();
     this.reset();
     this.createParticleSystem();
   }
@@ -155,6 +164,232 @@ export class SteeplechaseManager {
     return new THREE.Mesh(geo, mat);
   }
 
+  createMudTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 128;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#4a311d';
+    ctx.fillRect(0, 0, 256, 128);
+    // Soft organic mud patches and damp sheen streaks
+    for (let i = 0; i < 65; i++) {
+      const rx = 10 + (i * 37) % 32;
+      const ry = 6 + (i * 19) % 18;
+      const x = (i * 53) % 256;
+      const y = (i * 29) % 128;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(34,21,11,0.55)' : i % 3 === 1 ? 'rgba(104,72,44,0.38)' : 'rgba(130,112,96,0.20)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, (i % 5) * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  createCourseFeaturePools() {
+    if (!this.scene) return;
+    this.featureGroup = new THREE.Group();
+    this.scene.add(this.featureGroup);
+
+    // Shared materials (no extra lights, no shadows cast for fast SwiftShader WebGL)
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x2aa8e8,
+      emissive: 0x0b5f8f,
+      emissiveIntensity: 0.45,
+      roughness: 0.14,
+      metalness: 0.25,
+      transparent: true,
+      opacity: 0.78,
+    });
+    const rippleMat = new THREE.MeshBasicMaterial({
+      color: 0xc2f0ff,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x435159, roughness: 0.85 });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xfaf3e5, roughness: 0.65 });
+    const blueCollarMat = new THREE.MeshStandardMaterial({ color: 0x1e88c7, roughness: 0.45 });
+    const brushMat = new THREE.MeshStandardMaterial({ color: 0x2d6435, roughness: 0.92 });
+    const brushTopMat = new THREE.MeshStandardMaterial({ color: 0x458042, roughness: 0.9 });
+    const mudMat = new THREE.MeshStandardMaterial({
+      map: this.createMudTexture(),
+      color: 0x6b472a,
+      roughness: 0.36,
+      metalness: 0.14,
+    });
+    const mudMoundMat = new THREE.MeshStandardMaterial({ color: 0x3b2514, roughness: 0.6 });
+    const archFrameMat = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.55 });
+    const archGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xf4c44e,
+      emissive: 0xb87a10,
+      emissiveIntensity: 0.38,
+      metalness: 0.65,
+      roughness: 0.25,
+    });
+    const archRibbonMat = new THREE.MeshBasicMaterial({
+      color: 0xffe066,
+      transparent: true,
+      opacity: 0.34,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const carrotBodyMat = new THREE.MeshStandardMaterial({
+      color: 0xff7b1c,
+      emissive: 0x993400,
+      emissiveIntensity: 0.22,
+      roughness: 0.48,
+    });
+    const carrotLeafMat = new THREE.MeshStandardMaterial({ color: 0x3ba644, roughness: 0.72 });
+    const carrotHaloMat = new THREE.MeshBasicMaterial({
+      color: 0xffe373,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+    });
+
+    this.featureMats = {
+      water: new THREE.MeshBasicMaterial({ color: 0x74dbff }),
+      mud: new THREE.MeshBasicMaterial({ color: 0x4f3018 }),
+      gold: new THREE.MeshBasicMaterial({ color: 0xffe054 }),
+    };
+
+    // Water jump pool (max 2 on any course)
+    const rimGeo = new THREE.BoxGeometry(1, 0.032, 0.16);
+    const waterGeo = new THREE.BoxGeometry(1, 0.028, 4.24);
+    const rippleGeo = new THREE.PlaneGeometry(0.16, 3.9);
+    const wPostGeo = new THREE.CylinderGeometry(0.055, 0.068, 0.78, 8);
+    const wCollarGeo = new THREE.CylinderGeometry(0.074, 0.074, 0.12, 8);
+    const wBrushGeo = new THREE.BoxGeometry(0.32, 0.22, 4.18);
+    const wTuftGeo = new THREE.DodecahedronGeometry(0.14, 0);
+
+    for (let i = 0; i < 2; i++) {
+      const group = new THREE.Group();
+      group.visible = false;
+      const slab = new THREE.Mesh(waterGeo, waterMat);
+      slab.position.set(0, 0.072, 0);
+      group.add(slab);
+
+      const rimL = new THREE.Mesh(rimGeo, rimMat);
+      rimL.position.set(0, 0.072, -2.18);
+      const rimR = new THREE.Mesh(rimGeo, rimMat);
+      rimR.position.set(0, 0.072, 2.18);
+      group.add(rimL, rimR);
+
+      const ripples = [];
+      for (let r = 0; r < 2; r++) {
+        const rip = new THREE.Mesh(rippleGeo, rippleMat);
+        rip.rotation.x = -Math.PI / 2;
+        rip.position.set((r - 0.5) * 0.5, 0.089, 0);
+        group.add(rip);
+        ripples.push(rip);
+      }
+
+      const hedge = new THREE.Group();
+      const hedgeBase = new THREE.Mesh(wBrushGeo, brushMat);
+      hedgeBase.position.set(0, 0.14, 0);
+      hedge.add(hedgeBase);
+      for (let b = -1.5; b <= 1.51; b += 0.75) {
+        const tuft = new THREE.Mesh(wTuftGeo, brushTopMat);
+        tuft.position.set(0, 0.25, b);
+        tuft.scale.set(1.05, 0.65, 1.5);
+        hedge.add(tuft);
+      }
+      group.add(hedge);
+
+      const posts = [];
+      [-2.14, 2.14].forEach(z => {
+        const post = new THREE.Mesh(wPostGeo, postMat);
+        post.position.set(0, 0.39, z);
+        const collar = new THREE.Mesh(wCollarGeo, blueCollarMat);
+        collar.position.set(0, 0.68, z);
+        group.add(post, collar);
+        posts.push(post, collar);
+      });
+
+      this.featureGroup.add(group);
+      this.waterPool.push({ group, slab, rimL, rimR, ripples, hedge, posts });
+    }
+
+    // Mud patch pool (max 2 on any course)
+    const mudSlabGeo = new THREE.BoxGeometry(1, 0.014, 4.32);
+    const mudMoundGeo = new THREE.DodecahedronGeometry(0.16, 0);
+    for (let i = 0; i < 2; i++) {
+      const group = new THREE.Group();
+      group.visible = false;
+      const slab = new THREE.Mesh(mudSlabGeo, mudMat);
+      slab.position.set(0, 0.066, 0);
+      group.add(slab);
+
+      const mounds = [];
+      [
+        [-0.36, -1.95], [0.28, -1.98], [-0.22, 1.95], [0.34, 1.94],
+      ].forEach(([fx, z]) => {
+        const m = new THREE.Mesh(mudMoundGeo, mudMoundMat);
+        m.scale.set(1.6, 0.42, 0.9);
+        m.position.set(fx, 0.078, z);
+        group.add(m);
+        mounds.push({ mesh: m, fx });
+      });
+
+      this.featureGroup.add(group);
+      this.mudPool.push({ group, slab, mounds });
+    }
+
+    // Speed arch pool (max 2 on any course)
+    const archTorusGeo = new THREE.TorusGeometry(2.32, 0.095, 8, 20, Math.PI);
+    const archInnerGeo = new THREE.TorusGeometry(2.12, 0.045, 6, 18, Math.PI);
+    const archPlinthGeo = new THREE.BoxGeometry(0.32, 0.42, 0.32);
+    const archRibbonGeo = new THREE.PlaneGeometry(0.38, 4.2);
+
+    for (let i = 0; i < 2; i++) {
+      const group = new THREE.Group();
+      group.visible = false;
+      const outer = new THREE.Mesh(archTorusGeo, archFrameMat);
+      outer.rotation.y = Math.PI / 2;
+      outer.position.y = 0.06;
+      const inner = new THREE.Mesh(archInnerGeo, archGoldMat);
+      inner.rotation.y = Math.PI / 2;
+      inner.position.y = 0.06;
+      const ribbon = new THREE.Mesh(archRibbonGeo, archRibbonMat.clone());
+      ribbon.rotation.x = -Math.PI / 2;
+      ribbon.position.y = 0.072;
+      const plinthL = new THREE.Mesh(archPlinthGeo, archFrameMat);
+      plinthL.position.set(0, 0.21, -2.32);
+      const plinthR = new THREE.Mesh(archPlinthGeo, archFrameMat);
+      plinthR.position.set(0, 0.21, 2.32);
+      group.add(outer, inner, ribbon, plinthL, plinthR);
+      this.featureGroup.add(group);
+      this.archPool.push({ group, inner, ribbon });
+    }
+
+    // Bobbing carrot pickup pool (max 6 on any course)
+    const cBodyGeo = new THREE.ConeGeometry(0.115, 0.44, 7);
+    const cLeafGeo = new THREE.ConeGeometry(0.055, 0.19, 5);
+    const cHaloGeo = new THREE.TorusGeometry(0.26, 0.02, 6, 14);
+    for (let i = 0; i < 6; i++) {
+      const group = new THREE.Group();
+      group.visible = false;
+      const spinner = new THREE.Group();
+      const body = new THREE.Mesh(cBodyGeo, carrotBodyMat);
+      body.rotation.z = Math.PI;
+      spinner.add(body);
+      for (let l = 0; l < 3; l++) {
+        const leaf = new THREE.Mesh(cLeafGeo, carrotLeafMat);
+        const ang = (l / 3) * Math.PI * 2;
+        leaf.position.set(Math.cos(ang) * 0.045, 0.27, Math.sin(ang) * 0.045);
+        leaf.rotation.z = -Math.cos(ang) * 0.42;
+        leaf.rotation.x = Math.sin(ang) * 0.42;
+        spinner.add(leaf);
+      }
+      const halo = new THREE.Mesh(cHaloGeo, carrotHaloMat);
+      group.add(spinner, halo);
+      this.featureGroup.add(group);
+      this.carrotPool.push({ group, spinner, halo, baseY: 1.22, phase: i * 0.9 });
+    }
+  }
+
   createParticleSystem() {
     this.particleGroup = new THREE.Group();
     this.scene.add(this.particleGroup);
@@ -177,10 +412,31 @@ export class SteeplechaseManager {
         maxLife: 1,
       });
     }
+
+    // Shared pool for water splash, mud kick, and pickup boost particles
+    const fGeo = new THREE.DodecahedronGeometry(0.055, 0);
+    const fMat = this.featureMats ? this.featureMats.water : pMat;
+    for (let i = 0; i < 48; i++) {
+      const mesh = new THREE.Mesh(fGeo, fMat);
+      mesh.visible = false;
+      this.particleGroup.add(mesh);
+      this.featureParticles.push({
+        mesh,
+        active: false,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 0,
+        maxLife: 0.6,
+        gravity: 9.8,
+      });
+    }
   }
 
-  reset(sunset = false) {
-    this.hurdlePositions = sunset ? SUNSET_FENCES : CLASSIC_FENCES;
+  reset(sunset = false, customFences = null) {
+    this.hurdlePositions = Array.isArray(customFences)
+      ? customFences
+      : (sunset ? SUNSET_FENCES : CLASSIC_FENCES);
     this.hurdles = this.pool.slice(0, this.hurdlePositions.length);
     for (const [i, h] of this.pool.entries()) {
       h.group.visible = i < this.hurdles.length;
@@ -199,6 +455,79 @@ export class SteeplechaseManager {
     for (const p of this.particles) {
       p.active = false;
       p.mesh.visible = false;
+    }
+    for (const fp of this.featureParticles) {
+      fp.active = false;
+      fp.mesh.visible = false;
+    }
+    this.syncCourseFeatures(null);
+  }
+
+  syncCourseFeatures(courseState) {
+    const enabled = !!(courseState && courseState.enabled);
+
+    this.waterPool.forEach((slot, i) => {
+      const w = enabled ? courseState.waterJumps[i] : null;
+      slot.group.visible = !!w;
+      if (!w) return;
+      slot.group.position.set(w.x, 0, 0);
+      slot.slab.scale.x = w.width;
+      slot.rimL.scale.x = w.width + 0.25;
+      slot.rimR.scale.x = w.width + 0.25;
+      const hx = w.hedgeX - w.x;
+      slot.hedge.position.x = hx;
+      slot.posts.forEach(p => { p.position.x = hx; });
+    });
+
+    this.mudPool.forEach((slot, i) => {
+      const m = enabled ? courseState.mudPatches[i] : null;
+      slot.group.visible = !!m;
+      if (!m) return;
+      slot.group.position.set(m.x, 0, 0);
+      slot.slab.scale.x = m.width;
+      slot.mounds.forEach(md => { md.mesh.position.x = md.fx * m.width; });
+    });
+
+    this.archPool.forEach((slot, i) => {
+      const a = enabled ? courseState.speedArches[i] : null;
+      slot.group.visible = !!a;
+      if (!a) return;
+      slot.group.position.set(a.x, 0, 0);
+      slot.ribbon.material.opacity = a.triggered ? 0.12 : 0.36;
+    });
+
+    this.carrotPool.forEach((slot, i) => {
+      const c = enabled ? courseState.carrots[i] : null;
+      slot.group.visible = !!(c && !c.collected);
+      if (!c) return;
+      slot.baseY = c.y;
+      slot.group.position.set(c.x, c.y, 0);
+    });
+  }
+
+  burstFeatureParticles(kind, x, z = 0, count = 12) {
+    if (!this.featureMats || !this.featureParticles.length) return;
+    const mat = this.featureMats[kind] || this.featureMats.gold;
+    let spawned = 0;
+    for (const p of this.featureParticles) {
+      if (!p.active && spawned < count) {
+        p.active = true;
+        p.mesh.visible = true;
+        p.mesh.material = mat;
+        const spreadZ = kind === 'water' ? 2.4 : kind === 'mud' ? 1.4 : 1.6;
+        p.mesh.position.set(
+          x + (Math.random() - 0.5) * 0.45,
+          kind === 'gold' ? 1.0 + Math.random() * 0.5 : 0.14 + Math.random() * 0.18,
+          z + (Math.random() - 0.5) * spreadZ
+        );
+        p.vx = kind === 'gold' ? (Math.random() - 0.5) * 2.2 : (-0.8 - Math.random() * 1.8);
+        p.vy = kind === 'water' ? (2.2 + Math.random() * 2.5) : kind === 'mud' ? (1.4 + Math.random() * 1.8) : (1.8 + Math.random() * 2.2);
+        p.vz = (Math.random() - 0.5) * (kind === 'water' ? 3.0 : 2.0);
+        p.gravity = kind === 'gold' ? 4.8 : 9.8;
+        p.life = 0;
+        p.maxLife = kind === 'gold' ? (0.48 + Math.random() * 0.25) : (0.42 + Math.random() * 0.24);
+        spawned++;
+      }
     }
   }
 
@@ -287,13 +616,51 @@ export class SteeplechaseManager {
     }
   }
 
-  update(dt) {
+  update(dt, courseState = null) {
+    this._animTime += dt;
+    const t = this._animTime;
+
     // Update knocked hurdles
     for (const h of this.hurdles) {
       if (h.hit && h.knockRot < Math.PI * 0.48) {
         h.knockRot += h.knockVel * dt;
         h.barPivot.rotation.x = -h.knockRot;
         h.barPivot.position.y = Math.max(0.12, this.hurdleHeight - h.knockRot * 0.2);
+      }
+    }
+
+    // Animate course features if present
+    if (courseState && courseState.enabled) {
+      for (let i = 0; i < this.waterPool.length; i++) {
+        const slot = this.waterPool[i];
+        const w = courseState.waterJumps[i];
+        if (!slot.group.visible || !w) continue;
+        for (let r = 0; r < slot.ripples.length; r++) {
+          const phase = ((t * 0.55 + r * 0.5) % 1) - 0.5;
+          slot.ripples[r].position.x = phase * (w.width * 0.72);
+        }
+      }
+
+      for (let i = 0; i < this.archPool.length; i++) {
+        const slot = this.archPool[i];
+        const a = courseState.speedArches[i];
+        if (!slot.group.visible || !a) continue;
+        slot.ribbon.material.opacity = a.triggered
+          ? 0.08
+          : 0.28 + Math.sin(t * 5.2 + i) * 0.12;
+      }
+
+      for (let i = 0; i < this.carrotPool.length; i++) {
+        const slot = this.carrotPool[i];
+        const c = courseState.carrots[i];
+        if (!c || c.collected) {
+          slot.group.visible = false;
+          continue;
+        }
+        slot.group.visible = true;
+        slot.group.position.y = slot.baseY + Math.sin(t * 3.8 + slot.phase) * 0.085;
+        slot.spinner.rotation.y = t * 2.1 + slot.phase;
+        slot.halo.rotation.z = t * 1.4 + slot.phase;
       }
     }
 
@@ -306,6 +673,24 @@ export class SteeplechaseManager {
           p.mesh.visible = false;
         } else {
           p.vy -= 9.8 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y = Math.max(0.05, p.mesh.position.y + p.vy * dt);
+          p.mesh.position.z += p.vz * dt;
+          const s = Math.max(0.1, 1 - p.life / p.maxLife);
+          p.mesh.scale.set(s, s, s);
+        }
+      }
+    }
+
+    // Update water splash / mud kick / golden pickup particles
+    for (const p of this.featureParticles) {
+      if (p.active) {
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          p.active = false;
+          p.mesh.visible = false;
+        } else {
+          p.vy -= p.gravity * dt;
           p.mesh.position.x += p.vx * dt;
           p.mesh.position.y = Math.max(0.05, p.mesh.position.y + p.vy * dt);
           p.mesh.position.z += p.vz * dt;

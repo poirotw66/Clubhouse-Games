@@ -5,6 +5,7 @@ presentGame('02', '達達馬蹄', '暮光五欄盃');
 import * as THREE from 'three';
 import {
   setupPaddock,
+  setupCourseSelector,
   TOUR_AI,
   createTournament,
   evaluateTourLeg,
@@ -23,6 +24,15 @@ import {
 } from './paddock.js';
 import { HOOF_KEYS, hoofMask, StrideCoach, mountStrideCoach, mountFallReview } from './stride-coach.js';
 import { CFG, LEG_CFG, MOD, dailyInfo, todayStr, makeLegStates, makeHorseState, simHorse, PHYSICS_TIERS, setPhysicsTier } from './physics.js';
+import {
+  DEFAULT_COURSE_ID,
+  getCourse,
+  getCourseWeather,
+  buildCourseState,
+  stepCourseFeatures,
+  triggerPerfectSurge,
+  getWaterApproachInfo,
+} from './course-features.js';
 import { createCup, cupReplay } from './sunset-cup.js';
 import { SteeplechaseManager } from './steeplechase.js';
 import { CockpitManager } from './cockpit.js';
@@ -229,6 +239,34 @@ const I18N = {
     vol_soft:'🔈 音量：25%（輕柔）',
     vol_mute:'🔇 已靜音（Mute）',
     telemetry_toggle:'遙測',
+    course_label:'特色賽道',
+    course_royal_meadow:'皇家草地',
+    course_royal_meadow_brief:'平衡 50m 經典賽道 · 加速拱門與胡蘿蔔強化',
+    course_rainy_fen:'雨夜泥沼',
+    course_rainy_fen_brief:'陰雨氛圍 · 3D 水障壕溝與泥濘帶挑戰',
+    course_grand_derby:'黃金大障礙',
+    course_grand_derby_brief:'密集複合欄架 · 水障與終點衝刺連環加速',
+    draft_badge:'尾流加速',
+    surge_badge:'完美跨欄爆衝',
+    surge_arch:'加速拱門！',
+    surge_carrot:'胡蘿蔔加速！',
+    surge_water:'水障淨空！',
+    water_status:'水障減速中',
+    mud_status:'泥濘拖曳中',
+    tip_draft:'進入宿敵尾流！維持貼身獲得速度加成！',
+    tip_mud:'泥濘減速中！按跨欄或穩住重心衝出去！',
+    toast_water_splash:'💦 濺入水障！減速可恢復',
+    toast_water_clear:'✨ 淨空水障！速度爆衝',
+    toast_mud_enter:'🟤 踩入泥濘！注意重心前傾',
+    toast_mud_clear:'✨ 完美飛越泥濘帶！',
+    toast_arch_boost:'⚡ 通過加速拱門！',
+    toast_carrot:'🥕 收集胡蘿蔔！',
+    toast_perfect_surge:'🔥 完美跨欄爆衝！',
+    cs_course:'賽道',
+    cs_carrots:'胡蘿蔔',
+    cs_water:'水障',
+    cs_mud:'泥濘',
+    cs_surge:'最高爆衝',
   },
   en: {
     coach_title:"HOOFBEAT COACH",
@@ -411,10 +449,39 @@ const I18N = {
     vol_soft:'🔈 Volume: 25% (Soft)',
     vol_mute:'🔇 Muted',
     telemetry_toggle:'Stats',
+    course_label:'COURSE',
+    course_royal_meadow:'Royal Meadow',
+    course_royal_meadow_brief:'Balanced 50 m classic · Speed arches & carrots',
+    course_rainy_fen:'Rainy Fen',
+    course_rainy_fen_brief:'Moody rain · 3D water jumps & mud patches',
+    course_grand_derby:'Grand Derby',
+    course_grand_derby_brief:'Dense hurdles · Water jump & stretch boost chain',
+    draft_badge:'DRAFT',
+    surge_badge:'PERFECT SURGE',
+    surge_arch:'SPEED ARCH!',
+    surge_carrot:'CARROT BOOST!',
+    surge_water:'CLEAN SPLASH!',
+    water_status:'WATER DRAG',
+    mud_status:'MUD DRAG',
+    tip_draft:'Slipstream active! Stay close to lift your speed!',
+    tip_mud:'Mud drag! Jump over or steady pitch forward!',
+    toast_water_splash:'💦 Water splash! Recover speed',
+    toast_water_clear:'✨ Water jump cleared! Surge!',
+    toast_mud_enter:'🟤 Mud patch! Watch your nose pitch',
+    toast_mud_clear:'✨ Cleared the mud strip!',
+    toast_arch_boost:'⚡ Speed Arch boost!',
+    toast_carrot:'🥕 Carrot collected!',
+    toast_perfect_surge:'🔥 PERFECT SURGE!',
+    cs_course:'Course',
+    cs_carrots:'Carrots',
+    cs_water:'Water',
+    cs_mud:'Mud',
+    cs_surge:'Max Surge',
   },
 };
 let lang = localStorage.getItem('cc_lang') || 'zh';
 let refreshPaddock = () => {};
+let refreshCourseSelector = () => {};
 const tr = (k, params) => {
   let text = (I18N[lang] && I18N[lang][k]) || I18N.zh[k] || k;
   if (typeof text === 'string' && params && typeof params === 'object') {
@@ -433,6 +500,13 @@ function applyI18n(){
   if(typeof cockpit !== 'undefined' && cockpit) cockpit.tr = tr;
   if(typeof updateMuteBtnUI === 'function') updateMuteBtnUI();
   refreshPaddock();
+  refreshCourseSelector();
+  if (typeof courseBadgeEl !== 'undefined' && courseBadgeEl && typeof courseState !== 'undefined' && courseState && courseState.enabled) {
+    courseBadgeEl.textContent = tr(courseState.course.nameKey);
+  }
+  if (typeof renderCourseStats === 'function' && typeof resultScreen !== 'undefined' && !resultScreen.classList.contains('hidden')) {
+    renderCourseStats();
+  }
   cup.refresh();
 }
 
@@ -445,6 +519,9 @@ const hudEl=$('hud'), hudTime=$('hudTime'), hudDist=$('hudDist'), hudFalls=$('hu
       raceProgressEl=$('raceProgress'), progFillEl=$('progFill'), progPlayerEl=$('progPlayer'),
       progRivalEl=$('progRival'), progGhostEl=$('progGhost'),
       progHurdleEls=[$('progH1'), $('progH2'), $('progH3')],
+      courseBadgeEl=$('courseBadge'), progFeaturesEl=$('progFeatures'),
+      draftBadgeEl=$('draftBadge'), surgeBadgeEl=$('surgeBadge'), hazardBadgeEl=$('hazardBadge'),
+      courseStatsRow=$('courseStatsRow'),
       controlDock=$('controlDock'), actAeroBtn=$('actAero'), actAeroFill=$('actAeroFill'),
       actJumpBtn=$('actJump'), actResetBtn=$('actReset'), actResetLabel=$('actResetLabel'),
       actTrimLBtn=$('actTrimL'), actTrimRBtn=$('actTrimR'),
@@ -892,6 +969,32 @@ class Sfx {
     this.tone('triangle', 140, 50, 0.18, 0.22);
   }
 
+  splash(){
+    if(!this.ok()) return;
+    this.noise(1150, 0.7, 0.24, 0.18);
+    this.tone('sine', 260, 110, 0.18, 0.11);
+  }
+
+  mudSquish(){
+    if(!this.ok()) return;
+    this.noise(340, 1.4, 0.18, 0.14);
+    this.tone('triangle', 115, 72, 0.14, 0.08);
+  }
+
+  pickupChime(isArch = false){
+    if(!this.ok()) return;
+    const notes = isArch ? [587.33, 880, 1174.66] : [659.25, 987.77];
+    notes.forEach((f, i) => {
+      this.tone('triangle', f, f * 1.01, 0.16, isArch ? 0.09 : 0.075, i * 0.045);
+    });
+  }
+
+  draftCue(){
+    if(!this.ok()) return;
+    this.noise(700, 1.6, 0.18, 0.07);
+    this.tone('sine', 330, 520, 0.18, 0.055);
+  }
+
   neigh(f0, f1, dur, vol, amRate, when = 0){
     if(!this.ok()) return;
     const c = this.ctx, t = c.currentTime + when;
@@ -1092,10 +1195,12 @@ function buildSpeedLines(){
 
 function updateSpeedLines(dt){
   if(!speedLinesGroup) return;
-  const active = G.state === 'run' && !G.fallPose && G.vx > 1.35;
+  const isDrafting = !!(typeof courseState !== 'undefined' && courseState && courseState.drafting);
+  const isSurging = !!(typeof courseState !== 'undefined' && courseState && courseState.surgeTimer > 0);
+  const active = G.state === 'run' && !G.fallPose && (G.vx > 1.35 || isDrafting || isSurging);
   const speedRatio = THREE.MathUtils.clamp((G.vx - 1.35) / 1.5, 0, 1);
-  const targetOpacity = active ? 0.18 + speedRatio * 0.42 : 0;
-  const isFever = G.vx >= 2.4;
+  const targetOpacity = active ? Math.min(0.75, 0.18 + speedRatio * 0.42 + (isDrafting || isSurging ? 0.16 : 0)) : 0;
+  const isFever = G.vx >= 2.4 || isSurging;
 
   for(const sl of speedLines){
     if(!active && sl.line.material.opacity <= 0.01){
@@ -1104,7 +1209,9 @@ function updateSpeedLines(dt){
     }
     sl.line.visible = true;
     sl.line.material.opacity += (targetOpacity - sl.line.material.opacity) * Math.min(1, 8 * dt);
-    if(isFever || (typeof cockpit !== 'undefined' && cockpit && cockpit.aeroActive)){
+    if(isDrafting){
+      sl.line.material.color.setHex(0x7ee8ff);
+    } else if(isFever || (typeof cockpit !== 'undefined' && cockpit && cockpit.aeroActive)){
       sl.line.material.color.setHex((typeof cockpit !== 'undefined' && cockpit && cockpit.aeroActive) ? 0x67d8d0 : 0xffdf7a);
     } else {
       sl.line.material.color.setHex(0xfaf3e5);
@@ -1688,9 +1795,61 @@ const held = {
 };
 const steeplechase = new SteeplechaseManager();
 const cup = createCup({ store, language: () => lang, tier: () => CFG.tier });
-function resetCourse(sunset) {
-  steeplechase.reset(sunset);
+let selectedCourse = getCourse(localStorage.getItem('cc_course') || DEFAULT_COURSE_ID).id;
+let courseState = buildCourseState(selectedCourse, { enabled: false });
+G.course = selectedCourse;
+
+function syncCourseProgressFeatures() {
+  if (!progFeaturesEl) return;
+  progFeaturesEl.replaceChildren();
+  if (!courseState || !courseState.enabled) return;
+  for (const m of courseState.mudPatches) {
+    const el = document.createElement('span');
+    el.className = 'prog-mud';
+    el.style.left = (m.x * 100 / CFG.finishX) + '%';
+    el.style.width = Math.max(2.5, m.width * 100 / CFG.finishX) + '%';
+    progFeaturesEl.appendChild(el);
+  }
+  for (const w of courseState.waterJumps) {
+    const el = document.createElement('span');
+    el.className = 'prog-water';
+    el.dataset.waterId = String(w.id);
+    el.style.left = (w.x * 100 / CFG.finishX) + '%';
+    el.style.width = Math.max(3, w.width * 100 / CFG.finishX) + '%';
+    progFeaturesEl.appendChild(el);
+  }
+  for (const a of courseState.speedArches) {
+    const el = document.createElement('span');
+    el.className = 'prog-arch';
+    el.dataset.archId = String(a.id);
+    el.style.left = (a.x * 100 / CFG.finishX) + '%';
+    progFeaturesEl.appendChild(el);
+  }
+}
+
+function resetCourse(sunset, courseId = selectedCourse, featuresEnabled = !sunset) {
+  const course = getCourse(courseId);
+  if (sunset) {
+    steeplechase.reset(true);
+    courseState = buildCourseState(DEFAULT_COURSE_ID, { enabled: false });
+  } else if (!featuresEnabled) {
+    steeplechase.reset(false);
+    courseState = buildCourseState(course.id, { enabled: false });
+  } else {
+    steeplechase.reset(false, course.hurdles);
+    courseState = buildCourseState(course.id, { enabled: true });
+    steeplechase.syncCourseFeatures(courseState);
+  }
   cup.begin(sunset);
+  syncCourseProgressFeatures();
+  if (courseBadgeEl) {
+    const showBadge = !sunset && featuresEnabled;
+    courseBadgeEl.classList.toggle('hidden', !showBadge);
+    if (showBadge) courseBadgeEl.textContent = tr(course.nameKey);
+  }
+  if (typeof cockpit !== 'undefined' && cockpit && cockpit.syncCourseMarkers) {
+    cockpit.syncCourseMarkers(courseState);
+  }
   const radar = [...document.querySelectorAll('#radarSvg .radar-hurdle')];
   for (const [i, x] of steeplechase.hurdlePositions.entries()) {
     if (!progHurdleEls[i]) {
@@ -1708,12 +1867,14 @@ function resetCourse(sunset) {
     marker.className = 'prog-hurdle';
     marker.style.left = (x * 100 / CFG.finishX) + '%';
     marker.title = x + 'm';
-    radar[i].style.display = '';
-    radar[i].setAttribute('transform', 'translate(' + (10 + 140 * x / CFG.finishX) + ',28)');
+    if (radar[i]) {
+      radar[i].style.display = '';
+      radar[i].setAttribute('transform', 'translate(' + (10 + 140 * x / CFG.finishX) + ',28)');
+    }
   }
   for (let i = steeplechase.hurdles.length; i < progHurdleEls.length; i++) {
     progHurdleEls[i].hidden = true;
-    radar[i].style.display = 'none';
+    if (radar[i]) radar[i].style.display = 'none';
   }
 }
 const cockpit = new CockpitManager({ tr });
@@ -1760,16 +1921,21 @@ function triggerHurdleJump(){
     if (res.hurdle) res.hurdle.frame = G.rec.length;
     world.burstTurf(G.x, 0, res.grade === 'perfect' ? 4 : 2, res.grade === 'perfect');
     if(res.grade === 'perfect'){
-      G.vx += res.boost || 0.9;
+      G.vx = Math.min(4.8, G.vx + (res.boost || 0.9));
       sfx.jumpPerfect();
       world.boostExcitement(0.95);
       camShake = 0.42;
       buzz([70, 40, 100]);
       cockpit.restoreStamina(15);
       triggerCadenceHit((G.cadenceCombo || 0) + 2);
-      toast(tr('perfect_hurdle'));
+      if (courseState && courseState.enabled) {
+        triggerPerfectSurge(courseState);
+        toast(tr('toast_perfect_surge'));
+      } else {
+        toast(tr('perfect_hurdle'));
+      }
     }else if(res.grade === 'great'){
-      G.vx += res.boost || 0.45;
+      G.vx = Math.min(4.8, G.vx + (res.boost || 0.45));
       sfx.jumpWhoosh();
       world.boostExcitement(0.6);
       camShake = 0.24;
@@ -1777,8 +1943,17 @@ function triggerHurdleJump(){
       cockpit.restoreStamina(8);
       toast(tr('great_hurdle'));
     }else{
-      sfx.jumpWhoosh();
-      cockpit.consumeStamina(6);
+      const wApp = getWaterApproachInfo(courseState, G.x);
+      if (wApp && (wApp.inPerfectZone || wApp.inGreatZone)) {
+        G.vy += wApp.inPerfectZone ? 0.65 : 0.45;
+        G.vx = Math.min(4.8, G.vx + (wApp.inPerfectZone ? 0.72 : 0.48));
+        sfx.jumpWhoosh();
+        world.burstTurf(G.x, 0, 3, wApp.inPerfectZone);
+        cockpit.restoreStamina(wApp.inPerfectZone ? 10 : 5);
+      } else {
+        sfx.jumpWhoosh();
+        cockpit.consumeStamina(6);
+      }
     }
   }
 }
@@ -1828,7 +2003,8 @@ runPause.addEventListener('cancel', e => {
   resumeRun();
 });
 
-function startRun(practice,daily,sunset=false){
+function startRun(practice,daily,sunset=false,courseOverride=null){
+  const activeCourseId = courseOverride || selectedCourse;
   G.sunset=sunset;
   setRaceControls(true);
   sfx.crowdStop();
@@ -1837,11 +2013,13 @@ function startRun(practice,daily,sunset=false){
   G.state='run';
   G.practice=!!practice;
   G.daily=!!daily&&!G.practice;
+  const featuresEnabled = !G.practice && !G.sunset && !G.daily;
+  G.course = G.sunset ? 'sunset-cup' : G.practice ? 'practice' : G.daily ? 'daily' : getCourse(activeCourseId).id;
   G.dailyData=G.daily?dailyInfo():null;
   MOD.drag=G.daily?G.dailyData.drag:1;
   MOD.fric=G.daily?G.dailyData.fric:1;
   MOD.slope=G.daily?G.dailyData.slope:0;
-  G.weather=G.sunset?'dusk':G.daily?G.dailyData.weather:(Math.random()<0.85?'day':Math.random()<0.6?'dusk':'rain');
+  G.weather=G.practice?'day':getCourseWeather(activeCourseId, G.daily, G.dailyData?.weather, G.sunset);
   applyWeather(G.weather);
   if(G.daily){
     hudDay.textContent=G.dailyData.date.slice(5);
@@ -1868,6 +2046,10 @@ function startRun(practice,daily,sunset=false){
   G.cadenceCombo=0; G.lastStepPair=null; G.lastStepTime=0; G.suggestedPair='A';
   strideCoach.reset();
   hideCadenceBanner();
+  if(draftBadgeEl) draftBadgeEl.classList.add('hidden');
+  if(surgeBadgeEl) surgeBadgeEl.classList.add('hidden');
+  if(hazardBadgeEl) hazardBadgeEl.classList.add('hidden');
+  if(courseStatsRow) courseStatsRow.classList.add('hidden');
   lbTop.classList.add('hidden');
   lbBot.classList.add('hidden');
   aiStart(G.sunset ? null : DUEL.on||TOUR.on ? (TOUR.on?TOUR_AI[TOUR.leg-1]:null) : aiSel);
@@ -1883,7 +2065,7 @@ function startRun(practice,daily,sunset=false){
   keysBar.classList.remove('hidden');
   world.resetStartGate(true);
   world.resetFinishTape();
-  resetCourse(G.sunset);
+  resetCourse(G.sunset, activeCourseId, featuresEnabled);
   cockpit.reset();
   cockpit.show();
   drawFallReview(null, G);
@@ -1903,19 +2085,24 @@ function toTitle(){
   G.x=0; G.vx=0; G.vy=0; G.y=CFG.bodyY; G.pitch=0; G.roll=0; G.yaw=0; G.z=0;
   G.fallPose=null; G.elapsed=0; G.replay=null;
   G.daily=false; MOD.drag=1; MOD.fric=1; MOD.slope=0;
+  G.course=selectedCourse;
   G.cadenceCombo=0;
   strideCoach.reset();
   hideCadenceBanner();
   cockpit.hide();
   G.sunset = false;
-  resetCourse(false);
+  resetCourse(false, selectedCourse, false);
   if(balanceMeter)balanceMeter.classList.add('hidden');
+  if(draftBadgeEl)draftBadgeEl.classList.add('hidden');
+  if(surgeBadgeEl)surgeBadgeEl.classList.add('hidden');
+  if(hazardBadgeEl)hazardBadgeEl.classList.add('hidden');
+  if(courseStatsRow)courseStatsRow.classList.add('hidden');
   if(keyQ)keyQ.classList.remove('pair-suggest');
   if(keyW)keyW.classList.remove('pair-suggest');
   if(keyO)keyO.classList.remove('pair-suggest');
   if(keyP)keyP.classList.remove('pair-suggest');
   sfx.crowdStop();
-  applyWeather('day');
+  applyWeather(getCourseWeather(selectedCourse));
   dayPill.classList.add('hidden');
   dailyBannerEl.classList.add('hidden');
   DUEL.on=false;
@@ -2141,8 +2328,40 @@ function showResult(){
   cockpit.hide();
   drawFallReview(null, G);
   aiPill.classList.add('hidden');
+  if(draftBadgeEl) draftBadgeEl.classList.add('hidden');
+  if(surgeBadgeEl) surgeBadgeEl.classList.add('hidden');
+  if(hazardBadgeEl) hazardBadgeEl.classList.add('hidden');
+  renderCourseStats();
   if (G.sunset) cup.show();
   resultScreen.classList.remove('hidden');
+}
+
+function renderCourseStats(){
+  if(!courseStatsRow) return;
+  const showStats = !!(courseState && courseState.enabled && !G.sunset && !G.practice);
+  courseStatsRow.classList.toggle('hidden', !showStats);
+  if(!showStats) return;
+  const st = courseState.stats;
+  const parts = [
+    `${tr('cs_course')}: ${tr(courseState.course.nameKey)}`,
+    `🥕 ${tr('cs_carrots')} ${st.carrotsCollected}/${st.carrotsTotal}`,
+  ];
+  if(st.waterTotal > 0) parts.push(`💧 ${tr('cs_water')} ${st.waterCleared}/${st.waterTotal}`);
+  if(st.mudTotal > 0) parts.push(`🟤 ${tr('cs_mud')} ${st.mudCleared}/${st.mudTotal}`);
+  if(st.maxSurgeKmh > 0) parts.push(`⚡ ${tr('cs_surge')} +${st.maxSurgeKmh.toFixed(1)} km/h`);
+  courseStatsRow.replaceChildren(...parts.flatMap((text, idx) => {
+    const nodes = [];
+    if(idx > 0){
+      const sep = document.createElement('span');
+      sep.className = 'cs-sep';
+      sep.textContent = '·';
+      nodes.push(sep);
+    }
+    const span = document.createElement('span');
+    span.textContent = text;
+    nodes.push(span);
+    return nodes;
+  }));
 }
 
 /* ================================================================
@@ -2261,6 +2480,50 @@ function simStep(dt){
   if(!G.fallPose){
     strideCoach.advance(G.elapsed, G.x);
     G.cadenceCombo = strideCoach.streak;
+  }
+  const rivalInfo = (AI.level && AI.S)
+    ? { active: true, x: AI.S.x, fallen: !!AI.S.fallPose }
+    : null;
+  const cfRes = stepCourseFeatures(courseState, G, dt, { applyPhysics: true, rival: rivalInfo });
+  for(const e of cfRes.events){
+    if(e.type === 'water_splash'){
+      steeplechase.burstFeatureParticles('water', G.x, G.z || 0, e.first ? 16 : 6);
+      if(e.first){
+        sfx.splash();
+        camShake = Math.max(camShake, 0.22);
+        buzz(35);
+        toast(tr('toast_water_splash'));
+      }
+    }else if(e.type === 'water_clear'){
+      steeplechase.burstFeatureParticles('gold', G.x, G.z || 0, 14);
+      cockpit.restoreStamina(e.fever || 12);
+      sfx.pickupChime(false);
+      world.boostExcitement(0.55);
+      toast(tr('toast_water_clear'));
+    }else if(e.type === 'mud_enter'){
+      steeplechase.burstFeatureParticles('mud', G.x, G.z || 0, 10);
+      sfx.mudSquish();
+      toast(tr('toast_mud_enter'));
+    }else if(e.type === 'mud_kick'){
+      steeplechase.burstFeatureParticles('mud', G.x, G.z || 0, 4);
+    }else if(e.type === 'mud_clear'){
+      toast(tr('toast_mud_clear'));
+    }else if(e.type === 'arch_boost'){
+      steeplechase.burstFeatureParticles('gold', e.pickup.x, G.z || 0, 18);
+      cockpit.restoreStamina(e.fever || 18);
+      sfx.pickupChime(true);
+      camShake = Math.max(camShake, 0.18);
+      world.boostExcitement(0.75);
+      triggerCadenceHit((G.cadenceCombo || 0) + 1);
+      toast(tr('toast_arch_boost'));
+    }else if(e.type === 'carrot_collect'){
+      steeplechase.burstFeatureParticles('gold', e.pickup.x, G.z || 0, 12);
+      cockpit.restoreStamina(e.fever || 14);
+      sfx.pickupChime(false);
+      toast(tr('toast_carrot'));
+    }else if(e.type === 'draft_start'){
+      sfx.draftCue();
+    }
   }
   if(G.state==='run'&&!G.fallPose&&G.x>=CFG.finishX){ G.x=CFG.finishX; finishRace(); }
 }
@@ -2725,10 +2988,13 @@ function shareText(){
   }else{
     mode=zh?`獨跑 · ${rank}`:`solo · ${rank}`;
   }
+  const courseTag = (courseState && courseState.enabled && !G.sunset && !G.practice)
+    ? `｜${tr(courseState.course.nameKey)}`
+    : '';
   const main=zh
     ? `達達馬蹄 Clip-Clop｜${G.dnf&&!DUEL.on?'時間到':G.finishTime.toFixed(1)+'s'} · 跌倒 ${G.falls} 次`
     : `Clip-Clop｜${G.dnf&&!DUEL.on?'time up':G.finishTime.toFixed(1)+'s'} · ${G.falls} falls`;
-  return `${main}｜${mode} 🐎\n${shareUrl()}`;
+  return `${main}${courseTag}｜${mode} 🐎\n${shareUrl()}`;
 }
 
 async function makeShareCard(){
@@ -2870,6 +3136,26 @@ muteBtn.addEventListener('click', () => {
 });
 updateMuteBtnUI();
 
+function selectCourse(courseId) {
+  const course = getCourse(courseId);
+  selectedCourse = course.id;
+  G.course = selectedCourse;
+  try { localStorage.setItem('cc_course', selectedCourse); } catch (_) {}
+  if (G.state === 'title') {
+    applyWeather(getCourseWeather(selectedCourse));
+  }
+  refreshCourseSelector();
+}
+
+refreshCourseSelector = setupCourseSelector({
+  tr,
+  getCourseId: () => selectedCourse,
+  onSelect: id => {
+    sfx.ensure();
+    selectCourse(id);
+  },
+});
+
 refreshPaddock = setupPaddock({
   tr,
   isActive: () => G.state === 'title' && !titleScreen.classList.contains('hidden')
@@ -2885,7 +3171,7 @@ applyI18n();
 ================================================================ */
 function applyWeather(w){
   world.applyWeather(w);
-  postfx.setWeather(w);
+  postfx.setWeather(w === 'fen' ? 'rain' : w);
 }
 
 let activeGhostX = null;
@@ -3027,9 +3313,10 @@ function syncVisuals(dt){
   world.update(dt, { time: animT, focusX });
   updateSpeedLines(dt);
 
+  const surgeFov = (G.state === 'run' && !G.fallPose && courseState) ? Math.min(7.0, courseState.fovPunch || 0) : 0;
   const targetFov = isTitleDemo
     ? 50
-    : 53 + THREE.MathUtils.clamp(((G.state === 'run' && !G.fallPose ? G.vx : 0) - 1.0) * 4.2, 0, 8.5);
+    : 53 + THREE.MathUtils.clamp(((G.state === 'run' && !G.fallPose ? G.vx : 0) - 1.0) * 4.2, 0, 8.5) + surgeFov;
   camera.fov += (targetFov - camera.fov) * Math.min(1, 4 * dt);
   camera.updateProjectionMatrix();
 
@@ -3142,17 +3429,34 @@ function updateHud(){
         el.classList.toggle('hit', !!h.hit);
       }
     }
+    if(progFeaturesEl && courseState && courseState.enabled){
+      for(const w of courseState.waterJumps){
+        const el = progFeaturesEl.querySelector(`[data-water-id="${w.id}"]`);
+        if(el){
+          el.classList.toggle('cleared', !!w.cleared);
+          el.classList.toggle('splashed', !!w.splashed);
+        }
+      }
+      for(const a of courseState.speedArches){
+        const el = progFeaturesEl.querySelector(`[data-arch-id="${a.id}"]`);
+        if(el) el.classList.toggle('hit', !!a.triggered);
+      }
+    }
   }
 
   if (G.sunset && riding()) cup.cue(steeplechase.getNextHurdle(G.x), G.x);
-  // Unified Bottom Dock Action States (Aero stamina, Hurdle jump window, Pulsing Fall Get-Up)
+  // Unified Bottom Dock Action States (Aero stamina, Hurdle/Water jump window, Pulsing Fall Get-Up)
   if(actAeroBtn){
     actAeroBtn.classList.toggle('is-active', !!cockpit.aeroActive);
     if(actAeroFill) actAeroFill.style.width = `${Math.round(cockpit.stamina)}%`;
   }
   if(actJumpBtn && steeplechase){
     const app = steeplechase.getApproachInfo(G.x);
-    const readyJump = G.state === 'run' && !G.fallPose && G.countdown <= 0 && !!(app && (app.inPerfectZone || app.inGreatZone));
+    const wApp = getWaterApproachInfo(courseState, G.x);
+    const readyJump = G.state === 'run' && !G.fallPose && G.countdown <= 0 && !!(
+      (app && (app.inPerfectZone || app.inGreatZone)) ||
+      (wApp && (wApp.inPerfectZone || wApp.inGreatZone))
+    );
     actJumpBtn.classList.toggle('is-ready', readyJump);
   }
   if(actResetBtn){
@@ -3164,9 +3468,9 @@ function updateHud(){
     }
   }
 
-  // Balance meter (only shown cleanly when running)
+  // Balance meter & live status badges (only shown cleanly when running)
+  const inGame = G.state === 'run' && G.countdown <= 0 && !G.fallPose;
   if(balanceMeter && gyroBubble){
-    const inGame = G.state === 'run' && G.countdown <= 0 && !G.fallPose;
     balanceMeter.classList.toggle('hidden', !inGame);
     if(inGame){
       const rollFrac = THREE.MathUtils.clamp(G.roll / 0.6, -1, 1);
@@ -3181,6 +3485,33 @@ function updateHud(){
       } else if(absRoll >= 0.22 || absPitch >= 0.25){
         gyroBubble.classList.add('warn');
       }
+    }
+  }
+  if(draftBadgeEl){
+    draftBadgeEl.classList.toggle('hidden', !(inGame && courseState && courseState.drafting));
+  }
+  if(surgeBadgeEl){
+    const showSurge = !!(inGame && courseState && courseState.surgeTimer > 0);
+    surgeBadgeEl.classList.toggle('hidden', !showSurge);
+    if(showSurge){
+      const sk = courseState.surgeKind;
+      const lblKey = sk === 'arch' ? 'surge_arch' : sk === 'carrot' ? 'surge_carrot' : sk === 'water' ? 'surge_water' : 'surge_badge';
+      const txt = tr(lblKey);
+      if(surgeBadgeEl.textContent !== txt) surgeBadgeEl.textContent = txt;
+    }
+  }
+  if(hazardBadgeEl){
+    const inW = !!(inGame && courseState && courseState.inWater);
+    const inM = !!(inGame && courseState && courseState.inMud);
+    hazardBadgeEl.classList.toggle('hidden', !(inW || inM));
+    if(inW){
+      hazardBadgeEl.className = 'status-chip water';
+      const txt = tr('water_status');
+      if(hazardBadgeEl.textContent !== txt) hazardBadgeEl.textContent = txt;
+    } else if(inM){
+      hazardBadgeEl.className = 'status-chip mud';
+      const txt = tr('mud_status');
+      if(hazardBadgeEl.textContent !== txt) hazardBadgeEl.textContent = txt;
     }
   }
 
@@ -3279,7 +3610,7 @@ function tick(dt, noRender, frameTime = dt){
     sfx.crowdSet(THREE.MathUtils.clamp((G.x - 35) / 15, 0, 1));
   }
   updateHud();
-  steeplechase.update(dt);
+  steeplechase.update(dt, courseState);
   if(G.state === 'run' || G.state === 'fallen'){
     cockpit.update({
       game: G,
@@ -3289,6 +3620,7 @@ function tick(dt, noRender, frameTime = dt){
       aiState: AI,
       ghostState: activeGhostX != null ? { x: activeGhostX } : null,
       weatherMod: MOD,
+      courseState,
     });
   }
   if (!noRender && !(touchDisplay && G.state === 'title')) perfTick(frameTime);
@@ -3329,8 +3661,9 @@ buildHorse();
 horseParts.setGoldSilks(cup.wearingGold);
 buildGhost();
 buildAIHorse();
-applyWeather('day');
+applyWeather(getCourseWeather(selectedCourse));
 steeplechase.init(scene);
+resetCourse(false, selectedCourse, false);
 cockpit.mount(document.getElementById('ui'));
 setupMobileCockpitTouch();
 setupDockActions();
@@ -3354,6 +3687,8 @@ window.__tryGetUp = tryGetUp;
 window.__cockpit = cockpit;
 window.__postfx = postfx;
 window.__world = world;
+window.__selectCourse = selectCourse;
+Object.defineProperty(window, '__courseState', { get: () => courseState, configurable: true });
 window.__tick = tick;    // manual frame pump for automated tests
 window.__errs = [];
 /** Playwright / harness: open the result card with a finish that can upload. */

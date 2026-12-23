@@ -24,41 +24,45 @@
   box-shadow:0 20px 50px rgba(16,36,26,0.28), 0 5px 0 rgba(27,67,50,0.24);
   color:#1b4332;
 }
-.paddock-hero{padding:18px 24px 16px;display:flex;flex-direction:column;position:relative;isolation:isolate}
-.paddock-hero::after{content:'';position:absolute;right:0;top:44px;bottom:44px;width:1px;background:rgba(27,67,50,0.12)}
+.paddock-hero{padding:14px 22px 12px;display:flex;flex-direction:column;position:relative;isolation:isolate}
+.paddock-hero::after{content:'';position:absolute;right:0;top:40px;bottom:40px;width:1px;background:rgba(27,67,50,0.12)}
 #titleScreen .subtitle{color:#c85a2b;font-size:10px;letter-spacing:.24em;margin-bottom:2px;font-weight:800}
-#titleScreen h1{font-size:clamp(34px,3.6vw,44px);line-height:1.04;letter-spacing:-.04em;color:#1b4332;font-weight:900}
-.paddock-headline{font-size:15px;font-weight:800;margin-top:6px;letter-spacing:-.02em;line-height:1.35;color:#2c3e32}
-.paddock-description{font-size:11.5px;line-height:1.55;max-width:320px;color:#5c6858;margin-top:4px}
-.paddock-racefacts{display:flex;gap:24px;align-items:center;margin:10px 0 11px;border-block:1px solid rgba(27,67,50,0.15);padding:8px 0}
+#titleScreen h1{font-size:clamp(32px,3.4vw,42px);line-height:1.03;letter-spacing:-.04em;color:#1b4332;font-weight:900}
+.paddock-headline{font-size:14.5px;font-weight:800;margin-top:4px;letter-spacing:-.02em;line-height:1.3;color:#2c3e32}
+.paddock-description{font-size:11px;line-height:1.45;max-width:320px;color:#5c6858;margin-top:2px}
+.paddock-racefacts{display:flex;gap:22px;align-items:center;margin:7px 0 8px;border-block:1px solid rgba(27,67,50,0.15);padding:5px 0}
 .paddock-racefacts>div{display:flex;flex-direction:column;gap:1px}
-.paddock-racefacts strong{font-size:28px;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums;font-weight:800;color:#1b4332}
-.paddock-racefacts strong span{font-size:13px;font-weight:700;letter-spacing:0;margin-left:3px;color:#c85a2b}
-.paddock-racefacts>div>span{font-size:9.5px;color:#62705d;letter-spacing:.04em}
+.paddock-racefacts strong{font-size:25px;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums;font-weight:800;color:#1b4332}
+.paddock-racefacts strong span{font-size:12px;font-weight:700;letter-spacing:0;margin-left:3px;color:#c85a2b}
+.paddock-racefacts>div>span{font-size:9px;color:#62705d;letter-spacing:.04em}
 #titleScreen .paddock-start{
   display:flex;justify-content:space-between;align-items:center;width:100%;
   border:1.5px solid #9e3f19;background:#c85a2b;color:#faf3e5;
-  box-shadow:0 4px 0 #8f3715;border-radius:11px;margin:0;padding:10px 18px;
-  font-size:17px;font-weight:900;transition:background .15s,transform .15s;
+  box-shadow:0 4px 0 #8f3715;border-radius:11px;margin:0;padding:9px 16px;
+  font-size:16.5px;font-weight:900;transition:background .15s,transform .15s;
 }
 #titleScreen .paddock-start:hover{background:#b84e21;filter:none;transform:translateY(-1px)}
 #titleScreen .paddock-start:active{transform:translateY(2px);box-shadow:0 2px 0 #8f3715}
 .paddock-start>span:last-child{font-size:20px;font-weight:500}
-.paddock-quick-actions{display:flex;gap:8px;margin-top:7px}
+.paddock-quick-actions{display:flex;gap:8px;margin-top:6px}
 .paddock-quick-actions>*{flex:1}
 #titleScreen .paddock-practice{
   border:1.5px solid #153527;border-radius:9px;
-  background:#1b4332;color:#faf3e5;padding:0 10px;min-height:36px;
+  background:#1b4332;color:#faf3e5;padding:0 10px;min-height:34px;
 }
 #titleScreen .paddock-practice:hover{background:#265943}
-.paddock-opponents{display:flex;align-items:center;gap:8px;margin-top:10px}
+.paddock-opponents{display:flex;align-items:center;gap:7px;margin-top:7px;flex-wrap:wrap}
+.paddock-courses{margin-top:7px;display:flex;flex-direction:column;gap:3px}
+.paddock-courses-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.course-brief{font-size:10px;line-height:1.35;color:#526353;min-height:14px;padding-left:2px}
 .paddock-label{font-size:10px;letter-spacing:.08em;font-weight:800;white-space:nowrap;color:#4a5d4e}
 #titleScreen .modeRow{gap:4px;margin:0;justify-content:flex-start}
 #titleScreen .modeChip{
-  font-size:10.5px;padding:3.5px 9px;border:1px solid rgba(27,67,50,0.28);
+  font-size:10.5px;padding:3px 8px;border:1px solid rgba(27,67,50,0.28);
   box-shadow:none;color:#495c4e;opacity:1;background:rgba(255,253,245,0.7);
 }
 #titleScreen .modeChip.sel{background:#1b4332;border-color:#1b4332;color:#faf3e5}
+#titleScreen #courseRow .modeChip.sel{background:#c85a2b;border-color:#9e3f19;color:#faf3e5}
 
 .paddock-school{
   padding:16px 20px 12px;

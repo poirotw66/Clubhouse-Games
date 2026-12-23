@@ -1,4 +1,5 @@
 import { CFG, makeHorseState, makeLegStates, simHorse, setPhysicsTier } from './physics.js';
+import { COURSE_IDS, getCourse } from './course-features.js';
 
 /** Real-physics 20m flat warm-up evaluation helper. */
 export function simulateWarmupGait(steps = 2000, tier = 'arcade') {
@@ -105,6 +106,37 @@ export function setupPaddock({ tr, isActive }) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { keys.clear(); activePair = ''; releasePose(); }
   });
+  refresh();
+  return refresh;
+}
+
+/** Wires the featured-course selector chips inside the paddock hero card. */
+export function setupCourseSelector({ tr, getCourseId, onSelect }) {
+  const row = document.getElementById('courseRow');
+  const brief = document.getElementById('courseBrief');
+  if (!row) return () => {};
+  const buttons = [...row.querySelectorAll('[data-course]')];
+  function refresh() {
+    const selectedId = getCourse(getCourseId()).id;
+    const course = getCourse(selectedId);
+    for (const btn of buttons) {
+      const id = btn.dataset.course;
+      const isSelected = id === selectedId;
+      btn.classList.toggle('sel', isSelected);
+      btn.setAttribute('aria-pressed', String(isSelected));
+      if (COURSE_IDS.includes(id)) {
+        btn.textContent = tr(getCourse(id).nameKey);
+      }
+    }
+    if (brief) brief.textContent = tr(course.briefKey);
+  }
+  for (const btn of buttons) {
+    btn.addEventListener('click', () => {
+      btn.blur();
+      onSelect(btn.dataset.course);
+      refresh();
+    });
+  }
   refresh();
   return refresh;
 }

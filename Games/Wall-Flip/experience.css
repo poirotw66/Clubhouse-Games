@@ -440,3 +440,267 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
   .wf-sky-live span {display:none;}
   .wf-launch-primary {position:static;}
 }
+
+/* ============================================================
+   3D Stunt Arena: Ring Course Selector, Live Combo HUD & Summary
+   ============================================================ */
+.wf-launch-arena {
+  margin-bottom: 10px;
+}
+.wf-arena-picker {
+  display: grid;
+  gap: 5px;
+}
+.wf-arena-picker-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 600 9.5px/1.2 'IBM Plex Mono', monospace;
+  letter-spacing: .08em;
+  color: #8cc6de;
+}
+.wf-arena-picker-head small {
+  font: 400 10px/1.2 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  color: #9ab4be;
+  letter-spacing: 0;
+}
+.wf-arena-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.wf-arena-pill {
+  min-height: 32px;
+  padding: 5px 6px;
+  border: 1px solid #394d66;
+  border-radius: 4px;
+  background: #101b2e;
+  color: #b8cedb;
+  font: 600 11px/1.15 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color .14s ease, color .14s ease, background .14s ease, box-shadow .14s ease;
+}
+.wf-arena-pill:hover {
+  border-color: var(--wf-cyan);
+  color: #ffffff;
+}
+.wf-arena-pill[aria-pressed="true"] {
+  border-color: #ffd166;
+  color: #ffe8a3;
+  background: linear-gradient(135deg, rgba(22, 42, 62, 0.96), rgba(52, 40, 18, 0.88));
+  box-shadow: 0 0 12px rgba(255, 209, 102, 0.24), inset 0 1px 0 rgba(255, 232, 163, 0.28);
+}
+.wf-arena-pill:focus-visible {
+  outline: 2px solid var(--wf-cyan);
+  outline-offset: 2px;
+}
+
+/* Live Stunt Arena HUD badge (right side when cockpit is closed; centered when cockpit is open) */
+#arenaHud {
+  position: fixed;
+  top: 68px;
+  right: 16px;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+#arenaHud[hidden] {
+  display: none !important;
+}
+body[data-telemetry="open"] #arenaHud {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+  top: 66px;
+}
+.wf-arena-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: rgba(10, 16, 30, 0.84);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(88, 222, 242, 0.28);
+  border-right: 2px solid #ffd166;
+  box-shadow: 0 8px 24px rgba(4, 8, 20, 0.45);
+  font: 500 11px/1 'IBM Plex Mono', monospace;
+  color: #dff5ff;
+  white-space: nowrap;
+}
+.wf-arena-course-tag {
+  font: 600 10px/1 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  color: #8cc6de;
+}
+.wf-arena-rings {
+  color: #6ff0d0;
+  font-weight: 600;
+}
+.wf-arena-combo {
+  color: #ffd166;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(255, 209, 102, 0.14);
+  border: 1px solid rgba(255, 209, 102, 0.32);
+}
+.wf-arena-combo.hot {
+  animation: wfArenaPulse .28s ease-out;
+}
+.wf-arena-score {
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#arenaCallout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(10, 18, 34, 0.92);
+  border: 1px solid rgba(255, 209, 102, 0.55);
+  box-shadow: 0 0 18px rgba(255, 209, 102, 0.28);
+  color: #ffe8a3;
+  font: 600 12px/1.2 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  white-space: nowrap;
+}
+#arenaCallout[hidden] {
+  display: none !important;
+}
+#arenaCallout.cyan {
+  border-color: rgba(0, 229, 255, 0.65);
+  color: #8df8ff;
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.28);
+}
+#arenaCallout.anim {
+  animation: wfCalloutPop 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes wfArenaPulse {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@keyframes wfCalloutPop {
+  0% { opacity: 0; transform: translateY(8px) scale(0.9); }
+  12% { opacity: 1; transform: translateY(0) scale(1.05); }
+  22% { transform: translateY(0) scale(1); }
+  78% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-10px) scale(0.96); }
+}
+
+/* Result overlay Trick Combo summary & Retry ring-course picker */
+#arenaSummary {
+  margin: 10px 0 8px;
+  padding: 9px 11px;
+  border-radius: 4px;
+  background: rgba(12, 22, 40, 0.78);
+  border: 1px solid rgba(88, 222, 242, 0.28);
+  border-left: 2px solid #ffd166;
+  display: grid;
+  gap: 6px;
+}
+#arenaSummary[hidden] {
+  display: none !important;
+}
+.wf-arena-sum-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font: 600 12px/1.2 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  color: #dff5ff;
+}
+.wf-arena-sum-head strong {
+  font: 600 15px/1 'IBM Plex Mono', monospace;
+  color: #ffd166;
+  font-variant-numeric: tabular-nums;
+}
+.wf-arena-sum-head strong.unbanked {
+  color: #93a7b8;
+  font-weight: 500;
+}
+.wf-arena-sum-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font: 500 11px/1.2 'IBM Plex Mono', monospace;
+  color: #9cc6d9;
+}
+.wf-arena-tier {
+  padding: 2px 6px;
+  border-radius: 3px;
+  font: 600 10.5px/1.2 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  background: rgba(255, 255, 255, 0.08);
+  color: #b4c8d8;
+}
+.wf-arena-tier.outer {
+  background: rgba(54, 230, 255, 0.18);
+  color: #7bf4ff;
+  border: 1px solid rgba(54, 230, 255, 0.42);
+}
+.wf-arena-tier.bullseye {
+  background: rgba(255, 209, 102, 0.22);
+  color: #ffe8a3;
+  border: 1px solid rgba(255, 209, 102, 0.52);
+}
+.wf-arena-trick-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.wf-arena-trick-pill {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(88, 222, 242, 0.12);
+  border: 1px solid rgba(88, 222, 242, 0.25);
+  color: #c8f3ff;
+  font: 500 10.5px/1.3 'IBM Plex Sans', 'PingFang TC', sans-serif;
+}
+#arenaRetryPicker {
+  margin: 8px 0 4px;
+}
+
+@media (max-width: 760px) {
+  #arenaHud {
+    top: 102px;
+    right: 10px;
+  }
+  body[data-telemetry="open"] #arenaHud {
+    top: 158px;
+  }
+  .wf-arena-badge {
+    padding: 4px 8px;
+    gap: 6px;
+    font-size: 10px;
+  }
+  .wf-arena-course-tag {
+    display: none;
+  }
+  .wf-arena-score {
+    font-size: 11.5px;
+  }
+  .wf-arena-pill {
+    min-height: 30px;
+    font-size: 10.5px;
+    padding: 4px 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-arena-combo.hot,
+  #arenaCallout.anim {
+    animation: none !important;
+  }
+}
+

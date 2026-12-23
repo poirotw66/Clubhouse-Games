@@ -11,7 +11,7 @@ window.WallFlipLaunch = {
     document.fonts.ready.then(invalidate);
     return { invalidate, needsPaint: () => pending > 0, painted: () => { if (pending) pending--; } };
   },
-  mount({ host, mode, onStart, onLanguage, onCourse, onBoard, onGhost, club, garage, skyline }) {
+  mount({ host, mode, onStart, onLanguage, onCourse, onBoard, onGhost, club, garage, skyline, arena }) {
     const old = mode === '3d' ? host.querySelector('.sheet') : null;
     const other = mode === '3d' ? '2d' : '3d';
     const launch = document.createElement('div');
@@ -42,11 +42,17 @@ window.WallFlipLaunch = {
       launch.querySelector('.wf-launch-modes').before(slot);
       garage.attach(slot);
     }
+    if (arena) {
+      const slot = document.createElement('div');
+      slot.className = 'wf-launch-arena';
+      launch.querySelector('.wf-launch-course').after(slot);
+      arena.attach(slot);
+    }
     if (club) {
       const options = document.createElement('details');
       options.className = 'wf-launch-guide wf-challenges';
       options.innerHTML = '<summary data-copy="challenges"></summary>';
-      launch.querySelector('.wf-launch-course').after(options);
+      (launch.querySelector('.wf-launch-arena') || launch.querySelector('.wf-launch-course')).after(options);
       club.attachLaunch(options);
     }
     const action = launch.querySelector('.wf-launch-action');
@@ -89,7 +95,8 @@ window.WallFlipLaunch = {
       update(lang, course, ghost) {
         club?.refresh();
         garage?.refresh();
-        const key = [lang, course, ghost, garage?.active.id, garage?.surfaceReady, club?.paint.id].join('|'); if (key === current) return; current = key;
+        arena?.refresh();
+        const key = [lang, course, ghost, garage?.active.id, garage?.surfaceReady, club?.paint.id, arena?.courseId].join('|'); if (key === current) return; current = key;
         const en = lang === 'en';
         updateScene(en);
         const track = window.WallFlipSimulation;

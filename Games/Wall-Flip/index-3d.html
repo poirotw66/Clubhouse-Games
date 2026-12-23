@@ -904,6 +904,15 @@
       <span id="stuntText" class="wf-stunt-text">360° SINGLE FLIP! +50</span>
     </div>
   </div>
+  <div id="arenaHud" hidden>
+    <div class="wf-arena-badge">
+      <span id="arenaCourseTag" class="wf-arena-course-tag"></span>
+      <span id="arenaRingsText" class="wf-arena-rings">◎ 0/5</span>
+      <span id="arenaComboText" class="wf-arena-combo">×1.0</span>
+      <b id="arenaScoreText" class="wf-arena-score">0</b>
+    </div>
+    <div id="arenaCallout" role="status" aria-live="polite" hidden></div>
+  </div>
 </div>
 <div id="achMsg" hidden></div>
 
@@ -944,6 +953,20 @@
       <p id="resTime" hidden></p>
     </div>
     <p id="resBest"></p>
+    <section id="arenaSummary" aria-label="Stunt combo summary" hidden>
+      <div class="wf-arena-sum-head">
+        <span id="arenaSumLabel"></span>
+        <strong id="arenaSumScore">0</strong>
+      </div>
+      <div class="wf-arena-sum-meta">
+        <span id="arenaSumCourse"></span>
+        <span id="arenaSumRings"></span>
+        <span id="arenaSumCombo"></span>
+        <span id="arenaSumTier" class="wf-arena-tier"></span>
+      </div>
+      <div id="arenaSumTricks" class="wf-arena-trick-list"></div>
+    </section>
+    <div id="arenaRetryPicker"></div>
     <div id="resBtns">
       <button id="shareBtn" type="button" hidden></button>
       <button id="resBoardBtn" type="button"></button>
@@ -1003,12 +1026,23 @@ import { createPostFX } from './postfx-3d.js';
 import {
   createWetAsphaltMaps,
   createRampDiegetics,
-  createHoloTargetPad,
+  createSkyHoops,
+  createBullseyePad,
   createAtmosphere,
   createHeadlightBeams,
   createTaillightRibbons,
   createTouchdownRing,
 } from './vfx-3d.js';
+import {
+  STUNT_COURSES,
+  getStuntCourse,
+  createArenaRun,
+  summarizeTricks,
+  formatTrickCallout,
+  readStoredCourseId,
+  saveStoredCourseId,
+  normalizeCourseId,
+} from './stunt-arena.js';
 
 /* ============================================================
    宙返りロードスター 3D — exact port of the reverse-engineered
@@ -1114,6 +1148,19 @@ const STR = {
     camMode1Short: '轉播',
     camMode1Title: '側向精準轉播 (按 C 切換)',
     camToast: (n) => `📹 3D 特技視角：${n}`,
+    arenaPickerTitle: '特技光環賽道',
+    arenaRefillHint: '青色補氣 · 黃金加分',
+    arenaStuntScore: '花式連擊總分',
+    arenaUnbanked: '未入袋',
+    arenaNoTricks: '尚未觸發花式連擊',
+    arenaOuterTier: '外環 ×1.25',
+    arenaBullseyeTier: '紅心 ×1.5',
+    arenaMissTier: '未中靶',
+    arenaAirRefillPop: (n) => `補氣 +${Math.round(n)}% AIR`,
+    arenaComboUnit: '連擊',
+    arenaRingsLabel: '光環',
+    arenaBullseyePop: '★ 紅心著陸 ×1.5!',
+    arenaOuterPop: '◎ 靶區著陸 ×1.25!',
   },
   en: {
     title: 'WALL FLIP', sub: 'Climb the curled wall, launch inverted, flip and land on the tires',
@@ -1211,6 +1258,19 @@ const STR = {
     camMode1Short: 'Side',
     camMode1Title: 'Side Broadcast 2.5D (Press C)',
     camToast: (n) => `📹 3D Stunt Cam: ${n}`,
+    arenaPickerTitle: 'STUNT RING COURSE',
+    arenaRefillHint: 'Cyan refills air · Gold boosts score',
+    arenaStuntScore: 'Stunt Combo Score',
+    arenaUnbanked: 'Unbanked',
+    arenaNoTricks: 'No trick combos landed yet',
+    arenaOuterTier: 'Outer ×1.25',
+    arenaBullseyeTier: 'Bullseye ×1.5',
+    arenaMissTier: 'Off Pad',
+    arenaAirRefillPop: (n) => `+${Math.round(n)}% AIR`,
+    arenaComboUnit: 'COMBO',
+    arenaRingsLabel: 'Hoops',
+    arenaBullseyePop: '★ BULLSEYE ×1.5!',
+    arenaOuterPop: '◎ TARGET RING ×1.25!',
   },
 };
 let lang = 'tc';
@@ -1752,43 +1812,81 @@ const gantries = [];
   scene.add(portal);
 }
 
-// Mid-air aerial guide rings
-const aerialRings3D = [];
-{
-  const rings = AERIAL_RINGS || [
-    { id: 'ring-1', x: -18, y: 22, z: 0, r: 3.5, pts: 30 },
-    { id: 'ring-2', x: -44, y: 19, z: 0, r: 3.5, pts: 40 },
-    { id: 'ring-3', x: -70, y: 12, z: 0, r: 3.5, pts: 50 },
-  ];
-  for (const r of rings) {
-    const group = new THREE.Group();
-    group.position.set(r.x, r.y, r.z || 0);
+// 3D Sky Hoops & Air-Refill Rings + Concentric Bullseye Landing Pad
+let stuntCourseId = readStoredCourseId();
+let activeArenaCourse = getStuntCourse(stuntCourseId, track.top);
+let arenaRun = null;
+const skyHoops3D = createSkyHoops(THREE, scene, activeArenaCourse);
+const bullseyePad3D = createBullseyePad(THREE, scene, activeArenaCourse.bullseye);
+const targetPadGroup = bullseyePad3D.group;
 
-    const torusGeo = new THREE.TorusGeometry(r.r, 0.16, 12, 48);
-    const torusMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd166).multiplyScalar(1.65), transparent: true, opacity: 0.92, toneMapped: false });
-    const torus = new THREE.Mesh(torusGeo, torusMat);
-    torus.rotation.y = Math.PI / 2;
-    group.add(torus);
-
-    const outerGeo = new THREE.TorusGeometry(r.r + 0.35, 0.055, 8, 36);
-    const outerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x52f2e0).multiplyScalar(1.55), transparent: true, opacity: 0.72, toneMapped: false });
-    const outer = new THREE.Mesh(outerGeo, outerMat);
-    outer.rotation.y = Math.PI / 2;
-    group.add(outer);
-
-    scene.add(group);
-    aerialRings3D.push({ group, torus, outer, ring: r, collected: false });
+const arenaUI = (() => {
+  const hosts = [];
+  let lastKey = '';
+  function build(host) {
+    const en = lang === 'en';
+    const courseName = activeArenaCourse[en ? 'nameEn' : 'name'];
+    const courseDesc = activeArenaCourse[en ? 'descEn' : 'desc'];
+    host.innerHTML = '';
+    const box = document.createElement('div');
+    box.className = 'wf-arena-picker';
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', t('arenaPickerTitle'));
+    const head = document.createElement('div');
+    head.className = 'wf-arena-picker-head';
+    head.innerHTML = `<span>${t('arenaPickerTitle')}</span><small>${t('arenaRefillHint')}</small>`;
+    const pills = document.createElement('div');
+    pills.className = 'wf-arena-pills';
+    for (const c of STUNT_COURSES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wf-arena-pill';
+      btn.dataset.stuntCourse = c.id;
+      btn.setAttribute('aria-pressed', String(c.id === stuntCourseId));
+      btn.title = c[en ? 'descEn' : 'desc'];
+      btn.textContent = en ? c.nameEn : c.name;
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        selectCourse(c.id);
+        btn.blur();
+      });
+      pills.append(btn);
+    }
+    box.title = `${courseName}: ${courseDesc}`;
+    box.append(head, pills);
+    host.append(box);
   }
-}
-
-// 3D Holographic Target Landing Pad
-const holoTargetPad = createHoloTargetPad(
-  THREE,
-  scene,
-  TARGET_PAD || { xMin: -135, xMax: -105, sweetMin: -125, sweetMax: -115, zMax: 2.3 },
-  ROAD_W,
-);
-const targetPadGroup = holoTargetPad.group;
+  function refresh() {
+    const key = `${lang}|${stuntCourseId}`;
+    if (key === lastKey) return;
+    lastKey = key;
+    for (const host of hosts) build(host);
+  }
+  function selectCourse(id) {
+    stuntCourseId = saveStoredCourseId(normalizeCourseId(id));
+    activeArenaCourse = getStuntCourse(stuntCourseId, track.top);
+    if (screen === 'start') {
+      skyHoops3D.setCourse(activeArenaCourse);
+      skyHoops3D.reset();
+      bullseyePad3D.setPad(activeArenaCourse.bullseye);
+      arenaRun = createArenaRun(stuntCourseId, { trackTop: track.top, maxAir: 100, carHeight: CAR.H });
+    }
+    lastKey = '';
+    refresh();
+    window.wallFlipLaunchScreen?.update(lang);
+    preview.invalidate();
+  }
+  return {
+    get courseId() { return stuntCourseId; },
+    attach(host) {
+      if (!host) return;
+      hosts.push(host);
+      build(host);
+    },
+    refresh,
+    selectCourse,
+  };
+})();
 
 // ---------- the car ----------
 const carRoot = new THREE.Group(); // original tt
@@ -2054,6 +2152,11 @@ const el = {
   camBtn: $('camBtn'),
   lblKeyCam: $('lblKeyCam'),
   stuntBanner: $('stuntBanner'), stuntStars: $('stuntStars'), stuntText: $('stuntText'),
+  arenaHud: $('arenaHud'), arenaCourseTag: $('arenaCourseTag'), arenaRingsText: $('arenaRingsText'),
+  arenaComboText: $('arenaComboText'), arenaScoreText: $('arenaScoreText'), arenaCallout: $('arenaCallout'),
+  arenaSummary: $('arenaSummary'), arenaSumLabel: $('arenaSumLabel'), arenaSumScore: $('arenaSumScore'),
+  arenaSumCourse: $('arenaSumCourse'), arenaSumRings: $('arenaSumRings'), arenaSumCombo: $('arenaSumCombo'),
+  arenaSumTier: $('arenaSumTier'), arenaSumTricks: $('arenaSumTricks'), arenaRetryPicker: $('arenaRetryPicker'),
 };
 
 // re-render every dictionary-driven DOM text node (init + language toggle)
@@ -2141,6 +2244,7 @@ function updateAllText() {
   updateGhostUI();
   updateBestLabels();
   updateCamSelectorUI();
+  arenaUI.refresh();
   window.wallFlipLaunchScreen?.update(lang);
   if (typeof syncHudClearance === 'function') syncHudClearance();
 }
@@ -2431,6 +2535,40 @@ const sfx = {
   },
   crash: () => { noiseBurst(.7, .5, 300); beep(70, .5, 'sawtooth', .28, 30); noiseBurst(.3, .3, 2400, .05); },
   best: () => [660, 880, 1100].forEach((f, i) => beep(f, .15, 'triangle', .14, 0, i * .09)),
+  ringRefill: (combo = 1) => {
+    if (!AC || muted) return;
+    try {
+      const lift = Math.pow(1.06, Math.min(8, combo - 1));
+      beep(587 * lift, .14, 'sine', .16, 880 * lift);
+      beep(880 * lift, .2, 'triangle', .11, 1318 * lift, .04);
+      noiseBurst(.18, .08, 3200, .02);
+    } catch {}
+  },
+  ringGold: (combo = 1) => {
+    if (!AC || muted) return;
+    try {
+      const lift = Math.pow(1.06, Math.min(8, combo - 1));
+      [784, 988, 1318].forEach((f, i) => beep(f * lift, .24, i === 0 ? 'triangle' : 'sine', .14 - i * .025, 0, i * .035));
+    } catch {}
+  },
+  lowSave: () => {
+    if (!AC || muted) return;
+    try {
+      beep(440, .14, 'triangle', .16, 880);
+      beep(660, .2, 'sine', .12, 1175, .06);
+    } catch {}
+  },
+  bullseye: (isCenter = false) => {
+    if (!AC || muted) return;
+    try {
+      const notes = isCenter ? [523, 659, 784, 1046, 1318] : [523, 659, 784, 1046];
+      notes.forEach((f, i) => beep(f, .24, 'triangle', .16, 0, .08 + i * .075));
+      if (isCenter) {
+        noiseBurst(.22, .12, 2600, .16);
+        noiseBurst(.2, .1, 3100, .34);
+      }
+    } catch {}
+  },
 };
 function audioFrame() {
   if (!AC) return;
@@ -2610,17 +2748,8 @@ function makeSimHooks() {
       sfx.stuntWhoosh(2.2);
       game.shake = Math.max(game.shake, 0.2);
     },
-    onRingPass: (ring, count) => {
-      const found = aerialRings3D.find(m => m.ring.id === ring.id);
-      if (found) {
-        found.collected = true;
-        found.torus.material.color.setHex(0x6ff0d0);
-        found.torus.material.opacity = 0.35;
-      }
-      popAt(sim.state.x, sim.state.y + 1.8, sim.state.z, `◎ ${count}`, '#ffd166', true);
-      burstStuntGold(sim.state.x, sim.state.y + 0.8, sim.state.z, 30);
-      sfx.chime(count);
-      sfx.stuntWhoosh(game.comboMult || 1);
+    onRingPass: () => {
+      // Handled with swept segment pass-through & shatter animation in stunt-arena.js.
     },
   };
 }
@@ -2630,7 +2759,12 @@ const stuntClub = window.WallFlipClub.mount({language: () => lang, onPaint: pain
   for(const vehicle of window.WallFlipGarage.vehicles)vehicleMaterials[vehicle.id].body.color.set(window.WallFlipGarage.paintColor(vehicle,paint));
   bodyColor0.copy(bodyMat.color);
 }});
-const flightCoach = window.WallFlipFlight.mount({language: () => lang, mode: '3d', club: stuntClub, garage, onUpload: () => openNamePanel(), canUpload: () => !DEMO && !!apiBase() && !submitThrottled(), onRetry: () => { ensureAudio(); resetRun(); }});
+const flightCoach = window.WallFlipFlight.mount({
+  language: () => lang, mode: '3d', club: stuntClub, garage,
+  onUpload: () => openNamePanel(),
+  canUpload: () => !DEMO && !!apiBase() && !submitThrottled() && !(arenaRun && arenaRun.snapshot().airRefills > 0),
+  onRetry: () => { ensureAudio(); resetRun(); },
+});
 
 function resetRun() {
   scenery.begin(screen !== 'start');
@@ -2647,11 +2781,16 @@ function resetRun() {
   });
   bot.target = 0; bot.plan = 0;
   newBest = false; launchX = 0; retryT = 0;
-  for (const m of aerialRings3D) {
-    m.collected = false;
-    m.torus.material.color.setHex(0xffd166);
-    m.torus.material.opacity = 0.9;
-  }
+  activeArenaCourse = getStuntCourse(stuntCourseId, track.top);
+  arenaRun = createArenaRun(stuntCourseId, { trackTop: track.top, maxAir: 100, carHeight: CAR.H });
+  skyHoops3D.setCourse(activeArenaCourse);
+  skyHoops3D.reset();
+  bullseyePad3D.setPad(activeArenaCourse.bullseye);
+  clearTimeout(arenaCalloutTimer);
+  if (el.arenaCallout) el.arenaCallout.hidden = true;
+  if (el.arenaSummary) el.arenaSummary.hidden = true;
+  if (el.arenaHud) el.arenaHud.hidden = false;
+  lastArenaHudSig = '';
   fx.clear(); smoke.clear();
   tailRibbons.reset();
   touchdownRing.reset();
@@ -2694,6 +2833,15 @@ function returnToStartScreen() {
   game.wheel = 0;
   sim = createSim(makeSimHooks(), runConsts());
   startX = sim.state.x;
+  activeArenaCourse = getStuntCourse(stuntCourseId, track.top);
+  arenaRun = createArenaRun(stuntCourseId, { trackTop: track.top, maxAir: 100, carHeight: CAR.H });
+  skyHoops3D.setCourse(activeArenaCourse);
+  skyHoops3D.reset();
+  bullseyePad3D.setPad(activeArenaCourse.bullseye);
+  clearTimeout(arenaCalloutTimer);
+  if (el.arenaCallout) el.arenaCallout.hidden = true;
+  if (el.arenaHud) el.arenaHud.hidden = true;
+  if (el.arenaSummary) el.arenaSummary.hidden = true;
   tailRibbons.reset();
   touchdownRing.reset();
   updatePadVisibility();
@@ -3262,6 +3410,97 @@ function burstStuntGold(x, y, z, count = 45) {
   }
 }
 
+let arenaCalloutTimer = null;
+let lastArenaHudSig = '';
+function showArenaCallout(text, isCyan = false) {
+  if (!el.arenaCallout || !text) return;
+  el.arenaCallout.textContent = text;
+  el.arenaCallout.className = isCyan ? 'cyan' : '';
+  el.arenaCallout.hidden = false;
+  void el.arenaCallout.offsetWidth;
+  el.arenaCallout.classList.add('anim');
+  clearTimeout(arenaCalloutTimer);
+  arenaCalloutTimer = setTimeout(() => {
+    if (el.arenaCallout) el.arenaCallout.hidden = true;
+  }, 1380);
+}
+
+function burstRingFx(x, y, z, isGold) {
+  const palette = isGold ? [0xffd166, 0xffea85, 0xff9f1c, 0xffffff] : [0x00e5ff, 0x7efaff, 0x6ff0d0, 0xffffff];
+  const endHex = isGold ? 0x8a5b08 : 0x0b4c66;
+  const n = particleCount(isGold ? 20 : 18);
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, TAU), spd = rand(4, 14);
+    fx.spawn({
+      x: x + rand(-0.3, 0.3), y: y + Math.cos(a) * 1.6, z: z + Math.sin(a) * 1.6,
+      vx: rand(-3.5, 2.5), vy: Math.cos(a) * spd, vz: Math.sin(a) * spd,
+      drag: 2.3, life: rand(.35, .75), size: rand(.18, .42), grow: 1.35,
+      color: pick(palette), end: endHex,
+    });
+  }
+}
+
+function burstBullseyeFireworks(x, z, isCenter) {
+  const plumes = isCenter ? [[0, 4.5, 0], [-3.2, 6.2, -2.5], [3.2, 5.8, 2.5]] : [[-2.0, 4.2, -1.8], [2.0, 4.2, 1.8]];
+  const colors = isCenter ? [0xffd166, 0xffe8a3, 0x6ff0d0, 0xff6ac2, 0xffffff] : [0x36e6ff, 0x6ff0d0, 0xffffff];
+  for (const [ox, oy, oz] of plumes) {
+    const n = particleCount(isCenter ? 18 : 12);
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, TAU), elv = rand(-0.35, 1.15), spd = rand(4, isCenter ? 13 : 9);
+      fx.spawn({
+        x: x + ox, y: oy, z: z + oz,
+        vx: Math.cos(a) * Math.cos(elv) * spd,
+        vy: Math.sin(elv) * spd + 2.5,
+        vz: Math.sin(a) * Math.cos(elv) * spd,
+        g: 4.5, drag: 1.6, life: rand(.65, 1.25), size: rand(.2, .45), grow: 1.25,
+        color: pick(colors), end: 0x162238,
+      });
+    }
+  }
+}
+
+function handleArenaEvents(events, st) {
+  for (const ev of events) {
+    if (ev.kind === 'ring') {
+      const isGold = ev.ring.kind === 'gold';
+      skyHoops3D.triggerShatter(ev.ring.id);
+      burstRingFx(ev.hit.x, ev.hit.y, ev.hit.z, isGold);
+      const label = formatTrickCallout(ev.trick, lang);
+      popAt(ev.hit.x, ev.hit.y + 1.4, ev.hit.z, label, isGold ? '#ffd166' : '#00e5ff', true);
+      showArenaCallout(`${label} · ×${ev.trick.comboMult.toFixed(2)}`, !isGold);
+      if (isGold) sfx.ringGold(ev.trick.combo);
+      else sfx.ringRefill(ev.trick.combo);
+      game.shake = Math.max(game.shake, isGold ? 0.16 : 0.1);
+    } else if (ev.kind === 'airRefill') {
+      if (ev.gained > 0) {
+        popAt(st.x, st.y + 2.8, st.z, t('arenaAirRefillPop', ev.gained), '#7efaff', false);
+        showArenaCallout(`${formatTrickCallout(ev.trick, lang)} · ${t('arenaAirRefillPop', ev.gained)}`, true);
+      }
+    } else if (ev.kind === 'trick') {
+      if (ev.trick.type === 'lowSave') {
+        const label = formatTrickCallout(ev.trick, lang);
+        popAt(st.x, st.y + 2.1, st.z, label, '#6ff0d0', true);
+        showArenaCallout(`${label} · ×${ev.trick.comboMult.toFixed(2)}`, true);
+        burstStuntGold(st.x, st.y + 0.8, st.z, 24);
+        sfx.lowSave();
+      } else if (ev.trick.type === 'invertHang') {
+        const label = formatTrickCallout(ev.trick, lang);
+        popAt(st.x, st.y + 1.8, st.z, label, '#ffd166', true);
+        showArenaCallout(`${label} · ×${ev.trick.comboMult.toFixed(2)}`, false);
+        burstStuntGold(st.x, st.y + 1.0, st.z, 20);
+        sfx.stuntWhoosh(ev.trick.comboMult);
+      } else if (ev.trick.type === 'doubleFlip' || ev.trick.type === 'tripleFlip') {
+        showArenaCallout(`${formatTrickCallout(ev.trick, lang)} · ×${ev.trick.comboMult.toFixed(2)}`, false);
+      }
+    }
+  }
+  if (el.arenaComboText) {
+    el.arenaComboText.classList.remove('hot');
+    void el.arenaComboText.offsetWidth;
+    el.arenaComboText.classList.add('hot');
+  }
+}
+
 function landFx(ev, st) {
   game.score = scoreOf(st.land);
   // touchdown feedback: body squash spring + firm landing camera jolt
@@ -3275,18 +3514,31 @@ function landFx(ev, st) {
     game.newTimeRec = !bestTime || game.runTime < bestTime;
     if (game.newTimeRec) { try { localStorage.setItem(vehicleRecordKey('wallflip3.bestTime'), game.runTime.toFixed(2)); } catch (e) {} }
   }
-  vib(game.score.total >= 95 ? [20, 30, 20] : 25);
+  const arenaSnap = arenaRun ? arenaRun.finish({ win: true, x: st.land.x, z: st.land.z }) : null;
+  const hitBullseye = arenaSnap && arenaSnap.bullseyeTier === 'bullseye';
+  const hitOuter = arenaSnap && arenaSnap.bullseyeTier === 'outer';
+  vib(game.score.total >= 95 || hitBullseye ? [20, 30, 20] : 25);
   popAt(ev.x, 3, st.z, pick(t('popLand')), 'hsl(150 70% 45%)');
   const q = (game.score.soft + game.score.level) / 50;
   sfx.land(q);
   sfx.tireTouchdown(q);
-  if (q > .8) sfx.fanfare();
-  touchdownFx(ev.x, 0.1, st.z, q);
-  touchdownRing.trigger(ev.x, st.z, !!(st.land && (st.land.targetZone || st.land.sweetSpot)));
-  if (st.land && st.land.targetZone) {
-    popAt(ev.x, 4.6, st.z, st.land.sweetSpot ? '★ SWEET SPOT!' : 'TARGET PAD!', '#ffd166', true);
-    burstStuntGold(ev.x, 1.0, st.z, st.land.sweetSpot ? 50 : 30);
+  if (hitBullseye) {
+    sfx.bullseye(true);
+    touchdownRing.trigger(ev.x, st.z, true);
+    popAt(ev.x, 4.8, st.z, t('arenaBullseyePop'), '#ffd166', true);
+    showArenaCallout(t('arenaBullseyePop'), false);
+    burstBullseyeFireworks(ev.x, st.z, true);
+  } else if (hitOuter) {
+    sfx.bullseye(false);
+    touchdownRing.trigger(ev.x, st.z, true);
+    popAt(ev.x, 4.6, st.z, t('arenaOuterPop'), '#36e6ff', true);
+    showArenaCallout(t('arenaOuterPop'), true);
+    burstBullseyeFireworks(ev.x, st.z, false);
+  } else {
+    if (q > .8) sfx.fanfare();
+    touchdownRing.trigger(ev.x, st.z, false);
   }
+  touchdownFx(ev.x, 0.1, st.z, q);
 }
 let stuntBannerTimer = null;
 function triggerStuntBanner(r) {
@@ -3358,6 +3610,7 @@ function countUp(node, target, dur = 900) {
 // Score the terminal event once, even if the player retries during rollout.
 function settleRun(st) {
   const win = st.mode === 'landed';
+  if (arenaRun) arenaRun.finish({ win: !!win, x: st.land?.x ?? st.x, z: st.land?.z ?? st.z });
   if (win && !DEMO) {
     const sc = game.score;
     if (sc.total > best) {
@@ -3406,6 +3659,44 @@ function showResult(animate=true) {
     };
     el.resReason.textContent = reasons[st.crash] || '';
   }
+  if (el.arenaSummary && arenaRun) {
+    const snap = arenaRun.snapshot();
+    el.arenaSummary.hidden = false;
+    el.arenaSumLabel.textContent = t('arenaStuntScore');
+    el.arenaSumScore.textContent = snap.banked
+      ? snap.finalScore.toLocaleString()
+      : `${snap.liveScore.toLocaleString()} · ${t('arenaUnbanked')}`;
+    el.arenaSumScore.classList.toggle('unbanked', !snap.banked);
+    el.arenaSumCourse.textContent = lang === 'en' ? snap.course.nameEn : snap.course.name;
+    el.arenaSumRings.textContent = `◎ ${snap.ringsPassed}/${snap.ringsTotal}`;
+    el.arenaSumCombo.textContent = `×${snap.comboMult.toFixed(2)}`;
+    if (snap.bullseyeTier === 'bullseye') {
+      el.arenaSumTier.textContent = t('arenaBullseyeTier');
+      el.arenaSumTier.className = 'wf-arena-tier bullseye';
+    } else if (snap.bullseyeTier === 'outer') {
+      el.arenaSumTier.textContent = t('arenaOuterTier');
+      el.arenaSumTier.className = 'wf-arena-tier outer';
+    } else {
+      el.arenaSumTier.textContent = t('arenaMissTier');
+      el.arenaSumTier.className = 'wf-arena-tier';
+    }
+    const grouped = summarizeTricks(snap.tricks, lang);
+    el.arenaSumTricks.replaceChildren();
+    if (grouped.length) {
+      for (const item of grouped) {
+        const pill = document.createElement('span');
+        pill.className = 'wf-arena-trick-pill';
+        pill.textContent = item.label;
+        el.arenaSumTricks.append(pill);
+      }
+    } else {
+      const empty = document.createElement('span');
+      empty.className = 'wf-arena-trick-pill';
+      empty.textContent = t('arenaNoTricks');
+      el.arenaSumTricks.append(empty);
+    }
+  }
+  arenaUI.refresh();
   el.resBest.textContent = win && newBest ? t('newRecord') : `${t('bestLabel')} ${best}`;
   el.resBest.className = win && newBest ? 'newbest' : '';
   el.shareBtn.hidden = !win;
@@ -3414,6 +3705,7 @@ function showResult(animate=true) {
   screen = 'result';
   if (animate) game.reviewStarted = performance.now();
   if (el.stuntCockpit) el.stuntCockpit.hidden = true;
+  if (el.arenaHud) el.arenaHud.hidden = true;
   if (el.manualModal) el.manualModal.hidden = true;
   el.resultWrap.hidden = false;
 }
@@ -3543,7 +3835,8 @@ function updateCar(dt, tm) {
   // Update living cyber-noir metropolis, diegetic ramp, holographic pad, rain, mist & shockwave ring.
   if (cityRig?.group.visible) cityRig.update(dt, tm);
   rampDiegetics.update(tm, st);
-  holoTargetPad.update(tm);
+  bullseyePad3D.update(tm);
+  skyHoops3D.update(dt, tm, carRoot.position, arenaRun ? arenaRun.snapshot().collectedSet : null);
   touchdownRing.update(dt);
   if (weather.visible) atmosphere.update(dt, tm, carRoot.position, quality, reducedMotionMQ.matches, postFX.isSoftware);
   // slip smoke + word
@@ -3949,6 +4242,22 @@ function updateHud(dt) {
     el.hint.textContent = hint[0];
     el.hint.className = hint[1];
   } else el.hint.hidden = true;
+
+  if (el.arenaHud && arenaRun) {
+    const showArena = screen === null;
+    if (el.arenaHud.hidden === showArena) el.arenaHud.hidden = !showArena;
+    if (showArena) {
+      const snap = arenaRun.snapshot();
+      const sig = `${lang}|${snap.courseId}|${snap.ringsPassed}|${snap.comboCount}|${snap.comboMult}|${snap.liveScore}`;
+      if (sig !== lastArenaHudSig) {
+        lastArenaHudSig = sig;
+        hudText(el.arenaCourseTag, lang === 'en' ? snap.course.nameEn : snap.course.name);
+        hudText(el.arenaRingsText, `◎ ${snap.ringsPassed}/${snap.ringsTotal}`);
+        hudText(el.arenaComboText, snap.comboCount > 0 ? `×${snap.comboMult.toFixed(2)} · ${snap.comboCount}` : '×1.0');
+        hudText(el.arenaScoreText, (snap.finished && snap.banked ? snap.finalScore : snap.liveScore).toLocaleString());
+      }
+    }
+  }
 }
 
 // ---------- resize ----------
@@ -3992,6 +4301,10 @@ addEventListener('resize', resize);
 runTuning = runConsts();
 sim = createSim(makeSimHooks(), runTuning);
 startX = sim.state.x;
+activeArenaCourse = getStuntCourse(stuntCourseId, track.top);
+arenaRun = createArenaRun(stuntCourseId, { trackTop: track.top, maxAir: 100, carHeight: CAR.H });
+skyHoops3D.setCourse(activeArenaCourse);
+bullseyePad3D.setPad(activeArenaCourse.bullseye);
 updatePadVisibility();
 resize();
 updateAllText();
@@ -4032,7 +4345,21 @@ renderer.setAnimationLoop(now => {
     for (game.acc += dt * TIME_SCALE; game.acc >= BASE.STEP;) {
       game.acc -= BASE.STEP;
       const inp = DEMO ? botInputs() : human;
+      const prevPos = { x: st.x, y: st.y, z: st.z };
       sim.step(BASE.STEP, inp);
+      if (game.playing && arenaRun && st.mode === 'air') {
+        const res = arenaRun.step({
+          prevPos,
+          currPos: { x: st.x, y: st.y, z: st.z },
+          state: st,
+          dt: BASE.STEP,
+          rolls: Math.max(rollsCount(st.roll, st.roll0), st.rollsAccum || 0),
+        });
+        if (res.airRefill > 0 || res.airGained > 0) {
+          st.air = Math.min(100, res.nextAir);
+        }
+        if (res.events.length) handleArenaEvents(res.events, st);
+      }
       if (screen === null) logInputFrame(inp); // input bitmask log (replay verification)
       ghostRecordFrame();
     }
@@ -4066,6 +4393,7 @@ renderer.setAnimationLoop(now => {
 
 const launchScreen = window.WallFlipLaunch.mount({
   skyline: flightCoach.skyline,
+  arena: arenaUI,
   host: el.start, mode: '3d',
   onCourse: delta => {
     const url = new URL(location.href);
@@ -4074,6 +4402,7 @@ const launchScreen = window.WallFlipLaunch.mount({
   }, club: stuntClub, garage, onStart: () => { ensureAudio(); startPress(); },
   onLanguage: () => { setLang(lang === 'tc' ? 'en' : 'tc'); updateAllText(); },
 });
+arenaUI.attach(el.arenaRetryPicker);
 launchScreen.update(lang);
 window.wallFlipLaunchScreen = launchScreen;
 window.__ready = true;
@@ -4081,6 +4410,10 @@ window.__submitScore = submitScore;
 window.__openBoard = openBoard;
 window.__game = game;
 Object.defineProperty(window, '__sim', {get: () => sim, configurable:true});
+Object.defineProperty(window, '__stuntArena', {
+  get: () => (arenaRun ? arenaRun.debugState() : null),
+  configurable: true,
+});
 window.__setCameraMode = setCameraMode;
 window.__getCameraMode = () => cameraMode;
 window.__setQuality = setQuality;

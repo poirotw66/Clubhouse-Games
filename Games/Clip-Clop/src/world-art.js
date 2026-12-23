@@ -158,6 +158,30 @@ export const WEATHER_PRESETS = {
     trackMetalness: 0.16,
     rain: true,
   },
+  fen: {
+    zenith: 0x1d2b3a,
+    mid: 0x3b4f61,
+    horizon: 0x627785,
+    groundSky: 0x2f3f3a,
+    sunColor: 0xa6c4d9,
+    sunGlow: 0.18,
+    cloudAlpha: 0.62,
+    fog: 0x5c707d,
+    fogNear: 18,
+    fogFar: 76,
+    sunLight: 0xaec6d8,
+    sunIntensity: 1.18,
+    sunOffset: [8, 19, 13],
+    hemiSky: 0x89a4b8,
+    hemiGnd: 0x334636,
+    hemiIntensity: 1.02,
+    groundTint: 0x506e42,
+    trackTint: 0x6d5640,
+    trackRoughness: 0.24,
+    trackMetalness: 0.22,
+    rain: true,
+    cloudTint: 0x6b7c87,
+  },
 };
 
 function makeCanvasTexture(w, h, drawFn, repeatX = 1, repeatY = 1) {
@@ -1420,7 +1444,7 @@ export function createDerbyWorld(scene, sun, hemi) {
     trackMat.metalness = p.trackMetalness;
     puddleGroup.visible = !!p.rain;
     rainIM.visible = !!p.rain;
-    cloudMat.color.setHex(w === 'dusk' ? 0xffe1c2 : w === 'rain' ? 0x9aa8b0 : 0xfffcf5);
+    cloudMat.color.setHex(p.cloudTint || (w === 'dusk' ? 0xffe1c2 : p.rain ? 0x9aa8b0 : 0xfffcf5));
   }
 
   function resetStartGate(closed = true) {
@@ -1493,7 +1517,7 @@ export function createDerbyWorld(scene, sun, hemi) {
     }
 
     // Wind-fluttering pennants
-    const windStr = currentWeather === 'rain' ? 0.34 : 0.20;
+    const windStr = WEATHER_PRESETS[currentWeather]?.rain ? 0.34 : 0.20;
     for (let i = 0; i < pennantData.length; i++) {
       const p = pennantData[i];
       _pDummy.position.set(p.x, p.y, p.z);

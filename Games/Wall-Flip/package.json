@@ -8,6 +8,6 @@
     "dev": "npx --yes serve .",
     "build": "node scripts/build-origin-lore.mjs && node scripts/stage-dist.mjs",
     "lint": "node scripts/lint.mjs",
-    "check": "node scripts/check-logic.mjs && node scripts/stunt-club.test.mjs && node scripts/vehicle-garage.test.mjs && node scripts/vehicle-mesh.test.mjs && node scripts/leaderboard.test.mjs && node scripts/flight-coach.test.mjs"
+    "check": "node scripts/check-logic.mjs && node scripts/stunt-club.test.mjs && node scripts/vehicle-garage.test.mjs && node scripts/vehicle-mesh.test.mjs && node scripts/leaderboard.test.mjs && node scripts/flight-coach.test.mjs && node scripts/stunt-arena.test.mjs"
   }
 }

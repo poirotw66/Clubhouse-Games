@@ -748,3 +748,411 @@ export function createTouchdownRing(THREE, scene) {
 
   return { trigger, update, reset };
 }
+
+export function createSkyHoops(THREE, scene, initialCourse) {
+  const root = new THREE.Group();
+  root.name = 'stunt-sky-hoops';
+  scene.add(root);
+
+  const pipGeo = new THREE.OctahedronGeometry(0.28, 0);
+  const shardGeo = new THREE.OctahedronGeometry(0.22, 0);
+  let items = [];
+  let currentCourseId = '';
+
+  function disposeItems() {
+    for (const item of items) {
+      root.remove(item.group);
+      item.group.traverse(obj => {
+        if (obj.geometry && obj.geometry !== pipGeo && obj.geometry !== shardGeo) {
+          obj.geometry.dispose();
+        }
+        if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose?.());
+        else obj.material?.dispose?.();
+      });
+    }
+    items = [];
+  }
+
+  function build(course) {
+    if (!course) return;
+    if (course.id === currentCourseId && items.length === course.rings.length) {
+      reset();
+      return;
+    }
+    disposeItems();
+    currentCourseId = course.id;
+
+    for (let i = 0; i < course.rings.length; i++) {
+      const r = course.rings[i];
+      const isGold = r.kind === 'gold';
+      const primaryHex = isGold ? 0xffd166 : 0x00e5ff;
+      const accentHex = isGold ? 0xff8c1a : 0x7efaff;
+
+      const group = new THREE.Group();
+      group.position.set(r.x, r.y, r.z || 0);
+
+      const torusMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(primaryHex).multiplyScalar(1.35),
+        transparent: true,
+        opacity: 0.92,
+        toneMapped: false,
+      });
+      const torus = new THREE.Mesh(new THREE.TorusGeometry(r.r, 0.22, 8, 28), torusMat);
+      torus.rotation.y = Math.PI / 2;
+      group.add(torus);
+
+      const innerMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(accentHex).multiplyScalar(1.25),
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const inner = new THREE.Mesh(new THREE.TorusGeometry(Math.max(1, r.r - 0.34), 0.065, 6, 24), innerMat);
+      inner.rotation.y = Math.PI / 2;
+      group.add(inner);
+
+      // Four orbiting chevron pips distinguish ring silhouettes against both night & daylight skies.
+      const pipsGroup = new THREE.Group();
+      const pipMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(primaryHex).multiplyScalar(1.4),
+        transparent: true,
+        opacity: 0.9,
+        toneMapped: false,
+      });
+      for (let p = 0; p < 4; p++) {
+        const ang = (p / 4) * Math.PI * 2;
+        const pip = new THREE.Mesh(pipGeo, pipMat);
+        pip.position.set(0, Math.cos(ang) * (r.r + 0.55), Math.sin(ang) * (r.r + 0.55));
+        pipsGroup.add(pip);
+      }
+      group.add(pipsGroup);
+
+      // Lightweight shatter shards shown only during pass-through expand animation.
+      const shardsGroup = new THREE.Group();
+      shardsGroup.visible = false;
+      const shardMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(accentHex).multiplyScalar(1.5),
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const shardDirs = [];
+      for (let s = 0; s < 8; s++) {
+        const ang = (s / 8) * Math.PI * 2;
+        const shard = new THREE.Mesh(shardGeo, shardMat);
+        const dirY = Math.cos(ang);
+        const dirZ = Math.sin(ang);
+        shard.position.set(0, dirY * r.r, dirZ * r.r);
+        shardsGroup.add(shard);
+        shardDirs.push([dirY, dirZ, s % 2 ? 1 : -1]);
+      }
+      group.add(shardsGroup);
+
+      root.add(group);
+      items.push({
+        id: r.id,
+        index: i,
+        ring: r,
+        isGold,
+        group,
+        torus,
+        torusMat,
+        inner,
+        innerMat,
+        pipsGroup,
+        pipMat,
+        shardsGroup,
+        shardMat,
+        shardDirs,
+        collected: false,
+        shatterAge: -1,
+      });
+    }
+  }
+
+  function reset() {
+    for (const item of items) {
+      item.collected = false;
+      item.shatterAge = -1;
+      item.group.visible = true;
+      item.group.scale.setScalar(1);
+      item.torus.scale.setScalar(1);
+      item.inner.scale.setScalar(1);
+      item.torusMat.opacity = 0.92;
+      item.innerMat.opacity = 0.78;
+      item.pipMat.opacity = 0.9;
+      item.torusMat.color.setHex(item.isGold ? 0xffd166 : 0x00e5ff).multiplyScalar(1.35);
+      item.pipsGroup.visible = true;
+      item.shardsGroup.visible = false;
+      item.shardMat.opacity = 0;
+    }
+  }
+
+  function triggerShatter(ringId) {
+    const item = items.find(m => m.id === ringId);
+    if (!item) return;
+    item.collected = true;
+    item.shatterAge = 0;
+    item.pipsGroup.visible = false;
+    item.shardsGroup.visible = true;
+    item.shardMat.opacity = 0.95;
+  }
+
+  function update(dt, tm, carPos, collectedSet) {
+    const nextIdx = items.findIndex(item => !item.collected && (!collectedSet || !collectedSet.has(item.id)));
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (collectedSet && collectedSet.has(item.id) && !item.collected) {
+        triggerShatter(item.id);
+      }
+
+      if (item.shatterAge >= 0) {
+        item.shatterAge += dt;
+        const p = Math.min(1, item.shatterAge / 0.55);
+        const ease = 1 - Math.pow(1 - p, 3);
+        item.torus.scale.setScalar(1 + ease * 1.45);
+        item.inner.scale.setScalar(1 + ease * 1.15);
+        item.inner.rotation.x += dt * 7;
+        item.torusMat.opacity = (1 - p) * 0.9;
+        item.innerMat.opacity = (1 - p) * 0.75;
+        item.shardMat.opacity = (1 - p) * 0.95;
+        const children = item.shardsGroup.children;
+        for (let s = 0; s < children.length; s++) {
+          const [dy, dz, dirX] = item.shardDirs[s];
+          const rad = item.ring.r * (1 + ease * 1.25);
+          children[s].position.set(dirX * ease * 2.2, dy * rad, dz * rad);
+          children[s].rotation.x += dt * 8;
+          children[s].rotation.y += dt * 6;
+        }
+        if (p >= 1) {
+          item.group.visible = false;
+          item.shatterAge = -1;
+        }
+        continue;
+      }
+
+      if (item.collected) {
+        item.group.visible = false;
+        continue;
+      }
+
+      const isNext = i === nextIdx;
+      const pulse = 1 + (isNext ? 0.055 : 0.025) * Math.sin(tm * (isNext ? 5.2 : 3.0) + i * 0.9);
+      item.group.scale.setScalar(pulse);
+      item.pipsGroup.rotation.x = tm * (item.isGold ? 0.9 : 1.35) + i * 0.7;
+      item.inner.rotation.z = Math.sin(tm * 1.8 + i) * 0.1;
+      const distBoost = carPos && Math.abs(carPos.x - item.ring.x) < 42 ? 1.22 : 1.0;
+      const gain = (isNext ? 1.5 : 1.22) * distBoost;
+      item.torusMat.color.setHex(item.isGold ? 0xffd166 : 0x00e5ff).multiplyScalar(gain);
+      item.torusMat.opacity = isNext ? 0.98 : 0.86;
+    }
+  }
+
+  build(initialCourse);
+
+  return { group: root, setCourse: build, reset, triggerShatter, update };
+}
+
+export function createBullseyePad(THREE, scene, initialPad) {
+  const group = new THREE.Group();
+  group.name = 'bullseye-pad';
+  scene.add(group);
+
+  let currentKey = '';
+  let pulseRing = null;
+  let pulseMat = null;
+  let pylonMat = null;
+
+  function makeLabelTex(outerMult, innerMult) {
+    const cv = document.createElement('canvas');
+    cv.width = 512;
+    cv.height = 512;
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, 512, 512);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Outer arc crosshair markings
+    ctx.strokeStyle = 'rgba(75, 238, 255, 0.55)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(256, 20); ctx.lineTo(256, 95);
+    ctx.moveTo(256, 417); ctx.lineTo(256, 492);
+    ctx.moveTo(20, 256); ctx.lineTo(95, 256);
+    ctx.moveTo(417, 256); ctx.lineTo(492, 256);
+    ctx.stroke();
+
+    ctx.fillStyle = '#7bf4ff';
+    ctx.font = '700 28px "IBM Plex Mono", monospace';
+    ctx.fillText(`TARGET ×${outerMult}`, 256, 78);
+    ctx.fillText(`×${outerMult}`, 256, 434);
+
+    ctx.fillStyle = '#ffe594';
+    ctx.font = '900 48px "IBM Plex Mono", monospace';
+    ctx.fillText(`×${innerMult}`, 256, 240);
+    ctx.font = '700 20px "IBM Plex Mono", monospace';
+    ctx.fillText('BULLSEYE', 256, 286);
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function disposeChildren() {
+    while (group.children.length) {
+      const child = group.children.pop();
+      child.traverse(obj => {
+        obj.geometry?.dispose?.();
+        obj.material?.map?.dispose?.();
+        obj.material?.dispose?.();
+      });
+    }
+    pulseRing = null;
+    pulseMat = null;
+    pylonMat = null;
+  }
+
+  function setPad(pad) {
+    if (!pad) return;
+    const key = [pad.centerX, pad.centerZ, pad.outerRadius, pad.innerRadius, pad.outerMult, pad.innerMult].join('|');
+    if (key === currentKey) return;
+    currentKey = key;
+    disposeChildren();
+
+    group.position.set(pad.centerX, 0, pad.centerZ || 0);
+
+    // Dark translucent disc base so the target stays crisp on snow, desert, and night tarmac.
+    const baseDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(pad.outerRadius, 36).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: 0x091b2b,
+        transparent: true,
+        opacity: 0.56,
+        depthWrite: false,
+      }),
+    );
+    baseDisc.position.y = 0.064;
+    group.add(baseDisc);
+
+    // Outer cyan ring (×1.25 zone)
+    const outerRing = new THREE.Mesh(
+      new THREE.RingGeometry(pad.outerRadius - 0.65, pad.outerRadius, 40).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(0x36e6ff).multiplyScalar(1.35),
+        transparent: true,
+        opacity: 0.92,
+        toneMapped: false,
+      }),
+    );
+    outerRing.position.y = 0.072;
+    group.add(outerRing);
+
+    // Mid mint guide ring
+    const midR = pad.outerRadius * 0.64;
+    const midRing = new THREE.Mesh(
+      new THREE.RingGeometry(midR - 0.28, midR, 36).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(0x6ff0d0).multiplyScalar(1.2),
+        transparent: true,
+        opacity: 0.72,
+        toneMapped: false,
+      }),
+    );
+    midRing.position.y = 0.073;
+    group.add(midRing);
+
+    // Inner gold bullseye filled core (×1.5 zone)
+    const bullFill = new THREE.Mesh(
+      new THREE.CircleGeometry(pad.innerRadius, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(0xffbd2e).multiplyScalar(1.15),
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    bullFill.position.y = 0.074;
+    group.add(bullFill);
+
+    const bullBorder = new THREE.Mesh(
+      new THREE.RingGeometry(pad.innerRadius - 0.42, pad.innerRadius, 36).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(0xffdf6b).multiplyScalar(1.45),
+        transparent: true,
+        opacity: 0.96,
+        toneMapped: false,
+      }),
+    );
+    bullBorder.position.y = 0.076;
+    group.add(bullBorder);
+
+    // Decal labels rotated toward camera reading along the runway.
+    const decal = new THREE.Mesh(
+      new THREE.PlaneGeometry(pad.outerRadius * 1.9, pad.outerRadius * 1.9).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        map: makeLabelTex(pad.outerMult ?? 1.25, pad.innerMult ?? 1.5),
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    decal.position.y = 0.079;
+    group.add(decal);
+
+    // Animated pulse ring centered on the bullseye.
+    pulseMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0xffd166).multiplyScalar(1.5),
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    pulseRing = new THREE.Mesh(
+      new THREE.RingGeometry(pad.innerRadius * 0.72, pad.innerRadius * 0.88, 32).rotateX(-Math.PI / 2),
+      pulseMat,
+    );
+    pulseRing.position.y = 0.082;
+    group.add(pulseRing);
+
+    // Low-poly beacon pylons framing the bullseye along the runway shoulders (never cast shadows).
+    const pylonGeo = new THREE.CylinderGeometry(0.06, 0.16, 3.6, 6, 1, true);
+    pylonMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0xffd166).multiplyScalar(1.25),
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const rPylon = pad.innerRadius * 0.95;
+    for (const ang of [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75]) {
+      const pylon = new THREE.Mesh(pylonGeo, pylonMat);
+      pylon.position.set(Math.cos(ang) * rPylon, 1.8, Math.sin(ang) * rPylon);
+      group.add(pylon);
+    }
+  }
+
+  function update(tm) {
+    if (pulseRing && pulseMat) {
+      const s = 1 + 0.32 * ((tm * 0.85) % 1);
+      pulseRing.scale.set(s, 1, s);
+      pulseMat.opacity = (1 - (tm * 0.85) % 1) * 0.78;
+    }
+    if (pylonMat) {
+      pylonMat.opacity = 0.24 + 0.14 * (0.5 + 0.5 * Math.sin(tm * 3.8));
+    }
+  }
+
+  setPad(initialPad);
+
+  return { group, setPad, update };
+}

@@ -23,3 +23,8 @@ for (const name of ['index.html', 'index-3d.html']) {
   const file = path.join(outDir, name);
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('/*__COLLECTION__*/', () => edition));
 }
+for (const required of ['stunt-arena.js', 'vfx-3d.js', 'experience.css', 'launch-screen.js']) {
+  if (!fs.existsSync(path.join(outDir, required))) {
+    throw new Error(`Missing staged build asset in dist/: ${required}`);
+  }
+}

@@ -217,6 +217,7 @@ export class CockpitManager {
             <svg id="radarSvg" viewBox="0 0 160 56" class="radar-svg">
               <!-- Track profile elevation line -->
               <path id="radarElevation" d="M 10 38 Q 45 32 80 35 T 150 36" class="radar-track-line" />
+              <g id="radarFeatures"></g>
               <!-- Hurdle pins -->
               <g class="radar-hurdle" transform="translate(72, 28)">
                 <line x1="0" y1="0" x2="0" y2="12" class="hurdle-pin" />
@@ -594,7 +595,8 @@ export class CockpitManager {
       steeplechase = null,
       aiState = null,
       ghostState = null,
-      weatherMod = { drag: 1, fric: 1, slope: 0 }
+      weatherMod = { drag: 1, fric: 1, slope: 0 },
+      courseState = null
     } = params;
 
     // 1. Cadence calculation (RPM)
@@ -696,10 +698,10 @@ export class CockpitManager {
     this.updateRivalDelta(game, aiState, ghostState);
 
     // 8. Weather & Aero Telemetry
-    this.updateWeatherTelemetry(weatherMod);
+    this.updateWeatherTelemetry(weatherMod, courseState);
 
     // 9. Master Jockey Tips
-    this.updateMasterJockeyTips(game, speedKmh, approach, dt);
+    this.updateMasterJockeyTips(game, speedKmh, approach, dt, courseState);
 
     // 10. Esports Keyboard Matrix Highlighting
     this.updateKeyboardMatrix(heldKeys, game, approach);
@@ -916,7 +918,55 @@ export class CockpitManager {
     }
   }
 
-  updateWeatherTelemetry(weatherMod) {
+  syncCourseMarkers(courseState) {
+    const group = document.getElementById('radarFeatures');
+    if (!group) return;
+    group.replaceChildren();
+    if (!courseState || !courseState.enabled) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    const mapX = x => 10 + Math.min(1, Math.max(0, x / 50.0)) * 140;
+    for (const m of courseState.mudPatches || []) {
+      const rect = document.createElementNS(ns, 'rect');
+      const x0 = mapX(m.start);
+      const x1 = mapX(m.end);
+      rect.setAttribute('x', x0.toFixed(1));
+      rect.setAttribute('y', '34');
+      rect.setAttribute('width', Math.max(4, x1 - x0).toFixed(1));
+      rect.setAttribute('height', '5');
+      rect.setAttribute('rx', '2');
+      rect.setAttribute('fill', '#6b4423');
+      rect.setAttribute('opacity', '0.78');
+      group.appendChild(rect);
+    }
+    for (const w of courseState.waterJumps || []) {
+      const rect = document.createElementNS(ns, 'rect');
+      const x0 = mapX(w.start);
+      const x1 = mapX(w.end);
+      rect.setAttribute('x', x0.toFixed(1));
+      rect.setAttribute('y', '32');
+      rect.setAttribute('width', Math.max(5, x1 - x0).toFixed(1));
+      rect.setAttribute('height', '7');
+      rect.setAttribute('rx', '2');
+      rect.setAttribute('fill', '#2aa8e8');
+      rect.setAttribute('opacity', '0.9');
+      group.appendChild(rect);
+    }
+    for (const a of courseState.speedArches || []) {
+      const dot = document.createElementNS(ns, 'rect');
+      const ax = mapX(a.x);
+      dot.setAttribute('x', (ax - 2.5).toFixed(1));
+      dot.setAttribute('y', '24');
+      dot.setAttribute('width', '5');
+      dot.setAttribute('height', '5');
+      dot.setAttribute('transform', `rotate(45 ${ax.toFixed(1)} 26.5)`);
+      dot.setAttribute('fill', '#f4c44e');
+      dot.setAttribute('stroke', '#9e6b0d');
+      dot.setAttribute('stroke-width', '0.8');
+      group.appendChild(dot);
+    }
+  }
+
+  updateWeatherTelemetry(weatherMod, courseState = null) {
     if (this.elWindText) {
       const drag = weatherMod.drag || 1.0;
       let text = this.tr('wind_breeze');
@@ -939,7 +989,13 @@ export class CockpitManager {
       const fric = weatherMod.fric || 1.0;
       let text = this.tr('grip_status', { val: Math.round(fric * 100) });
       let color = '#10b981';
-      if (fric < 0.95) {
+      if (courseState && courseState.inMud) {
+        text = this.tr('mud_status');
+        color = '#92400e';
+      } else if (courseState && courseState.inWater) {
+        text = this.tr('water_status');
+        color = '#0369a1';
+      } else if (fric < 0.95) {
         text = this.tr('grip_slick_status', { val: Math.round(fric * 100) });
         color = '#f59e0b';
       }
@@ -951,8 +1007,15 @@ export class CockpitManager {
     }
 
     if (this.elCdText) {
-      const text = this.aeroActive ? this.tr('cd_aero_text') : this.tr('cd_standard_text');
-      const cls = this.aeroActive ? 'cd-badge active' : 'cd-badge';
+      let text = this.aeroActive ? this.tr('cd_aero_text') : this.tr('cd_standard_text');
+      let cls = this.aeroActive ? 'cd-badge active' : 'cd-badge';
+      if (courseState && courseState.drafting) {
+        text = this.tr('draft_badge');
+        cls = 'cd-badge active';
+      } else if (courseState && courseState.surgeTimer > 0) {
+        text = this.tr('surge_badge');
+        cls = 'cd-badge active';
+      }
       if (text !== this._lastCdStr) {
         this.elCdText.textContent = text;
         this.elCdText.className = cls;
@@ -961,7 +1024,7 @@ export class CockpitManager {
     }
   }
 
-  updateMasterJockeyTips(game, speedKmh, approach, dt) {
+  updateMasterJockeyTips(game, speedKmh, approach, dt, courseState = null) {
     if (!this.elJockeyTip) return;
 
     this.tipCooldown -= dt;
@@ -971,6 +1034,10 @@ export class CockpitManager {
 
     if (game.fallPose) {
       tip = this.tr('tip_fall');
+    } else if (courseState && courseState.drafting) {
+      tip = this.tr('tip_draft');
+    } else if (courseState && courseState.inMud) {
+      tip = this.tr('tip_mud');
     } else if (approach && approach.active && approach.dist < 5.0) {
       tip = this.tr('tip_hurdle');
     } else if (Math.abs(game.roll) > 0.24) {

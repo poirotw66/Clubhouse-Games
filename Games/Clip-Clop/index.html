@@ -127,6 +127,29 @@ canvas{display:block}
 }
 .prog-hurdle.cleared{background:#2d8a56;border-color:#1b4332}
 .prog-hurdle.hit{background:#b83227;border-color:#6b1912}
+.prog-water{
+  position:absolute;top:50%;transform:translate(-50%,-50%);
+  height:8px;border-radius:3px;
+  background:rgba(42,168,232,0.82);border:1px solid #0d5d8c;z-index:1;
+}
+.prog-water.cleared{background:#34d399;border-color:#065f46}
+.prog-water.splashed{background:#64748b;border-color:#334155}
+.prog-mud{
+  position:absolute;top:50%;transform:translate(-50%,-50%);
+  height:6px;border-radius:3px;
+  background:rgba(92,58,32,0.78);border:1px solid #3b2514;z-index:0;
+}
+.prog-arch{
+  position:absolute;top:50%;transform:translate(-50%,-50%) rotate(45deg);
+  width:7px;height:7px;border-radius:1px;
+  background:#f4c44e;border:1px solid #9e6b0d;z-index:2;
+}
+.prog-arch.hit{opacity:.38}
+.course-badge{
+  font-size:9.5px;font-weight:900;color:var(--cream);
+  background:var(--forest);border-radius:999px;padding:1.5px 7px;
+  letter-spacing:.03em;white-space:nowrap;flex-shrink:0;
+}
 .prog-dot{
   position:absolute;top:50%;transform:translate(-50%,-50%);
   border-radius:50%;transition:left .06s linear;
@@ -145,16 +168,36 @@ canvas{display:block}
   border:1.5px solid var(--cream);opacity:.85;z-index:1;
 }
 
-/* Compact Balance Indicator (slim pastoral pill, tucked neatly) */
-#balanceMeter{
+/* Compact Balance Indicator & Live Status Chips (Draft / Surge / Hazard) */
+#statusStrip{
   position:absolute;top:76px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  z-index:6;pointer-events:none;white-space:nowrap;
+}
+#balanceMeter{
   background:rgba(250,243,229,0.82);
   border:1px solid rgba(27,67,50,0.28);
   border-radius:999px;padding:2px 10px;
   display:flex;align-items:center;gap:6px;
   box-shadow:0 2px 8px rgba(18,36,26,0.1);
-  z-index:6;pointer-events:none;
 }
+.status-chip{
+  border-radius:999px;padding:2px 10px;
+  font-size:10.5px;font-weight:900;letter-spacing:.04em;
+  border:1.5px solid transparent;
+  box-shadow:0 2px 10px rgba(18,36,26,0.18);
+  display:inline-flex;align-items:center;gap:4px;
+}
+.status-chip.draft{
+  background:#0e7490;color:#ecfeff;border-color:#67e8f9;
+  animation:feverGlow .55s infinite alternate;
+}
+.status-chip.surge{
+  background:linear-gradient(90deg,#c85a2b,#e8b948);color:#fffdf5;border-color:#fff3c4;
+  animation:feverGlow .35s infinite alternate;
+}
+.status-chip.water{background:#1d4ed8;color:#e0f2fe;border-color:#93c5fd}
+.status-chip.mud{background:#5c3a21;color:#fde8d2;border-color:#b48155}
 .gyro-track{
   width:76px;height:8px;background:rgba(27,67,50,0.13);
   border-radius:999px;position:relative;display:flex;align-items:center;justify-content:center;
@@ -499,6 +542,14 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
 .stats>div{background:#fffcf4;border:1.5px solid rgba(27,67,50,0.28);border-radius:12px;padding:8px}
 .stats span{display:block;font-size:10.5px;font-weight:800;color:var(--ink-muted);letter-spacing:.06em}
 .stats b{font-size:19px;font-variant-numeric:tabular-nums;color:var(--forest)}
+.course-stats-row{
+  display:flex;flex-wrap:wrap;justify-content:center;gap:6px;
+  margin-top:9px;padding:7px 10px;border-radius:12px;
+  background:rgba(27,67,50,0.06);border:1px solid rgba(27,67,50,0.18);
+  font-size:11.5px;font-weight:800;color:var(--forest);font-variant-numeric:tabular-nums;
+}
+.course-stats-row span{white-space:nowrap}
+.course-stats-row .cs-sep{opacity:.38}
 #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:19px;color:var(--forest);background:#dceef7;pointer-events:auto}
 
 /* ================================================================
@@ -610,7 +661,7 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
   #raceProgress{
     top:82px;width:min(366px, calc(100vw - 20px));padding:2px 8px;
   }
-  #balanceMeter{top:106px}
+  #statusStrip{top:106px;max-width:calc(100vw - 16px);flex-wrap:wrap;gap:4px}
   #tipWarn{top:132px;font-size:13px}
   #toast{top:132px}
   #corner{top:10px;right:10px;gap:4px}
@@ -651,7 +702,8 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
   .pill{padding:3px 6px;gap:3px}
   .pill b{font-size:12.5px}
   #raceProgress{top:78px}
-  #balanceMeter{top:102px}
+  #statusStrip{top:102px}
+  .course-badge{display:none}
   #goBanner{font-size:62px}
   #countNum{font-size:84px}
   .dock-action .act-lbl{font-size:11.5px}
@@ -700,10 +752,12 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
   </div>
 
   <div id="raceProgress" class="hidden" aria-label="50公尺賽程進度">
+    <span id="courseBadge" class="course-badge hidden"></span>
     <span class="prog-end">0m</span>
     <span id="cupCue" hidden></span>
     <div class="prog-track">
       <div id="progFill" class="prog-fill"></div>
+      <div id="progFeatures" aria-hidden="true"></div>
       <span id="progH1" class="prog-hurdle" style="left:44%" title="22m"></span>
       <span id="progH2" class="prog-hurdle" style="left:64%" title="32m"></span>
       <span id="progH3" class="prog-hurdle" style="left:84%" title="42m"></span>
@@ -714,12 +768,17 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
     <span class="prog-end">🏁</span>
   </div>
 
-  <div id="balanceMeter" class="hidden">
-    <span class="gyro-label" data-i18n="balance_label">平衡</span>
-    <div class="gyro-track">
-      <div class="gyro-safe"></div>
-      <div id="gyroBubble" class="gyro-bubble"></div>
+  <div id="statusStrip">
+    <div id="balanceMeter" class="hidden">
+      <span class="gyro-label" data-i18n="balance_label">平衡</span>
+      <div class="gyro-track">
+        <div class="gyro-safe"></div>
+        <div id="gyroBubble" class="gyro-bubble"></div>
+      </div>
     </div>
+    <span id="draftBadge" class="status-chip draft hidden" data-i18n="draft_badge">尾流加速</span>
+    <span id="surgeBadge" class="status-chip surge hidden" data-i18n="surge_badge">完美跨欄</span>
+    <span id="hazardBadge" class="status-chip hidden"></span>
   </div>
 
   <section id="strideCoach" class="hidden" aria-labelledby="coachTitle">
@@ -853,6 +912,17 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
           <span aria-hidden="true">↗</span>
         </button>
         <button type="button" id="cupSilks" aria-pressed="false" hidden></button>
+        <div class="paddock-courses">
+          <div class="paddock-courses-row">
+            <span class="paddock-label" data-i18n="course_label">賽道</span>
+            <div class="modeRow" id="courseRow" role="group" aria-label="Course">
+              <button type="button" class="modeChip sel" data-course="royal-meadow" data-i18n="course_royal_meadow" aria-pressed="true"></button>
+              <button type="button" class="modeChip" data-course="rainy-fen" data-i18n="course_rainy_fen" aria-pressed="false"></button>
+              <button type="button" class="modeChip" data-course="grand-derby" data-i18n="course_grand_derby" aria-pressed="false"></button>
+            </div>
+          </div>
+          <p id="courseBrief" class="course-brief"></p>
+        </div>
         <div class="paddock-opponents">
           <span class="paddock-label" data-i18n="paddock_opponent">選個對手</span>
           <div class="modeRow" id="aiRow" role="group" aria-label="Opponent">
@@ -862,7 +932,7 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
             <button class="modeChip" data-ai="legend" data-i18n="ai_legend" aria-pressed="false"></button>
           </div>
         </div>
-        <div class="paddock-opponents" style="margin-top:8px;">
+        <div class="paddock-opponents">
           <span class="paddock-label" data-i18n="tier_label">物理手感模式</span>
           <div class="modeRow" id="tierRow" role="group" aria-label="Physics Tier">
             <button class="modeChip sel" data-tier="arcade" data-i18n="tier_arcade" aria-pressed="true"></button>
@@ -982,6 +1052,7 @@ h1{font-size:42px;line-height:1.05;color:var(--forest)}
         <div><span data-i18n="st_steps"></span><b id="stSteps">–</b></div>
         <div><span data-i18n="st_speed"></span><b id="stSpeed">–</b></div>
       </div>
+      <div id="courseStatsRow" class="course-stats-row hidden"></div>
       <section id="cupReport" hidden>
         <strong id="cupPoints"></strong>
         <ol id="cupBreakdown"></ol>
