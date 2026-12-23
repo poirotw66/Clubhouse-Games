@@ -122,6 +122,10 @@ function snapshot(state: GameState): HudSnapshot {
     lengthBonusPct: lengthScoreBonusPct(state),
     heavyDashReady: isHeavyDashReady(state),
     wallBreaks: state.wallBreaks,
+    floorMutator: state.floorMutator,
+    grazes: state.grazes,
+    coilCrushes: state.coilCrushes,
+    elitesSlain: state.elitesSlain,
     endless: state.endless,
     ironsnake: state.ironsnake,
     daily: state.daily,
@@ -163,6 +167,10 @@ function signatureOf(hud: HudSnapshot): string {
     hud.lengthBonusPct,
     hud.heavyDashReady,
     hud.wallBreaks,
+    hud.floorMutator,
+    hud.grazes,
+    hud.coilCrushes,
+    hud.elitesSlain,
     hud.endless,
     hud.ironsnake,
     hud.daily,
@@ -427,6 +435,33 @@ export default function App() {
             break;
           case 'kill':
             playCapture();
+            if (event.text) setFlash({ text: event.text, tone: 'good', key: Date.now() });
+            break;
+          case 'combo':
+            playCombo();
+            if (event.text) setFlash({ text: event.text, tone: 'good', key: Date.now() });
+            break;
+          case 'graze':
+            playScore();
+            if (event.text) setFlash({ text: event.text, tone: 'neutral', key: Date.now() });
+            break;
+          case 'coilCrush':
+            playGoal();
+            shake(arenaRef.current, 1.35);
+            haptic('win');
+            setFlash({ text: event.text ?? '🐍 蛇陣絞殺！', tone: 'good', key: Date.now() });
+            break;
+          case 'eliteBreak':
+            playCapture();
+            shake(arenaRef.current, 0.9);
+            haptic('impact');
+            setFlash({ text: event.text ?? '🛡️ 菁英破甲！', tone: 'neutral', key: Date.now() });
+            break;
+          case 'wallBreak':
+            playCapture();
+            shake(arenaRef.current, 1.1);
+            haptic('impact');
+            setFlash({ text: event.text ?? '重鱗破壁！', tone: 'good', key: Date.now() });
             break;
           case 'pulse':
             playCapture();
@@ -444,6 +479,17 @@ export default function App() {
             break;
           case 'bossHit':
             playCapture();
+            if (event.text) setFlash({ text: event.text, tone: 'good', key: Date.now() });
+            break;
+          case 'bossPhase':
+            playError();
+            shake(arenaRef.current, 1.4);
+            haptic('impact');
+            setFlash({ text: event.text ?? '首領狂暴！', tone: 'bad', key: Date.now() });
+            break;
+          case 'pact':
+            playGoal();
+            if (event.text) setFlash({ text: event.text, tone: 'good', key: Date.now() });
             break;
           case 'bossDown':
             playGoal();
@@ -997,6 +1043,7 @@ export default function App() {
             energy={hud.energy}
             hp={hud.hp}
             isBossActive={hud.bossMaxHp > 0}
+            floorMutator={hud.floorMutator}
           />
         </div>
       </div>
@@ -1060,6 +1107,7 @@ export default function App() {
                 energy={hud.energy}
                 hp={hud.hp}
                 isBossActive={hud.bossMaxHp > 0}
+                floorMutator={hud.floorMutator}
               />
             </div>
           </div>
@@ -1143,6 +1191,9 @@ export default function App() {
             { label: '抵達樓層', value: hud.floor },
             { label: '擊殺', value: hud.kills },
             { label: '遺物', value: hud.relics.length },
+            ...(hud.coilCrushes > 0 ? [{ label: '蛇陣絞殺', value: hud.coilCrushes }] : []),
+            ...(hud.grazes > 0 ? [{ label: '擦彈', value: hud.grazes }] : []),
+            ...(hud.elitesSlain > 0 ? [{ label: '菁英', value: hud.elitesSlain }] : []),
           ]}
           primaryLabel={activeChallenge ? '再挑戰一次' : '原地圖再試'}
           onPrimary={retryRun}
@@ -1200,6 +1251,9 @@ export default function App() {
                 ['分數', hud.score],
                 ['剩餘 HP', hud.hp],
                 ['擊殺', hud.kills],
+                ...(hud.coilCrushes > 0 ? [['蛇陣絞殺', hud.coilCrushes]] : []),
+                ...(hud.grazes > 0 ? [['擦彈', hud.grazes]] : []),
+                ...(hud.elitesSlain > 0 ? [['擊殺菁英', hud.elitesSlain]] : []),
                 ...(hud.ironsnake ? [['鐵蛇通關', meta.ironsnakeClears]] : []),
               ].map(([label, value]) => (
                 <div

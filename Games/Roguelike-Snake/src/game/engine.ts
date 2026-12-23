@@ -25,9 +25,17 @@ import {
   ENERGY_UPGRADE_COST,
   ENERGY_UPGRADE_AMOUNT,
   BOSS_BREAK_DURATION_MS,
+  COIL_CRUSH_ENERGY,
+  COIL_MAX_POCKET_TILES,
+  COIL_MIN_LENGTH,
+  COIL_MIN_SNAKE_BORDER,
   COMBO_MAX_BONUS_PCT,
   COMBO_STEP_PCT,
   COMBO_WINDOW_MS,
+  ELITE_BONUS_COINS,
+  ELITE_BONUS_ENERGY,
+  GRAZE_ENERGY,
+  GRAZE_SCORE,
   HEAVY_DASH_LENGTH,
   HEAVY_DASH_MAW4_LENGTH,
   LENGTH_SCORE_MAX_PCT,
@@ -57,10 +65,12 @@ import {
   chebyshev,
   collectFloorCells,
   generateTerrain,
+  index as tileIndex,
   isWall,
   samePos,
 } from './level';
 import { paths, type Path } from './eclipse';
+import { FLOOR_MUTATOR_BY_ID, rollFloorMutator } from './mutators';
 import { RELIC_BY_ID, rollRelicChoices } from './relics';
 import type { ModKey } from './relics';
 import { createRng } from './rng';
@@ -171,7 +181,11 @@ export function isHeavyDashReady(state: GameState): boolean {
 }
 
 export function coinGainPct(state: GameState): number {
-  return relicMod(state, 'coinPct') + (synergyTierFor(state.relics, 'gilded') >= 4 ? 35 : 0);
+  return (
+    relicMod(state, 'coinPct') +
+    (synergyTierFor(state.relics, 'gilded') >= 4 ? 35 : 0) +
+    (state.floorMutator === 'golden_tide' ? 30 : 0)
+  );
 }
 
 export function lengthScoreBonusPct(state: GameState): number {
@@ -242,7 +256,7 @@ function rollFruitType(state: GameState): FruitType {
   const golden =
     (0.1 + state.floor * 0.01) *
     (hasRelic(state, 'alchemy') ? 2 : 1) *
-    (1 + relicMod(state, 'goldenPct') / 100);
+    (1 + (relicMod(state, 'goldenPct') + (state.floorMutator === 'golden_tide' ? 150 : 0)) / 100);
   const cursed = state.floor >= 3 ? 0.1 : 0;
   const roll = state.rng();
   if (roll < golden) return 'golden';
@@ -339,6 +353,7 @@ export function buildFloor(state: GameState, floor: number): void {
   state.floor = floor;
   state.tiles = terrain.tiles;
   state.layout = hidden ? '蝕月之眼' : terrain.layout;
+  state.floorMutator = rollFloorMutator(state.seed, floor, boss, Boolean(state.eclipse));
 
   state.snake = buildStartingSnake(state, length);
   state.prevSnake = state.snake.map((segment) => ({ ...segment }));
@@ -352,7 +367,9 @@ export function buildFloor(state: GameState, floor: number): void {
   state.spikes = [];
   state.exit = null;
   state.eaten = 0;
-  state.quota = boss ? 0 : state.eclipse ? floor + 2 : Math.min(4 + floor, 12);
+  const baseQuota = boss ? 0 : state.eclipse ? floor + 2 : Math.min(4 + floor, 12);
+  state.quota =
+    !boss && state.floorMutator === 'overgrowth' ? Math.max(3, baseQuota - 1) : baseQuota;
   state.ghostUsed = false;
   state.effects = [];
 
@@ -372,6 +389,10 @@ export function buildFloor(state: GameState, floor: number): void {
     const count = Math.min(1 + floor, 7);
     for (let i = 0; i < count; i++) {
       spawnEnemy(state, pool[Math.floor(state.rng() * pool.length)]);
+    }
+    if (!state.eclipse && state.enemies.length > 0 && (floor >= 3 || state.floorMutator === 'blood_moon')) {
+      state.enemies[0].elite = true;
+      state.enemies[0].shield = 1;
     }
   }
 
@@ -480,6 +501,10 @@ export function createRun(seed: number, options: CreateRunOptions = {}): GameSta
     comboUntil: 0,
     maxCombo: 0,
     wallBreaks: 0,
+    floorMutator: null,
+    grazes: 0,
+    coilCrushes: 0,
+    elitesSlain: 0,
     floorEvent: null,
     floorEventResolved: false,
     effects: [],
@@ -583,21 +608,156 @@ function payBloodPrice(state: GameState): void {
   }
 }
 
-function removeEnemy(state: GameState, index: number, reward: boolean): void {
+function removeEnemy(state: GameState, index: number, reward: boolean, bountyMult = 1): void {
   const [enemy] = state.enemies.splice(index, 1);
-  addEffect(state, 'burst', enemy.pos, '#fbbf24', 1, 340);
+  const elite = Boolean(enemy.elite);
+  addEffect(state, 'burst', enemy.pos, elite ? '#c084fc' : '#fbbf24', elite ? 1.8 : 1, elite ? 460 : 340);
   if (!reward) return;
+  const mutatorMult = state.floorMutator === 'blood_moon' ? 2 : 1;
+  const totalMult = bountyMult * mutatorMult;
   state.kills += 1;
-  state.coins += 1 + Math.round(coinGainPct(state) / 100);
-  addScore(state, SCORE_KILL);
-  state.events.push({ type: 'kill' });
+  const baseCoins = 1 + Math.round(coinGainPct(state) / 100);
+  state.coins += baseCoins * totalMult + (elite ? ELITE_BONUS_COINS : 0);
+  addScore(state, SCORE_KILL * (elite ? 3 : 1) * totalMult);
+  if (elite) {
+    state.elitesSlain += 1;
+    state.energy = Math.min(state.maxEnergy, state.energy + ELITE_BONUS_ENERGY);
+    state.events.push({ type: 'kill', text: `👑 擊殺菁英！+${ELITE_BONUS_COINS} 金幣 · +${ELITE_BONUS_ENERGY} 能量` });
+  } else {
+    state.events.push({ type: 'kill' });
+  }
+}
+
+function strikeEnemy(state: GameState, index: number, pierceShield = false, bountyMult = 1): 'broken' | 'killed' {
+  const enemy = state.enemies[index];
+  if (enemy && enemy.shield && enemy.shield > 0 && !pierceShield) {
+    enemy.shield = 0;
+    addEffect(state, 'ring', enemy.pos, '#facc15', 2, 420);
+    addEffect(state, 'burst', enemy.pos, '#38bdf8', 1.4, 340);
+    state.events.push({ type: 'eliteBreak', text: '🛡️ 菁英破甲！再補一擊！' });
+    return 'broken';
+  }
+  removeEnemy(state, index, true, bountyMult);
+  return 'killed';
+}
+
+/**
+ * Signature snake tactic: encircling enemies in a small closed pocket bounded by walls
+ * and at least `COIL_MIN_SNAKE_BORDER` snake segments crushes them all for 2x bounty.
+ */
+export function checkCoilCrush(state: GameState): number {
+  if (state.phase !== 'playing' || state.eclipse) return 0;
+  if (state.snake.length < COIL_MIN_LENGTH || state.enemies.length === 0) return 0;
+
+  const snakeMask = new Uint8Array(GRID * GRID);
+  for (const seg of state.snake) {
+    snakeMask[tileIndex(seg.x, seg.y)] = 1;
+  }
+
+  const scanned = new Uint8Array(GRID * GRID);
+  const crushIds = new Set<number>();
+  const pocketCells = new Set<number>();
+
+  for (const enemy of state.enemies) {
+    const startId = tileIndex(enemy.pos.x, enemy.pos.y);
+    if (scanned[startId] || snakeMask[startId]) continue;
+
+    const queue: number[] = [startId];
+    const localPocket: number[] = [startId];
+    const touchedSnake = new Set<number>();
+    scanned[startId] = 1;
+    let escaped = false;
+
+    for (let headIdx = 0; headIdx < queue.length; headIdx++) {
+      const id = queue[headIdx];
+      const cx = id % GRID;
+      const cy = Math.floor(id / GRID);
+      for (const dir of ALL_DIRS) {
+        const nx = cx + DELTA[dir].x;
+        const ny = cy + DELTA[dir].y;
+        if (isWall(state.tiles, nx, ny)) continue;
+        const nid = tileIndex(nx, ny);
+        if (snakeMask[nid]) {
+          touchedSnake.add(nid);
+          continue;
+        }
+        if (scanned[nid]) continue;
+        scanned[nid] = 1;
+        localPocket.push(nid);
+        queue.push(nid);
+        if (localPocket.length > COIL_MAX_POCKET_TILES) {
+          escaped = true;
+          break;
+        }
+      }
+      if (escaped) break;
+    }
+
+    if (!escaped && touchedSnake.size >= COIL_MIN_SNAKE_BORDER) {
+      const localSet = new Set(localPocket);
+      for (const cellId of localPocket) pocketCells.add(cellId);
+      for (const foe of state.enemies) {
+        if (localSet.has(tileIndex(foe.pos.x, foe.pos.y))) {
+          crushIds.add(foe.id);
+        }
+      }
+    }
+  }
+
+  if (crushIds.size === 0) return 0;
+
+  let crushed = 0;
+  for (let i = state.enemies.length - 1; i >= 0; i--) {
+    const foe = state.enemies[i];
+    if (!crushIds.has(foe.id)) continue;
+    addEffect(state, 'ring', foe.pos, '#34d399', 2.4, 520);
+    removeEnemy(state, i, true, 2);
+    state.energy = Math.min(state.maxEnergy, state.energy + COIL_CRUSH_ENERGY);
+    crushed += 1;
+  }
+
+  // Also purge any projectiles trapped inside the crushed coil
+  for (let i = state.projectiles.length - 1; i >= 0; i--) {
+    const p = state.projectiles[i];
+    if (pocketCells.has(tileIndex(p.pos.x, p.pos.y))) {
+      state.projectiles.splice(i, 1);
+    }
+  }
+
+  state.coilCrushes += crushed;
+  state.events.push({
+    type: 'coilCrush',
+    text:
+      crushed > 1
+        ? `🐍 蛇陣絞殺！×${crushed}（雙倍賞金 · +${crushed * COIL_CRUSH_ENERGY} 能量）`
+        : `🐍 蛇陣絞殺！（雙倍賞金 · +${COIL_CRUSH_ENERGY} 能量）`,
+  });
+  return crushed;
+}
+
+/** Reward close-call dodging when an enemy projectile passes adjacent to the snake head. */
+function checkGraze(state: GameState): void {
+  if (state.phase !== 'playing' || state.projectiles.length === 0) return;
+  const head = state.snake[0];
+  if (!head) return;
+  for (const p of state.projectiles) {
+    if (p.grazed) continue;
+    if (chebyshev(p.pos, head) === 1 && !samePos(p.pos, head)) {
+      p.grazed = true;
+      state.grazes += 1;
+      state.energy = Math.min(state.maxEnergy, state.energy + GRAZE_ENERGY);
+      addScore(state, GRAZE_SCORE);
+      addEffect(state, 'ring', head, '#38bdf8', 1.35, 260);
+      state.events.push({ type: 'graze', text: `⚡ 擦彈 +${GRAZE_ENERGY} 能量` });
+    }
+  }
 }
 
 function shockwave(state: GameState): void {
   const head = state.snake[0];
   addEffect(state, 'ring', head, '#a78bfa', 3.5, 600);
   for (let i = state.enemies.length - 1; i >= 0; i--) {
-    if (chebyshev(state.enemies[i].pos, head) <= 3) removeEnemy(state, i, true);
+    if (chebyshev(state.enemies[i].pos, head) <= 3) strikeEnemy(state, i, false);
   }
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     if (chebyshev(state.projectiles[i].pos, head) <= 3) state.projectiles.splice(i, 1);
@@ -625,7 +785,11 @@ function eatFruit(state: GameState, fruit: Fruit): void {
     }
 
     if (!ascetic) {
-      state.growth += Math.max(0, 1 + (hasRelic(state, 'gluttony') ? 1 : 0) + relicMod(state, 'growth'));
+      const mutatorGrowth = state.floorMutator === 'overgrowth' ? 1 : 0;
+      state.growth += Math.max(
+        0,
+        1 + mutatorGrowth + (hasRelic(state, 'gluttony') ? 1 : 0) + relicMod(state, 'growth'),
+      );
     }
     if (fruit.type === 'golden') {
       state.coins += 3 + Math.round((3 * coinGainPct(state)) / 100);
@@ -747,7 +911,12 @@ function moveSnake(state: GameState): void {
   const enemyIndex = state.enemies.findIndex((enemy) => samePos(enemy.pos, target));
   if (enemyIndex >= 0) {
     if (invulnerable || hasRelic(state, 'fang')) {
-      removeEnemy(state, enemyIndex, true);
+      const outcome = strikeEnemy(state, enemyIndex, false);
+      if (outcome === 'broken') {
+        state.invulnUntil = Math.max(state.invulnUntil, state.time + 350);
+        bounce(state);
+        return;
+      }
     } else {
       hurt(state);
       bounce(state);
@@ -757,6 +926,8 @@ function moveSnake(state: GameState): void {
 
   advance(state, target);
   consumeFruits(state);
+  checkCoilCrush(state);
+  checkGraze(state);
 
   if (state.exit && samePos(state.snake[0], state.exit)) enterExit(state);
 }
@@ -816,11 +987,11 @@ function resolveEnemyContacts(state: GameState): void {
 
     const onHead = samePos(state.snake[0], enemy.pos);
     if (state.time < state.invulnUntil || hasRelic(state, 'fang')) {
-      removeEnemy(state, i, true);
+      strikeEnemy(state, i, false);
       continue;
     }
     if (hasRelic(state, 'thorn') && !onHead) {
-      removeEnemy(state, i, true);
+      strikeEnemy(state, i, false);
       continue;
     }
     hurt(state);
@@ -853,6 +1024,7 @@ function updateProjectiles(state: GameState): void {
       if (state.time >= state.invulnUntil) hurt(state,'遭投射物擊中。用脈衝清除附近的投射物。');
     }
   }
+  checkGraze(state);
 }
 
 function teleportBoss(state: GameState): void {
@@ -964,7 +1136,8 @@ export function tick(state: GameState): void {
   state.tick += 1;
   state.time += state.moveInterval;
   const lunarRegen = state.eclipse && state.boss ? 3 : 0;
-  state.energy = Math.min(state.maxEnergy, state.energy + ENERGY_REGEN_PER_TICK + lunarRegen);
+  const regenMult = state.floorMutator === 'volatile_veins' ? 3 : 1;
+  state.energy = Math.min(state.maxEnergy, state.energy + ENERGY_REGEN_PER_TICK * regenMult + lunarRegen);
   if (state.combo > 0 && state.time >= state.comboUntil) {
     state.combo = 0;
   }
@@ -1002,7 +1175,10 @@ export function dash(state: GameState): void {
     state.energy -= cost;
   }
 
-  const cooldown = DASH_COOLDOWN_MS * (galeTier >= 2 ? 0.75 : 1);
+  const cooldown =
+    DASH_COOLDOWN_MS *
+    (galeTier >= 2 ? 0.75 : 1) *
+    (state.floorMutator === 'volatile_veins' ? 0.8 : 1);
   state.dashReadyAt = state.time + cooldown;
   state.dashUntil = state.time + DASH_INVULN_MS;
   state.invulnUntil = Math.max(state.invulnUntil, state.dashUntil);
@@ -1050,8 +1226,8 @@ export function dash(state: GameState): void {
 
     const enemyIndex = state.enemies.findIndex((enemy) => samePos(enemy.pos, target));
     if (enemyIndex >= 0) {
-      removeEnemy(state, enemyIndex, true);
-      if (galeTier >= 4) {
+      const outcome = strikeEnemy(state, enemyIndex, heavy);
+      if (outcome === 'killed' && galeTier >= 4) {
         state.energy = Math.min(state.maxEnergy, state.energy + 15);
       }
     }
@@ -1065,6 +1241,8 @@ export function dash(state: GameState): void {
       return;
     }
   }
+  checkCoilCrush(state);
+  checkGraze(state);
 }
 
 export const PULSE_COST = 40;
@@ -1092,11 +1270,13 @@ export function venomPulse(state: GameState): boolean {
   const clearedProj = prevProj - state.projectiles.length;
 
   let killed = 0;
+  let broken = 0;
   for (let i = state.enemies.length - 1; i >= 0; i--) {
     const enemy = state.enemies[i];
     if (chebyshev(enemy.pos, head) <= PULSE_RADIUS) {
-      removeEnemy(state, i, true);
-      killed += 1;
+      const outcome = strikeEnemy(state, i, false);
+      if (outcome === 'killed') killed += 1;
+      else broken += 1;
     }
   }
 
@@ -1120,8 +1300,8 @@ export function venomPulse(state: GameState): boolean {
     text:
       bossBroken
         ? `猛毒脈衝！淨化破除 ${clearedProj} 毒液 · 首領破防虛弱！`
-        : killed > 0 || clearedProj > 0
-          ? `猛毒脈衝！淨化 ${killed} 敵 · 破除 ${clearedProj} 毒液`
+        : killed > 0 || broken > 0 || clearedProj > 0
+          ? `猛毒脈衝！淨化 ${killed} 敵${broken > 0 ? ` · 破甲 ${broken} 菁英` : ''} · 破除 ${clearedProj} 毒液`
           : '猛毒脈衝！',
   });
   return true;
@@ -1184,7 +1364,11 @@ export function chooseRelic(state: GameState, id: RelicId): void {
   state.floorEventResolved = true;
   buildFloor(state, state.floor + 1);
   state.phase = 'playing';
-  state.events.push({ type: 'floor', text: `第 ${state.floor} 層` });
+  const mutator = state.floorMutator ? FLOOR_MUTATOR_BY_ID[state.floorMutator] : null;
+  state.events.push({
+    type: 'floor',
+    text: mutator ? `第 ${state.floor} 層 · ${mutator.icon} ${mutator.name}` : `第 ${state.floor} 層`,
+  });
 }
 
 export function rerollRelics(state: GameState): void {

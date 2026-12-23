@@ -1,7 +1,9 @@
 import { altarChoice, remember } from '../src/game/eclipse.js';
+import { rollFloorMutator } from '../src/game/mutators.js';
 import { previewSynergyGain, synergyTierFor } from '../src/game/synergies.js';
 import {
   applyFloorPact,
+  checkCoilCrush,
   dashCostFor,
   isHeavyDashReady,
   lengthScoreBonusPct,
@@ -1417,4 +1419,97 @@ assert.equal(applyFloorPact(ironPact, 'blood_pact'), false, 'ironsnake cannot ta
 skipFloorPact(ironPact);
 assert.equal(ironPact.floorEventResolved, true);
 
-console.log('Roguelike Snake logic self-check passed, including synergies, combo, boss phase 2, pacts, and eclipse clears.');
+// Verify Floor Mutators (deterministic, non-boss, non-eclipse, floor >= 2)
+assert.equal(rollFloorMutator(77, 1, false, false), null);
+assert.equal(rollFloorMutator(77, 5, true, false), null);
+assert.equal(rollFloorMutator(77, 2, false, true), null);
+const m2 = rollFloorMutator(77, 2, false, false);
+assert.ok(m2 !== null, 'Floor 2 normal run should have a deterministic mutator');
+assert.equal(rollFloorMutator(77, 2, false, false), m2, 'Mutator should be deterministic per seed & floor');
+
+// Verify Elite spawn on floor 3, normal dash shield break, and heavy dash one-shot
+const eliteFloor = createRun(55);
+buildFloor(eliteFloor, 3);
+assert.equal(eliteFloor.enemies[0]?.elite, true, 'Floor 3 should promote an Elite enemy');
+assert.equal(eliteFloor.enemies[0]?.shield, 1, 'Elite enemy should start with 1 shield');
+
+const eliteTest = createRun(56);
+eliteTest.enemies = [
+  { id: 900, type: 'wisp', pos: { x: 12, y: 10 }, prev: { x: 12, y: 10 }, offset: 1, elite: true, shield: 1 },
+];
+eliteTest.spikes = [];
+eliteTest.fruits = [];
+eliteTest.energy = 100;
+eliteTest.time = 1000;
+eliteTest.dashReadyAt = 0;
+setSnake(eliteTest, [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }], 'right');
+dash(eliteTest);
+assert.equal(eliteTest.enemies.length, 1, 'Normal dash should break Elite shield without killing');
+assert.equal(eliteTest.enemies[0].shield, 0, 'Elite shield should drop to 0 after first hit');
+assert.ok(eliteTest.events.some((e) => e.type === 'eliteBreak'));
+
+// Heavy dash pierces Elite shield in one hit and grants bonus coins & energy
+const heavyElite = createRun(57);
+heavyElite.enemies = [
+  { id: 901, type: 'wisp', pos: { x: 12, y: 10 }, prev: { x: 12, y: 10 }, offset: 1, elite: true, shield: 1 },
+];
+heavyElite.spikes = [];
+heavyElite.fruits = [];
+heavyElite.energy = 50;
+heavyElite.coins = 0;
+heavyElite.time = 1000;
+heavyElite.dashReadyAt = 0;
+heavyElite.snake = Array.from({ length: 10 }, (_, i) => ({ x: 10 - i, y: 10 }));
+heavyElite.prevSnake = heavyElite.snake.map((p) => ({ ...p }));
+heavyElite.dir = 'right';
+dash(heavyElite);
+assert.equal(heavyElite.enemies.length, 0, 'Heavy dash should pierce Elite shield and one-shot');
+assert.equal(heavyElite.elitesSlain, 1);
+assert.ok(heavyElite.coins >= 5, 'Elite kill should grant base + bonus coins');
+
+// Verify Bullet Graze awards energy & score once per bolt
+const grazeRun = createRun(58);
+grazeRun.enemies = [];
+grazeRun.spikes = [];
+grazeRun.fruits = [];
+grazeRun.energy = 20;
+grazeRun.score = 0;
+setSnake(grazeRun, [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }], 'right');
+grazeRun.projectiles = [
+  { id: 700, pos: { x: 12, y: 9 }, prev: { x: 13, y: 9 }, dir: 'left' },
+];
+tick(grazeRun);
+assert.equal(grazeRun.grazes, 1, 'Adjacent projectile should trigger graze once');
+assert.ok(grazeRun.energy > 28, 'Graze should restore energy');
+assert.ok(grazeRun.score >= 20, 'Graze should award score');
+assert.equal(grazeRun.projectiles[0]?.grazed, true);
+tick(grazeRun);
+assert.equal(grazeRun.grazes, 1, 'Same projectile must not trigger graze twice');
+
+// Verify Coil Crush encircles & crushes even a shielded Elite for 2x bounty + energy
+const coilRun = createRun(59);
+coilRun.enemies = [
+  { id: 800, type: 'wisp', pos: { x: 10, y: 10 }, prev: { x: 10, y: 10 }, offset: 1, elite: true, shield: 1 },
+];
+coilRun.projectiles = [
+  { id: 801, pos: { x: 10, y: 10 }, prev: { x: 10, y: 10 }, dir: 'up' },
+];
+coilRun.spikes = [];
+coilRun.fruits = [];
+coilRun.energy = 20;
+coilRun.coins = 0;
+// Form a tight 3x3 ring around (10,10): 8 snake segments completely surrounding (10,10)
+coilRun.snake = [
+  { x: 9, y: 9 }, { x: 10, y: 9 }, { x: 11, y: 9 }, { x: 11, y: 10 },
+  { x: 11, y: 11 }, { x: 10, y: 11 }, { x: 9, y: 11 }, { x: 9, y: 10 },
+];
+const crushedCount = checkCoilCrush(coilRun);
+assert.equal(crushedCount, 1, 'Encircling enemy in closed snake coil should crush it');
+assert.equal(coilRun.enemies.length, 0, 'Crushed shielded Elite should be defeated immediately');
+assert.equal(coilRun.projectiles.length, 0, 'Projectiles inside crushed coil should be purged');
+assert.equal(coilRun.coilCrushes, 1);
+assert.ok(coilRun.coins >= 6, 'Coil Crush on Elite should grant 2x bounty + elite bonus');
+assert.ok(coilRun.energy >= 55, 'Coil Crush + Elite kill should restore substantial energy');
+assert.ok(coilRun.events.some((e) => e.type === 'coilCrush'));
+
+console.log('Roguelike Snake logic self-check passed, including synergies, combo, boss phase 2, pacts, coil crush, graze, elites, mutators, and eclipse clears.');

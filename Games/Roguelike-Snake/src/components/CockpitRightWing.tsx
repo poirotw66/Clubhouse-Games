@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { BookOpen, Box, Flame, Info, Skull, Sparkles, Swords } from 'lucide-react';
-import { enemyImageUrl, relicImageUrl } from '../artUrls';
+import { enemyImageUrl } from '../artUrls';
+import { FLOOR_MUTATOR_BY_ID } from '../game/mutators';
 import { RELIC_BY_ID } from '../game/relics';
-import type { RelicId } from '../game/types';
+import type { FloorMutatorId, RelicId } from '../game/types';
+import { RelicIcon } from './RelicIcon';
 
 interface CockpitRightWingProps {
   floor: number;
@@ -15,6 +17,7 @@ interface CockpitRightWingProps {
   energy: number;
   hp: number;
   isBossActive: boolean;
+  floorMutator?: FloorMutatorId | null;
 }
 
 export function CockpitRightWing({
@@ -28,22 +31,26 @@ export function CockpitRightWing({
   energy,
   hp,
   isBossActive,
+  floorMutator = null,
 }: CockpitRightWingProps) {
   const [inspectedRelic, setInspectedRelic] = useState<RelicId | null>(null);
+  const mutator = floorMutator ? FLOOR_MUTATOR_BY_ID[floorMutator] : null;
 
   const nextBossFloor = Math.ceil(floor / 5) * 5;
   const floorsToBoss = nextBossFloor - floor;
 
   // Dynamic context-aware tips
-  let codexTip = '每吃滿本層果實配額即可開啟出口傳送門，前往下層探索。';
+  let codexTip = '長蛇繞行包圍敵人可觸發「蛇陣絞殺」享雙倍賞金；貼身閃過毒彈可「擦彈」充能！';
   if (isBossActive) {
-    codexTip = '🎯 鎖定首領核心！首領受護盾保護，先施放猛毒脈衝 (E) 擊碎投射物並破防，在虛弱窗口內以衝刺 (Space) 撞擊核心！';
+    codexTip = '🎯 鎖定首領核心！先施放猛毒脈衝 (E) 破防，再用衝刺 (Space) 撞擊；達重鱗長度可造成雙倍傷害！';
   } else if (exitOpen) {
-    codexTip = '🌀 出口星門已開啟！迅速前往傳送門，挑選本層遺物強化蛇身構築！';
+    codexTip = '🌀 出口星門已開啟！迅速前往傳送門，挑選本層遺物強化流派共鳴！';
   } else if (hp === 1) {
-    codexTip = '🚨 警報：命懸一線！避免深入自撞死角，保留 30 點動能作為緊急逃生衝刺！';
+    codexTip = '🚨 警報：命懸一線！避免深入自撞死角，保留動能作為緊急逃生衝刺！';
+  } else if (mutator) {
+    codexTip = `${mutator.icon} 本層異象「${mutator.name}」：${mutator.detailText}`;
   } else if (energy >= 90) {
-    codexTip = '⚡ 動能已充盈！可隨時使用 Space 衝刺斬殺沿途敵人，或按 E 釋放猛毒脈衝清場！';
+    codexTip = '⚡ 動能已充盈！可用 Space 衝刺斬殺敵人或破除菁英護盾，或按 E 釋放猛毒脈衝！';
   } else if (floorsToBoss === 1) {
     codexTip = '⚠️ 下一層為首領房！請確保血量與動能維持高檔，準備迎戰腐化核心！';
   }
@@ -98,13 +105,7 @@ export function CockpitRightWing({
                   }`}
                   title={def?.text}
                 >
-                  <img
-                    src={relicImageUrl(id)}
-                    alt=""
-                    className="w-4 h-4 rounded object-cover"
-                    draggable={false}
-                    aria-hidden
-                  />
+                  <RelicIcon id={id} className="w-4 h-4 rounded object-cover" fallbackClassName="text-[10px]" />
                   <span className="text-[11px] font-medium">{def?.name}</span>
                 </button>
               );

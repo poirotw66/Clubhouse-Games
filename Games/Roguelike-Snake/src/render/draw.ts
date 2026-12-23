@@ -238,49 +238,70 @@ function drawEnemy(
 ): void {
   const cx = (pos.x + 0.5) * cell;
   const cy = (pos.y + 0.5) * cell;
-  const size = cell * 0.85;
-  if (drawSprite(ctx, `enemies/${enemy.type}.jpg`, cx, cy, size)) return;
+  const size = cell * (enemy.elite ? 0.96 : 0.85);
+  const pulse = 0.5 + 0.5 * Math.sin(now / 220 + enemy.id);
 
-  if (enemy.type === 'wisp') {
-    const wobble = Math.sin(now / 200 + enemy.id) * cell * 0.06;
-    ctx.globalAlpha = 0.3;
-    ctx.fillStyle = COLORS.wisp;
+  if (enemy.elite) {
+    ctx.save();
+    ctx.strokeStyle = enemy.shield && enemy.shield > 0 ? '#38bdf8' : '#c084fc';
+    ctx.lineWidth = 2.2;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = enemy.shield && enemy.shield > 0 ? '#38bdf8' : '#a855f7';
+    ctx.globalAlpha = 0.65 + pulse * 0.3;
     ctx.beginPath();
-    ctx.arc(cx, cy + wobble, cell * 0.42, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.beginPath();
-    ctx.arc(cx, cy + wobble, cell * 0.24, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(cx - cell * 0.08, cy + wobble - cell * 0.04, cell * 0.05, 0, Math.PI * 2);
-    ctx.arc(cx + cell * 0.08, cy + wobble - cell * 0.04, cell * 0.05, 0, Math.PI * 2);
-    ctx.fill();
-    return;
+    ctx.arc(cx, cy, cell * (0.5 + pulse * 0.06), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
-  if (enemy.type === 'stalker') {
-    ctx.fillStyle = COLORS.stalker;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - cell * 0.34);
-    ctx.lineTo(cx + cell * 0.32, cy + cell * 0.28);
-    ctx.lineTo(cx - cell * 0.32, cy + cell * 0.28);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#fff7ed';
-    ctx.beginPath();
-    ctx.arc(cx, cy + cell * 0.02, cell * 0.08, 0, Math.PI * 2);
-    ctx.fill();
-    return;
+  let drewSprite = drawSprite(ctx, `enemies/${enemy.type}.jpg`, cx, cy, size);
+  if (!drewSprite) {
+    if (enemy.type === 'wisp') {
+      const wobble = Math.sin(now / 200 + enemy.id) * cell * 0.06;
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = COLORS.wisp;
+      ctx.beginPath();
+      ctx.arc(cx, cy + wobble, cell * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy + wobble, cell * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(cx - cell * 0.08, cy + wobble - cell * 0.04, cell * 0.05, 0, Math.PI * 2);
+      ctx.arc(cx + cell * 0.08, cy + wobble - cell * 0.04, cell * 0.05, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (enemy.type === 'stalker') {
+      ctx.fillStyle = COLORS.stalker;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - cell * 0.34);
+      ctx.lineTo(cx + cell * 0.32, cy + cell * 0.28);
+      ctx.lineTo(cx - cell * 0.32, cy + cell * 0.28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fff7ed';
+      ctx.beginPath();
+      ctx.arc(cx, cy + cell * 0.02, cell * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = COLORS.spitter;
+      roundRect(ctx, cx - cell * 0.32, cy - cell * 0.32, cell * 0.64, cell * 0.64, cell * 0.16);
+      ctx.fillStyle = '#1a2e05';
+      ctx.beginPath();
+      ctx.arc(cx, cy, cell * 0.14 * (1 + 0.2 * Math.sin(now / 150)), 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
-  ctx.fillStyle = COLORS.spitter;
-  roundRect(ctx, cx - cell * 0.32, cy - cell * 0.32, cell * 0.64, cell * 0.64, cell * 0.16);
-  ctx.fillStyle = '#1a2e05';
-  ctx.beginPath();
-  ctx.arc(cx, cy, cell * 0.14 * (1 + 0.2 * Math.sin(now / 150)), 0, Math.PI * 2);
-  ctx.fill();
+  if (enemy.elite) {
+    ctx.save();
+    ctx.font = `bold ${Math.max(8, Math.floor(cell * 0.42))}px system-ui, sans-serif`;
+    ctx.fillStyle = enemy.shield && enemy.shield > 0 ? '#fde047' : '#e9d5ff';
+    ctx.textAlign = 'center';
+    ctx.fillText(enemy.shield && enemy.shield > 0 ? '★' : '✦', cx, cy - cell * 0.48);
+    ctx.restore();
+  }
 }
 
 function drawBoss(

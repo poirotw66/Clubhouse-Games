@@ -71,3 +71,13 @@ export const PACT_FEAST_GROWTH = 3;
 export const PACT_FEAST_SCORE = 350;
 export const PACT_GILDED_COST = 6;
 export const PACT_GILDED_IRONSNAKE_ENERGY = 30;
+
+/** Bullet graze, coil encirclement crush, and elite reward tuning. */
+export const GRAZE_ENERGY = 8;
+export const GRAZE_SCORE = 20;
+export const COIL_MIN_LENGTH = 6;
+export const COIL_MAX_POCKET_TILES = 24;
+export const COIL_MIN_SNAKE_BORDER = 4;
+export const COIL_CRUSH_ENERGY = 15;
+export const ELITE_BONUS_COINS = 4;
+export const ELITE_BONUS_ENERGY = 20;

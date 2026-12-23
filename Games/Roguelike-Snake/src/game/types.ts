@@ -20,6 +20,9 @@ export interface Enemy {
   pos: Vec;
   prev: Vec;
   offset: number;
+  /** Elite foes carry a shield layer and drop rich rewards on defeat. */
+  elite?: boolean;
+  shield?: number;
 }
 
 export interface Projectile {
@@ -27,6 +30,8 @@ export interface Projectile {
   pos: Vec;
   prev: Vec;
   dir: Dir;
+  /** Prevents the same bolt from awarding graze energy more than once. */
+  grazed?: boolean;
 }
 
 /** Floor trap that extends and retracts on a fixed tick cycle. */
@@ -48,6 +53,8 @@ export interface Boss {
 
 export type FloorEventId = 'blood_pact' | 'feast_pact' | 'gilded_pact';
 
+export type FloorMutatorId = 'golden_tide' | 'volatile_veins' | 'blood_moon' | 'overgrowth';
+
 export type EffectKind = 'ring' | 'burst' | 'slash';
 
 export interface Effect {
@@ -64,6 +71,9 @@ export type GameEventType =
   | 'golden'
   | 'cursed'
   | 'combo'
+  | 'graze'
+  | 'coilCrush'
+  | 'eliteBreak'
   | 'hurt'
   | 'kill'
   | 'dash'
@@ -154,6 +164,12 @@ export interface GameState {
   maxCombo: number;
   /** Interior walls shattered by heavy dash (maw 4-set). */
   wallBreaks: number;
+  /** Active per-floor anomaly mutator (floors >= 2, non-boss, non-eclipse). */
+  floorMutator: FloorMutatorId | null;
+  /** Combat mastery stats tracked across the run. */
+  grazes: number;
+  coilCrushes: number;
+  elitesSlain: number;
   /** Optional between-floor pact event available on the relic screen. */
   floorEvent: FloorEventId[] | null;
   floorEventResolved: boolean;

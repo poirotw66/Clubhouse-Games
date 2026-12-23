@@ -1,9 +1,10 @@
 import { Coins, Compass, Heart, Layers, Zap } from 'lucide-react';
 import { RelicIcon } from './RelicIcon';
+import { FLOOR_MUTATOR_BY_ID } from '../game/mutators';
 import type { DirectionClearance, RiskLevel } from '../game/radar';
 import { RELIC_BY_ID } from '../game/relics';
 import { getSynergyStatuses } from '../game/synergies';
-import type { Dir, Phase, RelicId } from '../game/types';
+import type { Dir, FloorMutatorId, Phase, RelicId } from '../game/types';
 
 export interface HudSnapshot {
   phase: Phase;
@@ -32,6 +33,10 @@ export interface HudSnapshot {
   lengthBonusPct: number;
   heavyDashReady: boolean;
   wallBreaks: number;
+  floorMutator: FloorMutatorId | null;
+  grazes: number;
+  coilCrushes: number;
+  elitesSlain: number;
   endless: boolean;
   ironsnake: boolean;
   daily: boolean;
@@ -57,6 +62,7 @@ interface HudProps {
 export function Hud({ hud, seedLabel, onOpenLore }: HudProps) {
   const energyPercent = Math.round((hud.energy / hud.maxEnergy) * 100);
   const synergies = getSynergyStatuses(hud.relics).filter((s) => s.count > 0);
+  const mutator = hud.floorMutator ? FLOOR_MUTATOR_BY_ID[hud.floorMutator] : null;
   const objective = hud.bossMaxHp > 0
     ? `首領 ${hud.bossHp}/${hud.bossMaxHp}${hud.bossPhase2 ? ' · 狂暴' : ''}`
     : hud.exitOpen
@@ -159,8 +165,17 @@ export function Hud({ hud, seedLabel, onOpenLore }: HudProps) {
         </div>
       </div>
 
-      {(synergies.length > 0 || hud.combo >= 2 || hud.heavyDashReady) && (
+      {(mutator || synergies.length > 0 || hud.combo >= 2 || hud.heavyDashReady) && (
         <div className="flex flex-wrap items-center gap-1.5">
+          {mutator && (
+            <span
+              title={mutator.detailText}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${mutator.badgeClass}`}
+            >
+              <span aria-hidden>{mutator.icon}</span>
+              {mutator.name} · {mutator.shortText}
+            </span>
+          )}
           {hud.combo >= 2 && (
             <span className="inline-flex items-center gap-1 rounded-full border border-orange-400/70 bg-orange-950/60 px-2 py-0.5 text-[11px] font-bold text-orange-200">
               🔥 連段 ×{hud.combo}
