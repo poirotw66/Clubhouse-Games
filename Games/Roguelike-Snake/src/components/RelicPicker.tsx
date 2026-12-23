@@ -1,5 +1,5 @@
 import { Dices, Flame, HeartPulse, Zap } from 'lucide-react';
-import { relicImageUrl } from '../artUrls';
+import { RelicIcon } from './RelicIcon';
 import {
   ENERGY_UPGRADE_AMOUNT,
   ENERGY_UPGRADE_COST,
@@ -170,12 +170,10 @@ export function RelicPicker({
                 onClick={() => onChoose(id)}
                 className={`snake-relic-card flex flex-col items-center gap-2 rounded-2xl border-2 p-4 text-center transition-transform hover:-translate-y-1 hover:brightness-110 ${RARITY_CLASS[relic.rarity]}`}
               >
-                <img
-                  src={relicImageUrl(id)}
-                  alt=""
+                <RelicIcon
+                  id={id}
                   className="w-12 h-12 rounded-xl object-cover border border-white/10 shadow"
-                  draggable={false}
-                  aria-hidden
+                  fallbackClassName="text-2xl"
                 />
                 <span className="text-base font-bold">{relic.name}</span>
                 <span className="text-[11px] uppercase tracking-wider opacity-70">

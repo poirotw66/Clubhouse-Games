@@ -1,5 +1,5 @@
 import { GRID } from '../game/config';
-import { isSpikeArmed } from '../game/engine';
+import { isHeavyDashReady, isSpikeArmed } from '../game/engine';
 import { index } from '../game/level';
 import type { Enemy, GameState, Vec } from '../game/types';
 
@@ -311,8 +311,20 @@ function drawBoss(
     ctx.stroke();
     ctx.restore();
   }
+  if (boss.phase2) {
+    ctx.save();
+    ctx.strokeStyle = '#fb7185';
+    ctx.lineWidth = 3;
+    ctx.shadowBlur = 14;
+    ctx.shadowColor = '#f43f5e';
+    ctx.globalAlpha = 0.55 + pulse * 0.4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, size / 2 + cell * 0.35 + pulse * 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.globalAlpha = 0.25 + pulse * 0.2;
-  ctx.fillStyle = COLORS.boss;
+  ctx.fillStyle = boss.phase2 ? '#f43f5e' : COLORS.boss;
   roundRect(ctx, x - cell * 0.2, y - cell * 0.2, size + cell * 0.4, size + cell * 0.4, cell * 0.6);
 
   ctx.globalAlpha = 1;
@@ -367,7 +379,7 @@ function drawBoss(
     ctx.restore();
   } else {
     ctx.save();
-    ctx.strokeStyle = '#38bdf8';
+    ctx.strokeStyle = boss.phase2 ? '#fb7185' : '#38bdf8';
     ctx.lineWidth = 2.5;
     ctx.globalAlpha = 0.6 + pulse * 0.3;
     ctx.beginPath();
@@ -375,9 +387,9 @@ function drawBoss(
     ctx.stroke();
 
     ctx.font = `bold ${Math.max(9, Math.floor(cell * 0.42))}px system-ui, sans-serif`;
-    ctx.fillStyle = '#7dd3fc';
+    ctx.fillStyle = boss.phase2 ? '#fda4af' : '#7dd3fc';
     ctx.textAlign = 'center';
-    ctx.fillText('🛡️ 毒霧護盾 (需脈衝破防)', cx, y + size + cell * 0.6);
+    ctx.fillText(boss.phase2 ? '🔥 狂暴護盾 (需脈衝破防)' : '🛡️ 毒霧護盾 (需脈衝破防)', cx, y + size + cell * 0.6);
     ctx.restore();
   }
 }
@@ -391,14 +403,18 @@ function drawSnake(
 ): void {
   const invulnerable = now < state.invulnUntil;
   const dashing = now < state.dashUntil;
+  const heavyReady = isHeavyDashReady(state);
   const blink = invulnerable && Math.floor(now / 90) % 2 === 0;
 
   ctx.save();
   ctx.globalAlpha = blink ? 0.45 : 1;
 
   if (dashing) {
-    ctx.shadowColor = '#67e8f9';
-    ctx.shadowBlur = cell * 0.9;
+    ctx.shadowColor = heavyReady ? '#facc15' : '#67e8f9';
+    ctx.shadowBlur = cell * (heavyReady ? 1.1 : 0.9);
+  } else if (heavyReady) {
+    ctx.shadowColor = '#f59e0b';
+    ctx.shadowBlur = cell * 0.45;
   }
 
   for (let i = state.snake.length - 1; i >= 0; i--) {

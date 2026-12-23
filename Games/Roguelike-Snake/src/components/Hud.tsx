@@ -1,5 +1,5 @@
 import { Coins, Compass, Heart, Layers, Zap } from 'lucide-react';
-import { relicImageUrl } from '../artUrls';
+import { RelicIcon } from './RelicIcon';
 import type { DirectionClearance, RiskLevel } from '../game/radar';
 import { RELIC_BY_ID } from '../game/relics';
 import { getSynergyStatuses } from '../game/synergies';
@@ -194,12 +194,10 @@ export function Hud({ hud, seedLabel, onOpenLore }: HudProps) {
               title={RELIC_BY_ID[id].text}
               className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-800/70 px-2 py-0.5 text-xs"
             >
-              <img
-                src={relicImageUrl(id)}
-                alt=""
+              <RelicIcon
+                id={id}
                 className="w-4 h-4 rounded object-cover"
-                draggable={false}
-                aria-hidden
+                fallbackClassName="text-[10px]"
               />
               {RELIC_BY_ID[id].name}
             </span>
