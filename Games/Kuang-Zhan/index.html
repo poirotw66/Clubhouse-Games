@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>狂戰 · Kuang-Zhan — 3D 武俠戰陣</title>
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Full-bleed Three.js 3D Wuxia Diorama -->
+    <canvas id="stageCanvas" aria-label="狂戰 3D 論劍舞台"></canvas>
+
+    <!-- 3D-tracked HTML floating unit HP/AP/PP plates & combat callouts -->
+    <div id="unitPlatesLayer" aria-hidden="true"></div>
+    <div id="floatLayer" aria-hidden="true"></div>
+
+    <!-- Dramatic Ink-Brush Skill Announcement Banner -->
+    <div id="skillBanner" class="hidden" aria-live="polite">
+      <div class="banner-inner">
+        <span id="bannerTag" class="banner-tag">絕學</span>
+        <span id="bannerActor" class="banner-actor">郭靖</span>
+        <span class="banner-sep">·</span>
+        <span id="bannerSkill" class="banner-skill">降龍掌・亢龍有悔</span>
+      </div>
+    </div>
+
+    <!-- TITLE OVERLAY -->
+    <section id="titleOverlay" class="overlay-screen">
+      <div class="title-top-bar">
+        <a class="ghost-pill" href="../../index.html" data-i18n="back_hub">← 返回總覽</a>
+        <div class="title-top-actions">
+          <button id="titleMuteBtn" type="button" class="ghost-pill" aria-label="音效">🔊</button>
+          <button id="titleLangBtn" type="button" class="ghost-pill">EN</button>
+        </div>
+      </div>
+
+      <div class="title-card">
+        <div class="seal-stamp" aria-hidden="true">武</div>
+        <div class="title-eyebrow" data-i18n="title_eyebrow">THREE.JS 3D 戰術編隊 × 真氣內勁連鎖</div>
+        <h1 class="game-title" data-i18n="game_title">狂戰</h1>
+        <p class="game-subtitle" data-i18n="game_subtitle">KUANG-ZHAN · 江湖群俠 3×2 論劍戰陣</p>
+        <p class="title-desc" data-i18n="title_desc">
+          排布郭靖、令狐沖、東方不敗等八大群俠的站位與條件戰術，以真氣 (AP) 出招、內勁 (PP) 見招拆招，在五座 3D 微縮江湖舞台決戰華山之巔。
+        </p>
+
+        <div class="title-actions">
+          <button id="startBtn" type="button" class="btn-imperial" data-i18n="btn_campaign">踏入江湖・開始遠征</button>
+          <button id="sandboxBtn" type="button" class="btn-jade" data-i18n="btn_sandbox">自由論劍沙盒</button>
+        </div>
+
+        <div class="title-feature-pills">
+          <span data-i18n="feat_1">3×2 前後排站位</span>
+          <span data-i18n="feat_2">AP / PP 被動連鎖</span>
+          <span data-i18n="feat_3">16 種條件式戰術</span>
+          <span data-i18n="feat_4">即時戰果預測</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOP HUD BAR (Prep & Battle) -->
+    <header id="topBar" class="hidden">
+      <div class="top-left">
+        <button id="menuBtn" type="button" class="hud-pill" data-i18n="btn_menu">主選單</button>
+        <div id="stageNav" class="stage-nav">
+          <button id="prevStageBtn" type="button" class="icon-btn" aria-label="上一關">◀</button>
+          <div class="stage-meta">
+            <div id="stageTitle" class="stage-title">第一回・襄陽初陣</div>
+            <div id="arenaSubtitle" class="arena-sub">襄陽城門外 · 青石城垣</div>
+          </div>
+          <button id="nextStageBtn" type="button" class="icon-btn" aria-label="下一關">▶</button>
+        </div>
+        <div id="sandboxPresets" class="sandbox-presets hidden">
+          <button type="button" class="preset-chip sel" data-preset="classic_3v3" data-i18n="preset_3v3">三俠初試</button>
+          <button type="button" class="preset-chip" data-preset="legends_5v5" data-i18n="preset_5v5">五絕交鋒</button>
+          <button type="button" class="preset-chip" data-preset="huashan_6v6" data-i18n="preset_6v6">華山滿編</button>
+          <select id="sandboxArenaSelect" class="arena-select" aria-label="選擇戰場"></select>
+        </div>
+      </div>
+
+      <!-- LIVE BATTLE PREVIEW BAR -->
+      <div id="previewCard" class="preview-card">
+        <div class="preview-head">
+          <span class="preview-label" data-i18n="preview_label">戰果預測</span>
+          <span id="previewOutcome" class="preview-outcome win">預計獲勝</span>
+          <button id="previewToggleBtn" type="button" class="mini-toggle" title="切換戰果預測">👁</button>
+        </div>
+        <div id="previewBars" class="preview-bars">
+          <div class="pbar-row">
+            <span class="pbar-side player" id="previewPlayerPct">我 82%</span>
+            <div class="pbar-track">
+              <div id="previewPlayerFill" class="pbar-fill player" style="width: 82%"></div>
+              <div id="previewEnemyFill" class="pbar-fill enemy" style="width: 18%"></div>
+            </div>
+            <span class="pbar-side enemy" id="previewEnemyPct">敵 0%</span>
+          </div>
+          <div id="previewMeta" class="preview-sub">我存 3 · 敵存 0 · 2 回合</div>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <span id="squadCountBadge" class="hud-stat">陣容 3/3</span>
+        <span id="goldBadge" class="hud-stat gold">💰 120</span>
+        <button id="shopBtn" type="button" class="hud-pill accent" data-i18n="btn_shop">秘笈閣</button>
+        <button id="modeSwitchBtn" type="button" class="hud-pill" data-i18n="btn_to_sandbox">沙盒</button>
+        <button id="resetCamBtn" type="button" class="hud-pill" title="重置鏡頭">⌖</button>
+        <button id="muteBtn" type="button" class="hud-pill" aria-label="音效">🔊</button>
+        <button id="langBtn" type="button" class="hud-pill">EN</button>
+      </div>
+    </header>
+
+    <!-- ACTIVE BONDS + STAGE BRIEF STRIP -->
+    <div id="briefStrip" class="hidden">
+      <div id="stageBriefText" class="brief-text"></div>
+      <div id="activeBondsRow" class="bonds-row"></div>
+    </div>
+
+    <!-- PREP PHASE BOTTOM TACTICAL DOCK -->
+    <section id="prepDock" class="hidden" aria-label="戰前編隊與戰術操作列">
+      <div class="dock-left">
+        <div class="dock-label-row">
+          <span class="dock-label" data-i18n="roster_title">群俠名冊（點選俠客後再點左方 3×2 格上陣）</span>
+          <span id="selectedHint" class="selected-hint"></span>
+        </div>
+        <div id="rosterStrip" class="roster-strip"></div>
+      </div>
+
+      <div class="dock-center">
+        <div class="mini-grid-head">
+          <span data-i18n="mini_grid_title">我方 3×2 陣位</span>
+          <span class="mini-grid-legend" data-i18n="mini_grid_legend">後排 ｜ 前排</span>
+        </div>
+        <div id="miniGrid" class="mini-grid"></div>
+      </div>
+
+      <div class="dock-right">
+        <button id="gambitBtn" type="button" class="btn-outline" data-i18n="btn_gambit">⚙ 編輯戰術 / 秘笈</button>
+        <button id="battleBtn" type="button" class="btn-battle" data-i18n="btn_battle">開戰・論劍！</button>
+      </div>
+    </section>
+
+    <!-- BATTLE PHASE CONTROLS BAR -->
+    <section id="battleControls" class="hidden" aria-label="戰鬥播放控制">
+      <div class="battle-ctrl-group">
+        <button type="button" class="speed-btn sel" data-speed="1">1×</button>
+        <button type="button" class="speed-btn" data-speed="2">2×</button>
+        <button type="button" class="speed-btn" data-speed="3">3×</button>
+      </div>
+      <button id="pauseBtn" type="button" class="hud-pill" data-i18n="btn_pause">暫停</button>
+      <div class="battle-progress-wrap">
+        <div id="battleProgressFill" class="battle-progress-fill"></div>
+      </div>
+      <button id="logToggleBtn" type="button" class="hud-pill" data-i18n="btn_log">戰報</button>
+      <button id="skipBtn" type="button" class="hud-pill accent" data-i18n="btn_skip">直看結果 ⏭</button>
+    </section>
+
+    <!-- COLLAPSIBLE COMBAT LOG DRAWER -->
+    <aside id="combatLogDrawer" class="hidden" aria-label="詳細戰報">
+      <div class="drawer-head">
+        <span data-i18n="log_title">即時招式連鎖戰報</span>
+        <button id="closeLogBtn" type="button" class="icon-btn">✕</button>
+      </div>
+      <div id="combatLogList" class="combat-log-list"></div>
+    </aside>
+
+    <!-- GAMBIT & RELIC EDITOR MODAL -->
+    <div id="gambitModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gambitModalTitle">
+      <div class="modal-panel gambit-panel">
+        <div class="modal-head">
+          <div>
+            <h2 id="gambitModalTitle">令狐沖 · 條件戰術與秘笈</h2>
+            <p id="gambitHeroSub" class="modal-sub">華山・獨孤劍神</p>
+          </div>
+          <div class="modal-head-right">
+            <span id="gambitLivePreview" class="mini-preview-badge">預計獲勝 82%</span>
+            <button id="closeGambitBtn" type="button" class="icon-btn">✕</button>
+          </div>
+        </div>
+
+        <div class="gambit-hero-bar">
+          <div id="gambitStatsGrid" class="stats-grid"></div>
+          <div class="relic-picker-box">
+            <label for="relicSelect" data-i18n="equip_relic">配戴秘笈／神兵</label>
+            <select id="relicSelect"></select>
+            <div id="relicDesc" class="relic-desc"></div>
+          </div>
+        </div>
+
+        <div class="gambit-section-head">
+          <span data-i18n="gambit_rules_title">招式優先序與觸發條件（由上而下判定）</span>
+          <button id="resetGambitBtn" type="button" class="ghost-pill small" data-i18n="btn_preset_gambit">一鍵套用名家預設</button>
+        </div>
+
+        <div id="gambitRulesList" class="gambit-rules-list"></div>
+
+        <div class="modal-footer">
+          <button id="removeFromSquadBtn" type="button" class="btn-danger-ghost" data-i18n="btn_remove_unit">撤下陣位</button>
+          <button id="doneGambitBtn" type="button" class="btn-imperial small" data-i18n="btn_done">完成調整</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RELIC SHOP MODAL -->
+    <div id="shopModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shopModalTitle">
+      <div class="modal-panel shop-panel">
+        <div class="modal-head">
+          <div>
+            <h2 id="shopModalTitle" data-i18n="shop_title">江湖秘笈閣</h2>
+            <p class="modal-sub" data-i18n="shop_sub">購買傳世秘笈與神兵飾品，增加真氣 (AP)、內勁 (PP) 或特殊護體效果</p>
+          </div>
+          <div class="modal-head-right">
+            <span id="shopGoldBadge" class="hud-stat gold">💰 120</span>
+            <button id="closeShopBtn" type="button" class="icon-btn">✕</button>
+          </div>
+        </div>
+        <div id="shopGrid" class="shop-grid"></div>
+      </div>
+    </div>
+
+    <!-- RESULT OVERLAY -->
+    <div id="resultOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel result-panel">
+        <div id="resultSeal" class="result-seal">勝</div>
+        <h2 id="resultHeading" class="result-heading">大獲全勝</h2>
+        <p id="resultSub" class="result-sub"></p>
+
+        <div id="resultStatsGrid" class="result-stats-grid"></div>
+        <div id="resultRewardsBox" class="result-rewards hidden"></div>
+        <div id="resultTipBox" class="result-tip hidden"></div>
+
+        <div class="result-actions">
+          <button id="nextStageBtn" type="button" class="btn-imperial" data-i18n="btn_next_stage">前往下一回</button>
+          <button id="backPrepBtn" type="button" class="btn-jade" data-i18n="btn_back_prep">調整戰陣</button>
+          <button id="replayBtn" type="button" class="btn-outline" data-i18n="btn_replay">再戰一次</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

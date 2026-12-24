@@ -1,0 +1,1282 @@
+// Stylized low-poly 3D Wuxia hero models for Kuang-Zhan (狂戰).
+// Pure Three.js core module (no CDN assets, no shadow maps, DataTexture SDFs
+// so models work identically in WebGL browsers, SwiftShader, and Node tests).
+
+import * as THREE from 'three';
+
+const DEFAULT_COLORS = {
+  primary: '#2c4c6e',
+  accent: '#e4b343',
+  trim: '#f2e8cf',
+  aura: '#66c7ff',
+};
+
+// Cache tiny procedural DataTextures across hero instances (< 128 KB total).
+const sharedTextures = {
+  contactShadow: null,
+  taiji: null,
+  glowDot: null,
+  faceEyes: null,
+};
+
+function createContactShadowTexture() {
+  if (sharedTextures.contactShadow) return sharedTextures.contactShadow;
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x + 0.5) / size * 2 - 1;
+      const dy = (y + 0.5) / size * 2 - 1;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      const alpha = Math.max(0, 1 - d);
+      const smooth = alpha * alpha * (3 - 2 * alpha);
+      const idx = (y * size + x) * 4;
+      data[idx] = 10;
+      data[idx + 1] = 8;
+      data[idx + 2] = 14;
+      data[idx + 3] = Math.round(smooth * 175);
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  sharedTextures.contactShadow = tex;
+  return tex;
+}
+
+function createGlowDotTexture() {
+  if (sharedTextures.glowDot) return sharedTextures.glowDot;
+  const size = 32;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x + 0.5) / size * 2 - 1;
+      const dy = (y + 0.5) / size * 2 - 1;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      const a = Math.max(0, 1 - d);
+      const glow = Math.pow(a, 1.8);
+      const idx = (y * size + x) * 4;
+      data[idx] = 255;
+      data[idx + 1] = 255;
+      data[idx + 2] = 255;
+      data[idx + 3] = Math.round(glow * 255);
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  sharedTextures.glowDot = tex;
+  return tex;
+}
+
+function createTaijiTexture() {
+  if (sharedTextures.taiji) return sharedTextures.taiji;
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  const c = size / 2;
+  const rMain = size * 0.48;
+  const rHalf = rMain * 0.5;
+  const rEye = rMain * 0.145;
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = x + 0.5 - c;
+      const dy = y + 0.5 - c;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const idx = (y * size + x) * 4;
+
+      if (dist > rMain) {
+        data[idx] = 0;
+        data[idx + 1] = 0;
+        data[idx + 2] = 0;
+        data[idx + 3] = 0;
+        continue;
+      }
+
+      // Soft anti-aliased edge
+      const edgeA = Math.min(1, Math.max(0, (rMain - dist) * 0.9));
+      const dTop = Math.sqrt(dx * dx + (dy - rHalf) * (dy - rHalf));
+      const dBot = Math.sqrt(dx * dx + (dy + rHalf) * (dy + rHalf));
+
+      let isWhite = dx < 0;
+      if (dTop < rHalf) isWhite = true;
+      if (dBot < rHalf) isWhite = false;
+      if (dTop < rEye) isWhite = false;
+      if (dBot < rEye) isWhite = true;
+
+      if (dist > rMain - 4.0) {
+        // Warm golden rim
+        data[idx] = 240;
+        data[idx + 1] = 200;
+        data[idx + 2] = 95;
+        data[idx + 3] = Math.round(edgeA * 255);
+      } else if (isWhite) {
+        data[idx] = 248;
+        data[idx + 1] = 244;
+        data[idx + 2] = 228;
+        data[idx + 3] = Math.round(edgeA * 242);
+      } else {
+        data[idx] = 24;
+        data[idx + 1] = 30;
+        data[idx + 2] = 44;
+        data[idx + 3] = Math.round(edgeA * 242);
+      }
+    }
+  }
+
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  sharedTextures.taiji = tex;
+  return tex;
+}
+
+function createNoShadowMesh(geometry, material, name) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  if (name) mesh.name = name;
+  return mesh;
+}
+
+function trackBuilder() {
+  const geometries = [];
+  const materials = [];
+  const flashMaterials = [];
+
+  function geo(g) {
+    geometries.push(g);
+    return g;
+  }
+
+  function mat(m, flashable = false) {
+    materials.push(m);
+    if (flashable && 'emissive' in m) {
+      flashMaterials.push({
+        material: m,
+        baseEmissive: m.emissive.clone(),
+        baseIntensity: m.emissiveIntensity ?? 0,
+      });
+    }
+    return m;
+  }
+
+  function std(color, opts = {}, flashable = false) {
+    const {
+      roughness = 0.68,
+      metalness = 0.12,
+      emissive = 0x000000,
+      emissiveIntensity = 0,
+      side = THREE.FrontSide,
+      transparent = false,
+      opacity = 1,
+      flatShading = true,
+    } = opts;
+    return mat(
+      new THREE.MeshStandardMaterial({
+        color,
+        roughness,
+        metalness,
+        emissive,
+        emissiveIntensity,
+        side,
+        transparent,
+        opacity,
+        flatShading,
+      }),
+      flashable
+    );
+  }
+
+  function basic(color, opts = {}) {
+    return mat(new THREE.MeshBasicMaterial({ color, ...opts }), false);
+  }
+
+  function dispose() {
+    for (const g of geometries) g.dispose();
+    for (const m of materials) m.dispose();
+    geometries.length = 0;
+    materials.length = 0;
+    flashMaterials.length = 0;
+  }
+
+  return { geo, mat, std, basic, flashMaterials, dispose };
+}
+
+function makeRibbonCurve(points, radius, tubularSegments, radialSegments) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+  return new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
+}
+
+function buildWeaponAndProps(ctx, heroId, weaponType, colors, parts) {
+  const { geo, std, basic } = ctx;
+  const { head, torso, leftArm, rightArm, weapon, cape, floatingProp, body } = parts;
+
+  const goldMat = std('#e6b94c', { roughness: 0.3, metalness: 0.72, emissive: '#593b08', emissiveIntensity: 0.2 }, true);
+  const darkIronMat = std('#2b2933', { roughness: 0.42, metalness: 0.68 }, true);
+  const auraColor = new THREE.Color(colors.aura || '#f5c555');
+  const auraGlowMat = basic(auraColor, {
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+
+  const updaters = [];
+
+  if (weaponType === 'dragon_gauntlets' || heroId === 'guojing') {
+    // Broad heroic Song martial pauldrons
+    const pauldronGeo = geo(new THREE.SphereGeometry(0.18, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58));
+    const leftPauldron = createNoShadowMesh(pauldronGeo, goldMat, 'leftPauldron');
+    leftPauldron.position.set(0.28, 0.34, 0);
+    leftPauldron.rotation.z = -0.35;
+    torso.add(leftPauldron);
+
+    const rightPauldron = createNoShadowMesh(pauldronGeo, goldMat, 'rightPauldron');
+    rightPauldron.position.set(-0.28, 0.34, 0);
+    rightPauldron.rotation.z = 0.35;
+    torso.add(rightPauldron);
+
+    // Tall Song topknot + gold warrior circlet
+    const band = createNoShadowMesh(geo(new THREE.TorusGeometry(0.19, 0.025, 6, 12)), goldMat, 'headband');
+    band.rotation.x = Math.PI / 2;
+    band.position.y = 0.1;
+    head.add(band);
+
+    // Heavy gauntlets + glowing dragon qi hoops around both fists
+    const gauntletGeo = geo(new THREE.CylinderGeometry(0.105, 0.095, 0.22, 8));
+    const hoopGeo = geo(new THREE.TorusGeometry(0.165, 0.022, 6, 16));
+    const beadGeo = geo(new THREE.OctahedronGeometry(0.036, 0));
+    const hoopMat = basic('#ffd15c', {
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const dragonGroups = [];
+
+    for (const [arm, sign] of [[leftArm, 1], [rightArm, -1]]) {
+      const g = createNoShadowMesh(gauntletGeo, goldMat, sign > 0 ? 'leftGauntlet' : 'rightGauntlet');
+      g.position.set(0, -0.38, 0.04);
+      g.rotation.x = 0.3;
+      arm.add(g);
+
+      const qiGroup = new THREE.Group();
+      qiGroup.position.set(0, -0.44, 0.08);
+      const ringA = createNoShadowMesh(hoopGeo, hoopMat);
+      ringA.rotation.x = Math.PI / 2;
+      const ringB = createNoShadowMesh(hoopGeo, hoopMat);
+      ringB.rotation.y = Math.PI / 3;
+      qiGroup.add(ringA, ringB);
+
+      for (let i = 0; i < 3; i++) {
+        const bead = createNoShadowMesh(beadGeo, basic('#fff0a8', {
+          transparent: true,
+          opacity: 0.95,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }));
+        const a = (i / 3) * Math.PI * 2;
+        bead.position.set(Math.cos(a) * 0.18, Math.sin(a) * 0.08, Math.sin(a) * 0.18);
+        qiGroup.add(bead);
+      }
+
+      arm.add(qiGroup);
+      dragonGroups.push(qiGroup);
+    }
+
+    // Small golden dragon emblem disk in weapon group
+    const seal = createNoShadowMesh(geo(new THREE.TorusGeometry(0.24, 0.02, 6, 16)), hoopMat, 'dragonSeal');
+    seal.rotation.x = Math.PI / 2;
+    seal.position.set(0, 0.25, 0.36);
+    weapon.add(seal);
+
+    // Heroic waist cape trim
+    const capeMat = std('#8c2620', { roughness: 0.78, side: THREE.DoubleSide }, true);
+    const capePanel = createNoShadowMesh(geo(new THREE.BoxGeometry(0.58, 0.88, 0.04)), capeMat, 'warriorCape');
+    capePanel.position.set(0, -0.4, -0.18);
+    capePanel.rotation.x = 0.18;
+    cape.add(capePanel);
+
+    // Floating golden dragon qi ring behind back
+    const backHalo = createNoShadowMesh(geo(new THREE.TorusGeometry(0.46, 0.022, 6, 20)), hoopMat, 'dragonBackHalo');
+    backHalo.position.set(0, 1.05, -0.26);
+    floatingProp.add(backHalo);
+
+    updaters.push((t) => {
+      dragonGroups[0].rotation.y = t * 2.8;
+      dragonGroups[0].rotation.z = t * 1.9;
+      dragonGroups[1].rotation.y = -t * 2.8;
+      dragonGroups[1].rotation.z = -t * 1.9;
+      backHalo.rotation.z = t * 0.8;
+      backHalo.scale.setScalar(1 + Math.sin(t * 2.8) * 0.05);
+    });
+  } else if (weaponType === 'qingfeng_sword' || heroId === 'linghuchong') {
+    // Flowing azure hair ribbon trailing behind
+    const ribbonMat = std('#7ce2ff', { roughness: 0.5, side: THREE.DoubleSide, emissive: '#14445c', emissiveIntensity: 0.25 }, true);
+    const rLeft = createNoShadowMesh(makeRibbonCurve([[0, 0.16, -0.14], [0.18, 0.04, -0.34], [0.24, -0.22, -0.46]], 0.026, 8, 5), ribbonMat);
+    const rRight = createNoShadowMesh(makeRibbonCurve([[0, 0.16, -0.14], [-0.14, 0.02, -0.32], [-0.18, -0.28, -0.5]], 0.026, 8, 5), ribbonMat);
+    cape.add(rLeft, rRight);
+
+    // Iconic wine gourd slung at waist
+    const gourdMat = std('#d9913b', { roughness: 0.48, metalness: 0.1 }, true);
+    const gourd = new THREE.Group();
+    gourd.name = 'wineGourd';
+    const gBot = createNoShadowMesh(geo(new THREE.SphereGeometry(0.11, 8, 7)), gourdMat);
+    const gTop = createNoShadowMesh(geo(new THREE.SphereGeometry(0.075, 8, 7)), gourdMat);
+    gTop.position.y = 0.14;
+    const gCord = createNoShadowMesh(geo(new THREE.TorusGeometry(0.06, 0.015, 5, 10)), std('#c93434', {}, true));
+    gCord.rotation.x = Math.PI / 2;
+    gCord.position.y = 0.085;
+    gourd.add(gBot, gTop, gCord);
+    gourd.position.set(0.32, 0.64, -0.05);
+    gourd.rotation.z = -0.32;
+    body.add(gourd);
+
+    // Slender gleaming azure Qingfeng sword
+    const bladeMat = std('#bceeff', {
+      roughness: 0.15,
+      metalness: 0.85,
+      emissive: '#35a9db',
+      emissiveIntensity: 0.48,
+    }, true);
+    const hilt = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.026, 0.028, 0.28, 6)), std('#213d4f', {}, true));
+    const guard = createNoShadowMesh(geo(new THREE.BoxGeometry(0.24, 0.04, 0.06)), goldMat);
+    guard.position.y = 0.15;
+    const blade = createNoShadowMesh(geo(new THREE.BoxGeometry(0.062, 1.32, 0.018)), bladeMat, 'qingfengBlade');
+    blade.position.y = 0.82;
+    const tip = createNoShadowMesh(geo(new THREE.ConeGeometry(0.044, 0.18, 4)), bladeMat);
+    tip.rotation.y = Math.PI / 4;
+    tip.position.y = 1.56;
+    const tassel = createNoShadowMesh(geo(new THREE.ConeGeometry(0.032, 0.16, 6)), basic('#72ddff'));
+    tassel.position.y = -0.22;
+    tassel.rotation.x = Math.PI;
+
+    weapon.add(hilt, guard, blade, tip, tassel);
+    weapon.position.set(-0.02, -0.36, 0.1);
+    weapon.rotation.set(Math.PI * 0.36, 0, -0.18);
+    rightArm.add(weapon);
+
+    // Orbiting wind-sword glint
+    const glint = createNoShadowMesh(geo(new THREE.TorusGeometry(0.55, 0.012, 4, 24, Math.PI * 0.8)), auraGlowMat, 'swordWindArc');
+    glint.position.set(0, 1.0, 0);
+    glint.rotation.x = Math.PI * 0.42;
+    floatingProp.add(glint);
+
+    updaters.push((t) => {
+      glint.rotation.z = t * 2.2;
+      gourd.rotation.z = -0.32 + Math.sin(t * 2.1) * 0.08;
+    });
+  } else if (weaponType === 'crimson_needles' || heroId === 'dongfang') {
+    // Regal golden phoenix crown on head
+    const crown = new THREE.Group();
+    const crest = createNoShadowMesh(geo(new THREE.ConeGeometry(0.11, 0.24, 4)), goldMat);
+    crest.position.set(0, 0.24, 0.02);
+    const wingL = createNoShadowMesh(geo(new THREE.BoxGeometry(0.24, 0.04, 0.04)), goldMat);
+    wingL.position.set(0.14, 0.19, 0.01);
+    wingL.rotation.z = 0.5;
+    const wingR = wingL.clone();
+    wingR.position.x = -0.14;
+    wingR.rotation.z = -0.5;
+    crown.add(crest, wingL, wingR);
+    head.add(crown);
+
+    // Twin dramatic floating crimson silk sashes
+    const sashMat = std('#e61c46', {
+      roughness: 0.35,
+      emissive: '#6e0720',
+      emissiveIntensity: 0.35,
+      side: THREE.DoubleSide,
+    }, true);
+    const sashL = createNoShadowMesh(makeRibbonCurve([[0.18, 0.1, -0.05], [0.58, 0.38, -0.25], [0.76, -0.15, -0.38], [0.52, -0.68, -0.25]], 0.045, 14, 5), sashMat, 'crimsonSashL');
+    const sashR = createNoShadowMesh(makeRibbonCurve([[-0.18, 0.1, -0.05], [-0.58, 0.38, -0.25], [-0.76, -0.15, -0.38], [-0.52, -0.68, -0.25]], 0.045, 14, 5), sashMat, 'crimsonSashR');
+    cape.add(sashL, sashR);
+
+    // Orbiting halo of 8 glowing scarlet needles
+    const needleMat = basic('#ff3366', {
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const needleGoldMat = std('#f6c85f', { roughness: 0.25, metalness: 0.85, emissive: '#a81235', emissiveIntensity: 0.45 }, true);
+    const needleGeo = geo(new THREE.ConeGeometry(0.022, 0.44, 5));
+    const haloRing = new THREE.Group();
+    haloRing.name = 'needleHalo';
+    haloRing.position.set(0, 1.18, -0.2);
+
+    const needles = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const needle = createNoShadowMesh(needleGeo, i % 2 === 0 ? needleMat : needleGoldMat);
+      needle.position.set(Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0);
+      needle.rotation.z = a - Math.PI / 2;
+      haloRing.add(needle);
+      needles.push(needle);
+    }
+    floatingProp.add(haloRing);
+
+    // Hand needle cluster in weapon group
+    const fanBlade = createNoShadowMesh(geo(new THREE.ConeGeometry(0.026, 0.56, 5)), needleMat, 'mainNeedle');
+    fanBlade.rotation.x = Math.PI * 0.42;
+    fanBlade.position.set(0, -0.36, 0.26);
+    weapon.add(fanBlade);
+    rightArm.add(weapon);
+
+    updaters.push((t) => {
+      haloRing.rotation.z = t * 1.35;
+      haloRing.rotation.y = Math.sin(t * 0.9) * 0.22;
+      sashL.rotation.z = Math.sin(t * 2.4) * 0.08;
+      sashR.rotation.z = -Math.sin(t * 2.4) * 0.08;
+      for (let i = 0; i < needles.length; i++) {
+        needles[i].scale.y = 0.92 + Math.sin(t * 4.5 + i) * 0.14;
+      }
+    });
+  } else if (weaponType === 'xuantie_sword' || heroId === 'yangguo') {
+    // Windswept hair with signature silver temple streak
+    const silverStreak = createNoShadowMesh(geo(new THREE.ConeGeometry(0.05, 0.22, 5)), std('#cbd0db', { roughness: 0.55 }, true));
+    silverStreak.position.set(0.16, 0.08, 0.06);
+    silverStreak.rotation.set(0.3, 0, -0.8);
+    head.add(silverStreak);
+
+    // Asymmetric dark indigo tattered cloak draping across empty right shoulder cuff
+    const cloakMat = std('#242036', { roughness: 0.82, side: THREE.DoubleSide }, true);
+    const cloakMain = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.28, 0.54, 1.05, 6, 1, true, Math.PI * 0.45, Math.PI * 1.3)), cloakMat, 'tatteredCloak');
+    cloakMain.position.set(-0.04, -0.36, -0.06);
+    cloakMain.rotation.x = 0.16;
+    cape.add(cloakMain);
+
+    // Dramatic wide obsidian-iron greatsword (玄鐵重劍) with violet qi edges
+    const ironBladeMat = std('#1d1b26', { roughness: 0.36, metalness: 0.78, emissive: '#22103d', emissiveIntensity: 0.35 }, true);
+    const qiEdgeMat = basic('#b482ff', {
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+
+    const grip = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.042, 0.046, 0.4, 6)), std('#40384f', {}, true));
+    const heavyGuard = createNoShadowMesh(geo(new THREE.BoxGeometry(0.36, 0.09, 0.11)), darkIronMat);
+    heavyGuard.position.y = 0.22;
+
+    const slab = createNoShadowMesh(geo(new THREE.BoxGeometry(0.25, 1.56, 0.075)), ironBladeMat, 'xuantieBlade');
+    slab.position.y = 1.02;
+    const ridge = createNoShadowMesh(geo(new THREE.BoxGeometry(0.08, 1.48, 0.105)), std('#343045', { roughness: 0.3, metalness: 0.82 }, true));
+    ridge.position.y = 1.0;
+
+    // Blunt heavy rounded tip characteristic of 重劍無鋒
+    const bluntTip = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.095, 0.125, 0.18, 6)), ironBladeMat);
+    bluntTip.scale.z = 0.36;
+    bluntTip.position.y = 1.88;
+
+    const edgeL = createNoShadowMesh(geo(new THREE.BoxGeometry(0.032, 1.54, 0.09)), qiEdgeMat);
+    edgeL.position.set(0.132, 1.02, 0);
+    const edgeR = edgeL.clone();
+    edgeR.position.x = -0.132;
+
+    weapon.add(grip, heavyGuard, slab, ridge, bluntTip, edgeL, edgeR);
+    weapon.position.set(0.02, -0.34, 0.14);
+    weapon.rotation.set(Math.PI * 0.3, 0.08, 0.18);
+    leftArm.add(weapon);
+
+    // Swirling violet aura shard
+    const shardGeo = geo(new THREE.OctahedronGeometry(0.06, 0));
+    const shards = [];
+    for (let i = 0; i < 4; i++) {
+      const sh = createNoShadowMesh(shardGeo, qiEdgeMat);
+      floatingProp.add(sh);
+      shards.push(sh);
+    }
+
+    updaters.push((t) => {
+      for (let i = 0; i < shards.length; i++) {
+        const a = t * 1.4 + (i / shards.length) * Math.PI * 2;
+        shards[i].position.set(Math.cos(a) * 0.56, 0.85 + Math.sin(t * 2.5 + i) * 0.28, Math.sin(a) * 0.56);
+        shards[i].rotation.y = t * 3 + i;
+      }
+      edgeL.material.opacity = 0.72 + Math.sin(t * 3.8) * 0.2;
+    });
+  } else if (weaponType === 'silk_ribbons' || heroId === 'xiaolongnv') {
+    // Long flowing black hair + white jade hairpin
+    const hairBack = createNoShadowMesh(geo(new THREE.BoxGeometry(0.28, 0.82, 0.07)), std('#151722', { roughness: 0.6 }, true));
+    hairBack.position.set(0, -0.26, -0.14);
+    hairBack.rotation.x = 0.16;
+    head.add(hairBack);
+
+    const jadePin = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.015, 0.015, 0.32, 6)), std('#c9faf2', { emissive: '#6ad9d2', emissiveIntensity: 0.4 }, true));
+    jadePin.rotation.z = Math.PI / 2;
+    jadePin.position.set(0, 0.18, -0.08);
+    head.add(jadePin);
+
+    // Twin curved translucent white silk ribbons arcing gracefully
+    const silkMat = std('#f0fbff', {
+      roughness: 0.25,
+      emissive: '#8de5f5',
+      emissiveIntensity: 0.3,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+    }, true);
+    const silkL = createNoShadowMesh(
+      makeRibbonCurve([[0.18, 0.05, -0.05], [0.68, 0.45, -0.12], [0.88, 0.05, 0.24], [0.62, -0.52, 0.08]], 0.042, 16, 6),
+      silkMat,
+      'silkRibbonL'
+    );
+    const silkR = createNoShadowMesh(
+      makeRibbonCurve([[-0.18, 0.05, -0.05], [-0.68, 0.45, -0.12], [-0.88, 0.05, 0.24], [-0.62, -0.52, 0.08]], 0.042, 16, 6),
+      silkMat,
+      'silkRibbonR'
+    );
+    cape.add(silkL, silkR);
+
+    // Delicate jade sword
+    const jadeBladeMat = std('#c9fff8', { roughness: 0.16, metalness: 0.6, emissive: '#59d2dc', emissiveIntensity: 0.4 }, true);
+    const hilt = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.022, 0.024, 0.24, 6)), std('#eef7ff', {}, true));
+    const guard = createNoShadowMesh(geo(new THREE.TorusGeometry(0.065, 0.014, 5, 10)), jadeBladeMat);
+    guard.position.y = 0.13;
+    const blade = createNoShadowMesh(geo(new THREE.BoxGeometry(0.045, 1.15, 0.015)), jadeBladeMat, 'jadeSword');
+    blade.position.y = 0.72;
+    const tip = createNoShadowMesh(geo(new THREE.ConeGeometry(0.032, 0.16, 4)), jadeBladeMat);
+    tip.rotation.y = Math.PI / 4;
+    tip.position.y = 1.38;
+    weapon.add(hilt, guard, blade, tip);
+    weapon.position.set(0, -0.34, 0.1);
+    weapon.rotation.set(Math.PI * 0.34, 0, -0.14);
+    rightArm.add(weapon);
+
+    // Gentle wind swirl ring floating beneath her hovering feet
+    const hoverRing = createNoShadowMesh(geo(new THREE.TorusGeometry(0.46, 0.018, 6, 24)), basic('#c2f6ff', {
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }), 'hoverWindRing');
+    hoverRing.rotation.x = Math.PI / 2;
+    hoverRing.position.set(0, 0.14, 0);
+    floatingProp.add(hoverRing);
+
+    updaters.push((t) => {
+      silkL.rotation.y = Math.sin(t * 1.9) * 0.14;
+      silkL.position.y = Math.sin(t * 2.2) * 0.06;
+      silkR.rotation.y = -Math.sin(t * 1.9) * 0.14;
+      silkR.position.y = Math.cos(t * 2.2) * 0.06;
+      hoverRing.rotation.z = t * 1.6;
+      hoverRing.scale.setScalar(0.95 + Math.sin(t * 3.0) * 0.07);
+    });
+  } else if (weaponType === 'jade_staff' || heroId === 'huangrong') {
+    // Twin looped hair buns with pink peach pins
+    const bunGeo = geo(new THREE.SphereGeometry(0.095, 7, 6));
+    const hairMat = std('#1d1921', { roughness: 0.65 }, true);
+    const bunL = createNoShadowMesh(bunGeo, hairMat);
+    bunL.position.set(0.18, 0.18, -0.05);
+    const bunR = createNoShadowMesh(bunGeo, hairMat);
+    bunR.position.set(-0.18, 0.18, -0.05);
+    const blossomMat = std('#ff9ebb', { roughness: 0.45, emissive: '#943055', emissiveIntensity: 0.3 }, true);
+    const pinL = createNoShadowMesh(geo(new THREE.OctahedronGeometry(0.045, 0)), blossomMat);
+    pinL.position.set(0.22, 0.2, 0.04);
+    const pinR = pinL.clone();
+    pinR.position.x = -0.22;
+    head.add(bunL, bunR, pinL, pinR);
+
+    // Glowing jade Dog-Beating Staff (打狗棒) with bamboo node rings
+    const jadeMat = std('#3de095', { roughness: 0.2, metalness: 0.22, emissive: '#107a49', emissiveIntensity: 0.42 }, true);
+    const staff = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.036, 0.034, 1.92, 8)), jadeMat, 'dagouStaff');
+    staff.position.y = 0.34;
+    weapon.add(staff);
+
+    const nodeGeo = geo(new THREE.TorusGeometry(0.043, 0.011, 5, 10));
+    for (const ny of [-0.32, 0.0, 0.32, 0.64, 0.96, 1.2]) {
+      const node = createNoShadowMesh(nodeGeo, goldMat);
+      node.rotation.x = Math.PI / 2;
+      node.position.y = ny;
+      weapon.add(node);
+    }
+    const staffTip = createNoShadowMesh(geo(new THREE.SphereGeometry(0.055, 8, 6)), basic('#9effd2'));
+    staffTip.position.y = 1.32;
+    weapon.add(staffTip);
+
+    weapon.position.set(0, -0.34, 0.08);
+    weapon.rotation.set(Math.PI * 0.32, 0, -0.24);
+    rightArm.add(weapon);
+
+    // Orbiting pink peach blossom petals
+    const petalGeo = geo(new THREE.PlaneGeometry(0.11, 0.075));
+    const petalMat = basic('#ffaac4', { side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+    const petals = [];
+    for (let i = 0; i < 6; i++) {
+      const petal = createNoShadowMesh(petalGeo, petalMat);
+      floatingProp.add(petal);
+      petals.push(petal);
+    }
+
+    updaters.push((t) => {
+      for (let i = 0; i < petals.length; i++) {
+        const a = t * 1.15 + (i / petals.length) * Math.PI * 2;
+        petals[i].position.set(
+          Math.cos(a) * (0.58 + Math.sin(t + i) * 0.08),
+          0.95 + Math.sin(t * 2.1 + i * 1.4) * 0.32,
+          Math.sin(a) * (0.58 + Math.cos(t + i) * 0.08)
+        );
+        petals[i].rotation.set(t * 2.1 + i, t * 1.7, Math.sin(t * 3 + i) * 0.6);
+      }
+    });
+  } else if (weaponType === 'taiji_orb' || heroId === 'zhangwuji') {
+    // Rotating glowing Taiji Yin-Yang disc floating behind shoulders
+    const taijiGroup = new THREE.Group();
+    taijiGroup.name = 'taijiDisc';
+    taijiGroup.position.set(0, 1.24, -0.34);
+
+    const discMat = new THREE.MeshBasicMaterial({
+      map: createTaijiTexture(),
+      transparent: true,
+      opacity: 0.96,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    ctx.mat(discMat, false);
+
+    const disc = createNoShadowMesh(geo(new THREE.PlaneGeometry(1.18, 1.18)), discMat, 'taijiEmblem');
+    const rim = createNoShadowMesh(geo(new THREE.TorusGeometry(0.61, 0.025, 6, 28)), goldMat, 'taijiRim');
+    const outerGlow = createNoShadowMesh(geo(new THREE.TorusGeometry(0.69, 0.014, 6, 28)), basic('#f5cb5c', {
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    taijiGroup.add(disc, rim, outerGlow);
+    floatingProp.add(taijiGroup);
+
+    // Dual subtle yin-yang palm qi orbs
+    const orbGeo = geo(new THREE.SphereGeometry(0.085, 8, 7));
+    const orbWhite = createNoShadowMesh(orbGeo, basic('#fff2bd', { transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    orbWhite.position.set(0, -0.42, 0.14);
+    leftArm.add(orbWhite);
+
+    const orbDark = createNoShadowMesh(orbGeo, basic('#7bc4ff', { transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    orbDark.position.set(0, -0.42, 0.14);
+    rightArm.add(orbDark);
+
+    // Subtle Ming gold scarf/cape drape
+    const drape = createNoShadowMesh(geo(new THREE.BoxGeometry(0.52, 0.72, 0.04)), std('#232938', { roughness: 0.72, side: THREE.DoubleSide }, true));
+    drape.position.set(0, -0.32, -0.17);
+    drape.rotation.x = 0.14;
+    cape.add(drape);
+
+    // Sacred emblem in weapon node
+    const seal = createNoShadowMesh(geo(new THREE.TorusGeometry(0.18, 0.018, 5, 16)), basic('#f7cc5e', {
+      transparent: true,
+      opacity: 0.8,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    seal.position.set(0, 0.1, 0.45);
+    weapon.add(seal);
+
+    updaters.push((t) => {
+      disc.rotation.z = -t * 0.9;
+      outerGlow.scale.setScalar(1 + Math.sin(t * 2.4) * 0.05);
+      orbWhite.scale.setScalar(0.85 + Math.sin(t * 3.2) * 0.18);
+      orbDark.scale.setScalar(0.85 + Math.cos(t * 3.2) * 0.18);
+      seal.rotation.z = t * 1.4;
+    });
+  } else {
+    // medicine_gourd (程靈素 / Cheng Lingsu)
+    const jadePin = createNoShadowMesh(geo(new THREE.SphereGeometry(0.055, 7, 6)), std('#8cf0b4', { emissive: '#227a4d', emissiveIntensity: 0.4 }, true));
+    jadePin.position.set(0.12, 0.18, -0.05);
+    head.add(jadePin);
+
+    // Golden-trimmed emerald medicine gourd
+    const gourdMat = std('#3aa87c', { roughness: 0.28, metalness: 0.2, emissive: '#11543a', emissiveIntensity: 0.35 }, true);
+    const bot = createNoShadowMesh(geo(new THREE.SphereGeometry(0.17, 10, 8)), gourdMat, 'medicineGourdBot');
+    const top = createNoShadowMesh(geo(new THREE.SphereGeometry(0.115, 10, 8)), gourdMat, 'medicineGourdTop');
+    top.position.y = 0.21;
+    const belt = createNoShadowMesh(geo(new THREE.TorusGeometry(0.11, 0.02, 6, 14)), goldMat);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.135;
+    const stopper = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.038, 0.03, 0.09, 6)), goldMat);
+    stopper.position.y = 0.34;
+    const mouthGlow = createNoShadowMesh(geo(new THREE.SphereGeometry(0.055, 8, 6)), basic('#9effc4', {
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    mouthGlow.position.y = 0.4;
+
+    weapon.add(bot, top, belt, stopper, mouthGlow);
+    weapon.position.set(0.02, -0.34, 0.18);
+    weapon.rotation.x = 0.28;
+    rightArm.add(weapon);
+
+    // Herbal sash scarf
+    const scarf = createNoShadowMesh(
+      makeRibbonCurve([[0.15, 0.05, -0.14], [0.22, -0.25, -0.32], [0.16, -0.58, -0.26]], 0.034, 8, 5),
+      std('#9ff0bd', { roughness: 0.5, side: THREE.DoubleSide }, true)
+    );
+    cape.add(scarf);
+
+    // Floating lotus sparks orbiting around her
+    const sparkGeo = geo(new THREE.OctahedronGeometry(0.048, 0));
+    const sparkMat = basic('#9effc9', {
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const sparks = [];
+    for (let i = 0; i < 6; i++) {
+      const sp = createNoShadowMesh(sparkGeo, sparkMat);
+      floatingProp.add(sp);
+      sparks.push(sp);
+    }
+
+    updaters.push((t) => {
+      mouthGlow.scale.setScalar(0.85 + Math.sin(t * 3.4) * 0.22);
+      for (let i = 0; i < sparks.length; i++) {
+        const a = t * 1.1 + (i / sparks.length) * Math.PI * 2;
+        const cycle = (t * 0.45 + i / sparks.length) % 1;
+        sparks[i].position.set(Math.cos(a) * 0.52, 0.28 + cycle * 1.35, Math.sin(a) * 0.52);
+        sparks[i].rotation.y = t * 2.5 + i;
+        sparks[i].scale.setScalar(0.55 + Math.sin(cycle * Math.PI) * 0.75);
+      }
+    });
+  }
+
+  return updaters;
+}
+
+export function createHeroModel(heroDef = {}, side = 'player') {
+  const ctx = trackBuilder();
+  const { geo, std, basic } = ctx;
+
+  const heroId = heroDef.id || 'guojing';
+  const colors = { ...DEFAULT_COLORS, ...(heroDef.colors || {}) };
+  const weaponType = heroDef.weapon || 'qingfeng_sword';
+
+  const isHeavy = heroId === 'guojing' || heroId === 'yangguo';
+  const isAerial = heroId === 'xiaolongnv' || weaponType === 'silk_ribbons';
+  const isFemale = heroId === 'xiaolongnv' || heroId === 'huangrong' || heroId === 'chenglingsu';
+  const baseY = isAerial ? 0.28 : 0;
+
+  const root = new THREE.Group();
+  root.name = 'root';
+  root.userData.heroId = heroId;
+  root.userData.side = side;
+
+  // Ground contact shadow (always stays at ground y = 0.015 regardless of hover!)
+  const shadowGeo = geo(new THREE.PlaneGeometry(1.42, 1.42));
+  const shadowMat = new THREE.MeshBasicMaterial({
+    map: createContactShadowTexture(),
+    transparent: true,
+    opacity: isAerial ? 0.55 : 0.78,
+    depthWrite: false,
+  });
+  ctx.mat(shadowMat, false);
+  const contactShadow = createNoShadowMesh(shadowGeo, shadowMat, 'contactShadow');
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.015;
+  root.add(contactShadow);
+
+  // Team ring + selection/highlight halo on ground
+  const auraRing = new THREE.Group();
+  auraRing.name = 'auraRing';
+  auraRing.position.y = 0.03;
+
+  const primaryTeamColor = side === 'player' ? '#47c4ff' : '#ff4d6d';
+  const accentTeamColor = side === 'player' ? '#f5c555' : '#ff94a8';
+
+  const teamRingMat = basic(primaryTeamColor, {
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const teamRing = createNoShadowMesh(geo(new THREE.RingGeometry(0.56, 0.66, 28)), teamRingMat, 'teamRing');
+  teamRing.rotation.x = -Math.PI / 2;
+  auraRing.add(teamRing);
+
+  const outerAccentMat = basic(accentTeamColor, {
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const outerAccent = createNoShadowMesh(geo(new THREE.RingGeometry(0.69, 0.73, 28)), outerAccentMat, 'teamAccentRing');
+  outerAccent.rotation.x = -Math.PI / 2;
+  auraRing.add(outerAccent);
+
+  const highlightMat = basic(side === 'player' ? '#ffe066' : '#ff6b8b', {
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const highlightRing = createNoShadowMesh(geo(new THREE.RingGeometry(0.46, 0.82, 28)), highlightMat, 'highlightRing');
+  highlightRing.rotation.x = -Math.PI / 2;
+  highlightRing.position.y = 0.008;
+  auraRing.add(highlightRing);
+
+  root.add(auraRing);
+
+  // Body pivot (scales/moves with breathing, hover, lunge, defeated collapse)
+  const body = new THREE.Group();
+  body.name = 'body';
+  body.position.y = baseY;
+  root.add(body);
+
+  const robeMat = std(colors.primary, { roughness: 0.74, metalness: 0.06, flatShading: true }, true);
+  const trimMat = std(colors.trim, { roughness: 0.68, metalness: 0.08, flatShading: true }, true);
+  const accentMat = std(colors.accent, { roughness: 0.42, metalness: 0.35, flatShading: true }, true);
+  const skinMat = std('#f0ccb0', { roughness: 0.62, metalness: 0.02, flatShading: false }, true);
+  const hairMat = std(heroId === 'yangguo' ? '#1c1d24' : '#18141c', { roughness: 0.6, flatShading: true }, true);
+  const bootMat = std('#232028', { roughness: 0.8 }, true);
+
+  // Boots peeking cleanly under skirt hem
+  const bootGeo = geo(new THREE.BoxGeometry(0.16, 0.14, 0.24));
+  const bootL = createNoShadowMesh(bootGeo, bootMat, 'bootL');
+  bootL.position.set(0.14, 0.07, 0.05);
+  const bootR = createNoShadowMesh(bootGeo, bootMat, 'bootR');
+  bootR.position.set(-0.14, 0.07, 0.05);
+  body.add(bootL, bootR);
+
+  // Flared Wuxia martial robe skirt (octagonal low-poly bell silhouette)
+  const skirtRadiusBot = isFemale ? 0.46 : isHeavy ? 0.42 : 0.4;
+  const skirt = createNoShadowMesh(
+    geo(new THREE.CylinderGeometry(0.24, skirtRadiusBot, 0.76, 8)),
+    robeMat,
+    'skirt'
+  );
+  skirt.position.y = 0.46;
+  body.add(skirt);
+
+  // Hem band & front robe panel trim
+  const hem = createNoShadowMesh(
+    geo(new THREE.CylinderGeometry(skirtRadiusBot * 0.96, skirtRadiusBot * 1.03, 0.09, 8)),
+    trimMat,
+    'robeHem'
+  );
+  hem.position.y = 0.12;
+  body.add(hem);
+
+  const frontTabard = createNoShadowMesh(geo(new THREE.BoxGeometry(0.2, 0.66, 0.06)), accentMat, 'frontTabard');
+  frontTabard.position.set(0, 0.45, 0.31);
+  frontTabard.rotation.x = -0.22;
+  body.add(frontTabard);
+
+  // Sculpted upper torso group
+  const torso = new THREE.Group();
+  torso.name = 'torso';
+  torso.position.y = 0.84;
+  body.add(torso);
+
+  const torsoW = isHeavy ? 0.56 : isFemale ? 0.42 : 0.48;
+  const chest = createNoShadowMesh(
+    geo(new THREE.CylinderGeometry(torsoW * 0.58, 0.25, 0.48, 8)),
+    robeMat,
+    'chest'
+  );
+  chest.position.y = 0.22;
+  torso.add(chest);
+
+  // Crossed martial lapel collar (交領)
+  const lapelL = createNoShadowMesh(geo(new THREE.BoxGeometry(0.08, 0.34, 0.07)), trimMat);
+  lapelL.position.set(0.09, 0.27, 0.22);
+  lapelL.rotation.z = -0.52;
+  const lapelR = createNoShadowMesh(geo(new THREE.BoxGeometry(0.08, 0.34, 0.07)), trimMat);
+  lapelR.position.set(-0.09, 0.27, 0.22);
+  lapelR.rotation.z = 0.52;
+  torso.add(lapelL, lapelR);
+
+  // Wide cloth waist sash + buckle
+  const sash = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.275, 0.27, 0.14, 8)), accentMat, 'waistSash');
+  sash.position.y = 0.02;
+  torso.add(sash);
+  const buckle = createNoShadowMesh(geo(new THREE.BoxGeometry(0.14, 0.1, 0.07)), std('#f2cf66', { roughness: 0.25, metalness: 0.72 }, true));
+  buckle.position.set(0, 0.02, 0.26);
+  torso.add(buckle);
+
+  // Head pivot at neck
+  const head = new THREE.Group();
+  head.name = 'head';
+  head.position.y = 1.38;
+  body.add(head);
+
+  const neck = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.08, 0.1, 0.14, 8)), skinMat);
+  neck.position.y = -0.02;
+  head.add(neck);
+
+  const headSphere = createNoShadowMesh(geo(new THREE.SphereGeometry(0.195, 12, 10)), skinMat, 'headSphere');
+  headSphere.scale.set(0.95, 1.04, 0.96);
+  headSphere.position.y = 0.12;
+  head.add(headSphere);
+
+  // Minimalist crisp Wuxia eyes & brows facing +Z
+  const eyeMat = basic('#191722');
+  const eyeGeo = geo(new THREE.BoxGeometry(0.044, 0.028, 0.022));
+  const eyeL = createNoShadowMesh(eyeGeo, eyeMat);
+  eyeL.position.set(0.068, 0.12, 0.175);
+  const eyeR = createNoShadowMesh(eyeGeo, eyeMat);
+  eyeR.position.set(-0.068, 0.12, 0.175);
+  head.add(eyeL, eyeR);
+
+  const browGeo = geo(new THREE.BoxGeometry(0.068, 0.018, 0.02));
+  const browL = createNoShadowMesh(browGeo, hairMat);
+  browL.position.set(0.072, 0.162, 0.175);
+  browL.rotation.z = isHeavy ? -0.2 : 0.08;
+  const browR = createNoShadowMesh(browGeo, hairMat);
+  browR.position.set(-0.072, 0.162, 0.175);
+  browR.rotation.z = isHeavy ? 0.2 : -0.08;
+  head.add(browL, browR);
+
+  // Stylized dark hair cap & topknot
+  const hairCap = createNoShadowMesh(
+    geo(new THREE.SphereGeometry(0.21, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62)),
+    hairMat,
+    'hairCap'
+  );
+  hairCap.position.set(0, 0.145, -0.018);
+  hairCap.rotation.x = -0.2;
+  head.add(hairCap);
+
+  if (!isFemale || heroId === 'chenglingsu') {
+    const topknot = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.065, 0.085, 0.14, 7)), hairMat, 'topknot');
+    topknot.position.set(0, 0.34, -0.05);
+    head.add(topknot);
+  }
+
+  // Arms pivoted at shoulders with billowing wide martial sleeves
+  const leftArm = new THREE.Group();
+  leftArm.name = 'leftArm';
+  leftArm.position.set(torsoW * 0.56, 1.21, 0);
+  body.add(leftArm);
+
+  const rightArm = new THREE.Group();
+  rightArm.name = 'rightArm';
+  rightArm.position.set(-torsoW * 0.56, 1.21, 0);
+  body.add(rightArm);
+
+  const sleeveGeo = geo(new THREE.CylinderGeometry(0.09, 0.145, 0.38, 7));
+  const handGeo = geo(new THREE.SphereGeometry(0.075, 7, 6));
+  const bracerGeo = geo(new THREE.CylinderGeometry(0.078, 0.072, 0.12, 7));
+
+  const sleeveL = createNoShadowMesh(sleeveGeo, robeMat, 'leftSleeve');
+  sleeveL.position.y = -0.17;
+  const bracerL = createNoShadowMesh(bracerGeo, accentMat);
+  bracerL.position.y = -0.34;
+  const handL = createNoShadowMesh(handGeo, skinMat);
+  handL.position.y = -0.42;
+  leftArm.add(sleeveL, bracerL, handL);
+
+  if (heroId === 'yangguo') {
+    // Signature empty pinned right sleeve for Yang Guo (still valid rightArm group!)
+    const pinnedSleeve = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.088, 0.06, 0.24, 6)), robeMat, 'pinnedSleeve');
+    pinnedSleeve.position.set(0.02, -0.12, 0.04);
+    pinnedSleeve.rotation.z = 0.28;
+    rightArm.add(pinnedSleeve);
+  } else {
+    const sleeveR = createNoShadowMesh(sleeveGeo, robeMat, 'rightSleeve');
+    sleeveR.position.y = -0.17;
+    const bracerR = createNoShadowMesh(bracerGeo, accentMat);
+    bracerR.position.y = -0.34;
+    const handR = createNoShadowMesh(handGeo, skinMat);
+    handR.position.y = -0.42;
+    rightArm.add(sleeveR, bracerR, handR);
+  }
+
+  // Cape / flowing ribbon pivot behind upper shoulders
+  const cape = new THREE.Group();
+  cape.name = 'cape';
+  cape.position.set(0, 1.24, -0.12);
+  body.add(cape);
+
+  // Weapon & Floating Prop named groups
+  const weapon = new THREE.Group();
+  weapon.name = 'weapon';
+
+  const floatingProp = new THREE.Group();
+  floatingProp.name = 'floatingProp';
+  body.add(floatingProp);
+
+  // Build hero-specific iconic weapon, cape & aura props
+  const propUpdaters = buildWeaponAndProps(ctx, heroId, weaponType, colors, {
+    head,
+    torso,
+    leftArm,
+    rightArm,
+    weapon,
+    cape,
+    floatingProp,
+    body,
+  });
+
+  // Ensure weapon is always attached somewhere under root (fallback if gauntlet/taiji attached directly)
+  if (!weapon.parent) {
+    body.add(weapon);
+  }
+
+  // Pose state machine
+  let currentPose = 'idle';
+  let poseTimer = 0;
+  let poseDuration = 0.45;
+  let defeated = false;
+  let selected = false;
+  let highlighted = false;
+  let flashTimer = 0;
+  let phaseOffset = (heroId.charCodeAt(0) * 1.37 + (side === 'enemy' ? 2.1 : 0)) % (Math.PI * 2);
+  let lastWorldPos = new THREE.Vector3();
+
+  // Base resting arm angles
+  const restLeftRotX = heroId === 'yangguo' ? -0.35 : -0.15;
+  const restRightRotX = heroId === 'yangguo' ? -0.05 : -0.25;
+
+  function triggerPose(poseName, duration = 0.45) {
+    const next = poseName || 'idle';
+    if (next === 'defeated') {
+      defeated = true;
+      currentPose = 'defeated';
+      poseTimer = 0;
+      poseDuration = 0.6;
+      return;
+    }
+    if (defeated && next !== 'idle') return;
+    currentPose = next;
+    poseTimer = 0;
+    poseDuration = Math.max(0.16, duration);
+
+    if (next === 'hit') {
+      flashTimer = 0.22;
+    } else if (next === 'evade') {
+      flashTimer = 0.14;
+    }
+  }
+
+  function setSelected(flag) {
+    selected = Boolean(flag);
+  }
+
+  function setHighlighted(flag) {
+    highlighted = Boolean(flag);
+  }
+
+  function setDefeated(flag) {
+    defeated = Boolean(flag);
+    if (defeated) {
+      currentPose = 'defeated';
+      poseTimer = 0.6;
+    } else if (currentPose === 'defeated') {
+      currentPose = 'idle';
+      poseTimer = 0;
+    }
+  }
+
+  function resetPose() {
+    if (!defeated) {
+      currentPose = 'idle';
+      poseTimer = 0;
+    }
+    body.position.set(0, baseY, 0);
+    body.rotation.set(0, 0, 0);
+    body.scale.set(1, 1, 1);
+    head.rotation.set(0, 0, 0);
+    leftArm.rotation.set(restLeftRotX, 0, 0.15);
+    rightArm.rotation.set(restRightRotX, 0, -0.15);
+    flashTimer = 0;
+  }
+
+  function update(dt, time = 0) {
+    const safeDt = Math.min(Math.max(dt || 0, 0), 0.1);
+    const t = time + phaseOffset;
+
+    if (currentPose !== 'idle' && currentPose !== 'defeated' && currentPose !== 'victory') {
+      poseTimer += safeDt;
+      if (poseTimer >= poseDuration) {
+        currentPose = 'idle';
+        poseTimer = 0;
+      }
+    } else if (currentPose === 'defeated') {
+      poseTimer = Math.min(poseTimer + safeDt, 0.6);
+    }
+
+    const p = Math.min(1, poseDuration > 0 ? poseTimer / poseDuration : 1);
+    const breathe = Math.sin(t * 2.4) * 0.03;
+    const hover = isAerial ? Math.sin(t * 2.0) * 0.1 : 0;
+
+    // Default idle targets
+    let bY = baseY + breathe + hover;
+    let bZ = 0;
+    let bX = 0;
+    let bRotX = 0;
+    let bRotY = 0;
+    let bRotZ = 0;
+    let lArmX = restLeftRotX + Math.sin(t * 2.1) * 0.08;
+    let lArmZ = 0.18 + Math.sin(t * 1.7) * 0.04;
+    let rArmX = restRightRotX - Math.sin(t * 2.1) * 0.08;
+    let rArmZ = -0.18 - Math.cos(t * 1.7) * 0.04;
+    let hRotX = Math.sin(t * 1.6) * 0.04;
+    let capeRotX = 0.06 + Math.sin(t * 3.1) * 0.09;
+
+    if (currentPose === 'attack') {
+      // Wind-up -> crisp lunge strike -> settle
+      const swing = p < 0.28 ? -Math.sin((p / 0.28) * Math.PI * 0.5) : Math.sin(((p - 0.28) / 0.72) * Math.PI);
+      bZ = swing * 0.42;
+      bRotX = swing * 0.26;
+      bRotY = -swing * 0.28;
+      if (heroId === 'yangguo') {
+        lArmX = -1.65 * swing + restLeftRotX;
+        lArmZ = 0.35 * swing;
+      } else {
+        rArmX = -1.85 * swing + restRightRotX;
+        rArmZ = -0.3 * swing;
+        lArmX = 0.45 * swing + restLeftRotX;
+      }
+      capeRotX = 0.35 + swing * 0.25;
+    } else if (currentPose === 'cast') {
+      const lift = Math.sin(p * Math.PI);
+      bY += lift * 0.24;
+      bRotX = -lift * 0.1;
+      lArmX = -1.1 * lift + restLeftRotX;
+      lArmZ = 0.55 * lift + 0.18;
+      rArmX = -1.1 * lift + restRightRotX;
+      rArmZ = -0.55 * lift - 0.18;
+      hRotX = -lift * 0.18;
+      capeRotX = 0.22 + lift * 0.32;
+    } else if (currentPose === 'guard') {
+      const brace = Math.sin(Math.min(1, p * 2.2) * Math.PI * 0.5) * (1 - Math.max(0, (p - 0.7) / 0.3));
+      bY -= brace * 0.09;
+      bZ = -brace * 0.14;
+      bRotX = brace * 0.16;
+      lArmX = -1.05 * brace;
+      lArmZ = -0.45 * brace;
+      rArmX = -1.05 * brace;
+      rArmZ = 0.45 * brace;
+    } else if (currentPose === 'hit') {
+      const recoil = Math.sin(p * Math.PI);
+      bZ = -recoil * 0.32;
+      bRotX = -recoil * 0.28;
+      bRotZ = Math.sin(p * Math.PI * 3) * 0.12;
+      lArmX = -0.4 * recoil;
+      rArmX = -0.4 * recoil;
+      hRotX = -0.25 * recoil;
+    } else if (currentPose === 'evade') {
+      const sidestep = Math.sin(p * Math.PI);
+      bX = sidestep * 0.48;
+      bZ = -sidestep * 0.22;
+      bRotZ = -sidestep * 0.25;
+      bRotY = sidestep * 0.6;
+      capeRotX = 0.45 * sidestep;
+    } else if (currentPose === 'victory') {
+      const cheer = Math.abs(Math.sin(t * 4.2));
+      bY += cheer * 0.12;
+      rArmX = -2.25;
+      rArmZ = -0.25;
+      lArmX = -1.85;
+      lArmZ = 0.32;
+      hRotX = -0.14;
+    } else if (currentPose === 'defeated') {
+      const fall = Math.min(1, poseTimer / 0.45);
+      const ease = 1 - Math.pow(1 - fall, 3);
+      bY = THREE.MathUtils.lerp(baseY, 0.2, ease);
+      bRotX = -ease * (Math.PI * 0.48);
+      bZ = -ease * 0.25;
+      lArmZ = ease * 0.7;
+      rArmZ = -ease * 0.7;
+    }
+
+    const damp = Math.min(1, safeDt * 18 || 1);
+    body.position.x = THREE.MathUtils.lerp(body.position.x, bX, damp);
+    body.position.y = THREE.MathUtils.lerp(body.position.y, bY, damp);
+    body.position.z = THREE.MathUtils.lerp(body.position.z, bZ, damp);
+    body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, bRotX, damp);
+    body.rotation.y = THREE.MathUtils.lerp(body.rotation.y, bRotY, damp);
+    body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, bRotZ, damp);
+    head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, hRotX, damp);
+    leftArm.rotation.x = THREE.MathUtils.lerp(leftArm.rotation.x, lArmX, damp);
+    leftArm.rotation.z = THREE.MathUtils.lerp(leftArm.rotation.z, lArmZ, damp);
+    rightArm.rotation.x = THREE.MathUtils.lerp(rightArm.rotation.x, rArmX, damp);
+    rightArm.rotation.z = THREE.MathUtils.lerp(rightArm.rotation.z, rArmZ, damp);
+    cape.rotation.x = THREE.MathUtils.lerp(cape.rotation.x, capeRotX, damp);
+
+    // Update hero-specific animated props (unless defeated)
+    if (!defeated) {
+      for (const fn of propUpdaters) fn(t);
+    }
+
+    // Contact shadow & aura visibility
+    const targetShadowOp = defeated ? 0.26 : isAerial ? 0.48 - hover * 0.4 : 0.78;
+    shadowMat.opacity = THREE.MathUtils.lerp(shadowMat.opacity, targetShadowOp, damp);
+    floatingProp.visible = !defeated;
+    teamRingMat.opacity = defeated ? 0.18 : selected ? 0.98 : highlighted ? 0.9 : 0.68;
+    outerAccentMat.opacity = defeated ? 0.08 : selected || highlighted ? 0.85 : 0.38;
+
+    const targetHl = selected ? 0.55 + Math.sin(t * 5.0) * 0.18 : highlighted ? 0.38 : 0.0;
+    highlightMat.opacity = THREE.MathUtils.lerp(highlightMat.opacity, targetHl, damp);
+    highlightRing.scale.setScalar(selected ? 1.06 + Math.sin(t * 5.0) * 0.04 : 1.0);
+
+    // Hit flash decay
+    if (flashTimer > 0) {
+      flashTimer = Math.max(0, flashTimer - safeDt);
+      const strength = flashTimer / 0.22;
+      const flashColor = currentPose === 'evade' ? new THREE.Color('#77eeff') : new THREE.Color('#ffffff');
+      for (const entry of ctx.flashMaterials) {
+        entry.material.emissive.copy(entry.baseEmissive).lerp(flashColor, strength * 0.85);
+        entry.material.emissiveIntensity = entry.baseIntensity + strength * 0.95;
+      }
+    } else if (defeated) {
+      for (const entry of ctx.flashMaterials) {
+        entry.material.emissive.copy(entry.baseEmissive);
+        entry.material.emissiveIntensity = entry.baseIntensity * 0.2;
+      }
+    } else {
+      for (const entry of ctx.flashMaterials) {
+        entry.material.emissive.copy(entry.baseEmissive);
+        entry.material.emissiveIntensity = entry.baseIntensity;
+      }
+    }
+  }
+
+  function getHeadAnchor(target = new THREE.Vector3()) {
+    root.updateMatrixWorld(true);
+    lastWorldPos.setFromMatrixPosition(root.matrixWorld);
+    const heightOffset = defeated ? 0.85 : baseY + 2.08;
+    return target.set(lastWorldPos.x, lastWorldPos.y + heightOffset, lastWorldPos.z);
+  }
+
+  function dispose() {
+    ctx.dispose();
+  }
+
+  // Apply initial resting frame cleanly
+  resetPose();
+  update(0, 0);
+
+  const controller = {
+    heroId,
+    side,
+    baseY,
+    root,
+    body,
+    head,
+    leftArm,
+    rightArm,
+    weapon,
+    cape,
+    auraRing,
+    contactShadow,
+    floatingProp,
+    update,
+    triggerPose,
+    setSelected,
+    setHighlighted,
+    setDefeated,
+    resetPose,
+    getHeadAnchor,
+    dispose,
+  };
+
+  root.userData.controller = controller;
+  return controller;
+}
+
+export { createGlowDotTexture, createTaijiTexture, createContactShadowTexture };

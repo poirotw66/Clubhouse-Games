@@ -52,7 +52,7 @@ node scripts/run-in-games.mjs check Coin Big-Two   # 只跑名稱符合的遊戲
 | 類別 | 資料夾 | 遊戲數 |
 |------|--------|--------|
 | 紙牌類型 | [01-cards/](01-cards/) | 6 |
-| 棋盤類型 | [02-board/](02-board/) | 3 |
+| 棋盤類型 | [02-board/](02-board/) | 4 |
 | 牌張類型 | [03-tiles-dice/](03-tiles-dice/) | 1 |
 | 運動機檯類型 | [04-sports-arcade/](04-sports-arcade/) | 12 |
 | 串聯拼砌類型 | [05-puzzle/](05-puzzle/) | 9 |
@@ -75,6 +75,7 @@ node scripts/run-in-games.mjs check Coin Big-Two   # 只跑名稱符合的遊戲
 - [x] [黑白棋](02-board/reversi.md) → [Games/Reversi/](Games/Reversi/)
 - [x] [西洋跳棋](02-board/checkers.md) → [Games/Checkers/](Games/Checkers/)
 - [x] [四子棋](02-board/connect-four.md) → [Games/Connect-Four/](Games/Connect-Four/)
+- [x] [狂戰](02-board/kuang-zhan.md) → [Games/Kuang-Zhan/](Games/Kuang-Zhan/)
 
 ## 03-牌塊與骰子
 - [x] [西洋骨牌](03-tiles-dice/dominoes.md) → [Games/Dominoes/](Games/Dominoes/)
