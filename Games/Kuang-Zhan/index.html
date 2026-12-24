@@ -25,6 +25,15 @@
       </div>
     </div>
 
+    <!-- Full-Width Bond Ultimate Cut-in Slash -->
+    <div id="ultimateCutin" class="hidden" aria-live="assertive">
+      <div class="cutin-band">
+        <div class="cutin-kicker" data-i18n="cutin_kicker">✦ 合體奧義發動 ✦</div>
+        <div id="cutinDuo" class="cutin-duo">郭靖 × 黃蓉</div>
+        <div id="cutinTitle" class="cutin-title">降龍落英陣</div>
+      </div>
+    </div>
+
     <!-- TITLE OVERLAY -->
     <section id="titleOverlay" class="overlay-screen">
       <div class="title-top-bar">
@@ -39,21 +48,22 @@
         <div class="seal-stamp" aria-hidden="true">武</div>
         <div class="title-eyebrow" data-i18n="title_eyebrow">THREE.JS 3D 戰術編隊 × 真氣內勁連鎖</div>
         <h1 class="game-title" data-i18n="game_title">狂戰</h1>
-        <p class="game-subtitle" data-i18n="game_subtitle">KUANG-ZHAN · 江湖群俠 3×2 論劍戰陣</p>
+        <p class="game-subtitle" data-i18n="game_subtitle">KUANG-ZHAN · 十二群俠 3×2 論劍戰陣</p>
         <p class="title-desc" data-i18n="title_desc">
-          排布郭靖、令狐沖、東方不敗等八大群俠的站位與條件戰術，以真氣 (AP) 出招、內勁 (PP) 見招拆招，在五座 3D 微縮江湖舞台決戰華山之巔。
+          排布郭靖、令狐沖、東方不敗、喬峰、段譽、張三豐等十二位群俠的站位與條件戰術，以真氣 (AP) 出招、內勁 (PP) 見招拆招，發動雙俠合體奧義決戰華山之巔！
         </p>
 
         <div class="title-actions">
           <button id="startBtn" type="button" class="btn-imperial" data-i18n="btn_campaign">踏入江湖・開始遠征</button>
+          <button id="puzzleBtn" type="button" class="btn-crimson" data-i18n="btn_puzzle">殘局破陣・每日論劍</button>
           <button id="sandboxBtn" type="button" class="btn-jade" data-i18n="btn_sandbox">自由論劍沙盒</button>
         </div>
 
         <div class="title-feature-pills">
-          <span data-i18n="feat_1">3×2 前後排站位</span>
-          <span data-i18n="feat_2">AP / PP 被動連鎖</span>
+          <span data-i18n="feat_1">十二大金庸群俠</span>
+          <span data-i18n="feat_2">六組雙俠合體奧義</span>
           <span data-i18n="feat_3">16 種條件式戰術</span>
-          <span data-i18n="feat_4">即時戰果預測</span>
+          <span data-i18n="feat_4">六道必敗逆轉殘局</span>
         </div>
       </div>
     </section>
@@ -70,9 +80,21 @@
           </div>
           <button id="nextStageBtn" type="button" class="icon-btn" aria-label="下一關">▶</button>
         </div>
+        <div id="puzzleNav" class="stage-nav puzzle-nav hidden">
+          <button id="prevPuzzleBtn" type="button" class="icon-btn" aria-label="上一題">◀</button>
+          <div class="stage-meta">
+            <div id="puzzleTitle" class="stage-title">殘局一・鐵壁護後</div>
+            <div id="puzzleProgressSub" class="arena-sub">已破解 0/6 · 固定陣容逆轉試煉</div>
+          </div>
+          <button id="nextPuzzleBtn" type="button" class="icon-btn" aria-label="下一題">▶</button>
+          <button id="dailyPuzzleBtn" type="button" class="preset-chip sel" data-i18n="btn_daily">今日殘局</button>
+          <button id="puzzleHintBtn" type="button" class="preset-chip" data-i18n="btn_hint">💡 提示</button>
+          <button id="puzzleResetBtn" type="button" class="preset-chip" data-i18n="btn_reset_puzzle">↺ 重置</button>
+        </div>
         <div id="sandboxPresets" class="sandbox-presets hidden">
           <button type="button" class="preset-chip sel" data-preset="classic_3v3" data-i18n="preset_3v3">三俠初試</button>
           <button type="button" class="preset-chip" data-preset="legends_5v5" data-i18n="preset_5v5">五絕交鋒</button>
+          <button type="button" class="preset-chip" data-preset="tianlong_wudang" data-i18n="preset_tw">天龍武當</button>
           <button type="button" class="preset-chip" data-preset="huashan_6v6" data-i18n="preset_6v6">華山滿編</button>
           <select id="sandboxArenaSelect" class="arena-select" aria-label="選擇戰場"></select>
         </div>
@@ -102,6 +124,7 @@
         <span id="squadCountBadge" class="hud-stat">陣容 3/3</span>
         <span id="goldBadge" class="hud-stat gold">💰 120</span>
         <button id="shopBtn" type="button" class="hud-pill accent" data-i18n="btn_shop">秘笈閣</button>
+        <button id="toPuzzleBtn" type="button" class="hud-pill" data-i18n="btn_short_puzzle">殘局</button>
         <button id="modeSwitchBtn" type="button" class="hud-pill" data-i18n="btn_to_sandbox">沙盒</button>
         <button id="resetCamBtn" type="button" class="hud-pill" title="重置鏡頭">⌖</button>
         <button id="muteBtn" type="button" class="hud-pill" aria-label="音效">🔊</button>
@@ -229,7 +252,7 @@
         <div id="resultTipBox" class="result-tip hidden"></div>
 
         <div class="result-actions">
-          <button id="nextStageBtn" type="button" class="btn-imperial" data-i18n="btn_next_stage">前往下一回</button>
+          <button id="resultNextBtn" type="button" class="btn-imperial" data-i18n="btn_next_stage">前往下一回</button>
           <button id="backPrepBtn" type="button" class="btn-jade" data-i18n="btn_back_prep">調整戰陣</button>
           <button id="replayBtn" type="button" class="btn-outline" data-i18n="btn_replay">再戰一次</button>
         </div>

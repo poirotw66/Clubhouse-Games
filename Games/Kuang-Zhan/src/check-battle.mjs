@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { HEROES, CAMPAIGN_STAGES, RELICS, cloneDefaultGambits } from './data/roster.js';
+import { HEROES, SKILLS, CAMPAIGN_STAGES, RELICS, TACTICAL_PUZZLES, cloneDefaultGambits } from './data/roster.js';
 import {
   createRng,
   computeActiveBonds,
@@ -16,6 +16,8 @@ import {
   resetCampaign,
   getStage,
   getStageEnemyPlacements,
+  getPuzzle,
+  markPuzzleSolved,
   placeHeroInSquad,
   removeHeroFromSquad,
   equipRelic,
@@ -614,14 +616,485 @@ test('12. Campaign state helpers, all 8 stages runnable, and sandbox presets val
     assert.ok(Number.isFinite(result.enemyHpPct));
   }
 
-  // All 3 sandbox presets valid & runnable
-  for (const presetId of ['classic_3v3', 'legends_5v5', 'huashan_6v6']) {
+  // All 4 sandbox presets valid & runnable
+  for (const presetId of ['classic_3v3', 'legends_5v5', 'huashan_6v6', 'tianlong_wudang']) {
     const preset = createSandboxPreset(presetId);
     assert.equal(preset.presetId, presetId);
     const res = simulateBattle(preset.playerPlacements, preset.enemyPlacements, { seed: preset.seed });
     assert.ok(['player', 'enemy', 'draw'].includes(res.winner));
     assert.ok(res.stats.totalActions > 0);
   }
+});
+
+// ── 13. All 4 new heroes' signature skills & mechanics ──
+test('13. Kuang-Zhan 2.0 heroes: Qiao Feng, Duan Yu, Zhang Sanfeng, Wei Xiaobao skills & mechanics', () => {
+  // Qiao Feng: qiaofeng_rally (teamBuff across both rows) & qiaofeng_roar (all_enemies) & qiaofeng_counter
+  const qfRes = simulateBattle(
+    [
+      {
+        heroId: 'qiaofeng',
+        row: 0,
+        col: 1,
+        gambits: [
+          { skillId: 'qiaofeng_rally', cond1: 'round_1', cond2: 'any', enabled: true },
+          { skillId: 'qiaofeng_counter', cond1: 'any', cond2: 'any', enabled: true },
+          { skillId: 'qiaofeng_roar', cond1: 'round_1', cond2: 'any', enabled: true },
+        ],
+      },
+      { heroId: 'chenglingsu', row: 1, col: 1, gambits: [] },
+    ],
+    [
+      { heroId: 'guojing', row: 0, col: 0, scale: 1.4, gambits: [{ skillId: 'kanglong', cond1: 'any', cond2: 'any', enabled: true }] },
+      { heroId: 'guojing', row: 0, col: 2, scale: 1.4, gambits: [] },
+      { heroId: 'chenglingsu', row: 1, col: 1, scale: 1.4, gambits: [] },
+    ],
+    { seed: 1301, maxRounds: 1 }
+  );
+  const rallyEvt = qfRes.events.find((e) => e.type === 'buff_apply' && e.skillId === 'qiaofeng_rally');
+  assert.ok(rallyEvt, 'qiaofeng_rally should emit buff_apply');
+  assert.equal(rallyEvt.targetUids.length, 2, 'qiaofeng_rally should buff both front and back rows');
+  const backAlly = qfRes.finalUnits.find((u) => u.uid === 'player_1_1_chenglingsu');
+  assert.ok(backAlly.buffs.atkPct > 0 && backAlly.buffs.crit >= 10, 'Back-row ally should receive teamBuff');
+  const roarHits = qfRes.events.filter((e) => e.type === 'attack_hit' && e.skillId === 'qiaofeng_roar');
+  assert.equal(roarHits.length, 3, 'qiaofeng_roar (all_enemies) should hit all 3 alive enemies across rows');
+  assert.ok(
+    qfRes.events.some((e) => e.type === 'counter_attack' && e.skillId === 'qiaofeng_counter'),
+    'qiaofeng_counter should retaliate against melee attack'
+  );
+
+  // Duan Yu: liumai_volley (random_multi 4 hits), shaoshang_beam (truestrike), lingbo_evade (+5 init), beiming_drain (selfHeal)
+  const dyVolley = simulateBattle(
+    [
+      {
+        heroId: 'duanyu',
+        row: 1,
+        col: 1,
+        gambits: [{ skillId: 'liumai_volley', cond1: 'any', cond2: 'any', enabled: true }],
+      },
+    ],
+    [
+      { heroId: 'guojing', row: 0, col: 0, scale: 1.6, gambits: [] },
+      { heroId: 'guojing', row: 0, col: 2, scale: 1.6, gambits: [] },
+      { heroId: 'chenglingsu', row: 1, col: 1, scale: 1.6, gambits: [] },
+    ],
+    { seed: 1302, maxRounds: 1 }
+  );
+  const volleyEvts = dyVolley.events.filter((e) => (e.type === 'attack_hit' || e.type === 'evade') && e.skillId === 'liumai_volley');
+  assert.equal(volleyEvts.length, 4, 'liumai_volley should fire exactly 4 random strikes');
+
+  // shaoshang_beam bypasses meiying evade
+  const ssRes = simulateBattle(
+    [
+      {
+        heroId: 'duanyu',
+        row: 1,
+        col: 1,
+        gambits: [{ skillId: 'shaoshang_beam', cond1: 'any', cond2: 'any', enabled: true }],
+      },
+    ],
+    [
+      { heroId: 'dongfang', row: 1, col: 1, scale: 1.5, gambits: [{ skillId: 'meiying', cond1: 'any', cond2: 'any', enabled: true }] },
+    ],
+    { seed: 1303, maxRounds: 1 }
+  );
+  assert.ok(ssRes.events.some((e) => e.type === 'attack_hit' && e.skillId === 'shaoshang_beam'), 'shaoshang_beam should pierce meiying');
+  assert.ok(!ssRes.events.some((e) => e.type === 'evade' && e.passive === 'meiying'), 'meiying must not evade truestrike');
+
+  // lingbo_evade evades & grants +5 INIT; beiming_drain pursues & heals self
+  const dyPassiveRes = simulateBattle(
+    [
+      {
+        heroId: 'duanyu',
+        row: 1,
+        col: 1,
+        gambits: [
+          { skillId: 'lingbo_evade', cond1: 'any', cond2: 'any', enabled: true },
+          { skillId: 'beiming_drain', cond1: 'any', cond2: 'any', enabled: true },
+        ],
+      },
+      { heroId: 'guojing', row: 0, col: 1, relicId: 'jinshe_dart', gambits: [{ skillId: 'kanglong', cond1: 'any', cond2: 'any', enabled: true }] },
+    ],
+    [
+      { heroId: 'huangrong', row: 1, col: 1, gambits: [{ skillId: 'luoying', cond1: 'target_back_row', cond2: 'any', enabled: true }] },
+      { heroId: 'guojing', row: 0, col: 1, scale: 1.8, gambits: [] },
+    ],
+    { seed: 1304, maxRounds: 1 }
+  );
+  assert.ok(dyPassiveRes.events.some((e) => e.type === 'evade' && e.passive === 'lingbo_evade'), 'lingbo_evade should evade non-truestrike hit');
+  const lingboBuff = dyPassiveRes.events.find((e) => e.type === 'buff_apply' && e.skillId === 'lingbo_evade');
+  assert.ok(lingboBuff && lingboBuff.targetState.buffs.init >= 5, 'lingbo_evade should grant +5 INIT');
+  const dyFinal = dyPassiveRes.finalUnits.find((u) => u.heroId === 'duanyu');
+  assert.equal(dyFinal.init, HEROES.duanyu.stats.init + 5, 'Duan Yu effective INIT should increase by 5');
+  assert.ok(dyPassiveRes.events.some((e) => e.type === 'pursuit' && e.skillId === 'beiming_drain'), 'beiming_drain should pursue');
+  assert.ok(dyPassiveRes.events.some((e) => e.type === 'heal' && e.skillId === 'beiming_drain' && e.targetUid === 'player_1_1_duanyu'), 'beiming_drain should emit selfHeal event');
+
+  // Zhang Sanfeng: taiji_barrier (heal_and_shield, consumed on hit), wudang_guard (cover + reflect), wuji_restore (rowHealPct)
+  const zsfBarrierRes = simulateBattle(
+    [
+      {
+        heroId: 'zhangsanfeng',
+        row: 0,
+        col: 1,
+        relicId: 'lingbo_scroll',
+        gambits: [{ skillId: 'taiji_barrier', cond1: 'round_1', cond2: 'any', enabled: true }],
+      },
+      { heroId: 'chenglingsu', row: 1, col: 1, gambits: [] },
+    ],
+    [
+      { heroId: 'guojing', row: 0, col: 1, scale: 1.5, gambits: [{ skillId: 'kanglong', cond1: 'any', cond2: 'any', enabled: true }] },
+    ],
+    { seed: 1305, maxRounds: 1 }
+  );
+  const barrierHeal = zsfBarrierRes.events.find((e) => e.type === 'heal' && e.skillId === 'taiji_barrier' && e.targetUid === 'player_0_1_zhangsanfeng');
+  assert.ok(barrierHeal && barrierHeal.targetState.shielded === true, 'taiji_barrier should set shielded: true on ally snapshot');
+  const clsBarrier = zsfBarrierRes.finalUnits.find((u) => u.heroId === 'chenglingsu');
+  assert.equal(clsBarrier.shielded, true, 'Unhit back-row ally should retain barrier');
+  const hitAfterBarrier = zsfBarrierRes.events.find((e) => e.type === 'attack_hit' && e.targetUid === 'player_0_1_zhangsanfeng');
+  assert.ok(hitAfterBarrier && hitAfterBarrier.targetState.shielded === false, 'Incoming hit should consume the single-hit barrier');
+
+  const unshieldedRes = simulateBattle(
+    [
+      {
+        heroId: 'zhangsanfeng',
+        row: 0,
+        col: 1,
+        relicId: 'lingbo_scroll',
+        gambits: [{ skillId: 'chunyang_sword', cond1: 'any', cond2: 'any', enabled: true }],
+      },
+      { heroId: 'chenglingsu', row: 1, col: 1, gambits: [] },
+    ],
+    [
+      { heroId: 'guojing', row: 0, col: 1, scale: 1.5, gambits: [{ skillId: 'kanglong', cond1: 'any', cond2: 'any', enabled: true }] },
+    ],
+    { seed: 1305, maxRounds: 1 }
+  );
+  const unshieldedHit = unshieldedRes.events.find((e) => e.type === 'attack_hit' && e.targetUid === 'player_0_1_zhangsanfeng');
+  assert.ok(hitAfterBarrier.amount < unshieldedHit.amount, `taiji_barrier should reduce incoming hit damage (${hitAfterBarrier.amount} vs ${unshieldedHit.amount})`);
+
+  const zsfGuardRes = simulateBattle(
+    [
+      {
+        heroId: 'zhangsanfeng',
+        row: 0,
+        col: 1,
+        gambits: [
+          { skillId: 'wudang_guard', cond1: 'ally_back_row', cond2: 'any', enabled: true },
+          { skillId: 'wuji_restore', cond1: 'any', cond2: 'any', enabled: true },
+        ],
+      },
+      { heroId: 'guojing', row: 0, col: 0, gambits: [] },
+      { heroId: 'chenglingsu', row: 1, col: 1, gambits: [] },
+    ],
+    [
+      {
+        heroId: 'huangrong',
+        row: 1,
+        col: 1,
+        gambits: [{ skillId: 'luoying', cond1: 'target_back_row', cond2: 'any', enabled: true }],
+      },
+      {
+        heroId: 'guojing',
+        row: 0,
+        col: 1,
+        gambits: [{ skillId: 'feilong', cond1: 'target_front_row', cond2: 'any', enabled: true }],
+      },
+    ],
+    { seed: 1306, maxRounds: 1 }
+  );
+  assert.ok(zsfGuardRes.events.some((e) => e.type === 'cover_intercept' && e.skillId === 'wudang_guard'), 'wudang_guard should intercept physical attack');
+  assert.ok(zsfGuardRes.events.some((e) => e.type === 'reflect' && e.skillId === 'wudang_guard'), 'wudang_guard should reflect damage back to attacker');
+  const wujiHeals = zsfGuardRes.events.filter((e) => e.type === 'heal' && e.skillId === 'wuji_restore');
+  assert.ok(wujiHeals.length === 2, 'wuji_restore should heal all alive allies in caster row (front row)');
+  assert.ok(wujiHeals.every((e) => e.targetUid.startsWith('player_0_')), 'wuji_restore should only heal caster row');
+
+  // Wei Xiaobao: lime_cloud (blind -35 acc + cleansed by bingxin), dagger_backstab (steal_pp), baoyijia (mitigation), shenxing_escape (pursuit + blind)
+  const wxbLimeRes = simulateBattle(
+    [
+      {
+        heroId: 'weixiaobao',
+        row: 1,
+        col: 1,
+        gambits: [{ skillId: 'lime_cloud', cond1: 'any', cond2: 'any', enabled: true }],
+      },
+    ],
+    [
+      { heroId: 'guojing', row: 0, col: 1, scale: 1.5, gambits: [{ skillId: 'kanglong', cond1: 'any', cond2: 'any', enabled: true }] },
+    ],
+    { seed: 1307, maxRounds: 1 }
+  );
+  const blindEvt = wxbLimeRes.events.find((e) => e.type === 'debuff_apply' && e.debuff === 'blind');
+  assert.ok(blindEvt, 'lime_cloud should apply blind debuff');
+  assert.equal(blindEvt.targetState.acc, HEROES.guojing.stats.acc - 35, 'blind should reduce effective acc by 35');
+
+  // Cleanse removes blind
+  const wxbCleanseRes = simulateBattle(
+    [
+      {
+        heroId: 'weixiaobao',
+        row: 1,
+        col: 1,
+        gambits: [{ skillId: 'lime_cloud', cond1: 'any', cond2: 'any', enabled: true }],
+      },
+    ],
+    [
+      { heroId: 'guojing', row: 0, col: 1, scale: 1.5, gambits: [] },
+      { heroId: 'chenglingsu', row: 1, col: 1, gambits: [{ skillId: 'bingxin', cond1: 'any', cond2: 'any', enabled: true }] },
+    ],
+    { seed: 1307, maxRounds: 1 }
+  );
+  assert.ok(wxbCleanseRes.events.some((e) => e.type === 'cleanse' && e.skillId === 'bingxin'), 'bingxin should cleanse blind');
+  assert.deepEqual(wxbCleanseRes.finalUnits.find((u) => u.heroId === 'guojing').debuffs, [], 'blind should be cleared by cleanse');
+
+  // Verify blind lowers hit rate of non-truestrike attacks across multiple seeds
+  const blindMissCheck = simulateBattle(
+    [
+      { heroId: 'weixiaobao', row: 1, col: 1, gambits: [{ skillId: 'lime_cloud', cond1: 'any', cond2: 'any', enabled: true }] },
+    ],
+    [
+      { heroId: 'guojing', row: 0, col: 1, scale: 1.6, gambits: [{ skillId: 'kanglong', cond1: 'any', cond2: 'any', enabled: true }] },
+    ],
+    { seed: 1310, maxRounds: 1 }
+  );
+  assert.ok(blindMissCheck.events.some((e) => e.type === 'debuff_apply' && e.debuff === 'blind'));
+  let blindEvades = 0;
+  for (let s = 1; s <= 25; s += 1) {
+    const r = simulateBattle(
+      [{ heroId: 'weixiaobao', row: 1, col: 1, gambits: [{ skillId: 'lime_cloud', cond1: 'any', cond2: 'any', enabled: true }] }],
+      [{ heroId: 'guojing', row: 0, col: 1, scale: 1.6, gambits: [{ skillId: 'kanglong', cond1: 'any', cond2: 'any', enabled: true }] }],
+      { seed: 1400 + s, maxRounds: 1 }
+    );
+    if (r.events.some((e) => e.type === 'evade' && e.actorUid.startsWith('enemy_'))) {
+      blindEvades += 1;
+    }
+  }
+  assert.ok(blindEvades >= 3, `Expected blind (-35 acc) to cause noticeable evades across 25 seeds, got ${blindEvades}`);
+
+  // dagger_backstab steals PP; baoyijia halves incoming hit and spends PP; shenxing_escape pursues + blinds
+  const wxbDaggerRes = simulateBattle(
+    [
+      {
+        heroId: 'weixiaobao',
+        row: 1,
+        col: 1,
+        gambits: [{ skillId: 'dagger_backstab', cond1: 'target_has_pp', cond2: 'any', enabled: true }],
+      },
+    ],
+    [
+      { heroId: 'guojing', row: 0, col: 1, scale: 1.5, gambits: [] },
+    ],
+    { seed: 1308, maxRounds: 1 }
+  );
+  assert.ok(wxbDaggerRes.events.some((e) => e.type === 'steal_pp' && e.skillId === 'dagger_backstab'), 'dagger_backstab should steal PP');
+
+  const baoyijiaOn = simulateBattle(
+    [{ heroId: 'weixiaobao', row: 0, col: 1, gambits: [{ skillId: 'baoyijia', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [{ heroId: 'linghuchong', row: 0, col: 1, gambits: [{ skillId: 'dugu_pojian', cond1: 'any', cond2: 'any', enabled: true }] }],
+    { seed: 1309, maxRounds: 1 }
+  );
+  const baoyijiaOff = simulateBattle(
+    [{ heroId: 'weixiaobao', row: 0, col: 1, gambits: [] }],
+    [{ heroId: 'linghuchong', row: 0, col: 1, gambits: [{ skillId: 'dugu_pojian', cond1: 'any', cond2: 'any', enabled: true }] }],
+    { seed: 1309, maxRounds: 1 }
+  );
+  const hitOn = baoyijiaOn.events.find((e) => e.type === 'attack_hit' && e.actorUid.startsWith('enemy_'));
+  const hitOff = baoyijiaOff.events.find((e) => e.type === 'attack_hit' && e.actorUid.startsWith('enemy_'));
+  assert.ok(hitOn.amount < hitOff.amount, 'baoyijia should mitigate incoming damage');
+  assert.equal(baoyijiaOn.finalUnits.find((u) => u.heroId === 'weixiaobao').pp, 1, 'baoyijia should spend 1 PP');
+
+  const shenxingRes = simulateBattle(
+    [
+      { heroId: 'guojing', row: 0, col: 1, relicId: 'jinshe_dart', gambits: [{ skillId: 'kanglong', cond1: 'any', cond2: 'any', enabled: true }] },
+      { heroId: 'weixiaobao', row: 1, col: 1, gambits: [{ skillId: 'shenxing_escape', cond1: 'any', cond2: 'any', enabled: true }] },
+    ],
+    [{ heroId: 'guojing', row: 0, col: 1, scale: 1.8, gambits: [] }],
+    { seed: 1311, maxRounds: 1 }
+  );
+  assert.ok(shenxingRes.events.some((e) => e.type === 'pursuit' && e.skillId === 'shenxing_escape'), 'shenxing_escape should pursue');
+  assert.ok(shenxingRes.events.some((e) => e.type === 'debuff_apply' && e.skillId === 'shenxing_escape' && e.debuff === 'blind'), 'shenxing_escape should inflict blind');
+});
+
+// ── 14. All 6 Bond Ultimates trigger once per battle and require living partner ──
+test('14. All 6 Bond Ultimates trigger once per battle and skip if partner is defeated', () => {
+  const ultPairs = [
+    ['xialv', 'ult_xialv', 'guojing', 'huangrong'],
+    ['shendiao', 'ult_shendiao', 'yangguo', 'xiaolongnv'],
+    ['xiaoao', 'ult_xiaoao', 'linghuchong', 'dongfang'],
+    ['mingjiao', 'ult_mingjiao', 'zhangwuji', 'chenglingsu'],
+    ['tianlong', 'ult_tianlong', 'qiaofeng', 'duanyu'],
+    ['wudang', 'ult_wudang', 'zhangsanfeng', 'weixiaobao'],
+  ];
+
+  for (const [bondId, ultId, heroA, heroB] of ultPairs) {
+    const res = simulateBattle(
+      [
+        { heroId: heroA, row: 0, col: 0 },
+        { heroId: heroB, row: 1, col: 2 },
+      ],
+      [
+        { heroId: 'guojing', row: 0, col: 1, scale: 1.6, gambits: [] },
+        { heroId: 'chenglingsu', row: 1, col: 1, scale: 1.6, gambits: [] },
+      ],
+      { seed: 1401, maxRounds: 3 }
+    );
+    const ultEvts = res.events.filter((e) => e.type === 'bond_ultimate' && e.bondId === bondId);
+    assert.equal(ultEvts.length, 1, `Bond Ultimate ${bondId} must trigger exactly once per battle`);
+    assert.equal(ultEvts[0].skillId, ultId);
+    assert.equal(ultEvts[0].side, 'player');
+    assert.ok(ultEvts[0].vfx && ultEvts[0].vfxSecondary);
+    assert.equal(res.stats.bondUltimates, 1, `stats.bondUltimates should be 1 for ${bondId}`);
+  }
+
+  // Partner already defeated before surviving hero acts -> Bond Ultimate MUST NOT fire
+  const deadPartnerRes = simulateBattle(
+    [
+      { heroId: 'guojing', row: 0, col: 1, gambits: [{ skillId: 'kanglong', cond1: 'any', cond2: 'any', enabled: true }] },
+      { heroId: 'huangrong', row: 1, col: 1, scale: 0.25, gambits: [] },
+    ],
+    [
+      { heroId: 'dongfang', row: 1, col: 1, scale: 2.2, relicId: 'lingbo_scroll', gambits: [{ skillId: 'guimei_steal', cond1: 'target_back_row', cond2: 'any', enabled: true }] },
+      { heroId: 'guojing', row: 0, col: 1, scale: 1.5, gambits: [] },
+    ],
+    { seed: 1499, maxRounds: 1 }
+  );
+  const hrDefeatedIdx = deadPartnerRes.events.findIndex((e) => e.type === 'unit_defeated' && e.targetUid === 'player_1_1_huangrong');
+  assert.ok(hrDefeatedIdx !== -1, 'Huang Rong should be defeated before Guo Jing acts');
+  assert.equal(deadPartnerRes.stats.bondUltimates, 0, 'Bond Ultimate must NOT fire when partner is defeated');
+  assert.ok(!deadPartnerRes.events.some((e) => e.type === 'bond_ultimate'), 'No bond_ultimate event should be emitted');
+});
+
+// ── 15. All 6 Tactical Puzzles: initial loses, hint solution wins ──
+test('15. All 6 Tactical Puzzles lose initially and win with realistic hint solutions', () => {
+  assert.equal(TACTICAL_PUZZLES.length, 6);
+
+  const hintSolutions = {
+    puzzle_cover: (init) => [
+      {
+        ...init[0],
+        row: 0,
+        col: 1,
+        gambits: init[0].gambits.map((g) => (g.skillId === 'xiada' ? { ...g, enabled: true } : g)),
+      },
+      { ...init[1], row: 1, col: 0 },
+      { ...init[2], row: 1, col: 2 },
+    ],
+    puzzle_phantom: (init) => [
+      { ...init[0], row: 0, col: 1 },
+      {
+        ...init[1],
+        row: 1,
+        col: 0,
+        gambits: cloneDefaultGambits('huangrong').map((g) =>
+          g.skillId === 'dagou_all' ? { ...g, cond1: 'target_phantom' } : g
+        ),
+      },
+      { ...init[2], row: 0, col: 2, gambits: cloneDefaultGambits('linghuchong') },
+    ],
+    puzzle_column: (init) => [
+      { ...init[0], row: 0, col: 1 },
+      { ...init[1], row: 1, col: 0 },
+      { ...init[2], row: 1, col: 1 },
+      { ...init[3], row: 1, col: 2 },
+    ],
+    puzzle_steal_pp: (init) => [
+      { ...init[0], row: 0, col: 1, gambits: cloneDefaultGambits('zhangsanfeng') },
+      {
+        ...init[1],
+        row: 1,
+        col: 0,
+        gambits: [
+          { skillId: 'lime_cloud', cond1: 'target_full_row', cond2: 'round_1', enabled: true },
+          { skillId: 'dagger_backstab', cond1: 'target_has_pp', cond2: 'any', enabled: true },
+          { skillId: 'baoyijia', cond1: 'any', cond2: 'any', enabled: true },
+          { skillId: 'shenxing_escape', cond1: 'any', cond2: 'any', enabled: true },
+        ],
+      },
+      { ...init[2], row: 1, col: 2, gambits: cloneDefaultGambits('dongfang') },
+    ],
+    puzzle_meridian: (init) => [
+      { ...init[0], row: 1, col: 1, gambits: cloneDefaultGambits('duanyu') },
+      { ...init[1], row: 0, col: 0, gambits: cloneDefaultGambits('qiaofeng') },
+      { ...init[2], row: 0, col: 2, gambits: cloneDefaultGambits('zhangwuji') },
+    ],
+    puzzle_grandmaster: (init) => [
+      { ...init[0], row: 1, col: 0, gambits: cloneDefaultGambits('huangrong') },
+      { ...init[1], row: 1, col: 1, gambits: cloneDefaultGambits('xiaolongnv') },
+      { ...init[2], row: 1, col: 2, gambits: cloneDefaultGambits('chenglingsu') },
+      { ...init[3], row: 0, col: 0, gambits: cloneDefaultGambits('guojing') },
+      { ...init[4], row: 0, col: 2, gambits: cloneDefaultGambits('yangguo') },
+    ],
+  };
+
+  for (const puzzle of TACTICAL_PUZZLES) {
+    const initRes = simulateBattle(puzzle.playerInitial, puzzle.enemies, { seed: puzzle.seed });
+    assert.equal(
+      initRes.winner,
+      'enemy',
+      `Puzzle ${puzzle.id} initial setup must lose (got ${initRes.winner}: ${initRes.playerHpPct}% vs ${initRes.enemyHpPct}%)`
+    );
+
+    const buildSol = hintSolutions[puzzle.id];
+    assert.ok(buildSol, `Missing hint solution for ${puzzle.id}`);
+    const sol = buildSol(puzzle.playerInitial);
+
+    // Ensure solution preserves exact heroes, relics, and scales with no slot collisions
+    const slotSet = new Set();
+    assert.equal(sol.length, puzzle.playerInitial.length);
+    for (let i = 0; i < sol.length; i += 1) {
+      assert.equal(sol[i].heroId, puzzle.playerInitial[i].heroId);
+      assert.equal(sol[i].relicId ?? null, puzzle.playerInitial[i].relicId ?? null);
+      assert.equal(sol[i].scale ?? 1, puzzle.playerInitial[i].scale ?? 1);
+      const slotKey = `${sol[i].row},${sol[i].col}`;
+      assert.ok(!slotSet.has(slotKey), `Duplicate slot ${slotKey} in ${puzzle.id} solution`);
+      slotSet.add(slotKey);
+    }
+
+    const solRes = simulateBattle(sol, puzzle.enemies, { seed: puzzle.seed });
+    assert.equal(
+      solRes.winner,
+      'player',
+      `Puzzle ${puzzle.id} hint solution must win (got ${solRes.winner}: ${solRes.playerHpPct}% vs ${solRes.enemyHpPct}%)`
+    );
+  }
+});
+
+// ── 16. markPuzzleSolved, getPuzzle, unlockRecruit2 (all 12 heroes), tianlong_wudang preset ──
+test('16. Kuang-Zhan 2.0 campaign: markPuzzleSolved, getPuzzle, unlockRecruit2 (all 12 heroes), tianlong_wudang preset', () => {
+  let state = createInitialCampaign();
+  assert.deepEqual(state.completedPuzzles, []);
+  state = markPuzzleSolved(state, 'puzzle_cover');
+  state = markPuzzleSolved(state, 'puzzle_cover'); // deduplicated
+  state = markPuzzleSolved(state, 'puzzle_meridian');
+  assert.deepEqual(state.completedPuzzles, ['puzzle_cover', 'puzzle_meridian']);
+
+  assert.equal(getPuzzle(0).id, 'puzzle_cover');
+  assert.equal(getPuzzle('puzzle_grandmaster').id, 'puzzle_grandmaster');
+
+  // Verify clearing all 8 stages unlocks all 12 heroes via unlockRecruit & unlockRecruit2
+  for (let i = 0; i < CAMPAIGN_STAGES.length; i += 1) {
+    state = applyStageVictory(state, i);
+  }
+  const allHeroIds = Object.keys(HEROES);
+  assert.equal(allHeroIds.length, 12);
+  for (const id of allHeroIds) {
+    assert.ok(state.unlockedHeroes.includes(id), `Expected hero ${id} to be unlocked after clearing all 8 stages`);
+    assert.ok(state.heroConfigs[id], `Expected heroConfigs entry for ${id}`);
+  }
+
+  // Verify tianlong_wudang sandbox preset
+  const tw = createSandboxPreset('tianlong_wudang');
+  assert.equal(tw.presetId, 'tianlong_wudang');
+  assert.equal(tw.arenaId, 'guangming');
+  assert.deepEqual(
+    tw.playerPlacements.map((p) => p.heroId).sort(),
+    ['duanyu', 'guojing', 'qiaofeng', 'weixiaobao', 'zhangsanfeng']
+  );
+  assert.deepEqual(
+    tw.enemyPlacements.map((p) => p.heroId).sort(),
+    ['chenglingsu', 'dongfang', 'linghuchong', 'xiaolongnv', 'yangguo']
+  );
+  const twRes = simulateBattle(tw.playerPlacements, tw.enemyPlacements, { seed: tw.seed });
+  assert.ok(twRes.stats.bondUltimates >= 2, 'tianlong_wudang preset should unleash multiple Bond Ultimates');
+  assert.ok(SKILLS.qiaofeng_roar.pattern === 'all_enemies');
 });
 
 console.log(`\nAll ${passed} checks passed.`);

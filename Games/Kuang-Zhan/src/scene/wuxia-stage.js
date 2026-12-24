@@ -1432,6 +1432,429 @@ export function createWuxiaStage(canvas, callbacks = {}) {
           it.item.material.opacity = (1 - t) * (isMist ? 0.55 : 0.95);
         }
       });
+    } else if (vfxType === 'meridian_beams') {
+      const palette = ['#ffd95e', '#5ee8ff', '#be7aff', '#66f5b0', '#ff7ab8', '#f7fbff'];
+      const beamGeo = new THREE.CylinderGeometry(0.032, 0.056, 1.55, 5);
+      beamGeo.rotateX(Math.PI / 2);
+      const beams = [];
+      for (let i = 0; i < 6; i++) {
+        const bm = new THREE.MeshBasicMaterial({
+          color: palette[i],
+          transparent: true,
+          opacity: 0.96,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const beam = noShadow(new THREE.Mesh(beamGeo, bm));
+        const offZ = (i - 2.5) * 0.28;
+        const offY = Math.sin(i * 1.4) * 0.36;
+        grp.add(beam);
+        beams.push({ beam, offZ, offY, delay: i * 0.045 });
+      }
+      const impactRing = addRing(grp, 0.28, 0.62, '#9ee8ff', 0.14);
+      impactRing.position.set(dst.x, 1.05, dst.z);
+      impactRing.rotation.set(0, Math.PI / 2, 0);
+      const flashCore = noShadow(new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.36 * scaleMult, 0),
+        new THREE.MeshBasicMaterial({ color: '#f7fbff', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+      ));
+      flashCore.position.set(dst.x, 1.05, dst.z);
+      grp.add(flashCore);
+
+      registerVfx(grp, 0.58, (t) => {
+        for (const it of beams) {
+          const lt = Math.max(0, Math.min(1, (t - it.delay) / 0.62));
+          it.beam.visible = t >= it.delay;
+          const sx = src.x;
+          const sy = 1.15 + it.offY * 0.4;
+          const sz = src.z + it.offZ * 0.45;
+          const ex = dst.x;
+          const ey = 1.05 + it.offY * 0.55;
+          const ez = dst.z + it.offZ;
+          it.beam.position.set(
+            THREE.MathUtils.lerp(sx, ex, lt),
+            THREE.MathUtils.lerp(sy, ey, lt),
+            THREE.MathUtils.lerp(sz, ez, lt)
+          );
+          it.beam.lookAt(ex, ey, ez);
+          it.beam.scale.set(1, 1, 0.8 + lt * 0.85 * scaleMult);
+          it.beam.material.opacity = t > 0.72 ? (1 - t) / 0.28 : 0.96;
+        }
+        const burst = Math.max(0, (t - 0.3) / 0.7);
+        impactRing.scale.setScalar(0.35 + burst * 2.8 * scaleMult);
+        impactRing.material.opacity = (1 - burst) * (t >= 0.3 ? 0.95 : 0);
+        flashCore.scale.setScalar(0.2 + Math.sin(burst * Math.PI) * 1.65);
+        flashCore.material.opacity = t >= 0.3 ? (1 - burst) : 0;
+        flashCore.rotation.y = t * 5.0;
+      });
+    } else if (vfxType === 'wuji_barrier') {
+      grp.position.set(dst.x, 0, dst.z);
+      const dome = noShadow(new THREE.Mesh(
+        new THREE.SphereGeometry(1.18 * scaleMult, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.65),
+        new THREE.MeshBasicMaterial({ color: '#62e6ff', transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+      ));
+      dome.position.y = 0.08;
+      const cage = noShadow(new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.22 * scaleMult, 1),
+        new THREE.MeshBasicMaterial({ color: '#ffd966', wireframe: true, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false })
+      ));
+      cage.position.y = 1.02;
+      const taijiDisc = noShadow(new THREE.Mesh(
+        new THREE.PlaneGeometry(2.15 * scaleMult, 2.15 * scaleMult),
+        new THREE.MeshBasicMaterial({ map: createTaijiTexture(), transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })
+      ));
+      taijiDisc.rotation.x = -Math.PI / 2;
+      taijiDisc.position.y = 0.06;
+      const hexRings = [];
+      for (let i = 0; i < 3; i++) {
+        const hex = noShadow(new THREE.Mesh(
+          new THREE.TorusGeometry(0.95 * scaleMult, 0.032, 5, 6),
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#6eeaff' : '#ffd866', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+        ));
+        hex.rotation.x = Math.PI / 2;
+        grp.add(hex);
+        hexRings.push({ hex, offset: i * 0.22 });
+      }
+      grp.add(dome, cage, taijiDisc);
+
+      registerVfx(grp, 0.78, (t) => {
+        const e = 1 - Math.pow(1 - t, 3);
+        dome.scale.setScalar(0.55 + e * 0.72);
+        dome.material.opacity = (1 - t) * 0.34;
+        cage.scale.setScalar(0.5 + e * 0.78);
+        cage.rotation.y = t * 1.65;
+        cage.material.opacity = (1 - t) * 0.85;
+        taijiDisc.rotation.z = t * 2.8;
+        taijiDisc.scale.setScalar(0.65 + e * 0.75);
+        taijiDisc.material.opacity = (1 - t) * 0.9;
+        for (let i = 0; i < hexRings.length; i++) {
+          const lt = Math.max(0, Math.min(1, (t - hexRings[i].offset) / 0.75));
+          const hr = hexRings[i].hex;
+          hr.visible = t >= hexRings[i].offset;
+          hr.position.y = 0.14 + lt * 2.25;
+          hr.rotation.z = (i % 2 === 0 ? 1 : -1) * t * 3.0;
+          hr.scale.setScalar(0.75 + lt * 0.55);
+          hr.material.opacity = (1 - lt) * 0.92;
+        }
+      });
+    } else if (vfxType === 'lime_cloud') {
+      grp.position.set(dst.x, 0, dst.z);
+      const puffColors = ['#eef8d6', '#d8ebb0', '#f5f7e6', '#c5de95'];
+      const puffGeo = new THREE.IcosahedronGeometry(0.42 * scaleMult, 0);
+      const puffs = [];
+      for (let i = 0; i < 12; i++) {
+        const m = new THREE.MeshBasicMaterial({
+          color: puffColors[i % puffColors.length],
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+        });
+        const puff = noShadow(new THREE.Mesh(puffGeo, m));
+        const a = (i / 12) * Math.PI * 2;
+        const speedR = 0.75 + (i % 3) * 0.45;
+        const hBase = 0.45 + (i % 4) * 0.34;
+        grp.add(puff);
+        puffs.push({ puff, a, speedR, hBase });
+      }
+      const dustRing = addRing(grp, 0.35, 0.72, '#d8ebb0', 0.08);
+      const sparkGeo = new THREE.OctahedronGeometry(0.068, 0);
+      const sparks = [];
+      for (let i = 0; i < 8; i++) {
+        const sp = noShadow(new THREE.Mesh(
+          sparkGeo,
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#fff49c' : '#ffffff', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+        ));
+        grp.add(sp);
+        sparks.push({ sp, a: (i / 8) * Math.PI * 2 });
+      }
+
+      registerVfx(grp, 0.74, (t) => {
+        const e = 1 - Math.pow(1 - t, 3);
+        dustRing.scale.setScalar(0.6 + e * 2.5 * scaleMult);
+        dustRing.material.opacity = (1 - t) * 0.65;
+        for (const it of puffs) {
+          const rad = 0.18 + e * it.speedR * 1.4 * scaleMult;
+          it.puff.position.set(Math.cos(it.a + t * 0.9) * rad, it.hBase + e * 0.65, Math.sin(it.a + t * 0.9) * rad);
+          it.puff.scale.setScalar(0.65 + e * 1.15);
+          it.puff.rotation.y = t * 1.4 + it.a;
+          it.puff.material.opacity = (1 - Math.pow(t, 1.5)) * 0.72;
+        }
+        for (const it of sparks) {
+          const sr = 0.42 + e * 0.65;
+          it.sp.position.set(Math.cos(it.a + t * 5.2) * sr, 1.65 + Math.sin(t * 7.0 + it.a) * 0.25, Math.sin(it.a + t * 5.2) * sr);
+          it.sp.rotation.y = t * 6.0;
+          it.sp.material.opacity = 1 - t;
+        }
+      });
+    } else if (
+      vfxType === 'bond_xialv' ||
+      vfxType === 'bond_shendiao' ||
+      vfxType === 'bond_xiaoao' ||
+      vfxType === 'bond_mingjiao' ||
+      vfxType === 'bond_tianlong' ||
+      vfxType === 'bond_wudang'
+    ) {
+      const BOND_STYLES = {
+        bond_xialv: { a: '#ffbe3b', b: '#ff94bc', accent: '#ffe694' },
+        bond_shendiao: { a: '#8f54ff', b: '#eef9ff', accent: '#c9a6ff' },
+        bond_xiaoao: { a: '#3ad9ff', b: '#ff295b', accent: '#fff0b3' },
+        bond_mingjiao: { a: '#ffbe33', b: '#5ff5ac', accent: '#fff2bd' },
+        bond_tianlong: { a: '#ff8b24', b: '#5ee8ff', accent: '#ffd95e' },
+        bond_wudang: { a: '#5ce2ff', b: '#e4ed9c', accent: '#ffd966' },
+      };
+      const st = BOND_STYLES[vfxType];
+      const mid = src.clone().lerp(dst, 0.35);
+
+      // Twin-color rising energy pillars centered on the duo focal point
+      const pillarA = noShadow(new THREE.Mesh(
+        new THREE.CylinderGeometry(1.05, 1.45, 7.6, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: st.a, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+      ));
+      pillarA.position.set(src.x, 3.6, src.z);
+      const pillarB = noShadow(new THREE.Mesh(
+        new THREE.CylinderGeometry(0.65, 1.95, 6.8, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: st.b, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+      ));
+      pillarB.position.set(src.x, 3.2, src.z);
+      grp.add(pillarA, pillarB);
+
+      // Giant expanding ground shockwave rings sweeping across battlefield
+      const ringA = addRing(grp, 0.65, 1.15, st.a, 0.09);
+      ringA.position.set(mid.x, 0.09, mid.z);
+      const ringB = addRing(grp, 0.35, 0.72, st.b, 0.16);
+      ringB.position.set(src.x, 0.16, src.z);
+
+      // Signature sweeping centerpiece & particle spiral per Bond
+      const spiralItems = [];
+      let centerpiece = null;
+      let taijiMid = null;
+      let extraDome = null;
+      let extraArcs = [];
+
+      if (vfxType === 'bond_xialv') {
+        const waveArc = addSlashArc(grp, 2.0 * scaleMult, 0.18, '#ffbe3b', Math.PI * 1.25);
+        waveArc.position.set(src.x, 1.15, src.z);
+        waveArc.rotation.x = Math.PI * 0.44;
+        const orb = noShadow(new THREE.Mesh(
+          new THREE.IcosahedronGeometry(0.7 * scaleMult, 0),
+          new THREE.MeshBasicMaterial({ color: '#ffd95e', transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false })
+        ));
+        orb.position.set(src.x, 1.25, src.z);
+        grp.add(orb);
+        centerpiece = orb;
+        extraArcs.push(waveArc);
+        const petalGeo = new THREE.PlaneGeometry(0.26, 0.17);
+        for (let i = 0; i < 18; i++) {
+          const m = new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? '#ffd966' : '#ff94bc', transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false });
+          const p = noShadow(new THREE.Mesh(petalGeo, m));
+          grp.add(p);
+          spiralItems.push({ obj: p, a: (i / 18) * Math.PI * 2, mode: 'spiral_sweep' });
+        }
+      } else if (vfxType === 'bond_shendiao') {
+        const gArc = addSlashArc(grp, 2.35 * scaleMult, 0.24, '#8f54ff', Math.PI * 1.15);
+        gArc.position.set(dst.x, 1.35, dst.z);
+        gArc.rotation.set(0.2, 0.35, 0.9);
+        extraArcs.push(gArc);
+        for (let i = 0; i < 3; i++) {
+          const silk = addSlashArc(grp, (1.45 + i * 0.32) * scaleMult, 0.1, '#eef9ff', Math.PI * 1.6);
+          silk.position.set(mid.x, 0.75 + i * 0.75, mid.z);
+          silk.rotation.x = Math.PI * 0.48;
+          extraArcs.push(silk);
+        }
+        const fissure = noShadow(new THREE.Mesh(
+          new THREE.PlaneGeometry(6.2, 0.7),
+          new THREE.MeshBasicMaterial({ color: '#9c6bff', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+        ));
+        fissure.rotation.x = -Math.PI / 2;
+        fissure.position.set(mid.x, 0.05, mid.z);
+        grp.add(fissure);
+        centerpiece = fissure;
+        const shardGeo = new THREE.OctahedronGeometry(0.11, 0);
+        for (let i = 0; i < 16; i++) {
+          const m = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#eef9ff' : '#b88cff', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+          const sh = noShadow(new THREE.Mesh(shardGeo, m));
+          grp.add(sh);
+          spiralItems.push({ obj: sh, a: (i / 16) * Math.PI * 2, mode: 'cyclone' });
+        }
+      } else if (vfxType === 'bond_xiaoao') {
+        for (let i = 0; i < 3; i++) {
+          const sArc = addSlashArc(grp, (1.75 + i * 0.25) * scaleMult, 0.13, i === 1 ? '#fff0b3' : '#3ad9ff', Math.PI * 1.1);
+          sArc.position.set(dst.x, 1.25, dst.z);
+          sArc.rotation.set(0.35 + i * 0.42, i * 0.8, -0.7 + i * 1.1);
+          extraArcs.push(sArc);
+        }
+        const nGeo = new THREE.ConeGeometry(0.058, 1.35, 5);
+        nGeo.rotateX(Math.PI / 2);
+        for (let i = 0; i < 16; i++) {
+          const m = new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? '#3ad9ff' : '#ff295b', transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
+          const nd = noShadow(new THREE.Mesh(nGeo, m));
+          grp.add(nd);
+          spiralItems.push({ obj: nd, a: (i / 16) * Math.PI * 2, mode: 'needle_vortex' });
+        }
+      } else if (vfxType === 'bond_mingjiao') {
+        const sun = noShadow(new THREE.Mesh(
+          new THREE.SphereGeometry(0.95 * scaleMult, 12, 8),
+          new THREE.MeshBasicMaterial({ color: '#ffbe33', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+        ));
+        sun.position.set(src.x, 2.05, src.z);
+        grp.add(sun);
+        centerpiece = sun;
+        taijiMid = noShadow(new THREE.Mesh(
+          new THREE.PlaneGeometry(3.8 * scaleMult, 3.8 * scaleMult),
+          new THREE.MeshBasicMaterial({ map: createTaijiTexture(), transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
+        ));
+        taijiMid.rotation.x = -Math.PI / 2;
+        taijiMid.position.set(mid.x, 0.08, mid.z);
+        grp.add(taijiMid);
+        const lotusGeo = new THREE.ConeGeometry(0.32, 0.95, 4);
+        for (let i = 0; i < 14; i++) {
+          const m = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#5ff5ac' : '#fff0b3', transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false });
+          const lp = noShadow(new THREE.Mesh(lotusGeo, m));
+          grp.add(lp);
+          spiralItems.push({ obj: lp, a: (i / 14) * Math.PI * 2, mode: 'lotus_canopy' });
+        }
+      } else if (vfxType === 'bond_tianlong') {
+        const dArc = addSlashArc(grp, 2.2 * scaleMult, 0.18, '#ff8b24', Math.PI * 1.25);
+        dArc.position.set(mid.x, 1.2, mid.z);
+        dArc.rotation.x = Math.PI * 0.45;
+        extraArcs.push(dArc);
+        const core = noShadow(new THREE.Mesh(
+          new THREE.IcosahedronGeometry(0.75 * scaleMult, 0),
+          new THREE.MeshBasicMaterial({ color: '#ffae33', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+        ));
+        core.position.set(src.x, 1.25, src.z);
+        grp.add(core);
+        centerpiece = core;
+        const hues = ['#ffd95e', '#5ee8ff', '#be7aff', '#66f5b0', '#ff7ab8', '#f7fbff'];
+        const bGeo = new THREE.CylinderGeometry(0.036, 0.072, 2.3, 5);
+        bGeo.rotateX(Math.PI / 2);
+        for (let i = 0; i < 12; i++) {
+          const m = new THREE.MeshBasicMaterial({ color: hues[i % 6], transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
+          const bm = noShadow(new THREE.Mesh(bGeo, m));
+          grp.add(bm);
+          spiralItems.push({ obj: bm, a: (i / 12) * Math.PI * 2, mode: 'starburst' });
+        }
+      } else {
+        // bond_wudang
+        extraDome = noShadow(new THREE.Mesh(
+          new THREE.SphereGeometry(1.9 * scaleMult, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.65),
+          new THREE.MeshBasicMaterial({ color: '#5ce2ff', transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+        ));
+        extraDome.position.set(src.x, 0.08, src.z);
+        grp.add(extraDome);
+        taijiMid = noShadow(new THREE.Mesh(
+          new THREE.PlaneGeometry(3.4 * scaleMult, 3.4 * scaleMult),
+          new THREE.MeshBasicMaterial({ map: createTaijiTexture(), transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false })
+        ));
+        taijiMid.rotation.x = -Math.PI / 2;
+        taijiMid.position.set(src.x, 0.07, src.z);
+        grp.add(taijiMid);
+        const hArc = new THREE.Mesh(
+          new THREE.TorusGeometry(1.8 * scaleMult, 0.06, 5, 6),
+          new THREE.MeshBasicMaterial({ color: '#ffd966', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        noShadow(hArc);
+        hArc.rotation.x = Math.PI / 2;
+        hArc.position.set(src.x, 0.4, src.z);
+        extraArcs.push(hArc);
+        grp.add(hArc);
+        const mistGeo = new THREE.IcosahedronGeometry(0.48 * scaleMult, 0);
+        for (let i = 0; i < 14; i++) {
+          const m = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#e4ed9c' : '#c6f0e8', transparent: true, opacity: 0.62, depthWrite: false });
+          const mf = noShadow(new THREE.Mesh(mistGeo, m));
+          grp.add(mf);
+          spiralItems.push({ obj: mf, a: (i / 14) * Math.PI * 2, mode: 'mist_swirl' });
+        }
+      }
+
+      registerVfx(grp, 1.08, (t) => {
+        const e = 1 - Math.pow(1 - t, 3);
+        const fade = t > 0.65 ? (1 - t) / 0.35 : 1;
+
+        pillarA.scale.set(0.65 + e * 1.1, 0.8 + e * 0.4, 0.65 + e * 1.1);
+        pillarA.material.opacity = fade * 0.42;
+        pillarB.scale.set(0.55 + e * 1.35, 0.7 + e * 0.55, 0.55 + e * 1.35);
+        pillarB.material.opacity = fade * 0.36;
+
+        ringA.scale.setScalar(0.55 + e * 5.2 * scaleMult);
+        ringA.material.opacity = (1 - t) * 0.92;
+        ringB.scale.setScalar(0.4 + e * 4.4 * scaleMult);
+        ringB.material.opacity = (1 - t) * 0.85;
+
+        if (taijiMid) {
+          taijiMid.rotation.z = t * 3.2;
+          taijiMid.scale.setScalar(0.5 + e * 1.15);
+          taijiMid.material.opacity = (1 - t) * 0.92;
+        }
+        if (extraDome) {
+          extraDome.scale.setScalar(0.5 + e * 1.3);
+          extraDome.material.opacity = (1 - t) * 0.34;
+        }
+        if (centerpiece) {
+          if (vfxType === 'bond_xialv' || vfxType === 'bond_tianlong') {
+            centerpiece.position.set(THREE.MathUtils.lerp(src.x, dst.x, e), 1.25 + Math.sin(t * Math.PI) * 0.5, THREE.MathUtils.lerp(src.z, dst.z, e));
+            centerpiece.scale.setScalar(0.8 + e * 1.45);
+          } else if (vfxType === 'bond_mingjiao') {
+            centerpiece.position.y = 1.6 + e * 1.65;
+            centerpiece.scale.setScalar(0.75 + e * 1.25);
+          } else if (vfxType === 'bond_shendiao') {
+            centerpiece.scale.set(0.5 + e * 1.3, 1 + e * 0.5, 1);
+          }
+          centerpiece.material.opacity = (1 - t) * 0.9;
+        }
+        for (let i = 0; i < extraArcs.length; i++) {
+          const arc = extraArcs[i];
+          if (vfxType === 'bond_wudang') {
+            arc.position.y = 0.25 + e * 2.8;
+            arc.rotation.z = t * 3.4;
+            arc.scale.setScalar(0.7 + e * 0.85);
+          } else if (vfxType === 'bond_shendiao' && i > 0) {
+            arc.rotation.z = (i % 2 === 0 ? 1 : -1) * t * 5.2;
+            arc.scale.setScalar(0.6 + e * 1.2);
+          } else {
+            arc.rotation.z += 0.12 * (i % 2 === 0 ? 1 : -1);
+            arc.scale.setScalar(0.65 + e * 1.25);
+          }
+          arc.material.opacity = (1 - t) * 0.92;
+        }
+        for (const it of spiralItems) {
+          if (it.mode === 'spiral_sweep' || it.mode === 'cyclone') {
+            const rad = 0.45 + e * 3.4 * scaleMult;
+            const cx = THREE.MathUtils.lerp(src.x, mid.x, e);
+            const cz = THREE.MathUtils.lerp(src.z, mid.z, e);
+            it.obj.position.set(cx + Math.cos(it.a + t * 5.0) * rad, 0.4 + e * 3.4, cz + Math.sin(it.a + t * 5.0) * rad);
+            it.obj.rotation.set(t * 5, it.a, t * 4);
+            it.obj.material.opacity = (1 - t) * 0.94;
+          } else if (it.mode === 'needle_vortex') {
+            const lt = Math.min(1, t * 1.25);
+            const r = (1 - lt) * 2.6;
+            const bx = THREE.MathUtils.lerp(src.x, dst.x, lt);
+            const bz = THREE.MathUtils.lerp(src.z, dst.z, lt);
+            it.obj.position.set(bx + Math.cos(it.a + t * 6.0) * r, 1.15 + Math.sin(it.a * 2) * 0.65, bz + Math.sin(it.a + t * 6.0) * r);
+            it.obj.lookAt(dst.x, 1.1, dst.z);
+            it.obj.material.opacity = (1 - t) * 0.96;
+          } else if (it.mode === 'lotus_canopy') {
+            const rad = 0.8 + e * 3.2 * scaleMult;
+            it.obj.position.set(mid.x + Math.cos(it.a + t * 1.8) * rad, 0.35 + e * 2.4, mid.z + Math.sin(it.a + t * 1.8) * rad);
+            it.obj.rotation.y = it.a;
+            it.obj.rotation.z = -0.3 - e * 0.8;
+            it.obj.material.opacity = (1 - t) * 0.88;
+          } else if (it.mode === 'starburst') {
+            const rad = 0.3 + e * 4.5 * scaleMult;
+            it.obj.position.set(src.x + Math.cos(it.a) * rad, 1.2 + Math.sin(it.a * 3) * 0.6, src.z + Math.sin(it.a) * rad);
+            it.obj.lookAt(src.x + Math.cos(it.a) * (rad + 2), 1.2, src.z + Math.sin(it.a) * (rad + 2));
+            it.obj.material.opacity = (1 - t) * 0.96;
+          } else {
+            // mist_swirl
+            const rad = 0.5 + e * 3.5 * scaleMult;
+            const bx = THREE.MathUtils.lerp(src.x, dst.x, e);
+            const bz = THREE.MathUtils.lerp(src.z, dst.z, e);
+            it.obj.position.set(bx + Math.cos(it.a + t * 2.8) * rad, 0.5 + Math.sin(t * 3 + it.a) * 0.5 + e * 0.9, bz + Math.sin(it.a + t * 2.8) * rad);
+            it.obj.scale.setScalar(0.6 + e * 1.3);
+            it.obj.material.opacity = (1 - t) * 0.62;
+          }
+        }
+      });
     } else {
       // 'qi_aura' and clean fallback burst
       grp.position.set(dst.x, 0, dst.z);

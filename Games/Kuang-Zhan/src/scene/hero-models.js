@@ -680,6 +680,569 @@ function buildWeaponAndProps(ctx, heroId, weaponType, colors, parts) {
       orbDark.scale.setScalar(0.85 + Math.cos(t * 3.2) * 0.18);
       seal.rotation.z = t * 1.4;
     });
+  } else if (weaponType === 'qiaofeng_gauntlets' || heroId === 'qiaofeng') {
+    // Khitan fur-trimmed broad shoulder mantle (layered warm brown/cream pauldrons & chest sash)
+    const furMat = std('#efe0c2', { roughness: 0.92, metalness: 0.02 }, true);
+    const leatherMat = std('#6b3b20', { roughness: 0.72, metalness: 0.1 }, true);
+    const bronzeMat = std('#d48b35', { roughness: 0.36, metalness: 0.68, emissive: '#4d2204', emissiveIntensity: 0.18 }, true);
+
+    const furCollar = createNoShadowMesh(geo(new THREE.TorusGeometry(0.28, 0.082, 6, 14)), furMat, 'furCollar');
+    furCollar.rotation.x = Math.PI / 2;
+    furCollar.scale.set(1.18, 0.96, 0.92);
+    furCollar.position.set(0, 0.43, -0.02);
+    torso.add(furCollar);
+
+    const pauldronGeo = geo(new THREE.SphereGeometry(0.2, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.56));
+    const furEdgeGeo = geo(new THREE.TorusGeometry(0.185, 0.036, 5, 10));
+    for (const sign of [1, -1]) {
+      const pld = createNoShadowMesh(pauldronGeo, leatherMat, sign > 0 ? 'khitanPauldronL' : 'khitanPauldronR');
+      pld.position.set(sign * 0.31, 0.36, 0);
+      pld.rotation.z = -sign * 0.34;
+      const furTrim = createNoShadowMesh(furEdgeGeo, furMat);
+      furTrim.rotation.x = Math.PI / 2;
+      furTrim.position.y = 0.02;
+      pld.add(furTrim);
+      const stud = createNoShadowMesh(geo(new THREE.OctahedronGeometry(0.04, 0)), bronzeMat);
+      stud.position.set(sign * 0.04, 0.16, 0.11);
+      pld.add(stud);
+      torso.add(pld);
+    }
+
+    // Diagonal leather chest bandolier sash
+    const chestSash = createNoShadowMesh(geo(new THREE.BoxGeometry(0.12, 0.62, 0.42)), leatherMat, 'khitanChestSash');
+    chestSash.position.set(0, 0.24, 0.05);
+    chestSash.rotation.z = 0.56;
+    torso.add(chestSash);
+    const sashPlate = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.065, 0.065, 0.05, 6)), bronzeMat);
+    sashPlate.rotation.x = Math.PI / 2;
+    sashPlate.position.set(0.02, 0.25, 0.26);
+    torso.add(sashPlate);
+
+    // Windswept dark warrior mane, bronze headband, rugged jaw beard
+    const warriorHairMat = std('#1d1714', { roughness: 0.72 }, true);
+    const headband = createNoShadowMesh(geo(new THREE.TorusGeometry(0.195, 0.028, 6, 12)), bronzeMat, 'khitanHeadband');
+    headband.rotation.x = Math.PI / 2;
+    headband.position.y = 0.11;
+    head.add(headband);
+    for (const [mx, my, mz, rx, rz] of [
+      [0, 0.08, -0.22, -0.55, 0],
+      [0.14, 0.06, -0.2, -0.4, -0.45],
+      [-0.14, 0.06, -0.2, -0.4, 0.45],
+    ]) {
+      const tuft = createNoShadowMesh(geo(new THREE.ConeGeometry(0.08, 0.28, 5)), warriorHairMat);
+      tuft.position.set(mx, my, mz);
+      tuft.rotation.set(rx, 0, rz);
+      head.add(tuft);
+    }
+    const beard = createNoShadowMesh(geo(new THREE.BoxGeometry(0.22, 0.09, 0.11)), warriorHairMat, 'warriorBeard');
+    beard.position.set(0, -0.02, 0.12);
+    head.add(beard);
+
+    // Strapped ceramic wine jar (大酒罈) on his back
+    const wineJar = new THREE.Group();
+    wineJar.name = 'wineJar';
+    wineJar.position.set(0.06, 0.24, -0.34);
+    wineJar.rotation.set(-0.22, 0.14, 0.42);
+    const ceramicMat = std('#8c4c2a', { roughness: 0.4, metalness: 0.08 }, true);
+    const clothSealMat = std('#b82424', { roughness: 0.78 }, true);
+    const jarBody = createNoShadowMesh(geo(new THREE.SphereGeometry(0.21, 10, 8)), ceramicMat, 'wineJarBody');
+    jarBody.scale.set(1.0, 1.18, 0.96);
+    const jarNeck = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.085, 0.12, 0.18, 8)), ceramicMat);
+    jarNeck.position.y = 0.25;
+    const jarLip = createNoShadowMesh(geo(new THREE.TorusGeometry(0.092, 0.02, 5, 10)), ceramicMat);
+    jarLip.rotation.x = Math.PI / 2;
+    jarLip.position.y = 0.34;
+    const jarSeal = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.098, 0.118, 0.075, 8)), clothSealMat);
+    jarSeal.position.y = 0.31;
+    const jarCord = createNoShadowMesh(geo(new THREE.TorusGeometry(0.095, 0.016, 5, 10)), furMat);
+    jarCord.rotation.x = Math.PI / 2;
+    jarCord.position.y = 0.26;
+    const strap = createNoShadowMesh(geo(new THREE.TorusGeometry(0.215, 0.018, 5, 12)), leatherMat);
+    strap.rotation.y = Math.PI / 2;
+    wineJar.add(jarBody, jarNeck, jarLip, jarSeal, jarCord, strap);
+    torso.add(wineJar);
+
+    // Rugged fur-trimmed Khitan waist cloak
+    const peltCape = createNoShadowMesh(geo(new THREE.BoxGeometry(0.66, 0.88, 0.045)), leatherMat, 'khitanCape');
+    peltCape.position.set(0, -0.4, -0.2);
+    peltCape.rotation.x = 0.22;
+    const peltTrim = createNoShadowMesh(geo(new THREE.BoxGeometry(0.68, 0.13, 0.065)), furMat);
+    peltTrim.position.set(0, -0.81, -0.29);
+    peltTrim.rotation.x = 0.22;
+    cape.add(peltCape, peltTrim);
+
+    // Twin blazing amber-orange dragon-qi rings orbiting both gauntlets
+    const gauntletGeo = geo(new THREE.CylinderGeometry(0.118, 0.105, 0.24, 8));
+    const knuckleGeo = geo(new THREE.BoxGeometry(0.19, 0.06, 0.11));
+    const hoopOuterGeo = geo(new THREE.TorusGeometry(0.2, 0.026, 6, 16));
+    const hoopInnerGeo = geo(new THREE.TorusGeometry(0.155, 0.018, 6, 14));
+    const emberGeo = geo(new THREE.OctahedronGeometry(0.042, 0));
+    const amberOuterMat = basic('#ff7b1a', {
+      transparent: true,
+      opacity: 0.94,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const amberInnerMat = basic('#ffd45e', {
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const fistQiGroups = [];
+
+    for (const [arm, sign] of [[leftArm, 1], [rightArm, -1]]) {
+      const cuff = createNoShadowMesh(gauntletGeo, leatherMat, sign > 0 ? 'leftGauntlet' : 'rightGauntlet');
+      cuff.position.set(0, -0.37, 0.04);
+      cuff.rotation.x = 0.3;
+      const plate = createNoShadowMesh(knuckleGeo, bronzeMat);
+      plate.position.set(0, -0.46, 0.09);
+      arm.add(cuff, plate);
+
+      const qiGrp = new THREE.Group();
+      qiGrp.position.set(0, -0.45, 0.08);
+      const rA = createNoShadowMesh(hoopOuterGeo, amberOuterMat);
+      rA.rotation.x = Math.PI / 2;
+      const rB = createNoShadowMesh(hoopInnerGeo, amberInnerMat);
+      rB.rotation.y = Math.PI / 3;
+      qiGrp.add(rA, rB);
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2;
+        const bead = createNoShadowMesh(emberGeo, i % 2 === 0 ? amberInnerMat : amberOuterMat);
+        bead.position.set(Math.cos(a) * 0.21, Math.sin(a) * 0.09, Math.sin(a) * 0.21);
+        qiGrp.add(bead);
+      }
+      arm.add(qiGrp);
+      fistQiGroups.push(qiGrp);
+    }
+
+    // Forward blazing dragon seal attached to weapon group
+    const dragonSeal = createNoShadowMesh(geo(new THREE.TorusGeometry(0.28, 0.025, 6, 18)), amberOuterMat, 'qiaofengDragonSeal');
+    dragonSeal.rotation.x = Math.PI / 2;
+    dragonSeal.position.set(0, 0.26, 0.42);
+    weapon.add(dragonSeal);
+
+    // Fierce amber halo behind shoulders
+    const backHalo = createNoShadowMesh(geo(new THREE.TorusGeometry(0.54, 0.026, 6, 20)), amberOuterMat, 'qiaofengBackHalo');
+    backHalo.position.set(0, 1.12, -0.4);
+    floatingProp.add(backHalo);
+    const haloBeads = [];
+    for (let i = 0; i < 4; i++) {
+      const b = createNoShadowMesh(emberGeo, amberInnerMat);
+      floatingProp.add(b);
+      haloBeads.push(b);
+    }
+
+    updaters.push((t) => {
+      fistQiGroups[0].rotation.y = t * 3.8;
+      fistQiGroups[0].rotation.z = t * 2.5;
+      fistQiGroups[0].scale.setScalar(1 + Math.sin(t * 5.2) * 0.11);
+      fistQiGroups[1].rotation.y = -t * 3.8;
+      fistQiGroups[1].rotation.z = -t * 2.5;
+      fistQiGroups[1].scale.setScalar(1 + Math.cos(t * 5.2) * 0.11);
+      dragonSeal.rotation.z = t * 2.4;
+      backHalo.rotation.z = -t * 1.1;
+      backHalo.scale.setScalar(1 + Math.sin(t * 3.4) * 0.07);
+      wineJar.rotation.z = 0.42 + Math.sin(t * 2.1) * 0.03;
+      for (let i = 0; i < haloBeads.length; i++) {
+        const a = t * 2.1 + (i / haloBeads.length) * Math.PI * 2;
+        haloBeads[i].position.set(Math.cos(a) * 0.56, 1.12 + Math.sin(a) * 0.56, -0.4 + Math.sin(t * 4 + i) * 0.08);
+        haloBeads[i].rotation.y = t * 4 + i;
+      }
+    });
+  } else if (weaponType === 'six_meridians' || heroId === 'duanyu') {
+    // Regal lavender-and-gold Dali prince robe & shoulder mantle
+    const lavenderSilkMat = std('#b697eb', { roughness: 0.42, emissive: '#3f2769', emissiveIntensity: 0.25, side: THREE.DoubleSide }, true);
+    const royalTrim = createNoShadowMesh(geo(new THREE.TorusGeometry(0.24, 0.036, 5, 14)), goldMat, 'princeCollar');
+    royalTrim.rotation.x = Math.PI / 2;
+    royalTrim.position.y = 0.44;
+    torso.add(royalTrim);
+
+    const royalBeltPendant = createNoShadowMesh(geo(new THREE.BoxGeometry(0.11, 0.36, 0.04)), goldMat, 'princePendant');
+    royalBeltPendant.position.set(0, -0.2, 0.3);
+    torso.add(royalBeltPendant);
+
+    // Flowing lavender silk shoulder ribbons trailing behind
+    const sashL = createNoShadowMesh(makeRibbonCurve([[0.16, 0.08, -0.06], [0.46, 0.16, -0.3], [0.42, -0.42, -0.44]], 0.034, 10, 5), lavenderSilkMat, 'princeSashL');
+    const sashR = createNoShadowMesh(makeRibbonCurve([[-0.16, 0.08, -0.06], [-0.46, 0.16, -0.3], [-0.42, -0.42, -0.44]], 0.034, 10, 5), lavenderSilkMat, 'princeSashR');
+    cape.add(sashL, sashR);
+
+    // Jade circlet hairpiece
+    const circlet = createNoShadowMesh(geo(new THREE.TorusGeometry(0.195, 0.02, 6, 16)), goldMat, 'jadeCirclet');
+    circlet.rotation.x = Math.PI / 2;
+    circlet.position.y = 0.125;
+    head.add(circlet);
+    const jadeGemMat = std('#6af2d2', { roughness: 0.15, metalness: 0.2, emissive: '#22a38a', emissiveIntensity: 0.48 }, true);
+    const circletGem = createNoShadowMesh(geo(new THREE.OctahedronGeometry(0.052, 0)), jadeGemMat, 'jadeCrestGem');
+    circletGem.position.set(0, 0.135, 0.205);
+    head.add(circletGem);
+    const hairPin = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 6)), jadeGemMat);
+    hairPin.rotation.z = Math.PI / 2;
+    hairPin.position.set(0, 0.34, -0.05);
+    head.add(hairPin);
+
+    // Fluttering open silk folding fan in left hand
+    const fanGroup = new THREE.Group();
+    fanGroup.name = 'silkFan';
+    const fanRibMat = std('#593b28', { roughness: 0.55 }, true);
+    const fanLeafMat = std('#f0e4ff', {
+      roughness: 0.32,
+      emissive: '#8f69d9',
+      emissiveIntensity: 0.28,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+    }, true);
+    const fanLeaf = createNoShadowMesh(geo(new THREE.RingGeometry(0.06, 0.36, 10, 1, Math.PI * 0.18, Math.PI * 0.64)), fanLeafMat, 'silkFanLeaf');
+    const fanRim = createNoShadowMesh(geo(new THREE.TorusGeometry(0.36, 0.014, 4, 14, Math.PI * 0.64)), goldMat);
+    fanRim.rotation.z = Math.PI * 0.18;
+    for (let i = 0; i < 4; i++) {
+      const ang = Math.PI * 0.18 + (i / 3) * Math.PI * 0.64;
+      const spoke = createNoShadowMesh(geo(new THREE.BoxGeometry(0.35, 0.014, 0.014)), fanRibMat);
+      spoke.position.set(Math.cos(ang) * 0.175, Math.sin(ang) * 0.175, 0.008);
+      spoke.rotation.z = ang;
+      fanGroup.add(spoke);
+    }
+    const fanTassel = createNoShadowMesh(geo(new THREE.ConeGeometry(0.025, 0.14, 5)), basic('#ffd95e'));
+    fanTassel.position.set(0, -0.09, 0);
+    fanTassel.rotation.x = Math.PI;
+    fanGroup.add(fanLeaf, fanRim, fanTassel);
+    fanGroup.position.set(0.04, -0.4, 0.15);
+    fanGroup.rotation.set(0.45, -0.42, 0.35);
+    leftArm.add(fanGroup);
+
+    // Right hand meridian finger focus spark in weapon group
+    const focusCore = createNoShadowMesh(geo(new THREE.OctahedronGeometry(0.075, 0)), basic('#d6b8ff', {
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }), 'meridianFocus');
+    const focusRay = createNoShadowMesh(geo(new THREE.ConeGeometry(0.032, 0.56, 5)), basic('#7ee8ff', {
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    focusRay.rotation.x = Math.PI / 2;
+    focusRay.position.z = 0.28;
+    weapon.add(focusCore, focusRay);
+    weapon.position.set(0, -0.41, 0.13);
+    rightArm.add(weapon);
+
+    // 6 glowing multi-hued sword-qi beams (六脈神劍) orbiting hands/shoulders
+    const beamColors = ['#ffd95e', '#5ee8ff', '#be7aff', '#66f5b0', '#ff7ab8', '#f7fbff'];
+    const beamGeo = geo(new THREE.CylinderGeometry(0.012, 0.028, 0.72, 5));
+    const tipGeo = geo(new THREE.OctahedronGeometry(0.048, 0));
+    const meridianBeams = [];
+    for (let i = 0; i < 6; i++) {
+      const bMat = basic(beamColors[i], {
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const bGrp = new THREE.Group();
+      bGrp.name = `meridianBeam_${i}`;
+      const shaft = createNoShadowMesh(beamGeo, bMat);
+      shaft.rotation.x = Math.PI / 2;
+      const hiltGem = createNoShadowMesh(tipGeo, bMat);
+      hiltGem.position.z = -0.32;
+      bGrp.add(shaft, hiltGem);
+      floatingProp.add(bGrp);
+      meridianBeams.push({ grp: bGrp, mat: bMat, phase: (i / 6) * Math.PI * 2 });
+    }
+
+    updaters.push((t) => {
+      fanGroup.rotation.z = 0.35 + Math.sin(t * 3.1) * 0.22;
+      fanGroup.rotation.y = -0.42 + Math.cos(t * 2.4) * 0.16;
+      sashL.rotation.z = Math.sin(t * 2.2) * 0.09;
+      sashR.rotation.z = -Math.sin(t * 2.2) * 0.09;
+      focusCore.rotation.y = t * 4.5;
+      focusRay.scale.y = 0.88 + Math.sin(t * 6.0) * 0.18;
+      for (let i = 0; i < meridianBeams.length; i++) {
+        const mb = meridianBeams[i];
+        const a = t * 1.45 + mb.phase;
+        const rad = 0.62 + Math.sin(t * 2.6 + i) * 0.06;
+        mb.grp.position.set(
+          Math.cos(a) * rad,
+          1.12 + Math.sin(t * 2.8 + i * 1.2) * 0.28,
+          Math.sin(a) * rad * 0.72 + 0.06
+        );
+        mb.grp.rotation.y = Math.sin(a) * 0.25;
+        mb.grp.rotation.x = -0.18 + Math.cos(t * 3.1 + i) * 0.12;
+        mb.mat.opacity = 0.72 + Math.sin(t * 4.8 + i) * 0.24;
+      }
+    });
+  } else if (weaponType === 'wuji_whisk' || heroId === 'zhangsanfeng') {
+    // Tall crane-white & sky-cyan Taoist grandmaster robe stole + flowing cape
+    const taoCyanMat = std('#5ed0f0', { roughness: 0.45, emissive: '#10536e', emissiveIntensity: 0.24, side: THREE.DoubleSide }, true);
+    const stoleL = createNoShadowMesh(geo(new THREE.BoxGeometry(0.11, 0.92, 0.05)), taoCyanMat, 'taoistStoleL');
+    stoleL.position.set(0.13, 0.02, 0.25);
+    stoleL.rotation.z = -0.05;
+    const stoleR = createNoShadowMesh(geo(new THREE.BoxGeometry(0.11, 0.92, 0.05)), taoCyanMat, 'taoistStoleR');
+    stoleR.position.set(-0.13, 0.02, 0.25);
+    stoleR.rotation.z = 0.05;
+    torso.add(stoleL, stoleR);
+
+    const grandCape = createNoShadowMesh(geo(new THREE.BoxGeometry(0.62, 1.02, 0.04)), std('#dbe9f2', { roughness: 0.65, side: THREE.DoubleSide }, true), 'taoistCape');
+    grandCape.position.set(0, -0.44, -0.19);
+    grandCape.rotation.x = 0.16;
+    const capeTrim = createNoShadowMesh(geo(new THREE.BoxGeometry(0.64, 0.12, 0.055)), taoCyanMat);
+    capeTrim.position.set(0, -0.9, -0.27);
+    capeTrim.rotation.x = 0.16;
+    cape.add(grandCape, capeTrim);
+
+    // Silver beard + long sage brows + Taoist lotus topknot crown
+    const silverMat = std('#eef4f8', { roughness: 0.52 }, true);
+    const beardMain = createNoShadowMesh(geo(new THREE.ConeGeometry(0.11, 0.52, 7)), silverMat, 'silverBeard');
+    beardMain.rotation.x = Math.PI + 0.18;
+    beardMain.position.set(0, -0.22, 0.16);
+    const stashL = createNoShadowMesh(geo(new THREE.ConeGeometry(0.036, 0.18, 5)), silverMat);
+    stashL.position.set(0.09, -0.02, 0.16);
+    stashL.rotation.set(0.15, 0, -0.95);
+    const stashR = stashL.clone();
+    stashR.position.x = -0.09;
+    stashR.rotation.z = 0.95;
+    const sageBrowL = createNoShadowMesh(geo(new THREE.BoxGeometry(0.11, 0.022, 0.022)), silverMat);
+    sageBrowL.position.set(0.09, 0.175, 0.178);
+    sageBrowL.rotation.z = -0.18;
+    const sageBrowR = sageBrowL.clone();
+    sageBrowR.position.x = -0.09;
+    sageBrowR.rotation.z = 0.18;
+    head.add(beardMain, stashL, stashR, sageBrowL, sageBrowR);
+
+    // Taoist topknot crown (蓮花冠) + jade pin
+    const crownBase = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.115, 0.088, 0.18, 6)), std('#233240', { roughness: 0.45 }, true), 'taoistCrown');
+    crownBase.position.set(0, 0.36, -0.04);
+    const crownRim = createNoShadowMesh(geo(new THREE.TorusGeometry(0.105, 0.018, 5, 12)), goldMat);
+    crownRim.rotation.x = Math.PI / 2;
+    crownRim.position.set(0, 0.43, -0.04);
+    const crownPin = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.015, 0.015, 0.34, 6)), std('#8cf5e8', { emissive: '#38b5c2', emissiveIntensity: 0.4 }, true));
+    crownPin.rotation.z = Math.PI / 2;
+    crownPin.position.set(0, 0.37, -0.04);
+    head.add(crownBase, crownRim, crownPin);
+
+    // Jade-handled flowing horsetail whisk (拂塵) in right hand
+    const jadeHandleMat = std('#85f0dc', { roughness: 0.2, metalness: 0.28, emissive: '#218c8a', emissiveIntensity: 0.35 }, true);
+    const handle = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.025, 0.028, 0.62, 7)), jadeHandleMat, 'whiskHandle');
+    handle.position.y = 0.16;
+    const ferrule = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.036, 0.028, 0.07, 7)), goldMat);
+    ferrule.position.y = 0.48;
+    const pommel = createNoShadowMesh(geo(new THREE.SphereGeometry(0.034, 6, 6)), goldMat);
+    pommel.position.y = -0.16;
+    const handleTassel = createNoShadowMesh(geo(new THREE.ConeGeometry(0.03, 0.18, 6)), taoCyanMat);
+    handleTassel.position.y = -0.27;
+    handleTassel.rotation.x = Math.PI;
+    weapon.add(handle, ferrule, pommel, handleTassel);
+
+    const whiskHairMat = std('#f4fbff', { roughness: 0.38, emissive: '#6ad9f0', emissiveIntensity: 0.2, side: THREE.DoubleSide }, true);
+    const whiskPlume = new THREE.Group();
+    whiskPlume.name = 'whiskPlume';
+    whiskPlume.position.y = 0.5;
+    for (const [ox, oz] of [[0, 0], [0.06, -0.04], [-0.06, -0.04], [0.04, 0.05], [-0.04, 0.05]]) {
+      const strand = createNoShadowMesh(
+        makeRibbonCurve([[0, 0, 0], [ox * 1.4, 0.22, oz - 0.12], [ox * 2.1, 0.08, oz - 0.34], [ox * 2.4, -0.24, oz - 0.48]], 0.024, 9, 4),
+        whiskHairMat
+      );
+      whiskPlume.add(strand);
+    }
+    weapon.add(whiskPlume);
+    weapon.position.set(-0.02, -0.35, 0.12);
+    weapon.rotation.set(Math.PI * 0.35, 0, -0.16);
+    rightArm.add(weapon);
+
+    // Dual counter-rotating glowing cyan-gold Wuji Taiji/Bagua rings floating behind back
+    const wujiGroup = new THREE.Group();
+    wujiGroup.name = 'wujiBackRings';
+    wujiGroup.position.set(0, 1.28, -0.4);
+
+    const taijiMat = new THREE.MeshBasicMaterial({
+      map: createTaijiTexture(),
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    ctx.mat(taijiMat, false);
+    const taijiCore = createNoShadowMesh(geo(new THREE.PlaneGeometry(0.96, 0.96)), taijiMat, 'wujiTaijiDisc');
+    wujiGroup.add(taijiCore);
+
+    const cyanRingMat = basic('#6eeaff', {
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const goldRingMat = basic('#ffd86b', {
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+
+    const innerCyan = new THREE.Group();
+    innerCyan.name = 'wujiInnerRing';
+    innerCyan.add(createNoShadowMesh(geo(new THREE.TorusGeometry(0.6, 0.024, 6, 28)), cyanRingMat));
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const orb = createNoShadowMesh(geo(new THREE.OctahedronGeometry(0.048, 0)), cyanRingMat);
+      orb.position.set(Math.cos(a) * 0.6, Math.sin(a) * 0.6, 0);
+      innerCyan.add(orb);
+    }
+
+    const outerGold = new THREE.Group();
+    outerGold.name = 'wujiOuterRing';
+    outerGold.add(createNoShadowMesh(geo(new THREE.TorusGeometry(0.84, 0.022, 6, 32)), goldRingMat));
+    const glyphGeo = geo(new THREE.BoxGeometry(0.11, 0.052, 0.022));
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const glyph = createNoShadowMesh(glyphGeo, i % 2 === 0 ? goldRingMat : cyanRingMat);
+      glyph.position.set(Math.cos(a) * 0.84, Math.sin(a) * 0.84, 0);
+      glyph.rotation.z = a + Math.PI / 2;
+      outerGold.add(glyph);
+    }
+
+    wujiGroup.add(innerCyan, outerGold);
+    floatingProp.add(wujiGroup);
+
+    updaters.push((t) => {
+      innerCyan.rotation.z = t * 0.95;
+      outerGold.rotation.z = -t * 0.62;
+      taijiCore.rotation.z = t * 0.34;
+      wujiGroup.rotation.y = Math.sin(t * 0.8) * 0.14;
+      innerCyan.scale.setScalar(1 + Math.sin(t * 2.2) * 0.045);
+      outerGold.scale.setScalar(1 + Math.cos(t * 2.2) * 0.04);
+      whiskPlume.rotation.z = Math.sin(t * 2.4) * 0.12;
+      whiskPlume.rotation.x = Math.cos(t * 1.9) * 0.08;
+    });
+  } else if (weaponType === 'trickster_dagger' || heroId === 'weixiaobao') {
+    // Imperial purple-gold Manchu duke coat collar, rank badge & capelet
+    const dukePurpleMat = std('#4c2152', { roughness: 0.56, metalness: 0.12, side: THREE.DoubleSide }, true);
+    const crimsonSilkMat = std('#e01e3c', { roughness: 0.55, emissive: '#66081a', emissiveIntensity: 0.25 }, true);
+
+    const standCollar = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.175, 0.205, 0.11, 8)), goldMat, 'manchuCollar');
+    standCollar.position.y = 0.45;
+    torso.add(standCollar);
+    const rankBadge = createNoShadowMesh(geo(new THREE.BoxGeometry(0.19, 0.17, 0.04)), goldMat, 'dukeRankBadge');
+    rankBadge.position.set(0, 0.24, 0.27);
+    torso.add(rankBadge);
+    const innerGem = createNoShadowMesh(geo(new THREE.OctahedronGeometry(0.055, 0)), crimsonSilkMat);
+    innerGem.position.set(0, 0.24, 0.3);
+    torso.add(innerGem);
+
+    const dukeCape = createNoShadowMesh(geo(new THREE.BoxGeometry(0.54, 0.72, 0.04)), dukePurpleMat, 'dukeCape');
+    dukeCape.position.set(0, -0.32, -0.18);
+    dukeCape.rotation.x = 0.18;
+    const dukeHem = createNoShadowMesh(geo(new THREE.BoxGeometry(0.56, 0.09, 0.05)), goldMat);
+    dukeHem.position.set(0, -0.66, -0.24);
+    dukeHem.rotation.x = 0.18;
+    cape.add(dukeCape, dukeHem);
+
+    // Iconic crimson-tasseled Manchu official cap (紅頂花翎官帽)
+    const capNavyMat = std('#1e1d30', { roughness: 0.62 }, true);
+    const hatGroup = new THREE.Group();
+    hatGroup.name = 'officialCap';
+    hatGroup.position.set(0, 0.2, -0.01);
+    const hatBrim = createNoShadowMesh(geo(new THREE.TorusGeometry(0.225, 0.056, 6, 16)), capNavyMat);
+    hatBrim.rotation.x = Math.PI / 2;
+    const hatDome = createNoShadowMesh(geo(new THREE.ConeGeometry(0.23, 0.2, 12)), capNavyMat);
+    hatDome.position.y = 0.09;
+    const hatBand = createNoShadowMesh(geo(new THREE.TorusGeometry(0.185, 0.018, 5, 14)), goldMat);
+    hatBand.rotation.x = Math.PI / 2;
+    hatBand.position.y = 0.06;
+    const finialBase = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.032, 0.044, 0.07, 6)), goldMat);
+    finialBase.position.y = 0.21;
+    const rubyButton = createNoShadowMesh(geo(new THREE.SphereGeometry(0.052, 8, 6)), crimsonSilkMat, 'capRubyTop');
+    rubyButton.position.y = 0.27;
+    hatGroup.add(hatBrim, hatDome, hatBand, finialBase, rubyButton);
+    // Cascading crimson silk fringe tassels around dome
+    const tasselStrandGeo = geo(new THREE.ConeGeometry(0.025, 0.19, 4));
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const fringe = createNoShadowMesh(tasselStrandGeo, crimsonSilkMat);
+      fringe.position.set(Math.cos(a) * 0.13, 0.13, Math.sin(a) * 0.13);
+      fringe.rotation.z = -Math.cos(a) * 0.85;
+      fringe.rotation.x = Math.sin(a) * 0.85;
+      hatGroup.add(fringe);
+    }
+    // Jaunty emerald peacock feather plume trailing behind cap
+    const plume = createNoShadowMesh(geo(new THREE.ConeGeometry(0.045, 0.42, 4)), std('#2de0a8', { roughness: 0.35, emissive: '#0c664a', emissiveIntensity: 0.3 }, true), 'capPlume');
+    plume.scale.set(0.35, 1, 1);
+    plume.position.set(0, 0.19, -0.22);
+    plume.rotation.x = -1.05;
+    hatGroup.add(plume);
+    head.add(hatGroup);
+
+    // Plump golden trickster pouch (百寶袋) hanging at waist
+    const pouchGroup = new THREE.Group();
+    pouchGroup.name = 'tricksterPouch';
+    pouchGroup.position.set(0.31, 0.66, 0.08);
+    const sackMat = std('#f0bf3d', { roughness: 0.36, metalness: 0.38, emissive: '#6e4704', emissiveIntensity: 0.2 }, true);
+    const sackBody = createNoShadowMesh(geo(new THREE.SphereGeometry(0.145, 9, 8)), sackMat, 'pouchBody');
+    sackBody.scale.set(1.06, 0.92, 0.88);
+    const sackNeck = createNoShadowMesh(geo(new THREE.ConeGeometry(0.088, 0.11, 7)), sackMat);
+    sackNeck.rotation.x = Math.PI;
+    sackNeck.position.y = 0.14;
+    const drawCord = createNoShadowMesh(geo(new THREE.TorusGeometry(0.056, 0.015, 5, 10)), crimsonSilkMat);
+    drawCord.rotation.x = Math.PI / 2;
+    drawCord.position.y = 0.11;
+    const coinCharm = createNoShadowMesh(geo(new THREE.TorusGeometry(0.042, 0.012, 5, 10)), goldMat);
+    coinCharm.position.set(0.04, 0.02, 0.12);
+    pouchGroup.add(sackBody, sackNeck, drawCord, coinCharm);
+    body.add(pouchGroup);
+
+    // Gleaming black-iron dagger (玄鐵匕首) held in sneaky reverse grip
+    const daggerIronMat = std('#242130', { roughness: 0.24, metalness: 0.88, emissive: '#1e1633', emissiveIntensity: 0.28 }, true);
+    const daggerGrip = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.024, 0.028, 0.24, 6)), crimsonSilkMat);
+    const daggerPommel = createNoShadowMesh(geo(new THREE.OctahedronGeometry(0.038, 0)), goldMat);
+    daggerPommel.position.y = 0.13;
+    const daggerGuard = createNoShadowMesh(geo(new THREE.BoxGeometry(0.18, 0.036, 0.05)), goldMat);
+    daggerGuard.position.y = -0.12;
+    const daggerBlade = createNoShadowMesh(geo(new THREE.ConeGeometry(0.052, 0.62, 4)), daggerIronMat, 'tricksterDaggerBlade');
+    daggerBlade.scale.set(0.45, 1, 1);
+    daggerBlade.rotation.x = Math.PI;
+    daggerBlade.position.y = -0.44;
+    const bladeEdgeGlow = createNoShadowMesh(geo(new THREE.BoxGeometry(0.016, 0.48, 0.068)), basic('#ffe699', {
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    bladeEdgeGlow.position.set(0, -0.36, 0);
+    weapon.add(daggerGrip, daggerPommel, daggerGuard, daggerBlade, bladeEdgeGlow);
+    // Sneaky reverse grip pointing back-downward along forearm
+    weapon.position.set(0.01, -0.38, 0.09);
+    weapon.rotation.set(-0.42, 0.15, -0.22);
+    rightArm.add(weapon);
+
+    // Orbiting playful golden coin-sparks
+    const sparkGeo = geo(new THREE.OctahedronGeometry(0.044, 0));
+    const sparkMat = basic('#ffd85c', {
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const coinSparks = [];
+    for (let i = 0; i < 4; i++) {
+      const sp = createNoShadowMesh(sparkGeo, sparkMat);
+      floatingProp.add(sp);
+      coinSparks.push(sp);
+    }
+
+    updaters.push((t) => {
+      // Jaunty dagger bob & cheeky wrist flick
+      weapon.rotation.x = -0.42 + Math.sin(t * 3.8) * 0.16;
+      weapon.rotation.z = -0.22 + Math.cos(t * 3.2) * 0.1;
+      pouchGroup.rotation.z = -0.14 + Math.sin(t * 3.4) * 0.1;
+      plume.rotation.z = Math.sin(t * 2.9) * 0.12;
+      for (let i = 0; i < coinSparks.length; i++) {
+        const a = t * 1.9 + (i / coinSparks.length) * Math.PI * 2;
+        coinSparks[i].position.set(Math.cos(a) * 0.52, 0.85 + Math.sin(t * 3.6 + i * 1.5) * 0.28, Math.sin(a) * 0.52);
+        coinSparks[i].rotation.y = t * 4.2 + i;
+      }
+    });
   } else {
     // medicine_gourd (程靈素 / Cheng Lingsu)
     const jadePin = createNoShadowMesh(geo(new THREE.SphereGeometry(0.055, 7, 6)), std('#8cf0b4', { emissive: '#227a4d', emissiveIntensity: 0.4 }, true));
@@ -754,7 +1317,8 @@ export function createHeroModel(heroDef = {}, side = 'player') {
   const colors = { ...DEFAULT_COLORS, ...(heroDef.colors || {}) };
   const weaponType = heroDef.weapon || 'qingfeng_sword';
 
-  const isHeavy = heroId === 'guojing' || heroId === 'yangguo';
+  const isHeavy = heroId === 'guojing' || heroId === 'yangguo' || heroId === 'qiaofeng';
+  const isTall = heroId === 'zhangsanfeng';
   const isAerial = heroId === 'xiaolongnv' || weaponType === 'silk_ribbons';
   const isFemale = heroId === 'xiaolongnv' || heroId === 'huangrong' || heroId === 'chenglingsu';
   const baseY = isAerial ? 0.28 : 0;
@@ -830,7 +1394,7 @@ export function createHeroModel(heroDef = {}, side = 'player') {
   const trimMat = std(colors.trim, { roughness: 0.68, metalness: 0.08, flatShading: true }, true);
   const accentMat = std(colors.accent, { roughness: 0.42, metalness: 0.35, flatShading: true }, true);
   const skinMat = std('#f0ccb0', { roughness: 0.62, metalness: 0.02, flatShading: false }, true);
-  const hairMat = std(heroId === 'yangguo' ? '#1c1d24' : '#18141c', { roughness: 0.6, flatShading: true }, true);
+  const hairMat = std(heroId === 'zhangsanfeng' ? '#dfe6ee' : heroId === 'yangguo' ? '#1c1d24' : '#18141c', { roughness: 0.6, flatShading: true }, true);
   const bootMat = std('#232028', { roughness: 0.8 }, true);
 
   // Boots peeking cleanly under skirt hem
@@ -872,20 +1436,21 @@ export function createHeroModel(heroDef = {}, side = 'player') {
   body.add(torso);
 
   const torsoW = isHeavy ? 0.56 : isFemale ? 0.42 : 0.48;
+  const chestH = isTall ? 0.54 : 0.48;
   const chest = createNoShadowMesh(
-    geo(new THREE.CylinderGeometry(torsoW * 0.58, 0.25, 0.48, 8)),
+    geo(new THREE.CylinderGeometry(torsoW * 0.58, 0.25, chestH, 8)),
     robeMat,
     'chest'
   );
-  chest.position.y = 0.22;
+  chest.position.y = isTall ? 0.25 : 0.22;
   torso.add(chest);
 
   // Crossed martial lapel collar (交領)
   const lapelL = createNoShadowMesh(geo(new THREE.BoxGeometry(0.08, 0.34, 0.07)), trimMat);
-  lapelL.position.set(0.09, 0.27, 0.22);
+  lapelL.position.set(0.09, isTall ? 0.3 : 0.27, 0.22);
   lapelL.rotation.z = -0.52;
   const lapelR = createNoShadowMesh(geo(new THREE.BoxGeometry(0.08, 0.34, 0.07)), trimMat);
-  lapelR.position.set(-0.09, 0.27, 0.22);
+  lapelR.position.set(-0.09, isTall ? 0.3 : 0.27, 0.22);
   lapelR.rotation.z = 0.52;
   torso.add(lapelL, lapelR);
 
@@ -900,7 +1465,7 @@ export function createHeroModel(heroDef = {}, side = 'player') {
   // Head pivot at neck
   const head = new THREE.Group();
   head.name = 'head';
-  head.position.y = 1.38;
+  head.position.y = isTall ? 1.44 : 1.38;
   body.add(head);
 
   const neck = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.08, 0.1, 0.14, 8)), skinMat);
@@ -924,10 +1489,10 @@ export function createHeroModel(heroDef = {}, side = 'player') {
   const browGeo = geo(new THREE.BoxGeometry(0.068, 0.018, 0.02));
   const browL = createNoShadowMesh(browGeo, hairMat);
   browL.position.set(0.072, 0.162, 0.175);
-  browL.rotation.z = isHeavy ? -0.2 : 0.08;
+  browL.rotation.z = isHeavy ? -0.2 : heroId === 'weixiaobao' ? 0.18 : 0.08;
   const browR = createNoShadowMesh(browGeo, hairMat);
   browR.position.set(-0.072, 0.162, 0.175);
-  browR.rotation.z = isHeavy ? 0.2 : -0.08;
+  browR.rotation.z = isHeavy ? 0.2 : heroId === 'weixiaobao' ? -0.18 : -0.08;
   head.add(browL, browR);
 
   // Stylized dark hair cap & topknot
@@ -940,21 +1505,22 @@ export function createHeroModel(heroDef = {}, side = 'player') {
   hairCap.rotation.x = -0.2;
   head.add(hairCap);
 
-  if (!isFemale || heroId === 'chenglingsu') {
+  if ((!isFemale || heroId === 'chenglingsu') && heroId !== 'weixiaobao') {
     const topknot = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.065, 0.085, 0.14, 7)), hairMat, 'topknot');
     topknot.position.set(0, 0.34, -0.05);
     head.add(topknot);
   }
 
   // Arms pivoted at shoulders with billowing wide martial sleeves
+  const shoulderY = isTall ? 1.26 : 1.21;
   const leftArm = new THREE.Group();
   leftArm.name = 'leftArm';
-  leftArm.position.set(torsoW * 0.56, 1.21, 0);
+  leftArm.position.set(torsoW * 0.56, shoulderY, 0);
   body.add(leftArm);
 
   const rightArm = new THREE.Group();
   rightArm.name = 'rightArm';
-  rightArm.position.set(-torsoW * 0.56, 1.21, 0);
+  rightArm.position.set(-torsoW * 0.56, shoulderY, 0);
   body.add(rightArm);
 
   const sleeveGeo = geo(new THREE.CylinderGeometry(0.09, 0.145, 0.38, 7));

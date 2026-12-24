@@ -11,6 +11,7 @@ const DEBUFF_LABELS = Object.freeze({
   initDown: { zh: '緩速', en: 'INIT Down' },
   burn: { zh: '灼燒', en: 'Burn' },
   poison: { zh: '中毒', en: 'Poison' },
+  blind: { zh: '致盲', en: 'Blind' },
 });
 
 function clamp(value, min, max) {
@@ -53,7 +54,8 @@ function getEffectiveInit(unit) {
 }
 
 function getEffectiveAcc(unit) {
-  return Math.round(unit.acc + (unit.buffs.acc || 0));
+  const penalty = unit.debuffs.blind > 0 ? 35 : 0;
+  return Math.max(0, Math.round(unit.acc + (unit.buffs.acc || 0) - penalty));
 }
 
 function getEffectiveEva(unit) {
@@ -89,6 +91,7 @@ export function buildUnitSnapshot(unit) {
     eva: getEffectiveEva(unit),
     crit: getEffectiveCrit(unit),
     alive: unit.alive,
+    shielded: Boolean(unit.shieldMitigation > 0),
     debuffs: Object.entries(unit.debuffs)
       .filter(([, turns]) => turns > 0)
       .map(([id]) => id),
@@ -207,6 +210,7 @@ export function instantiateSquad(placements = [], side = 'player') {
       eva,
       crit,
       alive: true,
+      shieldMitigation: 0,
       debuffs: {},
       buffs: { atkPct: 0, init: 0, crit: 0, eva: 0, acc: 0 },
     };
@@ -397,6 +401,9 @@ function expandPatternTargets(actor, primaryTarget, skill, units) {
   }
 
   const enemies = getAliveEnemies(units, actor.side);
+  if (skill.pattern === 'all_enemies') {
+    return enemies.sort(compareSlot);
+  }
   if (skill.pattern === 'row') {
     return enemies.filter((u) => u.row === primaryTarget.row).sort((a, b) => a.col - b.col);
   }
@@ -562,8 +569,19 @@ export function simulateBattle(playerPlacements = [], enemyPlacements = [], opti
     counters: 0,
     pursuits: 0,
     reflects: 0,
+    bondUltimates: 0,
     totalEvents: 0,
   };
+
+  const usedBondUlts = new Set();
+
+  function applyStatBuffs(unit, buff = {}) {
+    if (buff.atkPct) unit.buffs.atkPct += buff.atkPct;
+    if (buff.init) unit.buffs.init += buff.init;
+    if (buff.crit) unit.buffs.crit += buff.crit;
+    if (buff.eva) unit.buffs.eva += buff.eva;
+    if (buff.acc) unit.buffs.acc += buff.acc;
+  }
 
   function emit(payload) {
     const evt = { id: nextEventId++ };
@@ -656,7 +674,7 @@ export function simulateBattle(playerPlacements = [], enemyPlacements = [], opti
     }
   }
 
-  // Non-recursive passive strike (used by liaodi/yufeng counters and xuezhen/taohua_pursuit).
+  // Non-recursive passive strike (used by liaodi/yufeng/qiaofeng_counter counters and pursuits).
   function executePassiveStrike(attacker, target, skill, eventType, round) {
     if (!attacker.alive || !target.alive) return;
     const hitChance = skill.truestrike
@@ -682,14 +700,19 @@ export function simulateBattle(playerPlacements = [], enemyPlacements = [], opti
 
     const damageType = skill.damageType || 'phys';
     const power = skill.power ?? skill.counterPower ?? 1;
-    const { damage, crit, effectiveTag } = computeRawDamage(
+    const { damage: preMitDamage, crit, effectiveTag } = computeRawDamage(
       attacker,
       target,
       { ...skill, damageType, power },
       rng
     );
+    let finalDamage = preMitDamage;
+    if (target.shieldMitigation > 0) {
+      finalDamage = Math.max(1, Math.round(preMitDamage * (1 - target.shieldMitigation)));
+      target.shieldMitigation = 0;
+    }
     if (crit) stats.crits += 1;
-    const { actual, killed } = applyHpDamage(target, damage, attacker.side);
+    const { actual, killed } = applyHpDamage(target, finalDamage, attacker.side);
     if (eventType === 'counter_attack') stats.counters += 1;
     if (eventType === 'pursuit') stats.pursuits += 1;
 
@@ -719,6 +742,44 @@ export function simulateBattle(playerPlacements = [], enemyPlacements = [], opti
         targetState: buildUnitSnapshot(target),
         noteZh: `${target.aliasZh}力竭倒下！`,
         noteEn: `${target.aliasEn} is defeated!`,
+      });
+    }
+
+    if (skill.debuff && target.alive) {
+      applyDebuffToUnit(target, skill.debuff);
+      const label = DEBUFF_LABELS[skill.debuff] || { zh: skill.debuff, en: skill.debuff };
+      emit({
+        type: 'debuff_apply',
+        round,
+        actorUid: attacker.uid,
+        targetUid: target.uid,
+        skillId: skill.id,
+        passive: skill.id,
+        debuff: skill.debuff,
+        vfx: skill.vfx,
+        actorState: buildUnitSnapshot(attacker),
+        targetState: buildUnitSnapshot(target),
+        noteZh: `${target.aliasZh}陷入「${label.zh}」`,
+        noteEn: `${target.aliasEn} afflicted with ${label.en}`,
+      });
+      checkAndTriggerCleanse(target, round);
+    }
+
+    if (skill.selfHeal && attacker.alive) {
+      const healed = applyHealing(attacker, skill.selfHeal, attacker.side);
+      emit({
+        type: 'heal',
+        round,
+        actorUid: attacker.uid,
+        targetUid: attacker.uid,
+        skillId: skill.id,
+        passive: skill.id,
+        amount: healed,
+        vfx: 'heal_lotus',
+        actorState: buildUnitSnapshot(attacker),
+        targetState: buildUnitSnapshot(attacker),
+        noteZh: `${attacker.aliasZh}憑「${skill.zh}」吸取回復 ${healed} 生命`,
+        noteEn: `${attacker.aliasEn} drains +${healed} HP (${skill.en})`,
       });
     }
   }
@@ -756,6 +817,368 @@ export function simulateBattle(playerPlacements = [], enemyPlacements = [], opti
     }
   }
 
+  function computeBondUltDamage(actor, partner, defender, options = {}) {
+    const isMag = (options.damageType || 'phys') === 'mag';
+    const offA = isMag ? getEffectiveMag(actor) : getEffectiveAtk(actor);
+    const offB = isMag ? getEffectiveMag(partner) : getEffectiveAtk(partner);
+    const combinedOff = (offA + offB) / 2;
+    const defStat = isMag ? defender.mdef : defender.def;
+    const ignoreDef = clamp(options.ignoreDef || 0, 0, 0.8);
+    const effDef = defStat * (1 - ignoreDef);
+    const power = options.power || 1;
+    const variance = 0.94 + rng() * 0.12;
+    const baseDiff = Math.max(8, combinedOff * 1.5 - effDef * 0.7);
+    const critChance = clamp(
+      Math.round((getEffectiveCrit(actor) + getEffectiveCrit(partner)) / 2),
+      0,
+      95
+    );
+    const crit = rng() * 100 < critChance;
+    const critMult = crit ? CRIT_MULTIPLIER : 1;
+    const damage = Math.max(1, Math.round(baseDiff * power * critMult * variance));
+    return { damage, crit };
+  }
+
+  function strikeBondUltTarget(actor, partner, target, ult, strikeOpts, round) {
+    if (!target.alive) return;
+    if (!strikeOpts.truestrike) {
+      const hitChance = clamp(
+        Math.round((getEffectiveAcc(actor) + getEffectiveAcc(partner)) / 2) - getEffectiveEva(target) + 12,
+        35,
+        100
+      );
+      if (rng() * 100 >= hitChance) {
+        stats.evades += 1;
+        emit({
+          type: 'evade',
+          round,
+          actorUid: actor.uid,
+          targetUid: target.uid,
+          skillId: ult.id,
+          vfx: ult.vfxSecondary || ult.vfx,
+          actorState: buildUnitSnapshot(actor),
+          targetState: buildUnitSnapshot(target),
+          noteZh: `${target.aliasZh}閃避了【${ult.zh}】`,
+          noteEn: `${target.aliasEn} evades [${ult.en}]`,
+        });
+        return;
+      }
+    }
+
+    const { damage: preMitDamage, crit } = computeBondUltDamage(actor, partner, target, strikeOpts);
+    let finalDamage = preMitDamage;
+    if (target.shieldMitigation > 0) {
+      finalDamage = Math.max(1, Math.round(preMitDamage * (1 - target.shieldMitigation)));
+      target.shieldMitigation = 0;
+    }
+    if (crit) stats.crits += 1;
+    const { actual, killed } = applyHpDamage(target, finalDamage, actor.side);
+
+    emit({
+      type: 'attack_hit',
+      round,
+      actorUid: actor.uid,
+      targetUid: target.uid,
+      skillId: ult.id,
+      amount: actual,
+      crit,
+      vfx: ult.vfxSecondary || ult.vfx,
+      actorState: buildUnitSnapshot(actor),
+      targetState: buildUnitSnapshot(target),
+      noteZh: `【${ult.zh}】重創${target.aliasZh} ${actual} 傷害${crit ? '（暴擊！）' : ''}`,
+      noteEn: `[${ult.en}] hits ${target.aliasEn} for ${actual}${crit ? ' (CRIT!)' : ''}`,
+    });
+
+    if (killed) {
+      emit({
+        type: 'unit_defeated',
+        round,
+        actorUid: actor.uid,
+        targetUid: target.uid,
+        targetState: buildUnitSnapshot(target),
+        noteZh: `${target.aliasZh}力竭倒下！`,
+        noteEn: `${target.aliasEn} is defeated!`,
+      });
+    }
+
+    if (strikeOpts.stealPp && target.pp > 0) {
+      const stolen = Math.min(strikeOpts.stealPp, target.pp);
+      target.pp -= stolen;
+      actor.pp = Math.min(actor.maxPp + 2, actor.pp + stolen);
+      emit({
+        type: 'steal_pp',
+        round,
+        actorUid: actor.uid,
+        targetUid: target.uid,
+        skillId: ult.id,
+        amount: stolen,
+        vfx: ult.vfxSecondary || ult.vfx,
+        actorState: buildUnitSnapshot(actor),
+        targetState: buildUnitSnapshot(target),
+        noteZh: `${actor.aliasZh}藉【${ult.zh}】奪取${target.aliasZh} ${stolen} 點內勁 (PP)！`,
+        noteEn: `${actor.aliasEn} steals ${stolen} PP from ${target.aliasEn} via [${ult.en}]!`,
+      });
+    }
+
+    if (strikeOpts.debuff && target.alive) {
+      applyDebuffToUnit(target, strikeOpts.debuff);
+      const label = DEBUFF_LABELS[strikeOpts.debuff] || { zh: strikeOpts.debuff, en: strikeOpts.debuff };
+      emit({
+        type: 'debuff_apply',
+        round,
+        actorUid: actor.uid,
+        targetUid: target.uid,
+        skillId: ult.id,
+        debuff: strikeOpts.debuff,
+        vfx: ult.vfxSecondary || ult.vfx,
+        actorState: buildUnitSnapshot(actor),
+        targetState: buildUnitSnapshot(target),
+        noteZh: `${target.aliasZh}陷入「${label.zh}」`,
+        noteEn: `${target.aliasEn} afflicted with ${label.en}`,
+      });
+    }
+  }
+
+  function getEnemyFrontOrBackRow(side) {
+    const aliveEnemies = getAliveEnemies(units, side);
+    const front = aliveEnemies.filter((e) => e.row === 0);
+    return (front.length > 0 ? front : aliveEnemies).sort(compareSlot);
+  }
+
+  function checkAndTriggerBondUltimates(actor, round) {
+    if (!actor.alive) return;
+    const activeBonds = bonds[actor.side] || [];
+    for (const bond of activeBonds) {
+      if (!actor.alive || getAliveEnemies(units, actor.side).length === 0) break;
+      if (!bond.ultimate || !bond.heroes.includes(actor.heroId)) continue;
+      const key = `${actor.side}:${bond.id}`;
+      if (usedBondUlts.has(key)) continue;
+
+      const partnerId = bond.heroes.find((id) => id !== actor.heroId);
+      const partner = getAliveBySide(units, actor.side).find(
+        (u) => u.uid !== actor.uid && u.heroId === partnerId
+      );
+      if (!partner) continue;
+
+      const ult = bond.ultimate;
+      usedBondUlts.add(key);
+      stats.bondUltimates += 1;
+
+      emit({
+        type: 'bond_ultimate',
+        round,
+        actorUid: actor.uid,
+        partnerUid: partner.uid,
+        bondId: bond.id,
+        skillId: ult.id,
+        skillZh: ult.zh,
+        skillEn: ult.en,
+        vfx: ult.vfx,
+        vfxSecondary: ult.vfxSecondary,
+        side: actor.side,
+        actorState: buildUnitSnapshot(actor),
+        targetState: buildUnitSnapshot(partner),
+        noteZh: `${actor.aliasZh}×${partner.aliasZh} 發動合體奧義【${ult.zh}】！`,
+        noteEn: `${actor.aliasEn} x ${partner.aliasEn} unleash Bond Ultimate [${ult.en}]!`,
+      });
+
+      switch (ult.effectType) {
+        case 'damage_row_debuff': {
+          const targets = getEnemyFrontOrBackRow(actor.side);
+          for (const enemy of targets) {
+            strikeBondUltTarget(
+              actor,
+              partner,
+              enemy,
+              ult,
+              {
+                damageType: ult.damageType || 'phys',
+                power: ult.power || 1.15,
+                debuff: ult.debuff,
+              },
+              round
+            );
+          }
+          if (ult.shieldPartners > 0) {
+            const partners = [actor, partner].filter((u) => u.alive);
+            for (const u of partners) {
+              u.shieldMitigation = Math.max(u.shieldMitigation || 0, ult.shieldPartners);
+            }
+            emit({
+              type: 'buff_apply',
+              round,
+              actorUid: actor.uid,
+              targetUid: partner.uid,
+              targetUids: partners.map((u) => u.uid),
+              skillId: ult.id,
+              vfx: ult.vfxSecondary || ult.vfx,
+              actorState: buildUnitSnapshot(actor),
+              targetState: buildUnitSnapshot(partner),
+              affectedStates: partners.map(buildUnitSnapshot),
+              noteZh: `${actor.aliasZh}與${partner.aliasZh}獲得護體氣罩`,
+              noteEn: `${actor.aliasEn} & ${partner.aliasEn} gain a protective barrier`,
+            });
+          }
+          break;
+        }
+        case 'damage_all': {
+          const targets = getAliveEnemies(units, actor.side).sort(compareSlot);
+          for (const enemy of targets) {
+            strikeBondUltTarget(
+              actor,
+              partner,
+              enemy,
+              ult,
+              {
+                damageType: ult.damageType || 'phys',
+                power: ult.power || 0.92,
+                truestrike: Boolean(ult.truestrike),
+              },
+              round
+            );
+          }
+          break;
+        }
+        case 'snipe_highest': {
+          const aliveEnemies = getAliveEnemies(units, actor.side).sort(
+            (a, b) => b.hp - a.hp || compareSlot(a, b)
+          );
+          if (aliveEnemies.length > 0) {
+            strikeBondUltTarget(
+              actor,
+              partner,
+              aliveEnemies[0],
+              ult,
+              {
+                damageType: ult.damageType || 'mag',
+                power: ult.power || 1.75,
+                truestrike: ult.truestrike !== false,
+                ignoreDef: ult.ignoreDef || 0.4,
+                stealPp: ult.stealPp || 1,
+              },
+              round
+            );
+          }
+          break;
+        }
+        case 'heal_team_burn_front': {
+          const allies = getAliveBySide(units, actor.side).sort(compareSlot);
+          for (const ally of allies) {
+            const hadDebuffs = Object.keys(ally.debuffs).length > 0;
+            if (ult.cleanse && hadDebuffs) {
+              ally.debuffs = {};
+            }
+            const healed = applyHealing(ally, ally.maxHp * (ult.healPct || 0.28), actor.side);
+            if (ult.cleanse && hadDebuffs) {
+              emit({
+                type: 'cleanse',
+                round,
+                actorUid: actor.uid,
+                targetUid: ally.uid,
+                skillId: ult.id,
+                amount: 0,
+                vfx: ult.vfxSecondary || ult.vfx,
+                actorState: buildUnitSnapshot(actor),
+                targetState: buildUnitSnapshot(ally),
+                noteZh: `【${ult.zh}】淨化了${ally.aliasZh}的異常狀態`,
+                noteEn: `[${ult.en}] cleanses ${ally.aliasEn}`,
+              });
+            }
+            emit({
+              type: 'heal',
+              round,
+              actorUid: actor.uid,
+              targetUid: ally.uid,
+              skillId: ult.id,
+              amount: healed,
+              vfx: ult.vfxSecondary || ult.vfx,
+              actorState: buildUnitSnapshot(actor),
+              targetState: buildUnitSnapshot(ally),
+              noteZh: `${ally.aliasZh}受【${ult.zh}】回復 ${healed} 生命`,
+              noteEn: `${ally.aliasEn} recovers ${healed} HP from [${ult.en}]`,
+            });
+          }
+          const targets = getEnemyFrontOrBackRow(actor.side);
+          for (const enemy of targets) {
+            strikeBondUltTarget(
+              actor,
+              partner,
+              enemy,
+              ult,
+              {
+                damageType: 'mag',
+                power: ult.burnPower || 0.72,
+                debuff: ult.debuff || 'burn',
+              },
+              round
+            );
+          }
+          break;
+        }
+        case 'random_volley': {
+          const strikeCount = ult.hits || 4;
+          for (let s = 0; s < strikeCount; s += 1) {
+            const aliveEnemies = getAliveEnemies(units, actor.side).sort(compareSlot);
+            if (aliveEnemies.length === 0) break;
+            const picked = aliveEnemies[Math.floor(rng() * aliveEnemies.length)];
+            strikeBondUltTarget(
+              actor,
+              partner,
+              picked,
+              ult,
+              {
+                damageType: ult.damageType || 'mag',
+                power: ult.power || 0.65,
+                ignoreDef: ult.ignoreDef || 0.3,
+              },
+              round
+            );
+          }
+          break;
+        }
+        case 'shield_team_blind_front': {
+          const allies = getAliveBySide(units, actor.side).sort(compareSlot);
+          const shieldVal = ult.shieldMitigation || 0.38;
+          for (const ally of allies) {
+            ally.shieldMitigation = Math.max(ally.shieldMitigation || 0, shieldVal);
+          }
+          emit({
+            type: 'buff_apply',
+            round,
+            actorUid: actor.uid,
+            targetUid: actor.uid,
+            targetUids: allies.map((u) => u.uid),
+            skillId: ult.id,
+            vfx: ult.vfxSecondary || ult.vfx,
+            actorState: buildUnitSnapshot(actor),
+            targetState: buildUnitSnapshot(actor),
+            affectedStates: allies.map(buildUnitSnapshot),
+            noteZh: `【${ult.zh}】為全體友軍賦予護體氣罩`,
+            noteEn: `[${ult.en}] shields all allies`,
+          });
+          const targets = getEnemyFrontOrBackRow(actor.side);
+          for (const enemy of targets) {
+            strikeBondUltTarget(
+              actor,
+              partner,
+              enemy,
+              ult,
+              {
+                damageType: ult.damageType || 'mag',
+                power: ult.power || 0.75,
+                debuff: ult.debuff || 'blind',
+              },
+              round
+            );
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    }
+  }
+
   // ── 1. Battle Start & Active Bonds ──
   emit({
     type: 'battle_start',
@@ -778,7 +1201,7 @@ export function simulateBattle(playerPlacements = [], enemyPlacements = [], opti
     }
   }
 
-  // ── 2. Battle Start Passive Skills (qingfeng, jianya, tianluo, zhenyan) ──
+  // ── 2. Battle Start Passive Skills (qingfeng, jianya, tianluo, zhenyan, qiaofeng_rally) ──
   const battleStartOrder = [...units].filter((u) => u.alive).sort(compareTurnOrder);
   for (const unit of battleStartOrder) {
     for (const rule of unit.gambits) {
@@ -789,11 +1212,7 @@ export function simulateBattle(playerPlacements = [], enemyPlacements = [], opti
 
       unit.pp -= skill.cost || 1;
       if (skill.buff) {
-        if (skill.buff.atkPct) unit.buffs.atkPct += skill.buff.atkPct;
-        if (skill.buff.init) unit.buffs.init += skill.buff.init;
-        if (skill.buff.crit) unit.buffs.crit += skill.buff.crit;
-        if (skill.buff.eva) unit.buffs.eva += skill.buff.eva;
-        if (skill.buff.acc) unit.buffs.acc += skill.buff.acc;
+        applyStatBuffs(unit, skill.buff);
         emit({
           type: 'buff_apply',
           round: 0,
@@ -811,11 +1230,7 @@ export function simulateBattle(playerPlacements = [], enemyPlacements = [], opti
       if (skill.rowBuff) {
         const sameRowAllies = getAliveBySide(units, unit.side).filter((a) => a.row === unit.row);
         for (const ally of sameRowAllies) {
-          if (skill.rowBuff.atkPct) ally.buffs.atkPct += skill.rowBuff.atkPct;
-          if (skill.rowBuff.init) ally.buffs.init += skill.rowBuff.init;
-          if (skill.rowBuff.crit) ally.buffs.crit += skill.rowBuff.crit;
-          if (skill.rowBuff.eva) ally.buffs.eva += skill.rowBuff.eva;
-          if (skill.rowBuff.acc) ally.buffs.acc += skill.rowBuff.acc;
+          applyStatBuffs(ally, skill.rowBuff);
         }
         emit({
           type: 'buff_apply',
@@ -831,6 +1246,27 @@ export function simulateBattle(playerPlacements = [], enemyPlacements = [], opti
           affectedStates: sameRowAllies.map(buildUnitSnapshot),
           noteZh: `${unit.aliasZh}佈下「${skill.zh}」，強化同排隊友`,
           noteEn: `${unit.aliasEn} activates ${skill.en} for the same row`,
+        });
+      }
+      if (skill.teamBuff) {
+        const teamAllies = getAliveBySide(units, unit.side).sort(compareSlot);
+        for (const ally of teamAllies) {
+          applyStatBuffs(ally, skill.teamBuff);
+        }
+        emit({
+          type: 'buff_apply',
+          round: 0,
+          actorUid: unit.uid,
+          targetUid: unit.uid,
+          targetUids: teamAllies.map((a) => a.uid),
+          skillId: skill.id,
+          passive: skill.id,
+          vfx: skill.vfx,
+          actorState: buildUnitSnapshot(unit),
+          targetState: buildUnitSnapshot(unit),
+          affectedStates: teamAllies.map(buildUnitSnapshot),
+          noteZh: `${unit.aliasZh}發動「${skill.zh}」，激勵全體友軍！`,
+          noteEn: `${unit.aliasEn} activates ${skill.en} for ALL allies!`,
         });
       }
       break;
@@ -892,14 +1328,23 @@ export function simulateBattle(playerPlacements = [], enemyPlacements = [], opti
         noteEn: `${actor.aliasEn} casts ${skill.en}`,
       });
 
-      // Ally Heal / Mist branch
-      if (skill.damageType === 'heal' || skill.damageType === 'heal_and_poison') {
+      // Ally Heal / Mist / Barrier branch
+      if (
+        skill.damageType === 'heal' ||
+        skill.damageType === 'heal_and_poison' ||
+        skill.damageType === 'heal_and_shield'
+      ) {
         for (const ally of expandedTargets) {
           if (!ally.alive) continue;
           if (skill.cleanse) {
             ally.debuffs = {};
           }
           const healed = applyHealing(ally, getEffectiveMag(actor) * (skill.power || 1), actor.side);
+          const grantedShield =
+            skill.damageType === 'heal_and_shield' && skill.shieldMitigation > 0;
+          if (grantedShield) {
+            ally.shieldMitigation = Math.max(ally.shieldMitigation || 0, skill.shieldMitigation);
+          }
           emit({
             type: 'heal',
             round,
@@ -910,15 +1355,13 @@ export function simulateBattle(playerPlacements = [], enemyPlacements = [], opti
             vfx: skill.vfx,
             actorState: buildUnitSnapshot(actor),
             targetState: buildUnitSnapshot(ally),
-            noteZh: `${ally.aliasZh}回復 ${healed} 生命${skill.cleanse ? '並淨化異常' : ''}`,
-            noteEn: `${ally.aliasEn} recovers ${healed} HP${skill.cleanse ? ' (cleansed)' : ''}`,
+            noteZh: `${ally.aliasZh}回復 ${healed} 生命${skill.cleanse ? '並淨化異常' : ''}${grantedShield ? '並獲得護體氣罩' : ''}`,
+            noteEn: `${ally.aliasEn} recovers ${healed} HP${skill.cleanse ? ' (cleansed)' : ''}${grantedShield ? ' (+barrier)' : ''}`,
           });
         }
 
         if (skill.damageType === 'heal_and_poison' && skill.debuff) {
-          const aliveEnemies = getAliveEnemies(units, actor.side);
-          const frontEnemies = aliveEnemies.filter((e) => e.row === 0);
-          const poisonTargets = (frontEnemies.length > 0 ? frontEnemies : aliveEnemies).sort(compareSlot);
+          const poisonTargets = getEnemyFrontOrBackRow(actor.side);
           for (const enemy of poisonTargets) {
             applyDebuffToUnit(enemy, skill.debuff);
             const label = DEBUFF_LABELS[skill.debuff] || { zh: skill.debuff, en: skill.debuff };
@@ -938,347 +1381,416 @@ export function simulateBattle(playerPlacements = [], enemyPlacements = [], opti
             checkAndTriggerCleanse(enemy, round);
           }
         }
-        continue;
-      }
+      } else {
+        // Offensive active branch
+        const hitResults = [];
+        let totalDamageDealt = 0;
+        let killedAny = false;
+        const coverUsedBy = new Set();
+        const isMultiTarget =
+          skill.pattern === 'row' ||
+          skill.pattern === 'column' ||
+          skill.pattern === 'all_enemies';
 
-      // Offensive active branch
-      const hitResults = [];
-      let totalDamageDealt = 0;
-      let killedAny = false;
-      const hitCount = skill.hits || 1;
-      const coverUsedBy = new Set();
+        const resolveOffensiveTarget = (origTarget, perTargetHits) => {
+          if (!actor.alive || !origTarget.alive) return;
 
-      for (const origTarget of expandedTargets) {
-        if (!actor.alive || !origTarget.alive) continue;
+          let defender = origTarget;
+          let mitigation = 0;
+          let coverUnit = null;
+          let coverSkillId = null;
+          let coverReflectRatio = 0;
 
-        let defender = origTarget;
-        let mitigation = 0;
-        let coverUnit = null;
+          // 1) ally_attacked_phys: Guo Jing xiada / Zhang Sanfeng wudang_guard Cover intercept
+          if (skill.damageType === 'phys') {
+            const interceptors = getAliveBySide(units, origTarget.side)
+              .filter(
+                (a) =>
+                  a.uid !== origTarget.uid &&
+                  !coverUsedBy.has(a.uid) &&
+                  (!isMultiTarget || !expandedTargets.some((t) => t.uid === a.uid && t.alive))
+              )
+              .sort(compareSlot);
 
-        // 1) ally_attacked_phys: Guo Jing xiada Cover intercept
-        if (skill.damageType === 'phys') {
-          const interceptors = getAliveBySide(units, origTarget.side)
-            .filter(
-              (a) =>
-                a.uid !== origTarget.uid &&
-                !coverUsedBy.has(a.uid) &&
-                !expandedTargets.some((t) => t.uid === a.uid && t.alive)
-            )
-            .sort(compareSlot);
+            for (const ally of interceptors) {
+              const coverSkill =
+                findMatchingPassive(ally, 'xiada', units, round, {
+                  targetAlly: origTarget,
+                  attacker: actor,
+                }) ||
+                findMatchingPassive(ally, 'wudang_guard', units, round, {
+                  targetAlly: origTarget,
+                  attacker: actor,
+                });
+              if (!coverSkill) continue;
+              ally.pp -= coverSkill.cost || 1;
+              coverUsedBy.add(ally.uid);
+              coverUnit = ally;
+              defender = ally;
+              coverSkillId = coverSkill.id;
+              coverReflectRatio = coverSkill.reflectRatio || 0;
+              mitigation = combineMitigation(mitigation, coverSkill.guardMitigation || 0.55);
+              stats.covers += 1;
+              emit({
+                type: 'cover_intercept',
+                round,
+                actorUid: actor.uid,
+                targetUid: origTarget.uid,
+                coverUid: ally.uid,
+                skillId: coverSkill.id,
+                passive: coverSkill.id,
+                vfx: coverSkill.vfx,
+                actorState: buildUnitSnapshot(actor),
+                targetState: buildUnitSnapshot(origTarget),
+                coverState: buildUnitSnapshot(ally),
+                noteZh: `${ally.aliasZh}發動「${coverSkill.zh}」，挺身替${origTarget.aliasZh}擋下攻擊！`,
+                noteEn: `${ally.aliasEn} intercepts the blow for ${origTarget.aliasEn} (${coverSkill.en})!`,
+              });
+              break;
+            }
+          }
 
-          for (const ally of interceptors) {
-            const coverSkill = findMatchingPassive(ally, 'xiada', units, round, {
-              targetAlly: origTarget,
+          // 2) self_attacked: Dongfang meiying / Duan Yu lingbo_evade full evade (unless truestrike)
+          if (!skill.truestrike) {
+            const evadePassive =
+              findMatchingPassive(defender, 'meiying', units, round, { attacker: actor }) ||
+              findMatchingPassive(defender, 'lingbo_evade', units, round, { attacker: actor });
+            if (evadePassive) {
+              defender.pp -= evadePassive.cost || 1;
+              stats.evades += 1;
+              emit({
+                type: 'evade',
+                round,
+                actorUid: actor.uid,
+                targetUid: defender.uid,
+                coverUid: coverUnit?.uid,
+                skillId: evadePassive.id,
+                passive: evadePassive.id,
+                vfx: evadePassive.vfx,
+                actorState: buildUnitSnapshot(actor),
+                targetState: buildUnitSnapshot(defender),
+                coverState: coverUnit ? buildUnitSnapshot(coverUnit) : undefined,
+                noteZh: `${defender.aliasZh}施展「${evadePassive.zh}」，化作殘影閃過攻擊！`,
+                noteEn: `${defender.aliasEn} vanishes with ${evadePassive.en}, completely evading!`,
+              });
+              if (evadePassive.buff) {
+                applyStatBuffs(defender, evadePassive.buff);
+                emit({
+                  type: 'buff_apply',
+                  round,
+                  actorUid: defender.uid,
+                  targetUid: defender.uid,
+                  skillId: evadePassive.id,
+                  passive: evadePassive.id,
+                  vfx: evadePassive.vfx,
+                  actorState: buildUnitSnapshot(defender),
+                  targetState: buildUnitSnapshot(defender),
+                  noteZh: `${defender.aliasZh}運轉「${evadePassive.zh}」，先攻 +${evadePassive.buff.init || 0}！`,
+                  noteEn: `${defender.aliasEn} gains +${evadePassive.buff.init || 0} INIT from ${evadePassive.en}!`,
+                });
+              }
+              return;
+            }
+          }
+
+          let qiankunReflectRatio = 0;
+          let pendingCounter = null;
+          let attackDefenseChecked = false;
+          let targetDamaged = false;
+
+          for (let h = 0; h < perTargetHits; h += 1) {
+            if (!actor.alive || !defender.alive) break;
+
+            // Accuracy check
+            const hitChance = skill.truestrike
+              ? 100
+              : clamp(getEffectiveAcc(actor) - getEffectiveEva(defender) + 12, 35, 100);
+            if (!skill.truestrike && rng() * 100 >= hitChance) {
+              stats.evades += 1;
+              emit({
+                type: 'evade',
+                round,
+                actorUid: actor.uid,
+                targetUid: defender.uid,
+                coverUid: coverUnit?.uid,
+                skillId: skill.id,
+                vfx: skill.vfx,
+                actorState: buildUnitSnapshot(actor),
+                targetState: buildUnitSnapshot(defender),
+                noteZh: `${defender.aliasZh}閃避了${actor.aliasZh}的攻擊`,
+                noteEn: `${defender.aliasEn} evades ${actor.aliasEn}'s attack`,
+              });
+              continue;
+            }
+
+            // Check reactive guard/parry once per attack sequence after hit is confirmed
+            if (!attackDefenseChecked) {
+              attackDefenseChecked = true;
+              const qiankun = findMatchingPassive(defender, 'qiankun', units, round, {
+                attacker: actor,
+              });
+              if (qiankun) {
+                defender.pp -= qiankun.cost || 1;
+                mitigation = combineMitigation(mitigation, qiankun.mitigation || 0.5);
+                qiankunReflectRatio = qiankun.reflectRatio || 0.6;
+              } else {
+                const baoyijia = findMatchingPassive(defender, 'baoyijia', units, round, {
+                  attacker: actor,
+                });
+                if (baoyijia) {
+                  defender.pp -= baoyijia.cost || 1;
+                  mitigation = combineMitigation(mitigation, baoyijia.mitigation || 0.55);
+                } else if (skill.reach === 'melee') {
+                  const meleePassive =
+                    findMatchingPassive(defender, 'liaodi', units, round, {
+                      attacker: actor,
+                    }) ||
+                    findMatchingPassive(defender, 'qiaofeng_counter', units, round, {
+                      attacker: actor,
+                    });
+                  if (meleePassive) {
+                    defender.pp -= meleePassive.cost || 1;
+                    mitigation = combineMitigation(mitigation, meleePassive.mitigation || 0.65);
+                    pendingCounter = meleePassive;
+                  }
+                } else if (skill.reach === 'ranged') {
+                  const yufeng = findMatchingPassive(defender, 'yufeng', units, round, {
+                    attacker: actor,
+                  });
+                  if (yufeng) {
+                    defender.pp -= yufeng.cost || 1;
+                    mitigation = combineMitigation(mitigation, yufeng.mitigation || 0.5);
+                    pendingCounter = yufeng;
+                  }
+                }
+              }
+            }
+
+            // self_hit ward: jiuyin_guard (evaluated before deducting hit damage)
+            let jiuyinReflectRatio = 0;
+            let hitMitigation = mitigation;
+            const jiuyin = findMatchingPassive(defender, 'jiuyin_guard', units, round, {
               attacker: actor,
             });
-            if (!coverSkill) continue;
-            ally.pp -= coverSkill.cost || 1;
-            coverUsedBy.add(ally.uid);
-            coverUnit = ally;
-            defender = ally;
-            mitigation = combineMitigation(mitigation, coverSkill.guardMitigation || 0.55);
-            stats.covers += 1;
-            emit({
-              type: 'cover_intercept',
-              round,
-              actorUid: actor.uid,
-              targetUid: origTarget.uid,
-              coverUid: ally.uid,
-              skillId: coverSkill.id,
-              passive: coverSkill.id,
-              vfx: coverSkill.vfx,
-              actorState: buildUnitSnapshot(actor),
-              targetState: buildUnitSnapshot(origTarget),
-              coverState: buildUnitSnapshot(ally),
-              noteZh: `${ally.aliasZh}發動「${coverSkill.zh}」，挺身替${origTarget.aliasZh}擋下攻擊！`,
-              noteEn: `${ally.aliasEn} intercepts the blow for ${origTarget.aliasEn} (${coverSkill.en})!`,
-            });
-            break;
-          }
-        }
+            if (jiuyin) {
+              defender.pp -= jiuyin.cost || 1;
+              hitMitigation = combineMitigation(hitMitigation, jiuyin.mitigation || 0.3);
+              jiuyinReflectRatio = jiuyin.reflectRatio || 0.25;
+            }
 
-        // 2) self_attacked: Dongfang meiying full evade (unless truestrike)
-        if (!skill.truestrike) {
-          const meiying = findMatchingPassive(defender, 'meiying', units, round, {
-            attacker: actor,
-          });
-          if (meiying) {
-            defender.pp -= meiying.cost || 1;
-            stats.evades += 1;
+            // Single-hit protective barrier (taiji_barrier / xialv / wudang)
+            if (defender.shieldMitigation > 0) {
+              hitMitigation = combineMitigation(hitMitigation, defender.shieldMitigation);
+              defender.shieldMitigation = 0;
+            }
+
+            const { damage: preMitDamage, crit, effectiveTag } = computeRawDamage(
+              actor,
+              defender,
+              skill,
+              rng
+            );
+            if (crit) stats.crits += 1;
+
+            const finalDamage = Math.max(1, Math.round(preMitDamage * (1 - hitMitigation)));
+            const { actual, killed } = applyHpDamage(defender, finalDamage, actor.side);
+            totalDamageDealt += actual;
+            targetDamaged = true;
+
             emit({
-              type: 'evade',
+              type: 'attack_hit',
               round,
               actorUid: actor.uid,
               targetUid: defender.uid,
               coverUid: coverUnit?.uid,
-              skillId: meiying.id,
-              passive: meiying.id,
-              vfx: meiying.vfx,
+              skillId: skill.id,
+              amount: actual,
+              crit,
+              effectiveTag,
+              vfx: skill.vfx,
               actorState: buildUnitSnapshot(actor),
               targetState: buildUnitSnapshot(defender),
               coverState: coverUnit ? buildUnitSnapshot(coverUnit) : undefined,
-              noteZh: `${defender.aliasZh}施展「${meiying.zh}」，化作殘影閃過攻擊！`,
-              noteEn: `${defender.aliasEn} vanishes with ${meiying.en}, completely evading!`,
+              noteZh: `${actor.aliasZh}的「${skill.zh}」命中${defender.aliasZh}造成 ${actual} 傷害${crit ? '（暴擊！）' : ''}${effectiveTag ? '（剋制！）' : ''}`,
+              noteEn: `${actor.aliasEn}'s ${skill.en} hits ${defender.aliasEn} for ${actual}${crit ? ' (CRIT!)' : ''}${effectiveTag ? ' (EFFECTIVE!)' : ''}`,
             });
-            continue;
-          }
-        }
 
-        let qiankunReflectRatio = 0;
-        let pendingCounter = null;
-        let attackDefenseChecked = false;
-        let targetDamaged = false;
-
-        for (let h = 0; h < hitCount; h += 1) {
-          if (!actor.alive || !defender.alive) break;
-
-          // Accuracy check
-          const hitChance = skill.truestrike
-            ? 100
-            : clamp(getEffectiveAcc(actor) - getEffectiveEva(defender) + 12, 35, 100);
-          if (!skill.truestrike && rng() * 100 >= hitChance) {
-            stats.evades += 1;
-            emit({
-              type: 'evade',
-              round,
-              actorUid: actor.uid,
-              targetUid: defender.uid,
-              coverUid: coverUnit?.uid,
-              skillId: skill.id,
-              vfx: skill.vfx,
-              actorState: buildUnitSnapshot(actor),
-              targetState: buildUnitSnapshot(defender),
-              noteZh: `${defender.aliasZh}閃避了${actor.aliasZh}的攻擊`,
-              noteEn: `${defender.aliasEn} evades ${actor.aliasEn}'s attack`,
-            });
-            continue;
-          }
-
-          // Check reactive guard/parry once per attack sequence after hit is confirmed
-          if (!attackDefenseChecked) {
-            attackDefenseChecked = true;
-            const qiankun = findMatchingPassive(defender, 'qiankun', units, round, {
-              attacker: actor,
-            });
-            if (qiankun) {
-              defender.pp -= qiankun.cost || 1;
-              mitigation = combineMitigation(mitigation, qiankun.mitigation || 0.5);
-              qiankunReflectRatio = qiankun.reflectRatio || 0.6;
-            } else if (skill.reach === 'melee') {
-              const liaodi = findMatchingPassive(defender, 'liaodi', units, round, {
-                attacker: actor,
+            if (killed) {
+              killedAny = true;
+              emit({
+                type: 'unit_defeated',
+                round,
+                actorUid: actor.uid,
+                targetUid: defender.uid,
+                targetState: buildUnitSnapshot(defender),
+                noteZh: `${defender.aliasZh}力竭倒下！`,
+                noteEn: `${defender.aliasEn} is defeated!`,
               });
-              if (liaodi) {
-                defender.pp -= liaodi.cost || 1;
-                mitigation = combineMitigation(mitigation, liaodi.mitigation || 0.65);
-                pendingCounter = liaodi;
-              }
-            } else if (skill.reach === 'ranged') {
-              const yufeng = findMatchingPassive(defender, 'yufeng', units, round, {
-                attacker: actor,
-              });
-              if (yufeng) {
-                defender.pp -= yufeng.cost || 1;
-                mitigation = combineMitigation(mitigation, yufeng.mitigation || 0.5);
-                pendingCounter = yufeng;
+            }
+
+            // Reflects (wudang_guard / qiankun / jiuyin_guard / ruanwei_armor)
+            if (coverReflectRatio > 0 && coverSkillId && actor.alive) {
+              const refl = Math.max(1, Math.round(preMitDamage * coverReflectRatio));
+              applyReflectDamage(defender, actor, coverSkillId, refl, SKILLS[coverSkillId].vfx, round);
+            }
+            if (qiankunReflectRatio > 0 && actor.alive) {
+              const refl = Math.max(1, Math.round(preMitDamage * qiankunReflectRatio));
+              applyReflectDamage(defender, actor, 'qiankun', refl, SKILLS.qiankun.vfx, round);
+            }
+            if (jiuyinReflectRatio > 0 && actor.alive) {
+              const refl = Math.max(1, Math.round(preMitDamage * jiuyinReflectRatio));
+              applyReflectDamage(defender, actor, 'jiuyin_guard', refl, SKILLS.jiuyin_guard.vfx, round);
+            }
+            if (
+              defender.alive &&
+              actor.alive &&
+              skill.reach === 'melee' &&
+              defender.relicProps.thorns > 0
+            ) {
+              const refl = Math.max(1, Math.round(actual * defender.relicProps.thorns));
+              applyReflectDamage(defender, actor, 'ruanwei_armor', refl, 'golden_guard', round);
+            }
+
+            // self_hit buff: Yang Guo aogu
+            if (defender.alive) {
+              const aogu = findMatchingPassive(defender, 'aogu', units, round, { attacker: actor });
+              if (aogu) {
+                defender.pp -= aogu.cost || 1;
+                defender.buffs.atkPct += aogu.buff?.atkPct || 0.25;
+                emit({
+                  type: 'buff_apply',
+                  round,
+                  actorUid: defender.uid,
+                  targetUid: defender.uid,
+                  skillId: aogu.id,
+                  passive: aogu.id,
+                  vfx: aogu.vfx,
+                  actorState: buildUnitSnapshot(defender),
+                  targetState: buildUnitSnapshot(defender),
+                  noteZh: `${defender.aliasZh}激發「${aogu.zh}」，攻擊力提升 25%！`,
+                  noteEn: `${defender.aliasEn} triggers ${aogu.en} (+25% ATK)!`,
+                });
               }
             }
           }
 
-          // self_hit ward: jiuyin_guard (evaluated before deducting hit damage)
-          let jiuyinReflectRatio = 0;
-          let hitMitigation = mitigation;
-          const jiuyin = findMatchingPassive(defender, 'jiuyin_guard', units, round, {
-            attacker: actor,
-          });
-          if (jiuyin) {
-            defender.pp -= jiuyin.cost || 1;
-            hitMitigation = combineMitigation(hitMitigation, jiuyin.mitigation || 0.3);
-            jiuyinReflectRatio = jiuyin.reflectRatio || 0.25;
+          if (targetDamaged) {
+            hitResults.push(defender);
+
+            // stealPp (guimei_steal / dagger_backstab)
+            if (skill.stealPp && defender.pp > 0) {
+              const stolen = Math.min(skill.stealPp, defender.pp);
+              defender.pp -= stolen;
+              actor.pp = Math.min(actor.maxPp + 2, actor.pp + stolen);
+              emit({
+                type: 'steal_pp',
+                round,
+                actorUid: actor.uid,
+                targetUid: defender.uid,
+                skillId: skill.id,
+                amount: stolen,
+                vfx: skill.vfx,
+                actorState: buildUnitSnapshot(actor),
+                targetState: buildUnitSnapshot(defender),
+                noteZh: `${actor.aliasZh}自${defender.aliasZh}奪取 ${stolen} 點內勁 (PP)！`,
+                noteEn: `${actor.aliasEn} steals ${stolen} PP from ${defender.aliasEn}!`,
+              });
+            }
+
+            // Debuff application + bingxin cleanse reaction
+            if (skill.debuff && defender.alive) {
+              applyDebuffToUnit(defender, skill.debuff);
+              const label = DEBUFF_LABELS[skill.debuff] || { zh: skill.debuff, en: skill.debuff };
+              emit({
+                type: 'debuff_apply',
+                round,
+                actorUid: actor.uid,
+                targetUid: defender.uid,
+                skillId: skill.id,
+                debuff: skill.debuff,
+                vfx: skill.vfx,
+                actorState: buildUnitSnapshot(actor),
+                targetState: buildUnitSnapshot(defender),
+                noteZh: `${defender.aliasZh}陷入「${label.zh}」`,
+                noteEn: `${defender.aliasEn} afflicted with ${label.en}`,
+              });
+              checkAndTriggerCleanse(defender, round);
+            }
+
+            // ally_damaged: Cheng Lingsu miaoshou quick heal
+            if (defender.alive) {
+              checkAndTriggerQuickHeal(defender, round);
+            }
           }
 
-          const { damage: preMitDamage, crit, effectiveTag } = computeRawDamage(
-            actor,
-            defender,
-            skill,
-            rng
-          );
-          if (crit) stats.crits += 1;
+          // Counterattack (liaodi / qiaofeng_counter / yufeng) after the attack hits settle
+          if (pendingCounter && defender.alive && actor.alive) {
+            executePassiveStrike(defender, actor, pendingCounter, 'counter_attack', round);
+          }
+        };
 
-          const finalDamage = Math.max(1, Math.round(preMitDamage * (1 - hitMitigation)));
-          const { actual, killed } = applyHpDamage(defender, finalDamage, actor.side);
-          totalDamageDealt += actual;
-          targetDamaged = true;
+        if (skill.pattern === 'random_multi') {
+          const strikeCount = skill.hits || 1;
+          for (let s = 0; s < strikeCount; s += 1) {
+            const aliveEnemies = getAliveEnemies(units, actor.side).sort(compareSlot);
+            if (!actor.alive || aliveEnemies.length === 0) break;
+            const picked = aliveEnemies[Math.floor(rng() * aliveEnemies.length)];
+            resolveOffensiveTarget(picked, 1);
+          }
+        } else {
+          const hitCount = skill.hits || 1;
+          for (const origTarget of expandedTargets) {
+            resolveOffensiveTarget(origTarget, hitCount);
+          }
+        }
 
+        // killRefundAp (anran_palm)
+        if (skill.killRefundAp && killedAny && actor.alive) {
+          actor.ap = Math.min(actor.maxAp + 2, actor.ap + skill.killRefundAp);
           emit({
-            type: 'attack_hit',
+            type: 'refund_ap',
             round,
             actorUid: actor.uid,
-            targetUid: defender.uid,
-            coverUid: coverUnit?.uid,
+            targetUid: actor.uid,
             skillId: skill.id,
-            amount: actual,
-            crit,
-            effectiveTag,
-            vfx: skill.vfx,
+            amount: skill.killRefundAp,
+            vfx: 'qi_aura',
             actorState: buildUnitSnapshot(actor),
-            targetState: buildUnitSnapshot(defender),
-            coverState: coverUnit ? buildUnitSnapshot(coverUnit) : undefined,
-            noteZh: `${actor.aliasZh}的「${skill.zh}」命中${defender.aliasZh}造成 ${actual} 傷害${crit ? '（暴擊！）' : ''}${effectiveTag ? '（剋制！）' : ''}`,
-            noteEn: `${actor.aliasEn}'s ${skill.en} hits ${defender.aliasEn} for ${actual}${crit ? ' (CRIT!)' : ''}${effectiveTag ? ' (EFFECTIVE!)' : ''}`,
+            targetState: buildUnitSnapshot(actor),
+            noteZh: `${actor.aliasZh}擊殺敵軍，回流 ${skill.killRefundAp} 真氣 (AP)！`,
+            noteEn: `${actor.aliasEn} scores a kill and refunds +${skill.killRefundAp} AP!`,
           });
+        }
 
-          if (killed) {
-            killedAny = true;
-            emit({
-              type: 'unit_defeated',
-              round,
-              actorUid: actor.uid,
-              targetUid: defender.uid,
-              targetState: buildUnitSnapshot(defender),
-              noteZh: `${defender.aliasZh}力竭倒下！`,
-              noteEn: `${defender.aliasEn} is defeated!`,
-            });
-          }
-
-          // Reflects (qiankun / jiuyin_guard / ruanwei_armor)
-          if (qiankunReflectRatio > 0 && actor.alive) {
-            const refl = Math.max(1, Math.round(preMitDamage * qiankunReflectRatio));
-            applyReflectDamage(defender, actor, 'qiankun', refl, SKILLS.qiankun.vfx, round);
-          }
-          if (jiuyinReflectRatio > 0 && actor.alive) {
-            const refl = Math.max(1, Math.round(preMitDamage * jiuyinReflectRatio));
-            applyReflectDamage(defender, actor, 'jiuyin_guard', refl, SKILLS.jiuyin_guard.vfx, round);
-          }
-          if (
-            defender.alive &&
-            actor.alive &&
-            skill.reach === 'melee' &&
-            defender.relicProps.thorns > 0
-          ) {
-            const refl = Math.max(1, Math.round(actual * defender.relicProps.thorns));
-            applyReflectDamage(defender, actor, 'ruanwei_armor', refl, 'golden_guard', round);
-          }
-
-          // self_hit buff: Yang Guo aogu
-          if (defender.alive) {
-            const aogu = findMatchingPassive(defender, 'aogu', units, round, { attacker: actor });
-            if (aogu) {
-              defender.pp -= aogu.cost || 1;
-              defender.buffs.atkPct += aogu.buff?.atkPct || 0.25;
-              emit({
-                type: 'buff_apply',
-                round,
-                actorUid: defender.uid,
-                targetUid: defender.uid,
-                skillId: aogu.id,
-                passive: aogu.id,
-                vfx: aogu.vfx,
-                actorState: buildUnitSnapshot(defender),
-                targetState: buildUnitSnapshot(defender),
-                noteZh: `${defender.aliasZh}激發「${aogu.zh}」，攻擊力提升 25%！`,
-                noteEn: `${defender.aliasEn} triggers ${aogu.en} (+25% ATK)!`,
-              });
+        // ally_hit_enemy: up to 1 pursuit per active action
+        if (totalDamageDealt > 0) {
+          const pursuitTarget = hitResults.find((t) => t.alive);
+          if (pursuitTarget) {
+            const allies = getAliveBySide(units, actor.side)
+              .filter((a) => a.uid !== actor.uid)
+              .sort(compareSlot);
+            let pursuitFired = false;
+            for (const ally of allies) {
+              for (const pursuitId of ['xuezhen', 'taohua_pursuit', 'beiming_drain', 'shenxing_escape']) {
+                const pSkill = findMatchingPassive(ally, pursuitId, units, round, {
+                  target: pursuitTarget,
+                  attacker: actor,
+                });
+                if (!pSkill) continue;
+                ally.pp -= pSkill.cost || 1;
+                executePassiveStrike(ally, pursuitTarget, pSkill, 'pursuit', round);
+                pursuitFired = true;
+                break;
+              }
+              if (pursuitFired) break;
             }
           }
         }
-
-        if (targetDamaged) {
-          hitResults.push(defender);
-
-          // stealPp (guimei_steal)
-          if (skill.stealPp && defender.pp > 0) {
-            const stolen = Math.min(skill.stealPp, defender.pp);
-            defender.pp -= stolen;
-            actor.pp = Math.min(actor.maxPp + 2, actor.pp + stolen);
-            emit({
-              type: 'steal_pp',
-              round,
-              actorUid: actor.uid,
-              targetUid: defender.uid,
-              skillId: skill.id,
-              amount: stolen,
-              vfx: skill.vfx,
-              actorState: buildUnitSnapshot(actor),
-              targetState: buildUnitSnapshot(defender),
-              noteZh: `${actor.aliasZh}自${defender.aliasZh}奪取 ${stolen} 點內勁 (PP)！`,
-              noteEn: `${actor.aliasEn} steals ${stolen} PP from ${defender.aliasEn}!`,
-            });
-          }
-
-          // Debuff application + bingxin cleanse reaction
-          if (skill.debuff && defender.alive) {
-            applyDebuffToUnit(defender, skill.debuff);
-            const label = DEBUFF_LABELS[skill.debuff] || { zh: skill.debuff, en: skill.debuff };
-            emit({
-              type: 'debuff_apply',
-              round,
-              actorUid: actor.uid,
-              targetUid: defender.uid,
-              skillId: skill.id,
-              debuff: skill.debuff,
-              vfx: skill.vfx,
-              actorState: buildUnitSnapshot(actor),
-              targetState: buildUnitSnapshot(defender),
-              noteZh: `${defender.aliasZh}陷入「${label.zh}」`,
-              noteEn: `${defender.aliasEn} afflicted with ${label.en}`,
-            });
-            checkAndTriggerCleanse(defender, round);
-          }
-
-          // ally_damaged: Cheng Lingsu miaoshou quick heal
-          if (defender.alive) {
-            checkAndTriggerQuickHeal(defender, round);
-          }
-        }
-
-        // Counterattack (liaodi / yufeng) after the attack hits settle
-        if (pendingCounter && defender.alive && actor.alive) {
-          executePassiveStrike(defender, actor, pendingCounter, 'counter_attack', round);
-        }
       }
 
-      // killRefundAp (anran_palm)
-      if (skill.killRefundAp && killedAny && actor.alive) {
-        actor.ap = Math.min(actor.maxAp + 2, actor.ap + skill.killRefundAp);
-        emit({
-          type: 'refund_ap',
-          round,
-          actorUid: actor.uid,
-          targetUid: actor.uid,
-          skillId: skill.id,
-          amount: skill.killRefundAp,
-          vfx: 'qi_aura',
-          actorState: buildUnitSnapshot(actor),
-          targetState: buildUnitSnapshot(actor),
-          noteZh: `${actor.aliasZh}擊殺敵軍，回流 ${skill.killRefundAp} 真氣 (AP)！`,
-          noteEn: `${actor.aliasEn} scores a kill and refunds +${skill.killRefundAp} AP!`,
-        });
-      }
-
-      // ally_hit_enemy: up to 1 pursuit per active action (xuezhen / taohua_pursuit)
-      if (totalDamageDealt > 0) {
-        const pursuitTarget = hitResults.find((t) => t.alive);
-        if (pursuitTarget) {
-          const allies = getAliveBySide(units, actor.side)
-            .filter((a) => a.uid !== actor.uid)
-            .sort(compareSlot);
-          let pursuitFired = false;
-          for (const ally of allies) {
-            for (const pursuitId of ['xuezhen', 'taohua_pursuit']) {
-              const pSkill = findMatchingPassive(ally, pursuitId, units, round, {
-                target: pursuitTarget,
-                attacker: actor,
-              });
-              if (!pSkill) continue;
-              ally.pp -= pSkill.cost || 1;
-              executePassiveStrike(ally, pursuitTarget, pSkill, 'pursuit', round);
-              pursuitFired = true;
-              break;
-            }
-            if (pursuitFired) break;
-          }
-        }
+      // Bond Ultimate trigger: right after an active skill turn if partner and enemies are alive
+      if (actor.alive && getAliveEnemies(units, actor.side).length > 0) {
+        checkAndTriggerBondUltimates(actor, round);
       }
     }
 
@@ -1378,6 +1890,33 @@ export function simulateBattle(playerPlacements = [], enemyPlacements = [], opti
             noteZh: `${unit.aliasZh}運轉「${jySkill.zh}」，回復 ${healed} 生命！`,
             noteEn: `${unit.aliasEn} activates ${jySkill.en}, restoring ${healed} HP!`,
           });
+        }
+      }
+
+      if (unit.alive && unit.hp < unit.maxHp) {
+        const wujiSkill = findMatchingPassive(unit, 'wuji_restore', units, round);
+        if (wujiSkill) {
+          unit.pp -= wujiSkill.cost || 1;
+          const sameRowAllies = getAliveBySide(units, unit.side)
+            .filter((a) => a.row === unit.row)
+            .sort(compareSlot);
+          for (const ally of sameRowAllies) {
+            const healed = applyHealing(ally, ally.maxHp * (wujiSkill.rowHealPct || 0.18), unit.side);
+            emit({
+              type: 'heal',
+              round,
+              actorUid: unit.uid,
+              targetUid: ally.uid,
+              skillId: wujiSkill.id,
+              passive: wujiSkill.id,
+              amount: healed,
+              vfx: wujiSkill.vfx,
+              actorState: buildUnitSnapshot(unit),
+              targetState: buildUnitSnapshot(ally),
+              noteZh: `${unit.aliasZh}運轉「${wujiSkill.zh}」，為${ally.aliasZh}回復 ${healed} 生命！`,
+              noteEn: `${unit.aliasEn}'s ${wujiSkill.en} heals ${ally.aliasEn} for ${healed} HP!`,
+            });
+          }
         }
       }
 

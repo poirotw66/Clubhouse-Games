@@ -6,6 +6,7 @@ import {
   HERO_IDS,
   RELICS,
   CAMPAIGN_STAGES,
+  TACTICAL_PUZZLES,
   cloneDefaultGambits,
 } from '../data/roster.js';
 
@@ -52,6 +53,14 @@ function cloneState(state) {
       gambits: cloneGambits(u.gambits, u.heroId),
     }));
 
+  const completedPuzzles = [
+    ...new Set(
+      (Array.isArray(state.completedPuzzles) ? state.completedPuzzles : []).filter(
+        (id) => typeof id === 'string' && id.length > 0
+      )
+    ),
+  ];
+
   return {
     unlockedHeroes: [...(state.unlockedHeroes || [])],
     gold: Math.max(0, Math.round(Number(state.gold) || 0)),
@@ -65,6 +74,7 @@ function cloneState(state) {
       Math.min(CAMPAIGN_STAGES.length - 1, Number(state.highestUnlockedStage) || 0)
     ),
     completedStages: [...(state.completedStages || [])],
+    completedPuzzles,
     squad,
     heroConfigs,
   };
@@ -90,6 +100,7 @@ export function createInitialCampaign() {
     currentStageIndex: 0,
     highestUnlockedStage: 0,
     completedStages: [],
+    completedPuzzles: [],
     squad: [
       {
         heroId: 'guojing',
@@ -144,6 +155,7 @@ export function loadCampaign() {
       currentStageIndex: parsed.currentStageIndex ?? 0,
       highestUnlockedStage: parsed.highestUnlockedStage ?? 0,
       completedStages: Array.isArray(parsed.completedStages) ? parsed.completedStages : [],
+      completedPuzzles: Array.isArray(parsed.completedPuzzles) ? parsed.completedPuzzles : [],
       squad: Array.isArray(parsed.squad) && parsed.squad.length > 0 ? parsed.squad : base.squad,
       heroConfigs: parsed.heroConfigs || base.heroConfigs,
     });
@@ -345,6 +357,39 @@ export function resetHeroGambits(state, heroId) {
   return updateHeroGambits(state, heroId, cloneDefaultGambits(heroId));
 }
 
+export function markPuzzleSolved(state, puzzleId) {
+  if (!puzzleId || typeof puzzleId !== 'string') return state;
+  const next = cloneState(state);
+  if (!next.completedPuzzles.includes(puzzleId)) {
+    next.completedPuzzles.push(puzzleId);
+  }
+  return next;
+}
+
+export function getPuzzle(indexOrId) {
+  if (typeof indexOrId === 'string') {
+    return TACTICAL_PUZZLES.find((p) => p.id === indexOrId) || TACTICAL_PUZZLES[0];
+  }
+  const safeIndex = Math.max(
+    0,
+    Math.min(TACTICAL_PUZZLES.length - 1, Number(indexOrId) || 0)
+  );
+  return TACTICAL_PUZZLES[safeIndex];
+}
+
+function unlockHeroInState(next, heroId) {
+  if (!heroId || !HEROES[heroId]) return;
+  if (!next.unlockedHeroes.includes(heroId)) {
+    next.unlockedHeroes.push(heroId);
+  }
+  if (!next.heroConfigs[heroId]) {
+    next.heroConfigs[heroId] = {
+      relicId: null,
+      gambits: cloneDefaultGambits(heroId),
+    };
+  }
+}
+
 export function applyStageVictory(state, stageIndex) {
   const stage = CAMPAIGN_STAGES[stageIndex];
   if (!stage) return state;
@@ -356,17 +401,8 @@ export function applyStageVictory(state, stageIndex) {
     next.gold += stage.rewardGold;
     next.completedStages.push(stage.id);
 
-    if (stage.unlockRecruit && HEROES[stage.unlockRecruit]) {
-      if (!next.unlockedHeroes.includes(stage.unlockRecruit)) {
-        next.unlockedHeroes.push(stage.unlockRecruit);
-      }
-      if (!next.heroConfigs[stage.unlockRecruit]) {
-        next.heroConfigs[stage.unlockRecruit] = {
-          relicId: null,
-          gambits: cloneDefaultGambits(stage.unlockRecruit),
-        };
-      }
-    }
+    unlockHeroInState(next, stage.unlockRecruit);
+    unlockHeroInState(next, stage.unlockRecruit2);
 
     if (stage.rewardRelic && RELICS[stage.rewardRelic]) {
       if (!next.relicInventory.includes(stage.rewardRelic)) {
@@ -402,6 +438,28 @@ function makePlacement(heroId, row, col, opts = {}) {
 }
 
 export function createSandboxPreset(presetId = 'classic_3v3') {
+  if (presetId === 'tianlong_wudang') {
+    return {
+      presetId: 'tianlong_wudang',
+      arenaId: 'guangming',
+      seed: 5801,
+      playerPlacements: [
+        makePlacement('qiaofeng', 0, 0, { relicId: 'ruanwei_armor' }),
+        makePlacement('zhangsanfeng', 0, 1, { relicId: 'taiji_pendant' }),
+        makePlacement('guojing', 0, 2, { relicId: 'jiuyin_page' }),
+        makePlacement('duanyu', 1, 0, { relicId: 'xixing_jade' }),
+        makePlacement('weixiaobao', 1, 2, { relicId: 'lingbo_scroll' }),
+      ],
+      enemyPlacements: [
+        makePlacement('yangguo', 0, 0, { relicId: 'yitian_tassel' }),
+        makePlacement('linghuchong', 0, 2, { relicId: 'jiuyin_page' }),
+        makePlacement('xiaolongnv', 1, 0, { relicId: 'lingbo_scroll' }),
+        makePlacement('dongfang', 1, 1, { relicId: 'xixing_jade' }),
+        makePlacement('chenglingsu', 1, 2, { relicId: 'jiuhua_pill' }),
+      ],
+    };
+  }
+
   if (presetId === 'legends_5v5') {
     return {
       presetId: 'legends_5v5',

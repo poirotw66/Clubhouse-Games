@@ -139,5 +139,14 @@ export function createWuxiaSfx() {
         tone(f, { type: 'triangle', dur: 0.34, gain: 0.09, delay: i * 0.11 });
       });
     },
+    bondUltimate() {
+      // Deep bronze gong + soaring pentatonic double-arpeggio
+      tone(98, { type: 'sawtooth', dur: 0.65, gain: 0.22, endFreq: 62 });
+      tone(196, { type: 'triangle', dur: 0.55, gain: 0.16, endFreq: 146.83, delay: 0.02 });
+      noiseBurst({ dur: 0.32, gain: 0.18, highpass: 140, lowpass: 2400 });
+      [0, 2, 4, 5, 7].forEach((idx, i) => {
+        tone(PENTATONIC[idx] * 1.5, { type: 'triangle', dur: 0.28, gain: 0.09, delay: 0.06 + i * 0.045 });
+      });
+    },
   };
 }

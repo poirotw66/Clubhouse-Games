@@ -38,6 +38,7 @@ export function createBattleDirector(stage, callbacks = {}) {
     onBanner,
     onFloatingText,
     onUnitState,
+    onUltimateCutin,
     onLog,
     onProgress,
     onComplete,
@@ -183,6 +184,7 @@ export function createBattleDirector(stage, callbacks = {}) {
 
   function formatDebuffText(noteZh, skill) {
     const hint = `${noteZh || ''} ${skill?.debuff || ''}`.toLowerCase();
+    if (hint.includes('盲') || hint.includes('blind')) return '致盲!';
     if (hint.includes('毒') || hint.includes('poison')) return '中毒!';
     if (hint.includes('灼') || hint.includes('burn')) return '灼燒!';
     if (hint.includes('先攻') || hint.includes('速') || hint.includes('init')) return '減速!';
@@ -238,6 +240,62 @@ export function createBattleDirector(stage, callbacks = {}) {
         if (aPos) stage?.spawnVfx?.('qi_aura', aPos, aPos, { color: '#ffd966' });
         if (tPos && ev.targetUid !== ev.actorUid) stage?.spawnVfx?.('qi_aura', tPos, tPos, { color: '#ffd966' });
         duration = 0.55;
+        break;
+      }
+
+      case 'bond_ultimate': {
+        const partnerUid = ev.partnerUid;
+        const partnerMeta = partnerUid ? unitMeta.get(partnerUid) : null;
+        const partnerModel = partnerUid ? stage?.getUnitModel?.(partnerUid) : null;
+        const partnerName = partnerUid ? getHeroName(partnerMeta, partnerUid) : '';
+        const centerX = actorSide === 'player' ? -0.95 : 0.95;
+        const duoCenter = new THREE.Vector3(centerX, 0, 0);
+        const enemyCenter = ev.targetUid
+          ? resolveUnitPos(ev.targetUid)
+          : new THREE.Vector3(actorSide === 'player' ? 3.15 : -3.15, 0, 0);
+
+        if (partnerUid && partnerModel && ev.actorUid) {
+          setMoveTarget(ev.actorUid, new THREE.Vector3(centerX, 0, -0.85), 18);
+          setMoveTarget(partnerUid, new THREE.Vector3(centerX, 0, 0.85), 18);
+        } else if (ev.actorUid) {
+          setMoveTarget(ev.actorUid, duoCenter, 18);
+        }
+
+        actorModel?.triggerPose?.('attack', 0.85);
+        partnerModel?.triggerPose?.('cast', 0.85);
+        focusCameraHero(duoCenter, 0.52);
+
+        const skillZh = ev.skillZh || ev.noteZh || '合體奧義';
+        const skillEn = ev.skillEn || ev.noteEn || 'Bond Ultimate';
+        if (onUltimateCutin) {
+          onUltimateCutin({
+            bondId: ev.bondId || '',
+            actorName,
+            partnerName,
+            skillZh,
+            skillEn,
+            side: actorSide,
+          });
+        }
+        if (onBanner) {
+          onBanner({
+            actorName: partnerName ? `${actorName} × ${partnerName}` : actorName,
+            skillName: ev.skillZh || ev.skillEn || '合體奧義',
+            kind: 'bond_ultimate',
+            side: actorSide,
+            isPassive: false,
+            isUltimate: true,
+          });
+        }
+
+        stage?.spawnVfx?.(ev.vfx || 'bond_xialv', duoCenter, enemyCenter, { crit: true, side: actorSide });
+        if (ev.vfxSecondary) {
+          stage?.spawnVfx?.(ev.vfxSecondary, duoCenter, enemyCenter, { crit: true, side: actorSide });
+        }
+
+        hitStopTimer = 0.09;
+        stage?.shake?.(0.36, 0.34);
+        duration = 0.92;
         break;
       }
 
@@ -561,6 +619,7 @@ export function createBattleDirector(stage, callbacks = {}) {
     // Emit updated authoritative unit state snapshots if carried on event
     if (ev.actorState && ev.actorUid) emitUnitState(ev.actorUid, ev.actorState);
     if (ev.targetState && ev.targetUid) emitUnitState(ev.targetUid, ev.targetState);
+    if (ev.partnerState && ev.partnerUid) emitUnitState(ev.partnerUid, ev.partnerState);
     if (ev.coverState && ev.coverUid) emitUnitState(ev.coverUid, ev.coverState);
     if (coverModel && ev.coverState) {
       coverModel.setDefeated((ev.coverState.hp ?? 1) <= 0);

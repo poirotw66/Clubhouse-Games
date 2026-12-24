@@ -1,6 +1,5 @@
 import {
   ARENAS,
-  BONDS,
   CAMPAIGN_STAGES,
   GAMBIT_CONDITIONS,
   HEROES,
@@ -9,7 +8,9 @@ import {
   RELIC_IDS,
   ROLE_LABELS,
   SKILLS,
+  TACTICAL_PUZZLES,
   cloneDefaultGambits,
+  getDailyPuzzleIndex,
 } from './data/roster.js';
 import {
   computeActiveBonds,
@@ -22,9 +23,11 @@ import {
   buyRelic,
   createSandboxPreset,
   equipRelic,
+  getPuzzle,
   getStage,
   getStageEnemyPlacements,
   loadCampaign,
+  markPuzzleSolved,
   placeHeroInSquad,
   removeHeroFromSquad,
   resetHeroGambits,
@@ -38,21 +41,27 @@ import { createWuxiaSfx } from './audio/sfx.js';
 const I18N = {
   zh: {
     back_hub: '← 返回總覽',
+    cutin_kicker: '✦ 合體奧義發動 ✦',
     title_eyebrow: 'THREE.JS 3D 戰術編隊 × 真氣內勁連鎖',
     game_title: '狂戰',
-    game_subtitle: 'KUANG-ZHAN · 江湖群俠 3×2 論劍戰陣',
+    game_subtitle: 'KUANG-ZHAN · 十二群俠 3×2 論劍戰陣',
     title_desc:
-      '排布郭靖、令狐沖、東方不敗等八大群俠的站位與條件戰術，以真氣 (AP) 出招、內勁 (PP) 見招拆招，在五座 3D 微縮江湖舞台決戰華山之巔。',
+      '排布郭靖、令狐沖、東方不敗、喬峰、段譽、張三豐等十二位群俠的站位與條件戰術，以真氣 (AP) 出招、內勁 (PP) 見招拆招，發動雙俠合體奧義決戰華山之巔！',
     btn_campaign: '踏入江湖・開始遠征',
     btn_continue: '重返江湖・繼續遠征',
+    btn_puzzle: '殘局破陣・每日論劍',
     btn_sandbox: '自由論劍沙盒',
-    feat_1: '3×2 前後排站位',
-    feat_2: 'AP / PP 被動連鎖',
+    feat_1: '十二大金庸群俠',
+    feat_2: '六組雙俠合體奧義',
     feat_3: '16 種條件式戰術',
-    feat_4: '即時戰果預測',
+    feat_4: '六道必敗逆轉殘局',
     btn_menu: '主選單',
+    btn_daily: '今日殘局',
+    btn_hint: '💡 提示',
+    btn_reset_puzzle: '↺ 重置',
     preset_3v3: '三俠初試',
     preset_5v5: '五絕交鋒',
+    preset_tw: '天龍武當',
     preset_6v6: '華山滿編',
     preview_label: '戰果預測',
     preview_win: '預計獲勝',
@@ -60,9 +69,11 @@ const I18N = {
     preview_draw: '勢均力敵',
     preview_hidden: '已隱藏預測',
     btn_shop: '秘笈閣',
+    btn_short_puzzle: '殘局',
     btn_to_sandbox: '沙盒',
     btn_to_campaign: '遠征',
     roster_title: '群俠名冊（點選俠客後再點左方 3×2 格上陣）',
+    roster_title_puzzle: '殘局固定陣容（無法換人與換秘笈，請換位與調整戰術逆轉！）',
     mini_grid_title: '我方 3×2 陣位',
     mini_grid_legend: '後排 ｜ 前排',
     btn_gambit: '⚙ 編輯戰術 / 秘笈',
@@ -74,6 +85,7 @@ const I18N = {
     log_title: '即時招式連鎖戰報',
     equip_relic: '配戴秘笈／神兵',
     relic_none: '— 未配戴秘笈 —',
+    relic_locked: '（殘局模式固定秘笈，專注調位與戰術）',
     gambit_rules_title: '招式優先序與觸發條件（由上而下判定）',
     btn_preset_gambit: '一鍵套用名家預設',
     btn_remove_unit: '撤下陣位',
@@ -81,6 +93,7 @@ const I18N = {
     shop_title: '江湖秘笈閣',
     shop_sub: '購買傳世秘笈與神兵飾品，增加真氣 (AP)、內勁 (PP) 或特殊護體效果',
     btn_next_stage: '前往下一回',
+    btn_next_puzzle: '下一道殘局',
     btn_back_prep: '調整戰陣',
     btn_replay: '再戰一次',
     deployed: '已上陣',
@@ -90,31 +103,39 @@ const I18N = {
     win_heading: '大獲全勝',
     lose_heading: '惜敗而歸',
     draw_heading: '旗鼓相當',
+    puzzle_win_heading: '殘局破解！',
     buy_btn: '購買',
     owned_lbl: '持有',
     tag_active: '真氣絕學',
     tag_passive: '內勁連鎖',
     tag_bond: '江湖羈絆',
+    tag_ultimate: '合體奧義',
     hint_place: '點選左方 3×2 格子放置：',
     hint_inspect: '再點一次可編輯戰術，或點空位移動：',
   },
   en: {
     back_hub: '← Game Hub',
+    cutin_kicker: '✦ BOND ULTIMATE ✦',
     title_eyebrow: 'THREE.JS 3D TACTICAL FORMATION × AP/PP CHAINS',
     game_title: 'KUANG-ZHAN',
-    game_subtitle: 'WUXIA LEGENDS · 3×2 AUTO-BATTLER',
+    game_subtitle: 'WUXIA LEGENDS · 12 HEROES 3×2 AUTO-BATTLER',
     title_desc:
-      'Command 8 iconic martial masters in a 3×2 grid. Program conditional Gambits for Active Qi (AP) and Passive Reactions (PP), preview outcomes live, and clash across 5 3D Wuxia arenas.',
+      'Command 12 iconic martial masters including Guo Jing, Linghu Chong, Dongfang, Qiao Feng, Duan Yu & Zhang Sanfeng. Program AP/PP Gambits, unleash 6 Bond Ultimates, and conquer 6 Tactical Puzzles!',
     btn_campaign: 'Start Campaign',
     btn_continue: 'Continue Campaign',
+    btn_puzzle: 'Tactical Puzzles',
     btn_sandbox: 'Free Sandbox',
-    feat_1: '3×2 Row Formation',
-    feat_2: 'AP / PP Reactions',
+    feat_1: '12 Iconic Heroes',
+    feat_2: '6 Bond Ultimates',
     feat_3: '16 Gambit Rules',
-    feat_4: 'Live Battle Preview',
+    feat_4: '6 Reversal Puzzles',
     btn_menu: 'Menu',
+    btn_daily: 'Daily',
+    btn_hint: '💡 Hint',
+    btn_reset_puzzle: '↺ Reset',
     preset_3v3: '3v3 Duel',
     preset_5v5: '5v5 Masters',
+    preset_tw: 'Tianlong & Wudang',
     preset_6v6: '6v6 Summit',
     preview_label: 'Battle Preview',
     preview_win: 'Projected Win',
@@ -122,9 +143,11 @@ const I18N = {
     preview_draw: 'Even Match',
     preview_hidden: 'Preview Hidden',
     btn_shop: 'Relics',
+    btn_short_puzzle: 'Puzzles',
     btn_to_sandbox: 'Sandbox',
     btn_to_campaign: 'Campaign',
     roster_title: 'Heroes (Select hero, then click a left 3×2 tile to deploy)',
+    roster_title_puzzle: 'Locked Puzzle Squad (Win purely by 3×2 positioning & Gambits!)',
     mini_grid_title: 'Your 3×2 Grid',
     mini_grid_legend: 'Back | Front',
     btn_gambit: '⚙ Gambits & Relic',
@@ -136,6 +159,7 @@ const I18N = {
     log_title: 'Live Combat Chain Log',
     equip_relic: 'Equipped Relic',
     relic_none: '— No Relic —',
+    relic_locked: '(Relics are locked in Tactical Puzzles)',
     gambit_rules_title: 'Skill Priority & Conditions (Top to Bottom)',
     btn_preset_gambit: 'Apply Master Preset',
     btn_remove_unit: 'Remove from Grid',
@@ -143,6 +167,7 @@ const I18N = {
     shop_title: 'Wuxia Relic Pavilion',
     shop_sub: 'Acquire manuals & artifacts granting +AP, +PP, speed, or counter wards',
     btn_next_stage: 'Next Stage',
+    btn_next_puzzle: 'Next Puzzle',
     btn_back_prep: 'Adjust Squad',
     btn_replay: 'Rematch',
     deployed: 'IN',
@@ -152,11 +177,13 @@ const I18N = {
     win_heading: 'VICTORY',
     lose_heading: 'DEFEAT',
     draw_heading: 'DRAW',
+    puzzle_win_heading: 'PUZZLE SOLVED!',
     buy_btn: 'Buy',
     owned_lbl: 'Owned',
     tag_active: 'ACTIVE AP',
     tag_passive: 'PASSIVE PP',
     tag_bond: 'BOND',
+    tag_ultimate: 'BOND ULT',
     hint_place: 'Click a left 3×2 tile to deploy: ',
     hint_inspect: 'Click again for Gambits, or click another tile to move: ',
   },
@@ -167,6 +194,7 @@ const DEBUFF_TEXT = {
   initDown: { zh: '減速', en: 'SPD-' },
   burn: { zh: '灼燒', en: 'BURN' },
   poison: { zh: '劇毒', en: 'PSN' },
+  blind: { zh: '致盲', en: 'BLIND' },
 };
 
 const el = (id) => document.getElementById(id);
@@ -174,27 +202,30 @@ const el = (id) => document.getElementById(id);
 // ── App State ──
 const app = {
   lang: 'zh',
-  mode: 'campaign', // 'campaign' | 'sandbox'
+  mode: 'campaign', // 'campaign' | 'puzzle' | 'sandbox'
   phase: 'title',   // 'title' | 'prep' | 'battle' | 'result'
   campaign: loadCampaign(),
-  sandboxPresetId: 'classic_3v3',
-  sandboxArenaId: 'huashan',
+  puzzleIndex: 0,
+  puzzlePlayer: [],
+  puzzleHeroConfigs: {},
+  showPuzzleHint: false,
+  sandboxPresetId: 'tianlong_wudang',
+  sandboxArenaId: 'guangming',
   sandboxPlayer: [],
   sandboxEnemy: [],
-  sandboxSeed: 9001,
+  sandboxSeed: 5801,
   sandboxHeroConfigs: {},
   showPreview: true,
-  selectedHeroId: null,     // selected for placement or Gambit editing
-  selectedSlot: null,       // { side, row, col }
-  editingHeroId: null,      // currently open in Gambit modal
+  selectedHeroId: null,
+  editingHeroId: null,
   battleSpeed: 1,
   battlePaused: false,
   lastPreview: null,
   lastBattleResult: null,
-  lastRewardSummary: null,
-  unitStates: new Map(),    // uid -> snapshot for 3D floating plates
-  plateEls: new Map(),      // uid -> DOM node
+  unitStates: new Map(),
+  plateEls: new Map(),
   bannerTimer: 0,
+  cutinTimer: 0,
 };
 
 const sfx = createWuxiaSfx();
@@ -216,20 +247,31 @@ function getCurrentStage() {
   return getStage(app.campaign.currentStageIndex);
 }
 
+function getCurrentPuzzle() {
+  return getPuzzle(app.puzzleIndex) || TACTICAL_PUZZLES[0];
+}
+
 function getCurrentArenaId() {
-  return app.mode === 'sandbox' ? app.sandboxArenaId : getCurrentStage().arenaId;
+  if (app.mode === 'sandbox') return app.sandboxArenaId;
+  if (app.mode === 'puzzle') return getCurrentPuzzle().arenaId;
+  return getCurrentStage().arenaId;
 }
 
 function getMaxSquad() {
-  return app.mode === 'sandbox' ? 6 : getCurrentStage().maxSquad;
+  if (app.mode === 'sandbox') return 6;
+  if (app.mode === 'puzzle') return getCurrentPuzzle().playerInitial.length;
+  return getCurrentStage().maxSquad;
 }
 
 function getActiveSeed() {
-  return app.mode === 'sandbox' ? app.sandboxSeed : getCurrentStage().seed;
+  if (app.mode === 'sandbox') return app.sandboxSeed;
+  if (app.mode === 'puzzle') return getCurrentPuzzle().seed;
+  return getCurrentStage().seed;
 }
 
 function getPlayerPlacements() {
   if (app.mode === 'sandbox') return app.sandboxPlayer;
+  if (app.mode === 'puzzle') return app.puzzlePlayer;
   const maxSq = getMaxSquad();
   const clamped = app.campaign.squad.slice(0, maxSq);
   return clamped.map((u) => {
@@ -244,10 +286,29 @@ function getPlayerPlacements() {
 
 function getEnemyPlacements() {
   if (app.mode === 'sandbox') return app.sandboxEnemy;
+  if (app.mode === 'puzzle') {
+    const puz = getCurrentPuzzle();
+    return puz.enemies.map((e) => ({
+      ...e,
+      scale: e.scale ?? 1,
+      relicId: e.relicId ?? null,
+      gambits: e.gambits ? e.gambits.map((g) => ({ ...g })) : cloneDefaultGambits(e.heroId),
+    }));
+  }
   return getStageEnemyPlacements(getCurrentStage());
 }
 
 function getHeroConfig(heroId) {
+  if (app.mode === 'puzzle') {
+    if (!app.puzzleHeroConfigs[heroId]) {
+      const existing = app.puzzlePlayer.find((u) => u.heroId === heroId);
+      app.puzzleHeroConfigs[heroId] = {
+        relicId: existing?.relicId ?? null,
+        gambits: existing?.gambits ? existing.gambits.map((g) => ({ ...g })) : cloneDefaultGambits(heroId),
+      };
+    }
+    return app.puzzleHeroConfigs[heroId];
+  }
   if (app.mode === 'sandbox') {
     if (!app.sandboxHeroConfigs[heroId]) {
       const existing = app.sandboxPlayer.find((u) => u.heroId === heroId);
@@ -335,6 +396,12 @@ function renderSinglePlate(uid, snap) {
 
   const debBox = node.querySelector('.plate-debuffs');
   debBox.innerHTML = '';
+  if (snap.shielded) {
+    const sh = document.createElement('span');
+    sh.className = 'debuff-chip shield';
+    sh.textContent = app.lang === 'zh' ? '護罩' : 'SHIELD';
+    debBox.append(sh);
+  }
   for (const d of snap.debuffs || []) {
     const chip = document.createElement('span');
     chip.className = 'debuff-chip';
@@ -381,15 +448,31 @@ function spawnFloatingCallout({ worldPos, text, tone = 'damage' }) {
   pop.addEventListener('animationend', () => pop.remove(), { once: true });
 }
 
-function showSkillBanner({ actorName, skillName, kind, side, isPassive }) {
+function showSkillBanner({ actorName, skillName, kind, side, isPassive, isUltimate }) {
   const banner = el('skillBanner');
   banner.classList.remove('hidden', 'enemy', 'passive');
   if (side === 'enemy') banner.classList.add('enemy');
   if (isPassive) banner.classList.add('passive');
-  el('bannerTag').textContent = kind === 'bond' ? t('tag_bond') : isPassive ? t('tag_passive') : t('tag_active');
+  el('bannerTag').textContent = isUltimate
+    ? t('tag_ultimate')
+    : kind === 'bond'
+      ? t('tag_bond')
+      : isPassive
+        ? t('tag_passive')
+        : t('tag_active');
   el('bannerActor').textContent = actorName || '';
   el('bannerSkill').textContent = skillName || '';
-  app.bannerTimer = 1.35;
+  app.bannerTimer = isUltimate ? 1.65 : 1.35;
+}
+
+function showUltimateCutin({ actorName, partnerName, skillZh, skillEn, side }) {
+  const box = el('ultimateCutin');
+  box.classList.remove('hidden', 'enemy');
+  if (side === 'enemy') box.classList.add('enemy');
+  el('cutinDuo').textContent = partnerName ? `${actorName} × ${partnerName}` : actorName;
+  el('cutinTitle').textContent = app.lang === 'zh' ? (skillZh || skillEn) : (skillEn || skillZh);
+  app.cutinTimer = 1.25;
+  sfx.bondUltimate();
 }
 
 // ── Sync 3D Stage & Preview ──
@@ -399,7 +482,6 @@ function refreshPrepSceneAndPreview() {
   stage.setArena(getCurrentArenaId());
   stage.syncSquads(playerUnits, enemyUnits);
 
-  // Build unit snapshots for floating 3D plates in Prep
   const instantiatedPlayer = instantiateSquad(playerUnits, 'player').map((u) => ({
     ...u,
     alive: true,
@@ -412,7 +494,6 @@ function refreshPrepSceneAndPreview() {
   }));
   rebuildUnitPlates([...instantiatedPlayer, ...instantiatedEnemy]);
 
-  // Run instant deterministic Battle Preview
   if (playerUnits.length > 0 && enemyUnits.length > 0) {
     app.lastPreview = previewBattle(playerUnits, enemyUnits, { seed: getActiveSeed() });
   } else {
@@ -457,15 +538,19 @@ function applyI18n() {
       node.textContent = t('btn_continue');
       return;
     }
+    if (key === 'roster_title' && app.mode === 'puzzle') {
+      node.textContent = t('roster_title_puzzle');
+      return;
+    }
     node.textContent = t(key);
   });
   const langLabel = app.lang === 'zh' ? 'EN' : '中文';
   el('titleLangBtn').textContent = langLabel;
   el('langBtn').textContent = langLabel;
-  el('modeSwitchBtn').textContent = app.mode === 'campaign' ? t('btn_to_sandbox') : t('btn_to_campaign');
+  el('modeSwitchBtn').textContent = app.mode === 'sandbox' ? t('btn_to_campaign') : t('btn_to_sandbox');
+  el('toPuzzleBtn').textContent = app.mode === 'puzzle' ? t('btn_to_campaign') : t('btn_short_puzzle');
   el('pauseBtn').textContent = app.battlePaused ? t('btn_resume') : t('btn_pause');
 
-  // Populate sandbox arena select
   const sel = el('sandboxArenaSelect');
   sel.innerHTML = '';
   for (const arena of Object.values(ARENAS)) {
@@ -478,13 +563,17 @@ function applyI18n() {
 }
 
 function renderTopBar() {
+  const isCampaign = app.mode === 'campaign';
+  const isPuzzle = app.mode === 'puzzle';
   const isSandbox = app.mode === 'sandbox';
-  el('stageNav').classList.toggle('hidden', isSandbox);
-  el('sandboxPresets').classList.toggle('hidden', !isSandbox);
-  el('goldBadge').classList.toggle('hidden', isSandbox);
-  el('shopBtn').classList.toggle('hidden', isSandbox);
 
-  if (!isSandbox) {
+  el('stageNav').classList.toggle('hidden', !isCampaign);
+  el('puzzleNav').classList.toggle('hidden', !isPuzzle);
+  el('sandboxPresets').classList.toggle('hidden', !isSandbox);
+  el('goldBadge').classList.toggle('hidden', !isCampaign);
+  el('shopBtn').classList.toggle('hidden', !isCampaign);
+
+  if (isCampaign) {
     const st = getCurrentStage();
     const ar = ARENAS[st.arenaId];
     const cleared = app.campaign.completedStages.includes(st.id);
@@ -494,6 +583,19 @@ function renderTopBar() {
       : `${ar.en} · ${ar.subtitleEn}`;
     el('prevStageBtn').disabled = app.campaign.currentStageIndex <= 0;
     el('nextStageBtn').disabled = app.campaign.currentStageIndex >= app.campaign.highestUnlockedStage;
+  } else if (isPuzzle) {
+    const puz = getCurrentPuzzle();
+    const solved = (app.campaign.completedPuzzles || []).includes(puz.id);
+    const solvedCount = (app.campaign.completedPuzzles || []).length;
+    const isDaily = app.puzzleIndex === getDailyPuzzleIndex();
+    el('puzzleTitle').textContent = `${app.lang === 'zh' ? puz.zh : puz.en}${solved ? ' ✓' : ''}`;
+    el('puzzleProgressSub').textContent = app.lang === 'zh'
+      ? `已破解 ${solvedCount}/${TACTICAL_PUZZLES.length}${isDaily ? ' · ★ 今日論劍' : ''}`
+      : `Solved ${solvedCount}/${TACTICAL_PUZZLES.length}${isDaily ? ' · ★ Daily' : ''}`;
+    el('prevPuzzleBtn').disabled = app.puzzleIndex <= 0;
+    el('nextPuzzleBtn').disabled = app.puzzleIndex >= TACTICAL_PUZZLES.length - 1;
+    el('dailyPuzzleBtn').classList.toggle('sel', isDaily);
+    el('puzzleHintBtn').classList.toggle('sel', app.showPuzzleHint);
   } else {
     document.querySelectorAll('#sandboxPresets .preset-chip').forEach((btn) => {
       btn.classList.toggle('sel', btn.dataset.preset === app.sandboxPresetId);
@@ -505,6 +607,7 @@ function renderTopBar() {
   el('squadCountBadge').textContent = `${t('squad_count')} ${pCount}/${getMaxSquad()}`;
   el('goldBadge').textContent = `💰 ${app.campaign.gold}`;
   el('modeSwitchBtn').textContent = isSandbox ? t('btn_to_campaign') : t('btn_to_sandbox');
+  el('toPuzzleBtn').textContent = isPuzzle ? t('btn_to_campaign') : t('btn_short_puzzle');
 }
 
 function renderBriefAndBonds(playerUnits) {
@@ -514,13 +617,24 @@ function renderBriefAndBonds(playerUnits) {
     return;
   }
   strip.classList.remove('hidden');
+  const briefEl = el('stageBriefText');
+  briefEl.classList.remove('hint');
+
   if (app.mode === 'campaign') {
     const st = getCurrentStage();
-    el('stageBriefText').textContent = app.lang === 'zh' ? st.briefZh : st.briefEn;
+    briefEl.textContent = app.lang === 'zh' ? st.briefZh : st.briefEn;
+  } else if (app.mode === 'puzzle') {
+    const puz = getCurrentPuzzle();
+    if (app.showPuzzleHint) {
+      briefEl.classList.add('hint');
+      briefEl.textContent = `💡 ${app.lang === 'zh' ? puz.hintZh : puz.hintEn}`;
+    } else {
+      briefEl.textContent = app.lang === 'zh' ? puz.briefZh : puz.briefEn;
+    }
   } else {
-    el('stageBriefText').textContent = app.lang === 'zh'
-      ? '自由論劍模式：全 8 位群俠與全 8 件秘笈免費調配，自由測試各種陣型相剋與條件連招！'
-      : 'Sandbox mode: All 8 heroes and 8 relics unlocked. Experiment freely with formations & Gambits!';
+    briefEl.textContent = app.lang === 'zh'
+      ? '自由論劍模式：十二大群俠與全秘笈免費調配，湊齊羈絆可觸發雙人合體奧義！'
+      : 'Sandbox: All 12 heroes & 8 relics unlocked. Pair Bond heroes to unleash Bond Ultimates!';
   }
 
   const bonds = computeActiveBonds(playerUnits);
@@ -530,7 +644,8 @@ function renderBriefAndBonds(playerUnits) {
     const badge = document.createElement('span');
     badge.className = 'bond-badge';
     badge.title = app.lang === 'zh' ? b.descZh : b.descEn;
-    badge.textContent = `✦ ${app.lang === 'zh' ? b.zh : b.en}`;
+    const ultName = b.ultimate ? ` · ${app.lang === 'zh' ? b.ultimate.zh : b.ultimate.en}` : '';
+    badge.textContent = `✦ ${app.lang === 'zh' ? b.zh : b.en}${ultName}`;
     row.append(badge);
   }
 }
@@ -579,7 +694,6 @@ function renderPreviewCard() {
     ? `我存 ${p.playerAlive}/${p.playerTotal} · 敵存 ${p.enemyAlive}/${p.enemyTotal} · ${rounds} 回合`
     : `Allies ${p.playerAlive}/${p.playerTotal} · Foes ${p.enemyAlive}/${p.enemyTotal} · ${rounds}R`;
 
-  // Also sync modal live preview badge if open
   if (!el('gambitModal').classList.contains('hidden')) {
     const mp = el('gambitLivePreview');
     mp.textContent = `${outcomeEl.textContent} (${pPct}% vs ${ePct}%)`;
@@ -590,7 +704,11 @@ function renderPreviewCard() {
 function renderRosterStrip(playerUnits) {
   const strip = el('rosterStrip');
   strip.innerHTML = '';
-  const availableIds = app.mode === 'sandbox' ? HERO_IDS : app.campaign.unlockedHeroes;
+  const availableIds = app.mode === 'sandbox'
+    ? HERO_IDS
+    : app.mode === 'puzzle'
+      ? app.puzzlePlayer.map((u) => u.heroId)
+      : app.campaign.unlockedHeroes;
   const deployedIds = new Set(playerUnits.map((u) => u.heroId));
 
   for (const heroId of availableIds) {
@@ -643,7 +761,6 @@ function renderRosterStrip(playerUnits) {
 function renderMiniGrid(playerUnits) {
   const grid = el('miniGrid');
   grid.innerHTML = '';
-  // Display Back row (row=1) on left column, Front row (row=0) on right column, matching 3D left-to-right!
   for (let col = 0; col < 3; col++) {
     for (const row of [1, 0]) {
       const occ = playerUnits.find((u) => u.row === row && u.col === col);
@@ -672,7 +789,6 @@ function handlePlayerSlotClick(row, col) {
 
   if (app.selectedHeroId) {
     if (occ && occ.heroId === app.selectedHeroId) {
-      // Clicked same already-selected hero -> open Gambit editor!
       sfx.click();
       openGambitModal(occ.heroId);
       return;
@@ -698,8 +814,8 @@ function placeOrMoveHero(heroId, row, col) {
     return;
   }
 
-  // Sandbox placement/swap
-  const next = app.sandboxPlayer.map((u) => ({ ...u }));
+  const listKey = app.mode === 'puzzle' ? 'puzzlePlayer' : 'sandboxPlayer';
+  const next = app[listKey].map((u) => ({ ...u }));
   const existingIdx = next.findIndex((u) => u.heroId === heroId);
   const targetIdx = next.findIndex((u) => u.row === row && u.col === col);
   const cfg = getHeroConfig(heroId);
@@ -714,27 +830,30 @@ function placeOrMoveHero(heroId, row, col) {
   } else if (existingIdx >= 0) {
     next[existingIdx].row = row;
     next[existingIdx].col = col;
-  } else if (targetIdx >= 0) {
-    next[targetIdx] = {
-      heroId,
-      row,
-      col,
-      relicId: cfg.relicId,
-      gambits: cfg.gambits.map((g) => ({ ...g })),
-    };
-  } else if (next.length < maxSq) {
-    next.push({
-      heroId,
-      row,
-      col,
-      relicId: cfg.relicId,
-      gambits: cfg.gambits.map((g) => ({ ...g })),
-    });
+  } else if (app.mode === 'sandbox') {
+    if (targetIdx >= 0) {
+      next[targetIdx] = {
+        heroId,
+        row,
+        col,
+        relicId: cfg.relicId,
+        gambits: cfg.gambits.map((g) => ({ ...g })),
+      };
+    } else if (next.length < maxSq) {
+      next.push({
+        heroId,
+        row,
+        col,
+        relicId: cfg.relicId,
+        gambits: cfg.gambits.map((g) => ({ ...g })),
+      });
+    }
   }
-  app.sandboxPlayer = next;
+  app[listKey] = next;
 }
 
 function removeSelectedFromSquad(heroId) {
+  if (app.mode === 'puzzle') return;
   const units = getPlayerPlacements();
   const found = units.find((u) => u.heroId === heroId);
   if (!found || units.length <= 1) return;
@@ -770,11 +889,11 @@ function renderGambitModal() {
   if (!h) return;
   const cfg = getHeroConfig(heroId);
   const relic = cfg.relicId ? RELICS[cfg.relicId] : null;
+  const isPuzzle = app.mode === 'puzzle';
 
   el('gambitModalTitle').textContent = `${app.lang === 'zh' ? h.zh : h.en} · ${app.lang === 'zh' ? '條件戰術與秘笈' : 'Gambits & Relic'}`;
   el('gambitHeroSub').textContent = `${app.lang === 'zh' ? h.titleZh : h.titleEn} · ${app.lang === 'zh' ? ROLE_LABELS[h.role].zh : ROLE_LABELS[h.role].en}`;
 
-  // Effective stats summary
   const b = relic?.bonus || {};
   const stats = [
     ['HP', h.stats.hp + (b.hp || 0)],
@@ -790,9 +909,13 @@ function renderGambitModal() {
     .map(([k, v]) => `<div class="stat-cell"><span>${k}</span><strong>${v}</strong></div>`)
     .join('');
 
-  // Relic dropdown
   const relicSel = el('relicSelect');
-  const ownedRelics = app.mode === 'sandbox' ? RELIC_IDS : app.campaign.relicInventory;
+  const ownedRelics = app.mode === 'sandbox'
+    ? RELIC_IDS
+    : isPuzzle
+      ? (cfg.relicId ? [cfg.relicId] : [])
+      : app.campaign.relicInventory;
+  relicSel.disabled = isPuzzle;
   relicSel.innerHTML = `<option value="">${t('relic_none')}</option>`;
   for (const rId of ownedRelics) {
     const r = RELICS[rId];
@@ -803,9 +926,10 @@ function renderGambitModal() {
     opt.selected = cfg.relicId === rId;
     relicSel.append(opt);
   }
-  el('relicDesc').textContent = relic ? (app.lang === 'zh' ? relic.descZh : relic.descEn) : '';
+  el('relicDesc').textContent = isPuzzle
+    ? (relic ? `${app.lang === 'zh' ? relic.descZh : relic.descEn} ${t('relic_locked')}` : t('relic_locked'))
+    : (relic ? (app.lang === 'zh' ? relic.descZh : relic.descEn) : '');
 
-  // Gambit Rules
   const list = el('gambitRulesList');
   list.innerHTML = '';
   const gambits = cfg.gambits || cloneDefaultGambits(heroId);
@@ -879,10 +1003,9 @@ function renderGambitModal() {
     list.append(row);
   });
 
-  // Remove button state
   const deployed = getPlayerPlacements();
   const isInSquad = deployed.some((u) => u.heroId === heroId);
-  el('removeFromSquadBtn').classList.toggle('hidden', !isInSquad);
+  el('removeFromSquadBtn').classList.toggle('hidden', isPuzzle || !isInSquad);
   el('removeFromSquadBtn').disabled = deployed.length <= 1;
   renderPreviewCard();
 }
@@ -901,6 +1024,11 @@ function commitHeroGambits(heroId, nextGambits) {
   if (app.mode === 'campaign') {
     app.campaign = updateHeroGambits(app.campaign, heroId, nextGambits);
     saveCampaign(app.campaign);
+  } else if (app.mode === 'puzzle') {
+    app.puzzleHeroConfigs[heroId] = { ...getHeroConfig(heroId), gambits: nextGambits };
+    app.puzzlePlayer = app.puzzlePlayer.map((u) =>
+      u.heroId === heroId ? { ...u, gambits: nextGambits.map((g) => ({ ...g })) } : u
+    );
   } else {
     app.sandboxHeroConfigs[heroId] = { ...getHeroConfig(heroId), gambits: nextGambits };
     app.sandboxPlayer = app.sandboxPlayer.map((u) =>
@@ -912,6 +1040,7 @@ function commitHeroGambits(heroId, nextGambits) {
 }
 
 function commitHeroRelic(heroId, relicId) {
+  if (app.mode === 'puzzle') return;
   sfx.place();
   const val = relicId || null;
   if (app.mode === 'campaign') {
@@ -978,12 +1107,10 @@ function startBattle() {
 
   app.phase = 'battle';
   app.battlePaused = false;
-  app.lastRewardSummary = null;
   app.selectedHeroId = null;
   stage.setSelectedSlot(null);
   stage.clearSlotHighlights();
 
-  // Compute deterministic battle result (100% identical to preview!)
   const result = simulateBattle(playerUnits, enemyUnits, { seed: getActiveSeed() });
   app.lastBattleResult = result;
 
@@ -1029,7 +1156,7 @@ function playEventSfx(ev) {
       const vfx = ev.vfx || SKILLS[ev.skillId]?.vfx || '';
       if (vfx.includes('dragon') || vfx.includes('solar') || vfx.includes('heavy')) {
         sfx.dragonPalm();
-      } else if (vfx.includes('needle') || vfx.includes('crimson')) {
+      } else if (vfx.includes('needle') || vfx.includes('crimson') || vfx.includes('meridian')) {
         sfx.needles();
       } else {
         sfx.slash(Boolean(ev.crit));
@@ -1047,7 +1174,7 @@ function appendLogEntry(ev) {
   if (!note) return;
   const item = document.createElement('div');
   let cls = 'log-item';
-  if (ev.type === 'cover_intercept' || ev.type === 'counter_attack' || ev.type === 'pursuit' || ev.type === 'reflect') {
+  if (ev.type === 'bond_ultimate' || ev.type === 'cover_intercept' || ev.type === 'counter_attack' || ev.type === 'pursuit' || ev.type === 'reflect') {
     cls += ' passive';
   } else if (ev.type === 'unit_defeated') {
     cls += ' ko';
@@ -1064,6 +1191,7 @@ function handleBattleComplete(result) {
   if (app.phase === 'result') return;
   app.phase = 'result';
   el('skillBanner').classList.add('hidden');
+  el('ultimateCutin').classList.add('hidden');
   el('battleControls').classList.add('hidden');
   el('combatLogDrawer').classList.add('hidden');
 
@@ -1072,9 +1200,10 @@ function handleBattleComplete(result) {
   if (won) sfx.victory();
   else sfx.defeat();
 
-  // Apply campaign rewards if won in Campaign mode
   let rewardLines = [];
-  let hasNextStage = false;
+  let hasNextAction = false;
+  let nextBtnLabel = t('btn_next_stage');
+
   if (app.mode === 'campaign' && won) {
     const idx = app.campaign.currentStageIndex;
     const st = getStage(idx);
@@ -1084,18 +1213,19 @@ function handleBattleComplete(result) {
     const beforeRelics = new Set(app.campaign.relicInventory);
 
     app.campaign = applyStageVictory(app.campaign, idx);
-    // Keep viewing the stage just cleared until user clicks Next Stage
     app.campaign.currentStageIndex = idx;
     saveCampaign(app.campaign);
 
     rewardLines.push(app.lang === 'zh' ? `💰 獲得銀兩 +${goldGain}` : `💰 Gold +${goldGain}`);
-    if (firstClear && st.unlockRecruit && !beforeUnlocked.has(st.unlockRecruit)) {
-      const nh = HEROES[st.unlockRecruit];
-      rewardLines.push(
-        app.lang === 'zh'
-          ? `⚔ 新俠客入隊：${nh.zh}（${nh.titleZh}）！`
-          : `⚔ New Hero Joined: ${nh.en} (${nh.titleEn})!`
-      );
+    for (const recruitId of [st.unlockRecruit, st.unlockRecruit2]) {
+      if (firstClear && recruitId && !beforeUnlocked.has(recruitId) && HEROES[recruitId]) {
+        const nh = HEROES[recruitId];
+        rewardLines.push(
+          app.lang === 'zh'
+            ? `⚔ 新俠客入隊：${nh.zh}（${nh.titleZh}）！`
+            : `⚔ New Hero Joined: ${nh.en} (${nh.titleEn})!`
+        );
+      }
     }
     if (firstClear && st.rewardRelic && !beforeRelics.has(st.rewardRelic)) {
       const nr = RELICS[st.rewardRelic];
@@ -1113,14 +1243,29 @@ function handleBattleComplete(result) {
           : `🏯 Squad Limit Expanded to ${nextSt.maxSquad}!`
       );
     }
-    hasNextStage = idx < CAMPAIGN_STAGES.length - 1;
+    hasNextAction = idx < CAMPAIGN_STAGES.length - 1;
+  } else if (app.mode === 'puzzle' && won) {
+    const puz = getCurrentPuzzle();
+    app.campaign = markPuzzleSolved(app.campaign, puz.id);
+    saveCampaign(app.campaign);
+    const solvedCount = (app.campaign.completedPuzzles || []).length;
+    rewardLines.push(
+      app.lang === 'zh'
+        ? `🏆 成功破陣「${puz.zh}」！累計破解 ${solvedCount}/${TACTICAL_PUZZLES.length} 道殘局`
+        : `🏆 Solved "${puz.en}"! Total Puzzles Solved: ${solvedCount}/${TACTICAL_PUZZLES.length}`
+    );
+    hasNextAction = app.puzzleIndex < TACTICAL_PUZZLES.length - 1;
+    nextBtnLabel = t('btn_next_puzzle');
   }
 
-  // Render Result Overlay
   const seal = el('resultSeal');
   seal.textContent = won ? (app.lang === 'zh' ? '勝' : 'W') : draw ? (app.lang === 'zh' ? '平' : 'D') : (app.lang === 'zh' ? '敗' : 'L');
   seal.className = `result-seal${won ? '' : ' defeat'}`;
-  el('resultHeading').textContent = won ? t('win_heading') : draw ? t('draw_heading') : t('lose_heading');
+  el('resultHeading').textContent = won
+    ? (app.mode === 'puzzle' ? t('puzzle_win_heading') : t('win_heading'))
+    : draw
+      ? t('draw_heading')
+      : t('lose_heading');
 
   const pPct = Math.round((result.playerHpPct ?? 0) * 100);
   const ePct = Math.round((result.enemyHpPct ?? 0) * 100);
@@ -1128,11 +1273,14 @@ function handleBattleComplete(result) {
     ? `我方剩餘血量 ${pPct}% · 敵方剩餘血量 ${ePct}% · 共戰 ${result.stats?.rounds ?? 1} 回合`
     : `Your HP ${pPct}% · Enemy HP ${ePct}% · ${result.stats?.rounds ?? 1} Rounds`;
 
+  const ultCount = result.stats?.bondUltimates ?? 0;
   const stList = [
     [app.lang === 'zh' ? '總傷害' : 'Damage', Math.round(result.stats?.totalDamage ?? 0)],
     [app.lang === 'zh' ? '總治療' : 'Healing', Math.round(result.stats?.totalHeals ?? 0)],
     [app.lang === 'zh' ? '內勁連鎖' : 'PP Chains', result.stats?.passivesTriggered ?? 0],
-    [app.lang === 'zh' ? '暴擊次數' : 'Crits', result.stats?.crits ?? 0],
+    ultCount > 0
+      ? [app.lang === 'zh' ? '合體奧義' : 'Bond Ults', ultCount]
+      : [app.lang === 'zh' ? '暴擊次數' : 'Crits', result.stats?.crits ?? 0],
   ];
   el('resultStatsGrid').innerHTML = stList
     .map(([k, v]) => `<div class="stat-cell"><span>${k}</span><strong>${v}</strong></div>`)
@@ -1149,14 +1297,21 @@ function handleBattleComplete(result) {
   const tipBox = el('resultTipBox');
   if (!won) {
     tipBox.classList.remove('hidden');
-    tipBox.textContent = app.lang === 'zh'
-      ? '💡 戰術建議：點選俠客進入「編輯戰術 / 秘笈」，調整前後排站位、針對鬼魅／重坦設定條件，或在秘笈閣添購 +1 AP / +1 PP 秘笈！'
-      : '💡 Tip: Click any hero to tune Gambit priority, equip +AP/+PP relics, or reposition front/back rows while watching Live Preview!';
+    if (app.mode === 'puzzle') {
+      const puz = getCurrentPuzzle();
+      tipBox.textContent = `💡 ${app.lang === 'zh' ? puz.hintZh : puz.hintEn}`;
+    } else {
+      tipBox.textContent = app.lang === 'zh'
+        ? '💡 戰術建議：湊齊江湖羈絆可發動雙人合體奧義，或點選俠客調整前後排站位與 Gambit 目標條件！'
+        : '💡 Tip: Pair Bond heroes for Bond Ultimates, or tune row placement & Gambit target priority while watching Live Preview!';
+    }
   } else {
     tipBox.classList.add('hidden');
   }
 
-  el('nextStageBtn').classList.toggle('hidden', !hasNextStage);
+  const nextBtn = el('resultNextBtn');
+  nextBtn.textContent = nextBtnLabel;
+  nextBtn.classList.toggle('hidden', !hasNextAction);
   el('resultOverlay').classList.remove('hidden');
   renderTopBar();
 }
@@ -1170,6 +1325,7 @@ function enterPrep() {
   el('battleControls').classList.add('hidden');
   el('combatLogDrawer').classList.add('hidden');
   el('skillBanner').classList.add('hidden');
+  el('ultimateCutin').classList.add('hidden');
   el('topBar').classList.remove('hidden');
   el('prepDock').classList.remove('hidden');
   stage.resetCamera();
@@ -1179,6 +1335,41 @@ function enterPrep() {
 
 function enterCampaign() {
   app.mode = 'campaign';
+  enterPrep();
+}
+
+function loadPuzzleByIndex(idx) {
+  const clamped = Math.max(0, Math.min(TACTICAL_PUZZLES.length - 1, idx));
+  app.puzzleIndex = clamped;
+  app.showPuzzleHint = false;
+  app.selectedHeroId = null;
+  const puz = TACTICAL_PUZZLES[clamped];
+  app.puzzleHeroConfigs = {};
+  app.puzzlePlayer = puz.playerInitial.map((u) => {
+    const gambits = u.gambits ? u.gambits.map((g) => ({ ...g })) : cloneDefaultGambits(u.heroId);
+    app.puzzleHeroConfigs[u.heroId] = {
+      relicId: u.relicId ?? null,
+      gambits: gambits.map((g) => ({ ...g })),
+    };
+    return {
+      ...u,
+      scale: u.scale ?? 1,
+      relicId: u.relicId ?? null,
+      gambits,
+    };
+  });
+}
+
+function enterPuzzle(idxOrId = getDailyPuzzleIndex()) {
+  app.mode = 'puzzle';
+  let targetIdx = 0;
+  if (typeof idxOrId === 'string') {
+    const found = TACTICAL_PUZZLES.findIndex((p) => p.id === idxOrId);
+    targetIdx = found >= 0 ? found : 0;
+  } else if (typeof idxOrId === 'number') {
+    targetIdx = idxOrId;
+  }
+  loadPuzzleByIndex(targetIdx);
   enterPrep();
 }
 
@@ -1212,11 +1403,12 @@ function enterTitle() {
   el('battleControls').classList.add('hidden');
   el('combatLogDrawer').classList.add('hidden');
   el('skillBanner').classList.add('hidden');
+  el('ultimateCutin').classList.add('hidden');
   el('titleOverlay').classList.remove('hidden');
   clearUnitPlates();
 
-  // Scenic live 3D showcase on title screen
-  const demo = createSandboxPreset('legends_5v5');
+  // Scenic live 3D showcase featuring our newest heroes on Bright Peak / Mount Hua
+  const demo = createSandboxPreset('tianlong_wudang');
   stage.setArena('huashan');
   stage.syncSquads(demo.playerPlacements, demo.enemyPlacements);
   stage.resetCamera();
@@ -1229,9 +1421,13 @@ function wireEvents() {
     sfx.click();
     enterCampaign();
   });
+  el('puzzleBtn').addEventListener('click', () => {
+    sfx.click();
+    enterPuzzle(0);
+  });
   el('sandboxBtn').addEventListener('click', () => {
     sfx.click();
-    enterSandbox('legends_5v5');
+    enterSandbox('tianlong_wudang');
   });
   el('menuBtn').addEventListener('click', () => {
     sfx.click();
@@ -1263,6 +1459,7 @@ function wireEvents() {
   el('titleMuteBtn').addEventListener('click', toggleMute);
   el('muteBtn').addEventListener('click', toggleMute);
 
+  // Campaign Stage Nav
   el('prevStageBtn').addEventListener('click', () => {
     if (app.campaign.currentStageIndex > 0) {
       sfx.click();
@@ -1281,7 +1478,55 @@ function wireEvents() {
       refreshPrepSceneAndPreview();
     }
   });
+  el('resultNextBtn').addEventListener('click', () => {
+    sfx.click();
+    if (app.mode === 'puzzle') {
+      if (app.puzzleIndex < TACTICAL_PUZZLES.length - 1) {
+        loadPuzzleByIndex(app.puzzleIndex + 1);
+      }
+      enterPrep();
+      return;
+    }
+    if (app.campaign.currentStageIndex < CAMPAIGN_STAGES.length - 1) {
+      app.campaign.currentStageIndex += 1;
+      saveCampaign(app.campaign);
+    }
+    enterPrep();
+  });
 
+  // Puzzle Nav
+  el('prevPuzzleBtn').addEventListener('click', () => {
+    if (app.puzzleIndex > 0) {
+      sfx.click();
+      loadPuzzleByIndex(app.puzzleIndex - 1);
+      refreshPrepSceneAndPreview();
+    }
+  });
+  el('nextPuzzleBtn').addEventListener('click', () => {
+    if (app.puzzleIndex < TACTICAL_PUZZLES.length - 1) {
+      sfx.click();
+      loadPuzzleByIndex(app.puzzleIndex + 1);
+      refreshPrepSceneAndPreview();
+    }
+  });
+  el('dailyPuzzleBtn').addEventListener('click', () => {
+    sfx.click();
+    loadPuzzleByIndex(getDailyPuzzleIndex());
+    refreshPrepSceneAndPreview();
+  });
+  el('puzzleHintBtn').addEventListener('click', () => {
+    sfx.click();
+    app.showPuzzleHint = !app.showPuzzleHint;
+    renderTopBar();
+    renderBriefAndBonds(getPlayerPlacements());
+  });
+  el('puzzleResetBtn').addEventListener('click', () => {
+    sfx.click();
+    loadPuzzleByIndex(app.puzzleIndex);
+    refreshPrepSceneAndPreview();
+  });
+
+  // Sandbox Presets
   document.querySelectorAll('#sandboxPresets .preset-chip').forEach((btn) => {
     btn.addEventListener('click', () => {
       sfx.click();
@@ -1294,10 +1539,15 @@ function wireEvents() {
     refreshPrepSceneAndPreview();
   });
 
+  el('toPuzzleBtn').addEventListener('click', () => {
+    sfx.click();
+    if (app.mode === 'puzzle') enterCampaign();
+    else enterPuzzle(0);
+  });
   el('modeSwitchBtn').addEventListener('click', () => {
     sfx.click();
-    if (app.mode === 'campaign') enterSandbox('legends_5v5');
-    else enterCampaign();
+    if (app.mode === 'sandbox') enterCampaign();
+    else enterSandbox('tianlong_wudang');
   });
 
   el('previewToggleBtn').addEventListener('click', () => {
@@ -1372,15 +1622,6 @@ function wireEvents() {
   });
   el('closeLogBtn').addEventListener('click', () => el('combatLogDrawer').classList.add('hidden'));
 
-  // Result buttons
-  el('nextStageBtn').addEventListener('click', () => {
-    sfx.click();
-    if (app.campaign.currentStageIndex < CAMPAIGN_STAGES.length - 1) {
-      app.campaign.currentStageIndex += 1;
-      saveCampaign(app.campaign);
-    }
-    enterPrep();
-  });
   el('backPrepBtn').addEventListener('click', () => {
     sfx.click();
     enterPrep();
@@ -1390,7 +1631,6 @@ function wireEvents() {
     startBattle();
   });
 
-  // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!el('gambitModal').classList.contains('hidden')) closeGambitModal();
@@ -1427,6 +1667,12 @@ function boot() {
           el('skillBanner').classList.add('hidden');
         }
       }
+      if (app.cutinTimer > 0) {
+        app.cutinTimer -= dt;
+        if (app.cutinTimer <= 0) {
+          el('ultimateCutin').classList.add('hidden');
+        }
+      }
       syncPlatePositions();
     },
   });
@@ -1434,6 +1680,9 @@ function boot() {
   director = createBattleDirector(stage, {
     onBanner(info) {
       showSkillBanner(info);
+    },
+    onUltimateCutin(info) {
+      showUltimateCutin(info);
     },
     onFloatingText(payload) {
       spawnFloatingCallout(payload);
@@ -1458,16 +1707,18 @@ function boot() {
   stage.startLoop();
   enterTitle();
 
-  // Expose clean debug/testing contract
   window.__game = {
     get mode() { return app.mode; },
     get phase() { return app.phase; },
     get stageIndex() { return app.campaign.currentStageIndex; },
+    get puzzleIndex() { return app.puzzleIndex; },
     get arenaId() { return getCurrentArenaId(); },
     get preview() { return app.lastPreview; },
     get battleResult() { return app.lastBattleResult; },
     get campaign() { return app.campaign; },
     startCampaign: enterCampaign,
+    openPuzzle: enterPuzzle,
+    resetPuzzle: () => { loadPuzzleByIndex(app.puzzleIndex); refreshPrepSceneAndPreview(); },
     openSandbox: enterSandbox,
     startBattle,
     skipBattle: () => director?.skipToEnd(),
