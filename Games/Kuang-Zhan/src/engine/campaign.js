@@ -4,11 +4,15 @@
 import {
   HEROES,
   HERO_IDS,
+  SKILLS,
+  BONDS,
   RELICS,
   RELIC_IDS,
   ARENAS,
   FORMATIONS,
+  FORMATION_IDS,
   STRATAGEMS,
+  STRATAGEM_IDS,
   PROMOTION_TIERS,
   TOWER_MUTATOR_IDS,
   TOWER_BOONS,
@@ -16,7 +20,7 @@ import {
   TACTICAL_PUZZLES,
   cloneDefaultGambits,
 } from '../data/roster.js';
-import { createRng } from './battle.js';
+import { createRng, previewBattle } from './battle.js';
 
 export const STORAGE_KEY = 'kuang_zhan_save_v1';
 
@@ -33,6 +37,48 @@ function cloneGambits(gambits, heroId) {
     cond2: g.cond2 || 'any',
     enabled: g.enabled !== false,
   }));
+}
+
+function normalizeLoadoutSlot(slot) {
+  if (!slot || typeof slot !== 'object' || !Array.isArray(slot.squad)) return null;
+  const seenHeroes = new Set();
+  const seenSlots = new Set();
+  const squad = [];
+  for (const u of slot.squad) {
+    if (!u || !HEROES[u.heroId] || seenHeroes.has(u.heroId)) continue;
+    const row = u.row === 1 ? 1 : 0;
+    const col = Math.max(0, Math.min(2, Number(u.col) || 0));
+    const slotKey = `${row},${col}`;
+    if (seenSlots.has(slotKey)) continue;
+    seenHeroes.add(u.heroId);
+    seenSlots.add(slotKey);
+    squad.push({ heroId: u.heroId, row, col });
+  }
+  if (squad.length === 0) return null;
+  const formationId =
+    slot.formationId && FORMATIONS[slot.formationId] ? slot.formationId : 'none';
+  const stratagemId =
+    slot.stratagemId && STRATAGEMS[slot.stratagemId] ? slot.stratagemId : 'none';
+  const namesZh = squad.slice(0, 3).map((u) => HEROES[u.heroId].zh).join('・');
+  const namesEn = squad.slice(0, 3).map((u) => HEROES[u.heroId].en.split(' ')[0]).join(' · ');
+  const suffixZh = squad.length > 3 ? ` 等${squad.length}人` : '';
+  const suffixEn = squad.length > 3 ? ` (${squad.length})` : '';
+  return {
+    labelZh: typeof slot.labelZh === 'string' && slot.labelZh ? slot.labelZh : `${namesZh}${suffixZh}`,
+    labelEn: typeof slot.labelEn === 'string' && slot.labelEn ? slot.labelEn : `${namesEn}${suffixEn}`,
+    formationId,
+    stratagemId,
+    squad,
+  };
+}
+
+function normalizeLoadouts(loadouts) {
+  const src = Array.isArray(loadouts) ? loadouts : [];
+  return [
+    normalizeLoadoutSlot(src[0]),
+    normalizeLoadoutSlot(src[1]),
+    normalizeLoadoutSlot(src[2]),
+  ];
 }
 
 function buildDefaultHeroConfigs() {
@@ -94,6 +140,7 @@ function cloneState(state) {
     formationId: state.formationId && FORMATIONS[state.formationId] ? state.formationId : 'none',
     stratagemId: state.stratagemId && STRATAGEMS[state.stratagemId] ? state.stratagemId : 'none',
     bestTowerFloor: Math.max(0, Math.floor(Number(state.bestTowerFloor) || 0)),
+    loadouts: normalizeLoadouts(state.loadouts),
     squad,
     heroConfigs,
   };
@@ -124,6 +171,7 @@ export function createInitialCampaign() {
     formationId: 'none',
     stratagemId: 'none',
     bestTowerFloor: 0,
+    loadouts: [null, null, null],
     squad: [
       {
         heroId: 'guojing',
@@ -185,6 +233,7 @@ export function loadCampaign() {
       formationId: parsed.formationId ?? base.formationId,
       stratagemId: parsed.stratagemId ?? base.stratagemId,
       bestTowerFloor: Number.isFinite(parsed.bestTowerFloor) ? parsed.bestTowerFloor : 0,
+      loadouts: parsed.loadouts ?? base.loadouts,
       squad: Array.isArray(parsed.squad) && parsed.squad.length > 0 ? parsed.squad : base.squad,
       heroConfigs: parsed.heroConfigs || base.heroConfigs,
     });
@@ -853,6 +902,327 @@ export function applyTowerChoice(runState, choiceIndex) {
   return next;
 }
 
+// ── Squad Loadout Slots (3 preset slots) ──
+
+export function saveLoadoutSlot(state, slotIndex) {
+  const idx = Number(slotIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx > 2) return state;
+  const next = cloneState(state);
+  if (next.squad.length === 0) return state;
+
+  const squadEntries = next.squad.map((u) => ({
+    heroId: u.heroId,
+    row: u.row,
+    col: u.col,
+  }));
+  const namesZh = squadEntries.slice(0, 3).map((u) => HEROES[u.heroId].zh).join('・');
+  const namesEn = squadEntries.slice(0, 3).map((u) => HEROES[u.heroId].en.split(' ')[0]).join(' · ');
+  const suffixZh = squadEntries.length > 3 ? ` 等${squadEntries.length}人` : '';
+  const suffixEn = squadEntries.length > 3 ? ` (${squadEntries.length})` : '';
+
+  next.loadouts[idx] = {
+    labelZh: `${namesZh}${suffixZh}`,
+    labelEn: `${namesEn}${suffixEn}`,
+    formationId: next.formationId,
+    stratagemId: next.stratagemId,
+    squad: squadEntries,
+  };
+  return next;
+}
+
+export function applyLoadoutSlot(state, slotIndex, maxSquad = 6) {
+  const idx = Number(slotIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx > 2) return state;
+  const rawSlot = state.loadouts?.[idx];
+  if (!rawSlot || !Array.isArray(rawSlot.squad) || rawSlot.squad.length === 0) return state;
+
+  const next = cloneState(state);
+  const unlockedSet = new Set(next.unlockedHeroes);
+  const cap = Number.isFinite(maxSquad) ? Math.max(1, Math.min(6, Math.floor(maxSquad))) : 6;
+  const seenHeroes = new Set();
+  const seenSlots = new Set();
+  const restored = [];
+
+  for (const entry of rawSlot.squad) {
+    if (restored.length >= cap) break;
+    if (!entry || !HEROES[entry.heroId] || !unlockedSet.has(entry.heroId)) continue;
+    if (seenHeroes.has(entry.heroId)) continue;
+    const row = entry.row === 1 ? 1 : 0;
+    const col = Math.max(0, Math.min(2, Number(entry.col) || 0));
+    const key = `${row},${col}`;
+    if (seenSlots.has(key)) continue;
+    seenHeroes.add(entry.heroId);
+    seenSlots.add(key);
+
+    const cfg = next.heroConfigs[entry.heroId] || {
+      relicId: null,
+      tier: 1,
+      gambits: cloneDefaultGambits(entry.heroId),
+    };
+    restored.push({
+      heroId: entry.heroId,
+      row,
+      col,
+      tier: normalizeTier(cfg.tier),
+      relicId: cfg.relicId && RELICS[cfg.relicId] ? cfg.relicId : null,
+      gambits: cloneGambits(cfg.gambits, entry.heroId),
+    });
+  }
+
+  if (restored.length === 0) return state;
+
+  next.squad = restored;
+  next.formationId =
+    rawSlot.formationId && FORMATIONS[rawSlot.formationId] ? rawSlot.formationId : 'none';
+  next.stratagemId =
+    rawSlot.stratagemId && STRATAGEMS[rawSlot.stratagemId] ? rawSlot.stratagemId : 'none';
+  return next;
+}
+
+// ── Deterministic Auto-Recommend Squad Optimizer (< 40ms) ──
+
+function scorePreviewOutcome(prev) {
+  const winScore = prev.winner === 'player' ? 10000 : prev.winner === 'draw' ? 2000 : 0;
+  return (
+    winScore +
+    prev.playerAlive * 250 -
+    prev.enemyAlive * 220 +
+    (prev.playerHpPct - prev.enemyHpPct) * 8
+  );
+}
+
+function buildRecommendedPlacement(heroId, row, col, heroConfigs) {
+  const cfg = heroConfigs?.[heroId];
+  return {
+    heroId,
+    row,
+    col,
+    tier: normalizeTier(cfg?.tier),
+    relicId: cfg?.relicId && RELICS[cfg.relicId] ? cfg.relicId : null,
+    gambits: cloneGambits(cfg?.gambits, heroId),
+  };
+}
+
+function assignRecommendedGrid(heroIds, heroConfigs, enemyHasColumnPiercer = false) {
+  const frontPref = [];
+  const backPref = [];
+  for (const id of heroIds) {
+    if ((HEROES[id]?.preferRow ?? 0) === 1) {
+      backPref.push(id);
+    } else {
+      frontPref.push(id);
+    }
+  }
+
+  const occupied = new Set();
+  const placements = [];
+  const placeInOrder = (id, rowOrder, colOrder) => {
+    for (const row of rowOrder) {
+      for (const col of colOrder) {
+        const key = `${row},${col}`;
+        if (!occupied.has(key)) {
+          occupied.add(key);
+          placements.push(buildRecommendedPlacement(id, row, col, heroConfigs));
+          return;
+        }
+      }
+    }
+  };
+
+  // Place frontliners first (preferring center, then edges), then backliners
+  const frontCols = [1, 0, 2];
+  const backCols = enemyHasColumnPiercer ? [0, 2, 1] : [1, 0, 2];
+  for (const id of frontPref) {
+    placeInOrder(id, [0, 1], frontCols);
+  }
+  for (const id of backPref) {
+    placeInOrder(id, [1, 0], backCols);
+  }
+  return placements;
+}
+
+export function recommendBestSquadSetup({
+  unlockedHeroes = [],
+  heroConfigs = {},
+  enemyPlacements = [],
+  battleOptions = {},
+  maxSquad = 6,
+} = {}) {
+  const unlocked = [...new Set((unlockedHeroes || []).filter((id) => HEROES[id]))];
+  const pool = unlocked.length > 0 ? unlocked : HERO_IDS.slice(0, 3);
+  const cap = Math.max(1, Math.min(6, Number(maxSquad) || 6, pool.length));
+
+  const enemyTags = new Set();
+  let enemyHighPpCount = 0;
+  let enemyHasColumnPiercer = false;
+  for (const e of enemyPlacements || []) {
+    const eh = HEROES[e?.heroId];
+    if (!eh) continue;
+    for (const t of eh.tags || []) enemyTags.add(t);
+    const ePp = (eh.stats?.pp || 0) + (e.relicId && RELICS[e.relicId]?.bonus?.pp ? RELICS[e.relicId].bonus.pp : 0);
+    if (ePp >= 2) enemyHighPpCount += 1;
+    if ((eh.skills || []).some((sid) => SKILLS[sid]?.pattern === 'column')) {
+      enemyHasColumnPiercer = true;
+    }
+  }
+
+  const heroScore = new Map();
+  for (const id of pool) {
+    const h = HEROES[id];
+    const s = h.stats;
+    const cfg = heroConfigs?.[id];
+    const tier = normalizeTier(cfg?.tier);
+    let score =
+      (tier - 1) * 32 +
+      (cfg?.relicId && RELICS[cfg.relicId] ? 16 : 0) +
+      s.hp * 0.16 +
+      Math.max(s.atk, s.mag) * 1.45 +
+      (s.def + s.mdef) * 0.65 +
+      s.init * 0.4;
+
+    const skills = (h.skills || []).map((sid) => SKILLS[sid]).filter(Boolean);
+    if (enemyTags.has('phantom') || enemyTags.has('aerial')) {
+      if (skills.some((sk) => sk.truestrike || sk.bonusVsTag?.phantom || sk.bonusVsTag?.aerial)) {
+        score += 18;
+      }
+      if (cfg?.relicId === 'dugu_sword_manual') score += 14;
+    }
+    if (enemyTags.has('heavy')) {
+      if (skills.some((sk) => sk.damageType === 'mag' || sk.bonusVsTag?.heavy || (sk.ignoreDef || 0) >= 0.3)) {
+        score += 14;
+      }
+    }
+    if (enemyHighPpCount >= 2) {
+      if (skills.some((sk) => sk.debuff === 'seal' || sk.stealPp || sk.drainPp || sk.targetPpBonusPct)) {
+        score += 16;
+      }
+    }
+    heroScore.set(id, score);
+  }
+
+  const byScore = [...pool].sort((a, b) => heroScore.get(b) - heroScore.get(a) || a.localeCompare(b));
+  const frontPool = byScore.filter((id) => (HEROES[id].preferRow ?? 0) === 0);
+  const backPool = byScore.filter((id) => (HEROES[id].preferRow ?? 0) === 1);
+
+  const candidateHeroSets = [];
+  const seenKeys = new Set();
+  const addHeroSet = (ids) => {
+    const unique = [];
+    const used = new Set();
+    for (const id of ids) {
+      if (unique.length >= cap) break;
+      if (!used.has(id) && HEROES[id]) {
+        used.add(id);
+        unique.push(id);
+      }
+    }
+    for (const id of byScore) {
+      if (unique.length >= cap) break;
+      if (!used.has(id)) {
+        used.add(id);
+        unique.push(id);
+      }
+    }
+    const key = [...unique].sort().join(',');
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key);
+      candidateHeroSets.push(unique);
+    }
+  };
+
+  // Candidate 1: Balanced front + back core (tanks/bruisers up front + ranged/healer in back)
+  const targetFront = Math.min(frontPool.length, Math.max(1, Math.ceil(cap / 2)));
+  const targetBack = Math.min(backPool.length, cap - targetFront);
+  addHeroSet([...frontPool.slice(0, targetFront), ...backPool.slice(0, targetBack)]);
+
+  // Candidate 2: Bond-maximized squad from unlocked active BONDS
+  const unlockedSet = new Set(pool);
+  const availableBonds = BONDS.filter((b) => b.heroes.every((id) => unlockedSet.has(id))).sort(
+    (a, b) =>
+      heroScore.get(b.heroes[0]) +
+      heroScore.get(b.heroes[1]) -
+      (heroScore.get(a.heroes[0]) + heroScore.get(a.heroes[1]))
+  );
+  const bondIds = [];
+  for (const bond of availableBonds) {
+    if (bondIds.length + 2 <= cap) {
+      for (const hId of bond.heroes) {
+        if (!bondIds.includes(hId)) bondIds.push(hId);
+      }
+    }
+  }
+  addHeroSet(bondIds);
+
+  // Candidate 3: Pure counter & tier highest-score squad
+  addHeroSet(byScore.slice(0, cap));
+
+  // Candidate 4: Sustain & Fortress (monk / healer / mystic / vanguard core)
+  const sustainPool = [...pool].sort((a, b) => {
+    const isSustain = (id) =>
+      ['monk', 'healer', 'grandmaster', 'mystic', 'vanguard'].includes(HEROES[id].role) ? 1 : 0;
+    return isSustain(b) - isSustain(a) || heroScore.get(b) - heroScore.get(a);
+  });
+  addHeroSet([...sustainPool.slice(0, Math.min(3, cap)), ...byScore]);
+
+  // Candidate 5: High-INIT & offense blitz
+  const blitzPool = [...pool].sort(
+    (a, b) =>
+      HEROES[b].stats.init * 2 +
+      Math.max(HEROES[b].stats.atk, HEROES[b].stats.mag) -
+      (HEROES[a].stats.init * 2 + Math.max(HEROES[a].stats.atk, HEROES[a].stats.mag))
+  );
+  addHeroSet(blitzPool.slice(0, cap));
+
+  const evalCandidate = (squad, formationId, stratagemId) => {
+    const preview = previewBattle(squad, enemyPlacements, {
+      ...battleOptions,
+      playerFormation: formationId,
+      playerStratagem: stratagemId,
+    });
+    return {
+      squad,
+      formationId,
+      stratagemId,
+      preview,
+      score: scorePreviewOutcome(preview),
+    };
+  };
+
+  // Phase 1: Evaluate candidate squads with baseline stance
+  const baseResults = candidateHeroSets.map((ids) =>
+    evalCandidate(assignRecommendedGrid(ids, heroConfigs, enemyHasColumnPiercer), 'none', 'none')
+  );
+  baseResults.sort((a, b) => b.score - a.score);
+
+  let best = baseResults[0];
+  const topSquads = baseResults.slice(0, 2).map((r) => r.squad);
+
+  // Phase 2: Evaluate formations on top 2 squads
+  for (const sq of topSquads) {
+    for (const fId of FORMATION_IDS) {
+      if (fId === 'none') continue;
+      const res = evalCandidate(sq, fId, 'none');
+      if (res.score > best.score) best = res;
+    }
+  }
+
+  // Phase 3: Evaluate stratagems on the winning squad + formation
+  const bestSquad = best.squad;
+  const bestFormation = best.formationId;
+  for (const sId of STRATAGEM_IDS) {
+    if (sId === 'none') continue;
+    const res = evalCandidate(bestSquad, bestFormation, sId);
+    if (res.score > best.score) best = res;
+  }
+
+  return {
+    squad: best.squad,
+    formationId: best.formationId,
+    stratagemId: best.stratagemId,
+    preview: best.preview,
+  };
+}
+
 function makePlacement(heroId, row, col, opts = {}) {
   return {
     heroId,
@@ -867,6 +1237,30 @@ function makePlacement(heroId, row, col, opts = {}) {
 }
 
 export function createSandboxPreset(presetId = 'classic_3v3') {
+  if (presetId === 'legends_15_clash') {
+    return {
+      presetId: 'legends_15_clash',
+      arenaId: 'huashan',
+      seed: 1501,
+      playerPlacements: [
+        makePlacement('qiaofeng', 0, 0, { relicId: 'tulong_saber' }),
+        makePlacement('saodiseng', 0, 1, { relicId: 'yijin_jing' }),
+        makePlacement('guojing', 0, 2, { relicId: 'golden_bell' }),
+        makePlacement('fengqingyang', 1, 0, { relicId: 'dugu_sword_manual' }),
+        makePlacement('zhoubotong', 1, 1, { relicId: 'lingbo_scroll' }),
+        makePlacement('linghuchong', 1, 2, { relicId: 'yitian_tassel' }),
+      ],
+      enemyPlacements: [
+        makePlacement('zhangwuji', 0, 0, { relicId: 'ruanwei_armor' }),
+        makePlacement('zhangsanfeng', 0, 1, { relicId: 'taiji_pendant' }),
+        makePlacement('yangguo', 0, 2, { relicId: 'yitian_tassel' }),
+        makePlacement('dongfang', 1, 0, { relicId: 'xixing_jade' }),
+        makePlacement('xiaolongnv', 1, 1, { relicId: 'lingbo_scroll' }),
+        makePlacement('duanyu', 1, 2, { relicId: 'jiuyin_page' }),
+      ],
+    };
+  }
+
   if (presetId === 'tianlong_wudang') {
     return {
       presetId: 'tianlong_wudang',

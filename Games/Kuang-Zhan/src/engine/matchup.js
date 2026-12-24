@@ -1,7 +1,7 @@
 // Pure tactical matchup analyzer for Kuang-Zhan 3D prep phase.
 // Computes counter arcs, enemy threats, column-pierce warnings, and ally Bond arcs.
 
-import { BONDS, HEROES, SKILLS } from '../data/roster.js';
+import { BONDS, HEROES, RELICS, SKILLS } from '../data/roster.js';
 
 function heroActiveSkills(unit) {
   const h = HEROES[unit.heroId];
@@ -20,41 +20,81 @@ function canReach(skill, targetRow, hasTargetFront) {
   return false;
 }
 
+function getEffectiveDefenderPp(defender, defHero) {
+  let pp = defHero.stats?.pp || 0;
+  const relic = defender.relicId ? RELICS[defender.relicId] : null;
+  if (relic?.bonus?.pp) pp += relic.bonus.pp;
+  return pp;
+}
+
 function findCounterReason(attacker, defender, hasDefFront) {
   const defHero = HEROES[defender.heroId];
   if (!defHero) return null;
   const defTags = new Set(defHero.tags || []);
+  const defPp = getEffectiveDefenderPp(defender, defHero);
   const skills = heroActiveSkills(attacker);
+  let best = null;
+  const consider = (candidate) => {
+    if (!best || candidate.score > best.score) best = candidate;
+  };
 
   for (const sk of skills) {
     if (!canReach(sk, defender.row, hasDefFront)) continue;
     if (sk.bonusVsTag) {
       for (const [tag, mult] of Object.entries(sk.bonusVsTag)) {
         if (mult >= 1.3 && defTags.has(tag)) {
-          return {
+          consider({
             score: mult * 10,
             reasonZh: `${sk.zh} 剋制`,
             reasonEn: `${sk.en} counters`,
-          };
+          });
         }
       }
     }
+    if (sk.debuff === 'seal' && defPp >= 2) {
+      consider({
+        score: 16,
+        reasonZh: `${sk.zh} 封穴斷被動`,
+        reasonEn: `${sk.en} seals high-PP passives`,
+      });
+    }
+    if ((sk.targetPpBonusPct || sk.drainPp) && defPp >= 2) {
+      consider({
+        score: 15,
+        reasonZh: `${sk.zh} 破氣削內勁`,
+        reasonEn: `${sk.en} punishes & drains PP`,
+      });
+    }
     if (sk.truestrike && (defTags.has('phantom') || defTags.has('aerial'))) {
-      return {
+      consider({
         score: 14,
         reasonZh: `${sk.zh} 必中破閃`,
         reasonEn: `${sk.en} pierces evasion`,
-      };
+      });
     }
     if (sk.damageType === 'mag' && defTags.has('heavy')) {
-      return {
+      consider({
         score: 12,
         reasonZh: `${sk.zh} 內勁破甲`,
         reasonEn: `${sk.en} pierces heavy armor`,
-      };
+      });
     }
   }
-  return null;
+
+  const attackerRelic = attacker.relicId ? RELICS[attacker.relicId] : null;
+  if (
+    attackerRelic?.bonus?.bonusVsPhantomAerial &&
+    (defTags.has('phantom') || defTags.has('aerial')) &&
+    skills.some((sk) => canReach(sk, defender.row, hasDefFront))
+  ) {
+    consider({
+      score: 15.5,
+      reasonZh: `${attackerRelic.zh} 剋制輕功鬼魅`,
+      reasonEn: `${attackerRelic.en} counters Phantom/Aerial`,
+    });
+  }
+
+  return best;
 }
 
 /**

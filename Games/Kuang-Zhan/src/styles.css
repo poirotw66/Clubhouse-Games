@@ -1853,3 +1853,409 @@ button:active {
   opacity: 0.52;
   border-color: rgba(255, 255, 255, 0.16);
 }
+
+/* ── Kuang-Zhan 4.0: Vanillaware Painterly Portraits, Cut-ins, Key Art & Loadout Bar ── */
+#titleOverlay {
+  overflow: hidden;
+  background: #090c14;
+}
+
+.title-keyart-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  opacity: 0.92;
+  pointer-events: none;
+  z-index: 0;
+  animation: keyartDrift 24s ease-in-out infinite alternate;
+}
+
+@keyframes keyartDrift {
+  0% {
+    transform: scale(1.0);
+  }
+  100% {
+    transform: scale(1.06);
+  }
+}
+
+#titleOverlay .title-top-bar {
+  position: absolute;
+  top: 18px;
+  left: 22px;
+  right: 22px;
+  z-index: 3;
+}
+
+#titleOverlay .title-card {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(168deg, rgba(13, 17, 27, 0.84), rgba(9, 12, 20, 0.9));
+  border: 1.5px solid rgba(238, 196, 98, 0.62);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.78), 0 0 40px rgba(230, 184, 76, 0.16);
+  backdrop-filter: blur(8px);
+}
+
+/* Keep 1280px desktop topBar crisp on a single row with clear separation above briefStrip */
+#topBar {
+  gap: 8px;
+}
+
+#topBar .top-left,
+#topBar .top-right {
+  gap: 5px;
+}
+
+#topBar .hud-pill {
+  padding: 5px 8px;
+  font-size: 11.5px;
+}
+
+#topBar .preset-chip {
+  padding: 4px 7px;
+  font-size: 11px;
+}
+
+#topBar .preview-card {
+  min-width: 196px;
+  max-width: 248px;
+  padding: 5px 10px;
+}
+
+#briefStrip {
+  top: 76px;
+}
+
+/* Portrait-equipped Skill Banner */
+.banner-inner {
+  gap: 10px;
+}
+
+.banner-portrait {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 16%;
+  border: 2px solid #f5cf70;
+  box-shadow: 0 0 12px rgba(245, 207, 112, 0.55);
+  flex-shrink: 0;
+}
+
+#skillBanner.enemy .banner-portrait {
+  border-color: #ff627d;
+  box-shadow: 0 0 12px rgba(255, 98, 125, 0.55);
+}
+
+/* Vanillaware Dual-Portrait Full-Width Bond Ultimate Cut-in */
+#ultimateCutin .cutin-band {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 12px 24px;
+  position: relative;
+  overflow: hidden;
+  min-height: 176px;
+}
+
+.cutin-portrait-wrap {
+  width: min(210px, 24vw);
+  height: 172px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 224, 125, 0.88);
+  box-shadow: 0 0 28px rgba(255, 210, 96, 0.52);
+  background: #0b0e16;
+  flex-shrink: 0;
+}
+
+.cutin-portrait-wrap.left {
+  transform: skewX(-10deg);
+  animation: cutinSlideLeft 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cutin-portrait-wrap.right {
+  transform: skewX(-10deg);
+  animation: cutinSlideRight 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cutin-portrait {
+  width: 118%;
+  height: 118%;
+  margin-left: -9%;
+  object-fit: cover;
+  object-position: center 14%;
+  transform: skewX(10deg);
+}
+
+.cutin-portrait-wrap.right .cutin-portrait {
+  transform: skewX(10deg) scaleX(-1);
+}
+
+#ultimateCutin.enemy .cutin-portrait-wrap {
+  border-color: rgba(255, 110, 134, 0.9);
+  box-shadow: 0 0 28px rgba(255, 76, 106, 0.55);
+}
+
+.cutin-center {
+  text-align: center;
+  z-index: 2;
+  min-width: 210px;
+}
+
+@keyframes cutinSlideLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-70px) skewX(-10deg) scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) skewX(-10deg) scale(1);
+  }
+}
+
+@keyframes cutinSlideRight {
+  0% {
+    opacity: 0;
+    transform: translateX(70px) skewX(-10deg) scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) skewX(-10deg) scale(1);
+  }
+}
+
+/* Roster Strip Painterly Portrait Cards */
+.hero-card {
+  flex: 0 0 112px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1.5px solid rgba(230, 184, 76, 0.32);
+  background: #0d121d;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.hero-card:hover {
+  transform: translateY(-2px);
+  border-color: #f3cc6d;
+}
+
+.hero-card.deployed {
+  border-color: rgba(78, 224, 160, 0.85);
+  box-shadow: 0 0 0 1px rgba(78, 224, 160, 0.35);
+}
+
+.hero-card.selected {
+  border-color: #ffe380;
+  box-shadow: 0 0 0 2px rgba(255, 224, 115, 0.5), 0 6px 18px rgba(230, 184, 76, 0.32);
+}
+
+.hc-art {
+  position: relative;
+  width: 100%;
+  height: 76px;
+  overflow: hidden;
+  background: #0a0d16;
+}
+
+.hc-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 16%;
+  display: block;
+}
+
+.hc-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 13, 22, 0) 45%, rgba(11, 14, 24, 0.92) 100%);
+}
+
+.hc-body {
+  padding: 4px 6px 5px;
+  position: relative;
+}
+
+.hero-card .hc-badge {
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.hero-card .hc-name {
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+
+.hero-card .hc-role {
+  font-size: 9.5px;
+  margin-top: 1px;
+}
+
+.hero-card .hc-meta {
+  margin-top: 2px;
+  font-size: 9.5px;
+}
+
+/* Mini 3x2 Grid Portrait Tiles */
+.mini-grid {
+  grid-template-columns: repeat(2, 84px);
+  grid-template-rows: repeat(3, 34px);
+}
+
+.mini-slot.occupied {
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 2px 5px 2px 3px;
+  background: linear-gradient(135deg, rgba(22, 34, 48, 0.94), rgba(14, 20, 32, 0.96));
+  border-color: rgba(230, 184, 76, 0.55);
+}
+
+.mini-slot-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  object-fit: cover;
+  object-position: center 16%;
+  border: 1px solid rgba(240, 200, 104, 0.72);
+  flex-shrink: 0;
+}
+
+.mini-slot-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+
+/* Gambit Modal Hero Portrait Showcase */
+.gambit-hero-bar {
+  grid-template-columns: 118px 1.25fr 1fr;
+  align-items: center;
+}
+
+.gambit-portrait-frame {
+  width: 118px;
+  height: 156px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid rgba(238, 196, 98, 0.72);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 16px rgba(230, 184, 76, 0.2);
+  background: #0b0e16;
+}
+
+.gambit-portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 14%;
+  display: block;
+}
+
+/* Result MVP Portrait Thumbnails */
+.mvp-row {
+  grid-template-columns: 122px 1fr auto;
+}
+
+.mvp-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mvp-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 16%;
+  border: 1.5px solid rgba(238, 196, 98, 0.72);
+  flex-shrink: 0;
+}
+
+.mvp-name.is-mvp .mvp-thumb {
+  border-color: #ffe37d;
+  box-shadow: 0 0 8px rgba(255, 224, 115, 0.65);
+}
+
+/* 4.0 Squad Loadout Slots & Tactician Auto-Recommend Bar */
+.loadout-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.loadout-slot,
+.loadout-save,
+.loadout-auto {
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(230, 184, 76, 0.35);
+  background: rgba(20, 25, 38, 0.88);
+  color: #dfd6c2;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.loadout-slot.has-data {
+  border-color: rgba(111, 240, 180, 0.58);
+  color: #b7ffdf;
+}
+
+.loadout-slot.active {
+  border-color: #ffe07d;
+  background: rgba(230, 184, 76, 0.25);
+  color: #fff3ca;
+}
+
+.loadout-auto {
+  margin-left: auto;
+  border-color: rgba(126, 227, 255, 0.62);
+  background: linear-gradient(180deg, rgba(28, 86, 120, 0.86), rgba(16, 52, 78, 0.92));
+  color: #c8f3ff;
+}
+
+.loadout-auto:hover {
+  filter: brightness(1.15);
+}
+
+.loadout-slot:disabled,
+.loadout-save:disabled,
+.loadout-auto:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (max-width: 860px) {
+  .cutin-portrait-wrap {
+    width: 96px;
+    height: 112px;
+  }
+  .gambit-hero-bar {
+    grid-template-columns: 1fr;
+  }
+  .gambit-portrait-frame {
+    width: 92px;
+    height: 120px;
+    margin: 0 auto;
+  }
+  .hero-card {
+    flex: 0 0 96px;
+  }
+  .hc-art {
+    height: 62px;
+  }
+  .loadout-bar {
+    flex-wrap: wrap;
+  }
+}
+

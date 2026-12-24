@@ -15,9 +15,10 @@
     <div id="unitPlatesLayer" aria-hidden="true"></div>
     <div id="floatLayer" aria-hidden="true"></div>
 
-    <!-- Dramatic Ink-Brush Skill Announcement Banner -->
+    <!-- Dramatic Ink-Brush Skill Announcement Banner with Portrait Cut-in -->
     <div id="skillBanner" class="hidden" aria-live="polite">
       <div class="banner-inner">
+        <img id="bannerPortrait" class="banner-portrait hidden" alt="" />
         <span id="bannerTag" class="banner-tag">絕學</span>
         <span id="bannerActor" class="banner-actor">郭靖</span>
         <span class="banner-sep">·</span>
@@ -25,17 +26,26 @@
       </div>
     </div>
 
-    <!-- Full-Width Bond Ultimate Cut-in Slash -->
+    <!-- Full-Width Vanillaware Dual-Portrait Bond Ultimate Cut-in Slash -->
     <div id="ultimateCutin" class="hidden" aria-live="assertive">
       <div class="cutin-band">
-        <div class="cutin-kicker" data-i18n="cutin_kicker">✦ 合體奧義發動 ✦</div>
-        <div id="cutinDuo" class="cutin-duo">郭靖 × 黃蓉</div>
-        <div id="cutinTitle" class="cutin-title">降龍落英陣</div>
+        <div class="cutin-portrait-wrap left">
+          <img id="cutinPortraitA" class="cutin-portrait" alt="" />
+        </div>
+        <div class="cutin-center">
+          <div class="cutin-kicker" data-i18n="cutin_kicker">✦ 合體奧義發動 ✦</div>
+          <div id="cutinDuo" class="cutin-duo">郭靖 × 黃蓉</div>
+          <div id="cutinTitle" class="cutin-title">降龍落英陣</div>
+        </div>
+        <div class="cutin-portrait-wrap right">
+          <img id="cutinPortraitB" class="cutin-portrait" alt="" />
+        </div>
       </div>
     </div>
 
     <!-- TITLE OVERLAY -->
     <section id="titleOverlay" class="overlay-screen">
+      <img class="title-keyart-bg" src="./assets/portraits/title-keyart.webp" alt="" aria-hidden="true" />
       <div class="title-top-bar">
         <a class="ghost-pill" href="../../index.html" data-i18n="back_hub">← 返回總覽</a>
         <div class="title-top-actions">
@@ -47,11 +57,11 @@
 
       <div class="title-card">
         <div class="seal-stamp" aria-hidden="true">武</div>
-        <div class="title-eyebrow" data-i18n="title_eyebrow">THREE.JS 3D 戰術編隊 × 真氣內勁連鎖</div>
+        <div class="title-eyebrow" data-i18n="title_eyebrow">HD-2D 厚塗立繪 × 3D 戰術編隊 × 真氣內勁連鎖</div>
         <h1 class="game-title" data-i18n="game_title">狂戰</h1>
-        <p class="game-subtitle" data-i18n="game_subtitle">KUANG-ZHAN · 十二群俠 3×2 論劍戰陣</p>
+        <p class="game-subtitle" data-i18n="game_subtitle">KUANG-ZHAN · 十五群俠 3×2 論劍戰陣</p>
         <p class="title-desc" data-i18n="title_desc">
-          排布郭靖、令狐沖、東方不敗、喬峰、段譽、張三豐等十二位群俠的站位與條件戰術，以真氣 (AP) 出招、內勁 (PP) 見招拆招，發動雙俠合體奧義決戰華山之巔！
+          排布十五位金庸群俠的 3×2 站位、陣法與錦囊妙計，以真氣 (AP) 出招、內勁 (PP) 見招拆招，施展封穴與蓮華復活、發動九組雙俠合體奧義決戰華山之巔！
         </p>
 
         <div class="title-actions">
@@ -62,10 +72,10 @@
         </div>
 
         <div class="title-feature-pills">
-          <span data-i18n="feat_1">十二群俠與境界突破</span>
-          <span data-i18n="feat_2">五大陣法與錦囊妙計</span>
-          <span data-i18n="feat_3">六組雙俠合體奧義</span>
-          <span data-i18n="feat_4">無盡論劍塔＋六道殘局</span>
+          <span data-i18n="feat_1">十五群俠精繪立繪</span>
+          <span data-i18n="feat_2">五大陣法與軍師妙算</span>
+          <span data-i18n="feat_3">九組雙俠合體奧義</span>
+          <span data-i18n="feat_4">十關遠征＋八道殘局</span>
         </div>
       </div>
     </section>
@@ -93,7 +103,7 @@
           <button id="prevPuzzleBtn" type="button" class="icon-btn" aria-label="上一題">◀</button>
           <div class="stage-meta">
             <div id="puzzleTitle" class="stage-title">殘局一・鐵壁護後</div>
-            <div id="puzzleProgressSub" class="arena-sub">已破解 0/6 · 固定陣容逆轉試煉</div>
+            <div id="puzzleProgressSub" class="arena-sub">已破解 0/8 · 固定陣容逆轉試煉</div>
           </div>
           <button id="nextPuzzleBtn" type="button" class="icon-btn" aria-label="下一題">▶</button>
           <button id="dailyPuzzleBtn" type="button" class="preset-chip sel" data-i18n="btn_daily">今日殘局</button>
@@ -101,10 +111,11 @@
           <button id="puzzleResetBtn" type="button" class="preset-chip" data-i18n="btn_reset_puzzle">↺ 重置</button>
         </div>
         <div id="sandboxPresets" class="sandbox-presets hidden">
-          <button type="button" class="preset-chip sel" data-preset="classic_3v3" data-i18n="preset_3v3">三俠初試</button>
+          <button type="button" class="preset-chip" data-preset="classic_3v3" data-i18n="preset_3v3">三俠初試</button>
           <button type="button" class="preset-chip" data-preset="legends_5v5" data-i18n="preset_5v5">五絕交鋒</button>
-          <button type="button" class="preset-chip" data-preset="tianlong_wudang" data-i18n="preset_tw">天龍武當</button>
+          <button type="button" class="preset-chip sel" data-preset="tianlong_wudang" data-i18n="preset_tw">天龍武當</button>
           <button type="button" class="preset-chip" data-preset="huashan_6v6" data-i18n="preset_6v6">華山滿編</button>
+          <button type="button" class="preset-chip" data-preset="legends_15_clash" data-i18n="preset_15">宗師封神</button>
           <select id="sandboxArenaSelect" class="arena-select" aria-label="選擇戰場"></select>
         </div>
       </div>
@@ -136,6 +147,7 @@
         <button id="toTowerBtn" type="button" class="hud-pill" data-i18n="btn_short_tower">論劍塔</button>
         <button id="toPuzzleBtn" type="button" class="hud-pill" data-i18n="btn_short_puzzle">殘局</button>
         <button id="modeSwitchBtn" type="button" class="hud-pill" data-i18n="btn_to_sandbox">沙盒</button>
+        <button id="visualModeBtn" type="button" class="hud-pill accent" data-i18n="btn_visual_standee" title="切換 HD-2D 立繪／3D 模型">立繪</button>
         <button id="arcsToggleBtn" type="button" class="hud-pill accent" data-i18n="btn_arcs_on" aria-pressed="true">相剋線</button>
         <button id="resetCamBtn" type="button" class="hud-pill" title="重置鏡頭">⌖</button>
         <button id="bgmBtn" type="button" class="hud-pill" title="背景音樂" aria-pressed="true">🎵</button>
@@ -172,6 +184,13 @@
         <div id="tacticsRow" class="tactics-row">
           <select id="formationSelect" class="tactic-select" aria-label="選擇武林陣法"></select>
           <select id="stratagemSelect" class="tactic-select" aria-label="選擇戰前錦囊"></select>
+        </div>
+        <div id="loadoutBar" class="loadout-bar">
+          <button type="button" class="loadout-slot" data-slot="0" title="點按套用編隊一">隊一</button>
+          <button type="button" class="loadout-slot" data-slot="1" title="點按套用編隊二">隊二</button>
+          <button type="button" class="loadout-slot" data-slot="2" title="點按套用編隊三">隊三</button>
+          <button id="saveLoadoutBtn" type="button" class="loadout-save" title="儲存目前陣容到編隊槽">💾</button>
+          <button id="autoSquadBtn" type="button" class="loadout-auto" data-i18n="btn_auto_squad" title="軍師自動推薦高勝率佈陣">✦ 妙算</button>
         </div>
         <button id="gambitBtn" type="button" class="btn-outline" data-i18n="btn_gambit">⚙ 編輯戰術 / 突破</button>
         <button id="battleBtn" type="button" class="btn-battle" data-i18n="btn_battle">開戰・論劍！</button>
@@ -217,6 +236,9 @@
         </div>
 
         <div class="gambit-hero-bar">
+          <div class="gambit-portrait-frame">
+            <img id="gambitHeroPortrait" class="gambit-portrait" alt="" />
+          </div>
           <div id="gambitStatsGrid" class="stats-grid"></div>
           <div class="relic-picker-box">
             <label for="relicSelect" data-i18n="equip_relic">配戴秘笈／神兵</label>

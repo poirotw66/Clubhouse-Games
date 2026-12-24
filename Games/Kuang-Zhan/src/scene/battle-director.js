@@ -7,7 +7,16 @@ import * as THREE from 'three';
 import { HEROES, SKILLS, STRATAGEMS } from '../data/roster.js';
 import { getSlotWorldPosition } from './wuxia-stage.js';
 
-const MAJOR_PASSIVES = new Set(['qiankun', 'liaodi', 'xiada', 'meiying']);
+const MAJOR_PASSIVES = new Set([
+  'qiankun',
+  'liaodi',
+  'xiada',
+  'meiying',
+  'sanchi_wall',
+  'foguang_revive',
+  'kongming_dodge',
+  'wantong_taunt',
+]);
 
 function normalizeUnitCollection(raw) {
   if (!raw) return [];
@@ -92,12 +101,27 @@ export function createBattleDirector(stage, callbacks = {}) {
     }
   }
 
+  function isUnitDefeated(state) {
+    if (!state) return false;
+    if (typeof state.hp === 'number' && state.hp <= 0) return true;
+    if (typeof state.alive === 'boolean' && !state.alive) return true;
+    return Boolean(state.defeated);
+  }
+
+  function triggerStageVfx(vfxType, fromPos, toPos, options) {
+    if (stage?.spawnSkillVfx) {
+      stage.spawnSkillVfx(vfxType, fromPos, toPos, options);
+    } else {
+      stage?.spawnVfx?.(vfxType, fromPos, toPos, options);
+    }
+  }
+
   function emitUnitState(uid, state) {
     if (!uid || !state) return;
     recordUnitMeta({ ...state, uid });
     const model = stage?.getUnitModel?.(uid);
-    if (model && typeof state.hp === 'number') {
-      model.setDefeated(state.hp <= 0 || Boolean(state.defeated));
+    if (model && (typeof state.hp === 'number' || typeof state.alive === 'boolean' || 'defeated' in state)) {
+      model.setDefeated(isUnitDefeated(state));
     }
     if (onUnitState) onUnitState(uid, state);
   }
@@ -184,6 +208,7 @@ export function createBattleDirector(stage, callbacks = {}) {
 
   function formatDebuffText(noteZh, skill, debuffType = '') {
     const hint = `${noteZh || ''} ${skill?.debuff || ''} ${debuffType || ''}`.toLowerCase();
+    if (hint.includes('封穴') || hint.includes('seal')) return '封穴!';
     if (hint.includes('盲') || hint.includes('blind')) return '致盲!';
     if (hint.includes('毒') || hint.includes('poison')) return '中毒!';
     if (hint.includes('灼') || hint.includes('burn')) return '灼燒!';
@@ -288,11 +313,15 @@ export function createBattleDirector(stage, callbacks = {}) {
 
         const skillZh = ev.skillZh || ev.noteZh || '合體奧義';
         const skillEn = ev.skillEn || ev.noteEn || 'Bond Ultimate';
+        const actorHeroId = actorMeta?.heroId || (typeof ev.actorUid === 'string' ? ev.actorUid.split('_').slice(3).join('_') : '');
+        const partnerHeroId = partnerMeta?.heroId || (typeof partnerUid === 'string' ? partnerUid.split('_').slice(3).join('_') : '');
         if (onUltimateCutin) {
           onUltimateCutin({
             bondId: ev.bondId || '',
             actorName,
             partnerName,
+            actorHeroId,
+            partnerHeroId,
             skillZh,
             skillEn,
             side: actorSide,
@@ -301,6 +330,7 @@ export function createBattleDirector(stage, callbacks = {}) {
         if (onBanner) {
           onBanner({
             actorName: partnerName ? `${actorName} × ${partnerName}` : actorName,
+            actorHeroId,
             skillName: ev.skillZh || ev.skillEn || '合體奧義',
             kind: 'bond_ultimate',
             side: actorSide,
@@ -349,6 +379,7 @@ export function createBattleDirector(stage, callbacks = {}) {
         if (onBanner) {
           onBanner({
             actorName,
+            actorHeroId: actorMeta?.heroId || '',
             skillName: skill?.zh || ev.noteZh || ev.skillId || '',
             kind: skill?.kind || 'active',
             side: actorSide,
@@ -366,12 +397,23 @@ export function createBattleDirector(stage, callbacks = {}) {
           focusCameraHero(actorPos, 0.42);
         }
         if (actorModel) {
-          actorModel.triggerPose(ev.skillId === 'jiuyin_guard' || ev.skillId === 'xiada' ? 'guard' : 'cast', 0.45);
+          const passivePose = (
+            ev.skillId === 'jiuyin_guard' ||
+            ev.skillId === 'xiada' ||
+            ev.skillId === 'sanchi_wall' ||
+            ev.skillId === 'wantong_taunt'
+          )
+            ? 'guard'
+            : ev.skillId === 'kongming_dodge'
+              ? 'evade'
+              : 'cast';
+          actorModel.triggerPose(passivePose, 0.45);
         }
-        stage?.spawnVfx?.(ev.vfx || skill?.vfx || 'qi_aura', actorPos, actorPos, { side: actorSide });
+        triggerStageVfx(ev.vfx || skill?.vfx || 'qi_aura', actorPos, actorPos, { side: actorSide });
         if (onBanner) {
           onBanner({
             actorName,
+            actorHeroId: actorMeta?.heroId || '',
             skillName: skill?.zh || ev.noteZh || ev.skillId || '被動發動',
             kind: 'passive',
             side: actorSide,
@@ -403,11 +445,13 @@ export function createBattleDirector(stage, callbacks = {}) {
           stage?.spawnVfx?.('golden_guard', interceptPos, interceptPos);
           emitFloat(coverUid, '護衛!', 'gold');
           if (onBanner) {
+            const cMeta = unitMeta.get(coverUid);
             onBanner({
-              actorName: getHeroName(unitMeta.get(coverUid), coverUid),
+              actorName: getHeroName(cMeta, coverUid),
+              actorHeroId: cMeta?.heroId || '',
               skillName: skill?.zh || '俠之大者',
               kind: 'passive',
-              side: getHeroSide(unitMeta.get(coverUid), coverUid),
+              side: getHeroSide(cMeta, coverUid),
               isPassive: true,
             });
           }
@@ -464,7 +508,9 @@ export function createBattleDirector(stage, callbacks = {}) {
         const vModel = victimUid ? stage?.getUnitModel?.(victimUid) : null;
         vModel?.triggerPose?.('evade', 0.38);
         const vPos = victimUid ? resolveUnitPos(victimUid) : new THREE.Vector3();
-        if (ev.vfx === 'phantom_dash' || (vModel && (vModel.heroId === 'dongfang' || vModel.heroId === 'xiaolongnv'))) {
+        if (ev.vfx) {
+          triggerStageVfx(ev.vfx, vPos, vPos);
+        } else if (vModel && (vModel.heroId === 'dongfang' || vModel.heroId === 'xiaolongnv')) {
           stage?.spawnVfx?.('phantom_dash', vPos, vPos);
         }
         emitFloat(victimUid, '閃避!', 'evade');
@@ -540,9 +586,11 @@ export function createBattleDirector(stage, callbacks = {}) {
       case 'debuff_apply': {
         const tUid = ev.targetUid || ev.actorUid;
         const tPos = tUid ? resolveUnitPos(tUid) : new THREE.Vector3();
-        stage?.spawnVfx?.(ev.vfx || 'jade_mist', tPos, tPos);
-        emitFloat(tUid, formatDebuffText(ev.noteZh, skill, ev.debuff || ev.status || ''), 'debuff');
-        duration = 0.34;
+        const debuffKey = ev.debuff || ev.status || skill?.debuff || '';
+        const isSeal = debuffKey === 'seal' || `${ev.noteZh || ''}`.includes('封穴');
+        triggerStageVfx(ev.vfx || (isSeal ? 'lotus_seal' : 'jade_mist'), tPos, tPos);
+        emitFloat(tUid, isSeal ? '封穴!' : formatDebuffText(ev.noteZh, skill, debuffKey), 'debuff');
+        duration = isSeal ? 0.42 : 0.34;
         break;
       }
 
@@ -601,6 +649,34 @@ export function createBattleDirector(stage, callbacks = {}) {
         break;
       }
 
+      case 'unit_revived': {
+        const revUid = ev.targetUid || ev.actorUid;
+        const revModel = revUid ? stage?.getUnitModel?.(revUid) : null;
+        if (ev.targetState && revUid) {
+          emitUnitState(revUid, ev.targetState);
+        }
+        revModel?.setDefeated?.(false);
+        revModel?.triggerPose?.('cast', 0.55);
+        const targetPos = revUid ? resolveUnitPos(revUid) : new THREE.Vector3();
+        focusCameraHero(targetPos, 0.48);
+        triggerStageVfx(ev.vfx || 'lotus_revive', targetPos, targetPos);
+        emitFloat(revUid, '蓮華復活!', 'heal');
+        if (onBanner) {
+          const revMeta = unitMeta.get(revUid);
+          const revSide = ev.actorUid ? actorSide : getHeroSide(revMeta, revUid);
+          onBanner({
+            actorName: ev.actorUid ? actorName : getHeroName(revMeta, revUid),
+            actorHeroId: (ev.actorUid ? actorMeta?.heroId : revMeta?.heroId) || '',
+            skillName: skill?.zh || '佛光普照',
+            kind: 'passive',
+            side: revSide,
+            isPassive: true,
+          });
+        }
+        duration = 0.6;
+        break;
+      }
+
       case 'battle_end': {
         returnAllToHome(8.0);
         stage?.resetCamera?.();
@@ -611,7 +687,7 @@ export function createBattleDirector(stage, callbacks = {}) {
           for (const [uid, model] of iter) {
             const side = unitMeta.get(uid)?.side || getHeroSide(null, uid);
             const finalState = unitMeta.get(uid);
-            const alive = !finalState || finalState.hp === undefined || finalState.hp > 0;
+            const alive = !finalState || !isUnitDefeated(finalState);
             if (side === winSide && alive) {
               model.triggerPose?.('victory', 3.0);
             }
@@ -639,11 +715,11 @@ export function createBattleDirector(stage, callbacks = {}) {
 
     // Emit updated authoritative unit state snapshots if carried on event
     if (ev.actorState && ev.actorUid) emitUnitState(ev.actorUid, ev.actorState);
-    if (ev.targetState && ev.targetUid) emitUnitState(ev.targetUid, ev.targetState);
+    if (ev.targetState && ev.targetUid && ev.type !== 'unit_revived') emitUnitState(ev.targetUid, ev.targetState);
     if (ev.partnerState && ev.partnerUid) emitUnitState(ev.partnerUid, ev.partnerState);
     if (ev.coverState && ev.coverUid) emitUnitState(ev.coverUid, ev.coverState);
     if (coverModel && ev.coverState) {
-      coverModel.setDefeated((ev.coverState.hp ?? 1) <= 0);
+      coverModel.setDefeated(isUnitDefeated(ev.coverState));
     }
 
     return duration;
@@ -699,6 +775,10 @@ export function createBattleDirector(stage, callbacks = {}) {
     const finals = normalizeUnitCollection(currentResult.finalUnits);
     for (const u of finals) {
       emitUnitState(u.uid, u);
+      const model = stage?.getUnitModel?.(u.uid);
+      if (model) {
+        model.setDefeated(isUnitDefeated(u));
+      }
     }
 
     snapAllToHome();
@@ -709,7 +789,7 @@ export function createBattleDirector(stage, callbacks = {}) {
       for (const [uid, model] of iter) {
         const meta = unitMeta.get(uid);
         const side = meta?.side || getHeroSide(null, uid);
-        const alive = !meta || meta.hp === undefined || meta.hp > 0;
+        const alive = !meta || !isUnitDefeated(meta);
         if (side === winSide && alive) {
           model.triggerPose?.('victory', 3.0);
         }

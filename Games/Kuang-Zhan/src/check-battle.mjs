@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   HEROES,
   SKILLS,
+  BONDS,
   CAMPAIGN_STAGES,
   RELICS,
   TACTICAL_PUZZLES,
@@ -41,6 +42,9 @@ import {
   generateTowerFloor,
   generateTowerChoices,
   applyTowerChoice,
+  saveLoadoutSlot,
+  applyLoadoutSlot,
+  recommendBestSquadSetup,
   createSandboxPreset,
 } from './engine/campaign.js';
 import { analyzeTacticalMatchups } from './engine/matchup.js';
@@ -613,8 +617,8 @@ test('12. Campaign state helpers, all 8 stages runnable, and sandbox presets val
   solo = removeHeroFromSquad(solo, solo.squad[0].row, solo.squad[0].col);
   assert.equal(solo.squad.length, 1, 'Last remaining hero cannot be removed');
 
-  // All 8 campaign stages simulate cleanly
-  assert.equal(CAMPAIGN_STAGES.length, 8);
+  // All 10 campaign stages simulate cleanly
+  assert.equal(CAMPAIGN_STAGES.length, 10);
   for (let i = 0; i < CAMPAIGN_STAGES.length; i += 1) {
     const stage = getStage(i);
     const enemies = getStageEnemyPlacements(stage);
@@ -633,8 +637,8 @@ test('12. Campaign state helpers, all 8 stages runnable, and sandbox presets val
     assert.ok(Number.isFinite(result.enemyHpPct));
   }
 
-  // All 4 sandbox presets valid & runnable
-  for (const presetId of ['classic_3v3', 'legends_5v5', 'huashan_6v6', 'tianlong_wudang']) {
+  // All 5 sandbox presets valid & runnable
+  for (const presetId of ['classic_3v3', 'legends_5v5', 'huashan_6v6', 'tianlong_wudang', 'legends_15_clash']) {
     const preset = createSandboxPreset(presetId);
     assert.equal(preset.presetId, presetId);
     const res = simulateBattle(preset.playerPlacements, preset.enemyPlacements, { seed: preset.seed });
@@ -979,9 +983,9 @@ test('14. All 6 Bond Ultimates trigger once per battle and skip if partner is de
   assert.ok(!deadPartnerRes.events.some((e) => e.type === 'bond_ultimate'), 'No bond_ultimate event should be emitted');
 });
 
-// ── 15. All 6 Tactical Puzzles: initial loses, hint solution wins ──
-test('15. All 6 Tactical Puzzles lose initially and win with realistic hint solutions', () => {
-  assert.equal(TACTICAL_PUZZLES.length, 6);
+// ── 15. All 8 Tactical Puzzles: initial loses, hint solution wins ──
+test('15. All 8 Tactical Puzzles lose initially and win with realistic hint solutions', () => {
+  assert.equal(TACTICAL_PUZZLES.length, 8);
 
   const hintSolutions = {
     puzzle_cover: (init) => [
@@ -1039,6 +1043,16 @@ test('15. All 6 Tactical Puzzles lose initially and win with realistic hint solu
       { ...init[3], row: 0, col: 0, gambits: cloneDefaultGambits('guojing') },
       { ...init[4], row: 0, col: 2, gambits: cloneDefaultGambits('yangguo') },
     ],
+    puzzle_seal: (init) => [
+      { ...init[0], row: 0, col: 1, gambits: cloneDefaultGambits('saodiseng') },
+      { ...init[1], row: 0, col: 0, gambits: cloneDefaultGambits('fengqingyang') },
+      { ...init[2], row: 0, col: 2, gambits: cloneDefaultGambits('zhoubotong') },
+    ],
+    puzzle_revive: (init) => [
+      { ...init[0], row: 0, col: 1, gambits: cloneDefaultGambits('saodiseng') },
+      { ...init[1], row: 0, col: 0, gambits: cloneDefaultGambits('qiaofeng') },
+      { ...init[2], row: 0, col: 2, gambits: cloneDefaultGambits('fengqingyang') },
+    ],
   };
 
   for (const puzzle of TACTICAL_PUZZLES) {
@@ -1074,8 +1088,8 @@ test('15. All 6 Tactical Puzzles lose initially and win with realistic hint solu
   }
 });
 
-// ── 16. markPuzzleSolved, getPuzzle, unlockRecruit2 (all 12 heroes), tianlong_wudang preset ──
-test('16. Kuang-Zhan 2.0 campaign: markPuzzleSolved, getPuzzle, unlockRecruit2 (all 12 heroes), tianlong_wudang preset', () => {
+// ── 16. markPuzzleSolved, getPuzzle, unlockRecruit2 (all 15 heroes), tianlong_wudang preset ──
+test('16. Kuang-Zhan 2.0 campaign: markPuzzleSolved, getPuzzle, unlockRecruit2 (all 15 heroes), tianlong_wudang preset', () => {
   let state = createInitialCampaign();
   assert.deepEqual(state.completedPuzzles, []);
   state = markPuzzleSolved(state, 'puzzle_cover');
@@ -1086,14 +1100,14 @@ test('16. Kuang-Zhan 2.0 campaign: markPuzzleSolved, getPuzzle, unlockRecruit2 (
   assert.equal(getPuzzle(0).id, 'puzzle_cover');
   assert.equal(getPuzzle('puzzle_grandmaster').id, 'puzzle_grandmaster');
 
-  // Verify clearing all 8 stages unlocks all 12 heroes via unlockRecruit & unlockRecruit2
+  // Verify clearing all 10 stages unlocks all 15 heroes via unlockRecruit & unlockRecruit2
   for (let i = 0; i < CAMPAIGN_STAGES.length; i += 1) {
     state = applyStageVictory(state, i);
   }
   const allHeroIds = Object.keys(HEROES);
-  assert.equal(allHeroIds.length, 12);
+  assert.equal(allHeroIds.length, 15);
   for (const id of allHeroIds) {
-    assert.ok(state.unlockedHeroes.includes(id), `Expected hero ${id} to be unlocked after clearing all 8 stages`);
+    assert.ok(state.unlockedHeroes.includes(id), `Expected hero ${id} to be unlocked after clearing all 10 stages`);
     assert.ok(state.heroConfigs[id], `Expected heroConfigs entry for ${id}`);
   }
 
@@ -1558,6 +1572,533 @@ test('22. Tactical matchup analyzer emits bond, column_warn, counter, threat arc
   ];
   const staggeredView = analyzeTacticalMatchups(playerStaggered, enemySquad);
   assert.ok(!staggeredView.arcs.some((a) => a.kind === 'column_warn'), 'Staggered formation clears column_warn');
+});
+
+// ── 23. Kuang-Zhan 4.0 Heroes: Sweeping Monk, Feng Qingyang, Zhou Botong skills & Tier 3 roles ──
+test('23. Kuang-Zhan 4.0 heroes: saodiseng, fengqingyang, zhoubotong skills, seal, revive, drainPp, critRefundAp, kongming_dodge, wantong_taunt', () => {
+  // Tier 3 AP/PP roles: monk -> +1 PP, sword_saint & eccentric -> +1 AP
+  const sdsT3 = buildUnitSnapshot(instantiateSquad([{ heroId: 'saodiseng', row: 0, col: 1, tier: 3 }], 'player')[0]);
+  const fqyT3 = buildUnitSnapshot(instantiateSquad([{ heroId: 'fengqingyang', row: 0, col: 0, tier: 3 }], 'player')[0]);
+  const zbtT3 = buildUnitSnapshot(instantiateSquad([{ heroId: 'zhoubotong', row: 0, col: 2, tier: 3 }], 'player')[0]);
+  assert.equal(sdsT3.maxPp, HEROES.saodiseng.stats.pp + 1, 'monk Tier 3 grants +1 PP');
+  assert.equal(sdsT3.maxAp, HEROES.saodiseng.stats.ap);
+  assert.equal(fqyT3.maxAp, HEROES.fengqingyang.stats.ap + 1, 'sword_saint Tier 3 grants +1 AP');
+  assert.equal(zbtT3.maxAp, HEROES.zhoubotong.stats.ap + 1, 'eccentric Tier 3 grants +1 AP');
+
+  // Sweeping Monk: nianhua_finger applies seal which blocks Zhang Wuji's qiankun reflect & jiuyang_heal
+  const sealRes = simulateBattle(
+    [
+      {
+        heroId: 'saodiseng',
+        row: 0,
+        col: 1,
+        relicId: 'lingbo_scroll',
+        gambits: [{ skillId: 'nianhua_finger', cond1: 'any', cond2: 'any', enabled: true }],
+      },
+      {
+        heroId: 'guojing',
+        row: 0,
+        col: 0,
+        gambits: [{ skillId: 'kanglong', cond1: 'any', cond2: 'any', enabled: true }],
+      },
+    ],
+    [
+      {
+        heroId: 'zhangwuji',
+        row: 0,
+        col: 1,
+        scale: 1.6,
+        gambits: [
+          { skillId: 'qiankun', cond1: 'any', cond2: 'any', enabled: true },
+          { skillId: 'jiuyang_heal', cond1: 'any', cond2: 'any', enabled: true },
+        ],
+      },
+    ],
+    { seed: 2301, maxRounds: 1 }
+  );
+  const sealIdx = sealRes.events.findIndex((e) => e.type === 'debuff_apply' && e.debuff === 'seal');
+  const sealEvt = sealRes.events[sealIdx];
+  assert.ok(sealEvt, 'nianhua_finger must inflict seal');
+  assert.ok(sealEvt.targetState.debuffs.includes('seal'), 'seal must appear in snapshot debuffs');
+  assert.ok(sealRes.stats.seals >= 1, 'stats.seals must be tracked');
+  const eventsAfterSeal = sealRes.events.slice(sealIdx + 1);
+  assert.ok(
+    eventsAfterSeal.some((e) => e.type === 'attack_hit' && e.actorUid === 'player_0_0_guojing'),
+    'Guo Jing should strike sealed Zhang Wuji after nianhua_finger'
+  );
+  assert.ok(
+    !eventsAfterSeal.some((e) => e.type === 'reflect' && e.skillId === 'qiankun'),
+    'seal must block qiankun PP reflect reaction after being sealed'
+  );
+  assert.ok(
+    !eventsAfterSeal.some((e) => e.type === 'heal' && e.skillId === 'jiuyang_heal'),
+    'seal must block round_end PP passive jiuyang_heal'
+  );
+
+  // Sweeping Monk: jingang_palm shatters shield (clearShield: true) without suffering barrier mitigation
+  const shieldIntact = simulateBattle(
+    [{ heroId: 'chenglingsu', row: 0, col: 1, scale: 1.5, gambits: [] }],
+    [{ heroId: 'saodiseng', row: 0, col: 1, gambits: [{ skillId: 'jingang_palm', cond1: 'any', cond2: 'any', enabled: true }] }],
+    { seed: 2302, maxRounds: 1, playerBoons: ['boon_shield'] }
+  );
+  const noShield = simulateBattle(
+    [{ heroId: 'chenglingsu', row: 0, col: 1, scale: 1.5, gambits: [] }],
+    [{ heroId: 'saodiseng', row: 0, col: 1, gambits: [{ skillId: 'jingang_palm', cond1: 'any', cond2: 'any', enabled: true }] }],
+    { seed: 2302, maxRounds: 1, playerBoons: [] }
+  );
+  const jgHitShielded = shieldIntact.events.find((e) => e.type === 'attack_hit' && e.skillId === 'jingang_palm');
+  const jgHitPlain = noShield.events.find((e) => e.type === 'attack_hit' && e.skillId === 'jingang_palm');
+  assert.equal(shieldIntact.initialUnits[0].shielded, true, 'Target should begin shielded');
+  assert.ok(jgHitShielded && jgHitShielded.targetState.shielded === false, 'jingang_palm clears barrier');
+  assert.equal(jgHitShielded.amount, jgHitPlain.amount, 'clearShield shatters barrier before damage mitigation');
+
+  // Sweeping Monk: sanchi_wall intercepts MAG attack for ally & cleanses self
+  const wallRes = simulateBattle(
+    [
+      {
+        heroId: 'saodiseng',
+        row: 0,
+        col: 1,
+        gambits: [{ skillId: 'sanchi_wall', cond1: 'any', cond2: 'any', enabled: true }],
+      },
+      { heroId: 'chenglingsu', row: 1, col: 1, gambits: [] },
+    ],
+    [
+      {
+        heroId: 'dongfang',
+        row: 1,
+        col: 1,
+        gambits: [{ skillId: 'guimei_steal', cond1: 'target_back_row', cond2: 'any', enabled: true }],
+      },
+    ],
+    { seed: 2303, maxRounds: 1, enemyStratagem: 'toxic_smoke' }
+  );
+  assert.ok(
+    wallRes.events.some((e) => e.type === 'cover_intercept' && e.skillId === 'sanchi_wall'),
+    'sanchi_wall should intercept MAG attack aimed at ally'
+  );
+  assert.ok(
+    wallRes.events.some((e) => e.type === 'cleanse' && e.skillId === 'sanchi_wall'),
+    'sanchi_wall should cleanse self debuffs when intercepting'
+  );
+
+  // Sweeping Monk: foguang_revive revives a fallen ally once at 45% HP, then heals living ally on later round
+  const revRes = simulateBattle(
+    [
+      {
+        heroId: 'saodiseng',
+        row: 0,
+        col: 1,
+        relicId: 'xixing_jade',
+        gambits: [{ skillId: 'foguang_revive', cond1: 'any', cond2: 'any', enabled: true }],
+      },
+      { heroId: 'chenglingsu', row: 1, col: 1, scale: 0.25, gambits: [] },
+    ],
+    [
+      {
+        heroId: 'dongfang',
+        row: 1,
+        col: 1,
+        scale: 2.0,
+        gambits: [{ skillId: 'guimei_steal', cond1: 'target_back_row', cond2: 'any', enabled: true }],
+      },
+    ],
+    { seed: 2304, maxRounds: 2 }
+  );
+  const revEvts = revRes.events.filter((e) => e.type === 'unit_revived' && e.skillId === 'foguang_revive');
+  assert.equal(revEvts.length, 1, 'foguang_revive should revive fallen ally once per battle');
+  assert.equal(revRes.stats.revives, 1, 'stats.revives should equal 1');
+  assert.equal(revEvts[0].targetUid, 'player_1_1_chenglingsu');
+  assert.equal(revEvts[0].targetState.alive, true, 'Revived ally snapshot must be alive');
+  assert.equal(
+    revEvts[0].amount,
+    Math.max(1, Math.round(revEvts[0].targetState.maxHp * 0.45)),
+    'Revived HP must match 45% maxHp'
+  );
+
+  // Feng Qingyang: poqi_sword scales with target PP & drains 1 PP (without adding PP to caster)
+  const poqiHighPp = simulateBattle(
+    [{ heroId: 'fengqingyang', row: 0, col: 1, gambits: [{ skillId: 'poqi_sword', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [{ heroId: 'guojing', row: 0, col: 1, scale: 1.8, relicId: 'xixing_jade', gambits: [] }],
+    { seed: 2305, maxRounds: 1 }
+  );
+  const poqiBasePp = simulateBattle(
+    [{ heroId: 'fengqingyang', row: 0, col: 1, gambits: [{ skillId: 'poqi_sword', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [{ heroId: 'guojing', row: 0, col: 1, scale: 1.8, gambits: [] }],
+    { seed: 2305, maxRounds: 1 }
+  );
+  const hitHigh = poqiHighPp.events.find((e) => e.type === 'attack_hit' && e.skillId === 'poqi_sword');
+  const hitBase = poqiBasePp.events.find((e) => e.type === 'attack_hit' && e.skillId === 'poqi_sword');
+  assert.ok(hitHigh.amount > hitBase.amount, 'poqi_sword deals +25% bonus damage per target PP');
+  assert.ok(
+    poqiBasePp.events.some((e) => e.type === 'steal_pp' && e.skillId === 'poqi_sword' && e.amount === 1),
+    'poqi_sword drains 1 PP from target'
+  );
+  assert.equal(poqiBasePp.finalUnits.find((u) => u.heroId === 'guojing').pp, 1);
+  assert.equal(poqiBasePp.finalUnits.find((u) => u.heroId === 'fengqingyang').pp, 2, 'drainPp removes target PP without adding to caster');
+
+  // Feng Qingyang: wuzhao_sweep crit refunds +1 AP; jianyi_mentor grants truestrike to same row; jianqi_pursuit pursues
+  const fqySweepRes = simulateBattle(
+    [
+      {
+        heroId: 'fengqingyang',
+        row: 0,
+        col: 0,
+        relicId: 'yitian_tassel',
+        gambits: [
+          { skillId: 'jianyi_mentor', cond1: 'round_1', cond2: 'any', enabled: true },
+          { skillId: 'jianqi_pursuit', cond1: 'any', cond2: 'any', enabled: true },
+          { skillId: 'wuzhao_sweep', cond1: 'any', cond2: 'any', enabled: true },
+        ],
+      },
+      {
+        heroId: 'guojing',
+        row: 0,
+        col: 1,
+        gambits: [{ skillId: 'kanglong', cond1: 'any', cond2: 'any', enabled: true }],
+      },
+    ],
+    [
+      { heroId: 'dongfang', row: 0, col: 0, scale: 1.6, gambits: [{ skillId: 'meiying', cond1: 'any', cond2: 'any', enabled: true }] },
+      { heroId: 'guojing', row: 0, col: 2, scale: 1.8, gambits: [] },
+    ],
+    { seed: 2306, maxRounds: 1 }
+  );
+  assert.ok(
+    fqySweepRes.events.some((e) => e.type === 'refund_ap' && e.skillId === 'wuzhao_sweep' && e.amount === 1),
+    'wuzhao_sweep should refund +1 AP on crit'
+  );
+  const gjSnap = fqySweepRes.finalUnits.find((u) => u.side === 'player' && u.heroId === 'guojing');
+  assert.equal(gjSnap.buffs.truestrike, true, 'jianyi_mentor should grant same-row ally truestrike');
+  assert.ok(
+    !fqySweepRes.events.some((e) => e.type === 'evade' && e.passive === 'meiying'),
+    'rowBuff.truestrike should allow same-row allies to bypass meiying'
+  );
+  assert.ok(
+    fqySweepRes.events.some((e) => e.type === 'pursuit' && e.skillId === 'jianqi_pursuit'),
+    'jianqi_pursuit should pursue after ally active attack'
+  );
+
+  // Zhou Botong: hubo_double (2 hits), kongming_fist (bonusVsHigherAtk), kongming_dodge (+1 AP max 2), wantong_taunt (cover + blind)
+  const zbtOffRes = simulateBattle(
+    [
+      {
+        heroId: 'zhoubotong',
+        row: 0,
+        col: 1,
+        gambits: [{ skillId: 'hubo_double', cond1: 'any', cond2: 'any', enabled: true }],
+      },
+    ],
+    [{ heroId: 'guojing', row: 0, col: 1, scale: 1.8, gambits: [] }],
+    { seed: 2307, maxRounds: 1 }
+  );
+  const huboHits = zbtOffRes.events.filter((e) => e.type === 'attack_hit' && e.skillId === 'hubo_double');
+  assert.equal(huboHits.length, 2, 'hubo_double should strike twice');
+
+  const kmStrong = simulateBattle(
+    [{ heroId: 'zhoubotong', row: 0, col: 1, gambits: [{ skillId: 'kongming_fist', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [{ heroId: 'yangguo', row: 0, col: 1, scale: 1.2, gambits: [] }],
+    { seed: 2308, maxRounds: 1 }
+  ).events.find((e) => e.type === 'attack_hit' && e.skillId === 'kongming_fist');
+  const kmWeak = simulateBattle(
+    [{ heroId: 'zhoubotong', row: 0, col: 1, gambits: [{ skillId: 'kongming_fist', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [{ heroId: 'yangguo', row: 0, col: 1, scale: 0.7, gambits: [] }],
+    { seed: 2308, maxRounds: 1 }
+  ).events.find((e) => e.type === 'attack_hit' && e.skillId === 'kongming_fist');
+  assert.ok(kmStrong && kmWeak && kmStrong.amount > kmWeak.amount, 'kongming_fist deals bonus damage vs higher-ATK targets');
+
+  const zbtDefRes = simulateBattle(
+    [
+      {
+        heroId: 'zhoubotong',
+        row: 0,
+        col: 1,
+        gambits: [{ skillId: 'kongming_dodge', cond1: 'any', cond2: 'any', enabled: true }],
+      },
+    ],
+    [
+      {
+        heroId: 'linghuchong',
+        row: 0,
+        col: 1,
+        gambits: [{ skillId: 'dugu_pojian', cond1: 'any', cond2: 'any', enabled: true }],
+      },
+    ],
+    { seed: 2309, maxRounds: 1 }
+  );
+  assert.ok(
+    zbtDefRes.events.some((e) => e.type === 'refund_ap' && e.skillId === 'kongming_dodge' && e.amount === 1),
+    'kongming_dodge should mitigate damage and grant +1 AP'
+  );
+
+  const tauntRes = simulateBattle(
+    [
+      {
+        heroId: 'zhoubotong',
+        row: 0,
+        col: 1,
+        gambits: [{ skillId: 'wantong_taunt', cond1: 'ally_back_row', cond2: 'any', enabled: true }],
+      },
+      { heroId: 'chenglingsu', row: 1, col: 1, gambits: [] },
+    ],
+    [
+      {
+        heroId: 'huangrong',
+        row: 1,
+        col: 1,
+        gambits: [{ skillId: 'luoying', cond1: 'target_back_row', cond2: 'any', enabled: true }],
+      },
+    ],
+    { seed: 2310, maxRounds: 1 }
+  );
+  assert.ok(
+    tauntRes.events.some((e) => e.type === 'cover_intercept' && e.skillId === 'wantong_taunt'),
+    'wantong_taunt should intercept physical blow for back-row ally'
+  );
+  assert.ok(
+    tauntRes.events.some((e) => e.type === 'debuff_apply' && e.skillId === 'wantong_taunt' && e.debuff === 'blind'),
+    'wantong_taunt should inflict blind on attacker'
+  );
+});
+
+// ── 24. Kuang-Zhan 4.0 Bonds (9 total), Relics (14 total), and Matchup Analyzer 4.0 Counters ──
+test('24. Kuang-Zhan 4.0 Bonds (jianzong, shaolin, quanzhen), Relics (yijin_jing, dugu_sword_manual), and 4.0 matchups', () => {
+  assert.equal(BONDS.length, 9, 'Total bonds should be 9');
+  assert.equal(Object.keys(RELICS).length, 14, 'Total relics should be 14');
+
+  const newBonds = [
+    ['jianzong', 'ult_jianzong', 'linghuchong', 'fengqingyang'],
+    ['shaolin', 'ult_shaolin', 'qiaofeng', 'saodiseng'],
+    ['quanzhen', 'ult_quanzhen', 'guojing', 'zhoubotong'],
+  ];
+  for (const [bondId, ultId, heroA, heroB] of newBonds) {
+    const res = simulateBattle(
+      [
+        { heroId: heroA, row: 0, col: 0 },
+        { heroId: heroB, row: 0, col: 2 },
+      ],
+      [
+        { heroId: 'guojing', row: 0, col: 1, scale: 1.8, gambits: [] },
+        { heroId: 'chenglingsu', row: 1, col: 1, scale: 1.8, gambits: [] },
+      ],
+      { seed: 2401, maxRounds: 2 }
+    );
+    const ultEvts = res.events.filter((e) => e.type === 'bond_ultimate' && e.bondId === bondId);
+    assert.equal(ultEvts.length, 1, `New Bond Ultimate ${bondId} must trigger once`);
+    assert.equal(ultEvts[0].skillId, ultId);
+    if (bondId === 'jianzong') {
+      assert.ok(
+        res.events.some((e) => e.type === 'refund_ap' && e.skillId === 'ult_jianzong'),
+        'ult_jianzong should grant AP surge to partners'
+      );
+    }
+    if (bondId === 'shaolin') {
+      assert.ok(
+        res.events.some((e) => e.type === 'buff_apply' && e.skillId === 'ult_shaolin'),
+        'ult_shaolin should shield all allies'
+      );
+    }
+    if (bondId === 'quanzhen') {
+      const hits = res.events.filter((e) => e.type === 'attack_hit' && e.skillId === 'ult_quanzhen');
+      assert.ok(hits.length >= 2, 'ult_quanzhen should deal 2-hit burst');
+    }
+  }
+
+  // Relic: yijin_jing (+12 MDEF, roundEndHealPct 12%, roundEndCleanse)
+  const yjUnit = instantiateSquad([{ heroId: 'guojing', row: 0, col: 1, relicId: 'yijin_jing' }], 'player')[0];
+  assert.equal(yjUnit.mdef, HEROES.guojing.stats.mdef + 12);
+  const yjRes = simulateBattle(
+    [{ heroId: 'guojing', row: 0, col: 1, relicId: 'yijin_jing', gambits: [] }],
+    [{ heroId: 'weixiaobao', row: 1, col: 1, gambits: [{ skillId: 'lime_cloud', cond1: 'any', cond2: 'any', enabled: true }] }],
+    { seed: 2402, maxRounds: 1 }
+  );
+  assert.ok(yjRes.events.some((e) => e.type === 'heal' && e.skillId === 'yijin_jing'), 'yijin_jing heals at round end');
+  assert.ok(yjRes.events.some((e) => e.type === 'cleanse' && e.skillId === 'yijin_jing'), 'yijin_jing cleanses self at round end');
+  assert.deepEqual(yjRes.finalUnits.find((u) => u.heroId === 'guojing').debuffs, []);
+
+  // Relic: dugu_sword_manual (+14 CRIT, ignoreDefPct 20%, x1.25 vs phantom/aerial)
+  const duguUnit = instantiateSquad([{ heroId: 'guojing', row: 0, col: 1, relicId: 'dugu_sword_manual' }], 'player')[0];
+  assert.equal(duguUnit.crit, HEROES.guojing.stats.crit + 14);
+  const duguHit = simulateBattle(
+    [{ heroId: 'fengqingyang', row: 0, col: 1, relicId: 'dugu_sword_manual', gambits: [{ skillId: 'poqi_sword', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [{ heroId: 'dongfang', row: 0, col: 1, scale: 1.8, gambits: [] }],
+    { seed: 2403, maxRounds: 1 }
+  ).events.find((e) => e.type === 'attack_hit' && e.skillId === 'poqi_sword');
+  const plainHit = simulateBattle(
+    [{ heroId: 'fengqingyang', row: 0, col: 1, gambits: [{ skillId: 'poqi_sword', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [{ heroId: 'dongfang', row: 0, col: 1, scale: 1.8, gambits: [] }],
+    { seed: 2403, maxRounds: 1 }
+  ).events.find((e) => e.type === 'attack_hit' && e.skillId === 'poqi_sword');
+  assert.ok(duguHit.amount > plainHit.amount, 'dugu_sword_manual increases damage vs phantom/aerial');
+
+  // Matchup analyzer recognizes seal, poqi_sword, and dugu_sword_manual counters
+  const mRes = analyzeTacticalMatchups(
+    [
+      { heroId: 'saodiseng', row: 0, col: 1 },
+      { heroId: 'fengqingyang', row: 0, col: 0, relicId: 'dugu_sword_manual' },
+    ],
+    [
+      { heroId: 'zhangwuji', row: 0, col: 1 },
+      { heroId: 'dongfang', row: 1, col: 1 },
+    ]
+  );
+  assert.ok(
+    mRes.arcs.some((a) => a.kind === 'counter' && a.fromHeroId === 'saodiseng' && a.reasonZh.includes('封穴')),
+    'Matchup analyzer detects Sweeping Monk seal counter vs high-PP enemy'
+  );
+  assert.ok(
+    mRes.arcs.some((a) => a.kind === 'counter' && a.fromHeroId === 'fengqingyang' && a.reasonZh.includes('破氣')),
+    'Matchup analyzer detects Feng Qingyang poqi_sword counter vs high-PP enemy'
+  );
+  const duguMatch = analyzeTacticalMatchups(
+    [{ heroId: 'guojing', row: 0, col: 1, relicId: 'dugu_sword_manual' }],
+    [{ heroId: 'xiaolongnv', row: 0, col: 1 }]
+  );
+  assert.ok(
+    duguMatch.arcs.some((a) => a.kind === 'counter' && a.fromHeroId === 'guojing' && a.reasonZh.includes('獨孤劍譜')),
+    'Matchup analyzer detects dugu_sword_manual counter vs aerial/phantom'
+  );
+});
+
+// ── 25. Campaign Stages 9-10, legends_15_clash Sandbox Preset, and Puzzles 7-8 Mechanics ──
+test('25. Stages 9-10 unlock all 15 heroes + relics, legends_15_clash preset, and Puzzles 7-8 trigger seal/revive', () => {
+  assert.equal(CAMPAIGN_STAGES[8].id, 'stage_9');
+  assert.equal(CAMPAIGN_STAGES[8].unlockRecruit, 'saodiseng');
+  assert.equal(CAMPAIGN_STAGES[8].unlockRecruit2, 'fengqingyang');
+  assert.equal(CAMPAIGN_STAGES[8].rewardRelic, 'yijin_jing');
+  assert.equal(CAMPAIGN_STAGES[9].id, 'stage_10');
+  assert.equal(CAMPAIGN_STAGES[9].isBoss, true);
+  assert.equal(CAMPAIGN_STAGES[9].unlockRecruit, 'zhoubotong');
+  assert.equal(CAMPAIGN_STAGES[9].rewardRelic, 'dugu_sword_manual');
+
+  let state = createInitialCampaign();
+  for (let i = 0; i < CAMPAIGN_STAGES.length; i += 1) {
+    state = applyStageVictory(state, i);
+  }
+  assert.equal(state.unlockedHeroes.length, 15);
+  assert.ok(state.relicInventory.includes('yijin_jing'));
+  assert.ok(state.relicInventory.includes('dugu_sword_manual'));
+
+  // legends_15_clash 6v6 Sandbox Preset
+  const clash = createSandboxPreset('legends_15_clash');
+  assert.equal(clash.presetId, 'legends_15_clash');
+  assert.equal(clash.arenaId, 'huashan');
+  assert.equal(clash.playerPlacements.length, 6);
+  assert.equal(clash.enemyPlacements.length, 6);
+  assert.deepEqual(
+    clash.playerPlacements.map((p) => p.heroId).sort(),
+    ['fengqingyang', 'guojing', 'linghuchong', 'qiaofeng', 'saodiseng', 'zhoubotong']
+  );
+  assert.deepEqual(
+    clash.enemyPlacements.map((p) => p.heroId).sort(),
+    ['dongfang', 'duanyu', 'xiaolongnv', 'yangguo', 'zhangsanfeng', 'zhangwuji']
+  );
+  const clashRes = simulateBattle(clash.playerPlacements, clash.enemyPlacements, { seed: clash.seed });
+  assert.ok(clashRes.stats.bondUltimates >= 2, 'legends_15_clash should unleash multiple Bond Ultimates');
+
+  // Verify puzzle_seal uses seal and puzzle_revive triggers foguang_revive in their solutions
+  const pSeal = getPuzzle('puzzle_seal');
+  const pSealSol = simulateBattle(
+    [
+      { ...pSeal.playerInitial[0], row: 0, col: 1, gambits: cloneDefaultGambits('saodiseng') },
+      { ...pSeal.playerInitial[1], row: 0, col: 0, gambits: cloneDefaultGambits('fengqingyang') },
+      { ...pSeal.playerInitial[2], row: 0, col: 2, gambits: cloneDefaultGambits('zhoubotong') },
+    ],
+    pSeal.enemies,
+    { seed: pSeal.seed }
+  );
+  assert.equal(pSealSol.winner, 'player');
+  assert.ok(pSealSol.stats.seals >= 1, 'puzzle_seal solution should apply seal');
+
+  const pRev = getPuzzle('puzzle_revive');
+  const pRevSol = simulateBattle(
+    [
+      { ...pRev.playerInitial[0], row: 0, col: 1, gambits: cloneDefaultGambits('saodiseng') },
+      { ...pRev.playerInitial[1], row: 0, col: 0, gambits: cloneDefaultGambits('qiaofeng') },
+      { ...pRev.playerInitial[2], row: 0, col: 2, gambits: cloneDefaultGambits('fengqingyang') },
+    ],
+    pRev.enemies,
+    { seed: pRev.seed }
+  );
+  assert.equal(pRevSol.winner, 'player');
+  assert.equal(pRevSol.stats.revives, 1, 'puzzle_revive solution should trigger foguang_revive');
+});
+
+// ── 26. Squad Loadout Slots (saveLoadoutSlot / applyLoadoutSlot) & recommendBestSquadSetup ──
+test('26. Squad Loadouts (save/apply) & recommendBestSquadSetup deterministic fast optimizer', () => {
+  let state = createInitialCampaign();
+  assert.deepEqual(state.loadouts, [null, null, null]);
+
+  // Unlock all heroes and configure a custom squad + formation + stratagem
+  for (let i = 0; i < CAMPAIGN_STAGES.length; i += 1) {
+    state = applyStageVictory(state, i);
+  }
+  state = setFormation(state, 'dipper');
+  state = setStratagem(state, 'first_strike');
+  state = placeHeroInSquad(state, 'saodiseng', 0, 2, 6);
+  state = placeHeroInSquad(state, 'fengqingyang', 1, 0, 6);
+  state = saveLoadoutSlot(state, 0);
+  assert.ok(state.loadouts[0], 'Slot 0 should be populated');
+  assert.equal(state.loadouts[0].formationId, 'dipper');
+  assert.equal(state.loadouts[0].stratagemId, 'first_strike');
+  assert.equal(state.loadouts[0].squad.length, 5);
+  assert.ok(state.loadouts[0].labelZh.length > 0 && state.loadouts[0].labelEn.length > 0);
+
+  // Upgrade hero tier & relic AFTER saving loadout, switch squad/formation, then applyLoadoutSlot
+  state.gold = 999;
+  state = promoteHero(state, 'saodiseng');
+  state = equipRelic(state, 'saodiseng', 'yijin_jing');
+  state = setFormation(state, 'none');
+  state = setStratagem(state, 'none');
+  state = removeHeroFromSquad(state, 0, 2);
+  assert.ok(!state.squad.some((u) => u.heroId === 'saodiseng'));
+
+  const restored = applyLoadoutSlot(state, 0, 6);
+  assert.equal(restored.formationId, 'dipper');
+  assert.equal(restored.stratagemId, 'first_strike');
+  const sdsRestored = restored.squad.find((u) => u.heroId === 'saodiseng');
+  assert.ok(sdsRestored, 'Sweeping Monk should be restored by loadout slot 0');
+  assert.equal(sdsRestored.tier, 2, 'Restored loadout preserves latest hero Tier');
+  assert.equal(sdsRestored.relicId, 'yijin_jing', 'Restored loadout preserves latest equipped relic');
+
+  // Respect maxSquad cap when applying a 5-hero loadout into a 3-hero stage
+  const capped = applyLoadoutSlot(state, 0, 3);
+  assert.equal(capped.squad.length, 3, 'applyLoadoutSlot must respect maxSquad cap');
+
+  // Invalid / empty slot is a clean no-op
+  assert.equal(applyLoadoutSlot(state, 2, 6), state);
+  assert.equal(saveLoadoutSlot(state, 5), state);
+
+  // recommendBestSquadSetup: deterministic, fast (< 40ms), valid grid, wins Stage 6 & Stage 9
+  const stage6 = getStage(5);
+  const enemies6 = getStageEnemyPlacements(stage6);
+  const t0 = performance.now();
+  const recA = recommendBestSquadSetup({
+    unlockedHeroes: restored.unlockedHeroes,
+    heroConfigs: restored.heroConfigs,
+    enemyPlacements: enemies6,
+    battleOptions: { seed: stage6.seed },
+    maxSquad: stage6.maxSquad,
+  });
+  const elapsedMs = performance.now() - t0;
+  const recB = recommendBestSquadSetup({
+    unlockedHeroes: restored.unlockedHeroes,
+    heroConfigs: restored.heroConfigs,
+    enemyPlacements: enemies6,
+    battleOptions: { seed: stage6.seed },
+    maxSquad: stage6.maxSquad,
+  });
+
+  assert.deepEqual(recA, recB, 'recommendBestSquadSetup must be 100% deterministic');
+  assert.equal(recA.squad.length, stage6.maxSquad);
+  assert.equal(recA.preview.winner, 'player', 'Recommended setup should defeat Stage 6 cleanly');
+  assert.ok(elapsedMs < 40, `recommendBestSquadSetup should run in < 40ms (took ${elapsedMs.toFixed(1)}ms)`);
+
+  // Verify no duplicate heroes or grid slots in recommended squad
+  const recHeroSet = new Set(recA.squad.map((u) => u.heroId));
+  const recSlotSet = new Set(recA.squad.map((u) => `${u.row},${u.col}`));
+  assert.equal(recHeroSet.size, recA.squad.length);
+  assert.equal(recSlotSet.size, recA.squad.length);
 });
 
 console.log(`\nAll ${passed} checks passed.`);

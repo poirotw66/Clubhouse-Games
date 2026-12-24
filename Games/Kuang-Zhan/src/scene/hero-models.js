@@ -19,6 +19,22 @@ const sharedTextures = {
   faceEyes: null,
 };
 
+const standeeTextureCache = new Map();
+let sharedTextureLoader = null;
+
+function loadStandeeTexture(heroId) {
+  if (!heroId || typeof window === 'undefined' || typeof Image === 'undefined') return null;
+  if (standeeTextureCache.has(heroId)) return standeeTextureCache.get(heroId);
+  if (!sharedTextureLoader) sharedTextureLoader = new THREE.TextureLoader();
+  const tex = sharedTextureLoader.load(`./assets/standees/${heroId}.webp`);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  standeeTextureCache.set(heroId, tex);
+  return tex;
+}
+
 function createContactShadowTexture() {
   if (sharedTextures.contactShadow) return sharedTextures.contactShadow;
   const size = 64;
@@ -156,6 +172,7 @@ function trackBuilder() {
         material: m,
         baseEmissive: m.emissive.clone(),
         baseIntensity: m.emissiveIntensity ?? 0,
+        baseOpacity: m.opacity ?? 1,
       });
     }
     return m;
@@ -1243,6 +1260,432 @@ function buildWeaponAndProps(ctx, heroId, weaponType, colors, parts) {
         coinSparks[i].rotation.y = t * 4.2 + i;
       }
     });
+  } else if (
+    weaponType === 'lotus_beads' ||
+    weaponType === 'shaolin_broom' ||
+    weaponType === 'sweeping_broom' ||
+    weaponType === 'lotus_broom' ||
+    heroId === 'saodiseng'
+  ) {
+    // 掃地僧 (Shaolin Sweeping Monk): warm ash-grey robe + saffron kasaya sash (#c88b32),
+    // shaved head with Shaolin ordination marks, beaded prayer necklace, floating golden
+    // Buddhist halo behind head/shoulders, and bamboo sweeping staff-broom held diagonally.
+    const kasayaMat = std('#c88b32', { roughness: 0.62, metalness: 0.08, emissive: '#472806', emissiveIntensity: 0.14, side: THREE.DoubleSide }, true);
+    const kasayaEdgeMat = std('#e6b655', { roughness: 0.48, metalness: 0.24 }, true);
+    const beadMat = std('#6e3f1c', { roughness: 0.45, metalness: 0.14 }, true);
+    const bambooMat = std('#9c7742', { roughness: 0.62, metalness: 0.05 }, true);
+    const strawMat = std('#d4b166', { roughness: 0.86, metalness: 0.02 }, true);
+    const twineMat = std('#5c3419', { roughness: 0.78 }, true);
+
+    // Subtle Shaolin ordination burn dots (戒疤) on shaved forehead
+    const dotGeo = geo(new THREE.SphereGeometry(0.012, 5, 4));
+    const dotMat = std('#9e7254', { roughness: 0.7 }, true);
+    for (const rowY of [0.215, 0.248]) {
+      for (const colX of [-0.042, 0, 0.042]) {
+        const dot = createNoShadowMesh(dotGeo, dotMat);
+        dot.position.set(colX, rowY, 0.168 - (rowY - 0.215) * 0.45);
+        head.add(dot);
+      }
+    }
+
+    // Diagonal saffron kasaya (袈裟) sash draped from left shoulder across torso to right hip
+    const kasayaSash = createNoShadowMesh(geo(new THREE.BoxGeometry(0.18, 0.72, 0.48)), kasayaMat, 'kasayaSash');
+    kasayaSash.position.set(0.01, 0.24, 0.03);
+    kasayaSash.rotation.z = -0.58;
+    torso.add(kasayaSash);
+
+    const kasayaShoulder = createNoShadowMesh(
+      geo(new THREE.SphereGeometry(0.18, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.56)),
+      kasayaMat,
+      'kasayaShoulder'
+    );
+    kasayaShoulder.position.set(0.24, 0.36, 0);
+    kasayaShoulder.rotation.z = -0.34;
+    torso.add(kasayaShoulder);
+
+    // Golden kasaya clasp ring on left chest
+    const kasayaRing = createNoShadowMesh(geo(new THREE.TorusGeometry(0.055, 0.014, 5, 12)), goldMat, 'kasayaClasp');
+    kasayaRing.position.set(0.14, 0.33, 0.24);
+    torso.add(kasayaRing);
+
+    // Flowing saffron kasaya back drape
+    const kasayaBack = createNoShadowMesh(geo(new THREE.BoxGeometry(0.56, 0.86, 0.04)), kasayaMat, 'kasayaCape');
+    kasayaBack.position.set(0.02, -0.38, -0.18);
+    kasayaBack.rotation.x = 0.14;
+    const kasayaTrim = createNoShadowMesh(geo(new THREE.BoxGeometry(0.58, 0.09, 0.05)), kasayaEdgeMat);
+    kasayaTrim.position.set(0.02, -0.78, -0.24);
+    kasayaTrim.rotation.x = 0.14;
+    cape.add(kasayaBack, kasayaTrim);
+
+    // Beaded Shaolin prayer necklace (佛珠) around neck & upper chest
+    const necklaceGroup = new THREE.Group();
+    necklaceGroup.name = 'prayerBeads';
+    necklaceGroup.position.set(0, 0.44, 0.03);
+    const beadGeo = geo(new THREE.SphereGeometry(0.036, 6, 5));
+    const beadCount = 12;
+    for (let i = 0; i < beadCount; i++) {
+      const ang = (i / beadCount) * Math.PI * 2;
+      const bx = Math.sin(ang) * 0.21;
+      const bz = Math.cos(ang) * 0.21 + 0.02;
+      const drop = Math.max(0, Math.cos(ang)) * 0.16;
+      const bead = createNoShadowMesh(beadGeo, i === 0 ? goldMat : beadMat);
+      bead.position.set(bx, -drop, bz);
+      necklaceGroup.add(bead);
+    }
+    torso.add(necklaceGroup);
+
+    // Bamboo/wood sweeping staff-broom held diagonally across the torso
+    const broomShaft = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.028, 0.03, 1.95, 7)), bambooMat, 'broomShaft');
+    broomShaft.position.y = 0.22;
+    weapon.add(broomShaft);
+
+    const nodeGeo = geo(new THREE.TorusGeometry(0.034, 0.009, 5, 10));
+    for (const ny of [-0.42, -0.04, 0.34, 0.72, 1.04]) {
+      const node = createNoShadowMesh(nodeGeo, kasayaEdgeMat);
+      node.rotation.x = Math.PI / 2;
+      node.position.y = ny;
+      weapon.add(node);
+    }
+
+    // Bound bamboo-straw broom head at lower end of staff
+    const broomHead = new THREE.Group();
+    broomHead.name = 'broomHead';
+    broomHead.position.y = -0.82;
+    const bristleMain = createNoShadowMesh(geo(new THREE.ConeGeometry(0.24, 0.44, 6)), strawMat, 'broomBristles');
+    bristleMain.scale.set(1.0, 1.0, 0.34);
+    const bristleL = createNoShadowMesh(geo(new THREE.ConeGeometry(0.14, 0.38, 5)), strawMat);
+    bristleL.scale.set(0.85, 1.0, 0.3);
+    bristleL.position.set(0.09, -0.02, 0);
+    bristleL.rotation.z = 0.22;
+    const bristleR = bristleL.clone();
+    bristleR.position.x = -0.09;
+    bristleR.rotation.z = -0.22;
+    const bindA = createNoShadowMesh(geo(new THREE.TorusGeometry(0.072, 0.015, 5, 10)), twineMat);
+    bindA.rotation.x = Math.PI / 2;
+    bindA.scale.set(1.15, 0.65, 1);
+    bindA.position.y = 0.14;
+    const bindB = bindA.clone();
+    bindB.scale.set(1.42, 0.72, 1);
+    bindB.position.y = 0.05;
+    broomHead.add(bristleMain, bristleL, bristleR, bindA, bindB);
+    weapon.add(broomHead);
+
+    weapon.position.set(0.06, -0.34, 0.16);
+    weapon.rotation.set(0.18, 0.1, -0.82);
+    rightArm.add(weapon);
+
+    // Floating golden Buddhist halo ring behind head/shoulders
+    const haloGroup = new THREE.Group();
+    haloGroup.name = 'buddhistHalo';
+    haloGroup.position.set(0, 1.48, -0.32);
+
+    const haloOuterMat = basic('#ffd866', {
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const haloInnerMat = basic('#f2c652', {
+      transparent: true,
+      opacity: 0.76,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const outerHalo = createNoShadowMesh(geo(new THREE.TorusGeometry(0.56, 0.028, 6, 28)), haloOuterMat, 'haloOuterRing');
+    const innerHalo = createNoShadowMesh(geo(new THREE.TorusGeometry(0.41, 0.016, 5, 24)), haloInnerMat, 'haloInnerRing');
+    const haloRays = new THREE.Group();
+    const rayGeo = geo(new THREE.OctahedronGeometry(0.052, 0));
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const ray = createNoShadowMesh(rayGeo, i % 2 === 0 ? haloOuterMat : haloInnerMat);
+      ray.scale.set(0.55, 1.45, 0.4);
+      ray.position.set(Math.cos(a) * 0.49, Math.sin(a) * 0.49, 0);
+      ray.rotation.z = a - Math.PI / 2;
+      haloRays.add(ray);
+    }
+    haloGroup.add(outerHalo, innerHalo, haloRays);
+    floatingProp.add(haloGroup);
+
+    updaters.push((t) => {
+      haloRays.rotation.z = t * 0.55;
+      outerHalo.scale.setScalar(1 + Math.sin(t * 2.2) * 0.04);
+      innerHalo.scale.setScalar(1 + Math.cos(t * 2.2) * 0.045);
+      haloGroup.position.y = 1.48 + Math.sin(t * 1.8) * 0.03;
+    });
+  } else if (
+    weaponType === 'dugu_sword' ||
+    weaponType === 'huashan_sword' ||
+    weaponType === 'sword_spirit' ||
+    weaponType === 'silver_sword' ||
+    heroId === 'fengqingyang'
+  ) {
+    // 風清揚 (Huashan Sword Saint): cloud-white & ice-azure hermit robe (#d8e6f5 / #58c4f6),
+    // long silver beard & flowing silver hair, slender Huashan longsword wrapped in an
+    // ethereal translucent cyan sword spirit aura.
+    const cloudWhiteMat = std('#d8e6f5', { roughness: 0.58, metalness: 0.06, side: THREE.DoubleSide }, true);
+    const iceAzureMat = std('#58c4f6', { roughness: 0.36, metalness: 0.16, emissive: '#145882', emissiveIntensity: 0.28, side: THREE.DoubleSide }, true);
+    const silverHairMat = std('#e4ecf5', { roughness: 0.5, flatShading: true }, true);
+
+    // Flowing cloud-white & ice-azure hermit stole + shoulder drape
+    const stoleL = createNoShadowMesh(geo(new THREE.BoxGeometry(0.11, 0.94, 0.05)), iceAzureMat, 'hermitStoleL');
+    stoleL.position.set(0.12, 0.02, 0.24);
+    stoleL.rotation.z = -0.06;
+    const stoleR = createNoShadowMesh(geo(new THREE.BoxGeometry(0.11, 0.94, 0.05)), iceAzureMat, 'hermitStoleR');
+    stoleR.position.set(-0.12, 0.02, 0.24);
+    stoleR.rotation.z = 0.06;
+    torso.add(stoleL, stoleR);
+
+    const hermitCape = createNoShadowMesh(geo(new THREE.BoxGeometry(0.64, 1.06, 0.04)), cloudWhiteMat, 'hermitCape');
+    hermitCape.position.set(0, -0.45, -0.19);
+    hermitCape.rotation.x = 0.16;
+    const hermitHem = createNoShadowMesh(geo(new THREE.BoxGeometry(0.66, 0.14, 0.05)), iceAzureMat);
+    hermitHem.position.set(0, -0.92, -0.27);
+    hermitHem.rotation.x = 0.16;
+    const azureRibbonL = createNoShadowMesh(
+      geo(makeRibbonCurve([[0.18, 0.08, -0.1], [0.46, 0.04, -0.34], [0.54, -0.46, -0.52]], 0.032, 10, 5)),
+      iceAzureMat,
+      'hermitRibbonL'
+    );
+    const azureRibbonR = createNoShadowMesh(
+      geo(makeRibbonCurve([[-0.18, 0.08, -0.1], [-0.46, 0.04, -0.34], [-0.54, -0.46, -0.52]], 0.032, 10, 5)),
+      iceAzureMat,
+      'hermitRibbonR'
+    );
+    cape.add(hermitCape, hermitHem, azureRibbonL, azureRibbonR);
+
+    // Long flowing silver hair + long silver beard & sage brows
+    const hairBack = createNoShadowMesh(geo(new THREE.BoxGeometry(0.32, 0.78, 0.08)), silverHairMat, 'silverHairBack');
+    hairBack.position.set(0, -0.22, -0.15);
+    hairBack.rotation.x = 0.18;
+    const lockL = createNoShadowMesh(geo(new THREE.ConeGeometry(0.05, 0.34, 5)), silverHairMat);
+    lockL.rotation.x = Math.PI;
+    lockL.position.set(0.16, -0.02, 0.04);
+    const lockR = lockL.clone();
+    lockR.position.x = -0.16;
+    const hermitBand = createNoShadowMesh(geo(new THREE.TorusGeometry(0.198, 0.02, 6, 14)), iceAzureMat, 'hermitBand');
+    hermitBand.rotation.x = Math.PI / 2;
+    hermitBand.position.y = 0.14;
+    const woodPin = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.014, 0.014, 0.32, 6)), iceAzureMat);
+    woodPin.rotation.z = Math.PI / 2;
+    woodPin.position.set(0, 0.34, -0.05);
+
+    const beardLong = createNoShadowMesh(geo(new THREE.ConeGeometry(0.115, 0.56, 7)), silverHairMat, 'silverBeard');
+    beardLong.rotation.x = Math.PI + 0.16;
+    beardLong.position.set(0, -0.24, 0.16);
+    const mustacheL = createNoShadowMesh(geo(new THREE.ConeGeometry(0.034, 0.17, 5)), silverHairMat);
+    mustacheL.position.set(0.088, -0.015, 0.162);
+    mustacheL.rotation.set(0.14, 0, -0.98);
+    const mustacheR = mustacheL.clone();
+    mustacheR.position.x = -0.088;
+    mustacheR.rotation.z = 0.98;
+    head.add(hairBack, lockL, lockR, hermitBand, woodPin, beardLong, mustacheL, mustacheR);
+
+    // Slender Huashan longsword with translucent cyan sword-spirit aura
+    const bladeMat = std('#e8f8ff', { roughness: 0.14, metalness: 0.88, emissive: '#58c4f6', emissiveIntensity: 0.45 }, true);
+    const spiritAuraMat = basic('#8ee4ff', {
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const spiritBrightMat = basic('#58c4f6', {
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+
+    const hilt = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.024, 0.026, 0.3, 6)), std('#1e4466', {}, true));
+    const guard = createNoShadowMesh(geo(new THREE.BoxGeometry(0.26, 0.036, 0.055)), std('#c8dced', { roughness: 0.25, metalness: 0.8 }, true));
+    guard.position.y = 0.16;
+    const blade = createNoShadowMesh(geo(new THREE.BoxGeometry(0.054, 1.44, 0.016)), bladeMat, 'huashanBlade');
+    blade.position.y = 0.89;
+    const tip = createNoShadowMesh(geo(new THREE.ConeGeometry(0.038, 0.2, 4)), bladeMat);
+    tip.rotation.y = Math.PI / 4;
+    tip.position.y = 1.71;
+    const bladeAura = createNoShadowMesh(geo(new THREE.BoxGeometry(0.12, 1.56, 0.048)), spiritAuraMat, 'swordSpiritSheath');
+    bladeAura.position.y = 0.94;
+    const spiritCoil = createNoShadowMesh(
+      geo(makeRibbonCurve([[0.09, 0.22, 0.04], [-0.11, 0.65, -0.06], [0.11, 1.12, 0.06], [-0.08, 1.58, -0.04]], 0.022, 14, 5)),
+      spiritBrightMat,
+      'swordSpiritCoil'
+    );
+    const swordTassel = createNoShadowMesh(geo(new THREE.ConeGeometry(0.028, 0.18, 5)), basic('#8ee4ff'));
+    swordTassel.position.y = -0.23;
+    swordTassel.rotation.x = Math.PI;
+
+    weapon.add(hilt, guard, blade, tip, bladeAura, spiritCoil, swordTassel);
+    weapon.position.set(-0.02, -0.35, 0.12);
+    weapon.rotation.set(Math.PI * 0.35, 0, -0.15);
+    rightArm.add(weapon);
+
+    // Floating ethereal translucent cyan sword-spirit aura blades & ring behind shoulders
+    const spiritGroup = new THREE.Group();
+    spiritGroup.name = 'swordSpiritAura';
+    spiritGroup.position.set(0, 1.24, -0.26);
+
+    const spiritRing = createNoShadowMesh(geo(new THREE.TorusGeometry(0.62, 0.018, 5, 24, Math.PI * 1.45)), spiritBrightMat, 'swordSpiritRing');
+    spiritGroup.add(spiritRing);
+
+    const miniBladeGeo = geo(new THREE.ConeGeometry(0.042, 0.62, 4));
+    const spiritBlades = [];
+    for (let i = 0; i < 3; i++) {
+      const sb = createNoShadowMesh(miniBladeGeo, i === 1 ? spiritBrightMat : spiritAuraMat, `spiritBlade_${i}`);
+      sb.scale.set(0.6, 1, 0.28);
+      spiritGroup.add(sb);
+      spiritBlades.push(sb);
+    }
+    floatingProp.add(spiritGroup);
+
+    updaters.push((t) => {
+      spiritRing.rotation.z = t * 1.5;
+      bladeAura.material.opacity = 0.32 + Math.sin(t * 4.2) * 0.14;
+      spiritCoil.rotation.y = t * 2.6;
+      azureRibbonL.rotation.z = Math.sin(t * 2.2) * 0.09;
+      azureRibbonR.rotation.z = -Math.sin(t * 2.2) * 0.09;
+      for (let i = 0; i < spiritBlades.length; i++) {
+        const a = t * 1.35 + (i / spiritBlades.length) * Math.PI * 2;
+        spiritBlades[i].position.set(Math.cos(a) * 0.62, Math.sin(a) * 0.42, Math.sin(a * 2) * 0.14);
+        spiritBlades[i].rotation.z = a - Math.PI / 2;
+      }
+    });
+  } else if (
+    weaponType === 'kongming_fists' ||
+    weaponType === 'twin_fists' ||
+    weaponType === 'yinyang_fists' ||
+    weaponType === 'urchin_fists' ||
+    heroId === 'zhoubotong'
+  ) {
+    // 周伯通 (Playful Old Urchin): warm parchment/cream Taoist robe (#e8dec2),
+    // playful indigo sash (#4f82e8), twin white-haired buns & messy white beard,
+    // and dual glowing Yin-Yang qi orbs (golden-white & indigo-blue) hovering over both fists.
+    const creamMat = std('#e8dec2', { roughness: 0.72, metalness: 0.04, side: THREE.DoubleSide }, true);
+    const indigoMat = std('#4f82e8', { roughness: 0.48, metalness: 0.12, emissive: '#162d66', emissiveIntensity: 0.22, side: THREE.DoubleSide }, true);
+    const whiteHairMat = std('#eef2f7', { roughness: 0.56, flatShading: true }, true);
+
+    // Playful indigo Taoist sash ribbons across torso & fluttering cape tails
+    const sashCross = createNoShadowMesh(geo(new THREE.BoxGeometry(0.12, 0.58, 0.44)), indigoMat, 'indigoChestSash');
+    sashCross.position.set(0, 0.23, 0.03);
+    sashCross.rotation.z = 0.52;
+    torso.add(sashCross);
+
+    const lapelAccent = createNoShadowMesh(geo(new THREE.TorusGeometry(0.24, 0.03, 5, 12)), creamMat);
+    lapelAccent.rotation.x = Math.PI / 2;
+    lapelAccent.position.y = 0.43;
+    torso.add(lapelAccent);
+
+    const tailL = createNoShadowMesh(
+      geo(makeRibbonCurve([[0.15, -0.02, -0.1], [0.42, -0.14, -0.34], [0.5, -0.58, -0.26]], 0.038, 10, 5)),
+      indigoMat,
+      'indigoSashL'
+    );
+    const tailR = createNoShadowMesh(
+      geo(makeRibbonCurve([[-0.15, -0.02, -0.1], [-0.42, -0.14, -0.34], [-0.5, -0.58, -0.26]], 0.038, 10, 5)),
+      indigoMat,
+      'indigoSashR'
+    );
+    cape.add(tailL, tailR);
+
+    // Distinctive twin white-haired buns + playful indigo ties + messy white beard
+    const bunGeo = geo(new THREE.SphereGeometry(0.105, 8, 6));
+    const tieGeo = geo(new THREE.TorusGeometry(0.088, 0.02, 5, 10));
+    const wispGeo = geo(new THREE.ConeGeometry(0.045, 0.18, 5));
+    for (const sign of [1, -1]) {
+      const bun = createNoShadowMesh(bunGeo, whiteHairMat, sign > 0 ? 'whiteBunL' : 'whiteBunR');
+      bun.position.set(sign * 0.19, 0.25, -0.03);
+      const tie = createNoShadowMesh(tieGeo, indigoMat);
+      tie.position.set(sign * 0.165, 0.22, -0.03);
+      tie.rotation.y = sign * 0.6;
+      tie.rotation.x = 0.7;
+      const wisp = createNoShadowMesh(wispGeo, whiteHairMat);
+      wisp.position.set(sign * 0.24, 0.28, -0.08);
+      wisp.rotation.z = -sign * 0.85;
+      head.add(bun, tie, wisp);
+    }
+
+    // Fluffy messy white beard (multi-tuft urchin silhouette)
+    const beardCenter = createNoShadowMesh(geo(new THREE.SphereGeometry(0.115, 7, 6)), whiteHairMat, 'messyBeard');
+    beardCenter.scale.set(1.15, 1.35, 0.82);
+    beardCenter.position.set(0, -0.08, 0.155);
+    const beardTuftL = createNoShadowMesh(geo(new THREE.ConeGeometry(0.065, 0.22, 5)), whiteHairMat);
+    beardTuftL.position.set(0.095, -0.06, 0.145);
+    beardTuftL.rotation.set(0.2, 0, 2.55);
+    const beardTuftR = beardTuftL.clone();
+    beardTuftR.position.x = -0.095;
+    beardTuftR.rotation.z = -2.55;
+    const stache = createNoShadowMesh(geo(new THREE.BoxGeometry(0.22, 0.048, 0.06)), whiteHairMat);
+    stache.position.set(0, 0.025, 0.175);
+    head.add(beardCenter, beardTuftL, beardTuftR, stache);
+
+    // Dual glowing Yin-Yang qi orbs hovering over left (golden-white) & right (indigo-blue) fists
+    const orbCoreGeo = geo(new THREE.SphereGeometry(0.095, 9, 7));
+    const orbShellGeo = geo(new THREE.SphereGeometry(0.145, 9, 7));
+    const orbRingGeo = geo(new THREE.TorusGeometry(0.185, 0.02, 5, 16));
+
+    const yangCoreMat = basic('#fff6cc', { transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
+    const yangShellMat = basic('#f5d376', { transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
+    const yinCoreMat = basic('#a8ccff', { transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
+    const yinShellMat = basic('#4f82e8', { transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    const leftOrbGroup = new THREE.Group();
+    leftOrbGroup.name = 'yangFistOrb';
+    leftOrbGroup.position.set(0, -0.46, 0.15);
+    const yangCore = createNoShadowMesh(orbCoreGeo, yangCoreMat);
+    const yangShell = createNoShadowMesh(orbShellGeo, yangShellMat);
+    const yangRing = createNoShadowMesh(orbRingGeo, yangShellMat);
+    yangRing.rotation.x = Math.PI / 2;
+    leftOrbGroup.add(yangCore, yangShell, yangRing);
+    leftArm.add(leftOrbGroup);
+
+    const rightOrbGroup = new THREE.Group();
+    rightOrbGroup.name = 'yinFistOrb';
+    rightOrbGroup.position.set(0, -0.46, 0.15);
+    const yinCore = createNoShadowMesh(orbCoreGeo, yinCoreMat);
+    const yinShell = createNoShadowMesh(orbShellGeo, yinShellMat);
+    const yinRing = createNoShadowMesh(orbRingGeo, yinShellMat);
+    yinRing.rotation.x = Math.PI / 2;
+    rightOrbGroup.add(yinCore, yinShell, yinRing);
+    rightArm.add(rightOrbGroup);
+
+    // Floating dual Yin-Yang chase wisps in floatingProp
+    const wispOrbGeo = geo(new THREE.OctahedronGeometry(0.068, 0));
+    const yangWisp = createNoShadowMesh(wispOrbGeo, yangCoreMat, 'yangSpiritWisp');
+    const yinWisp = createNoShadowMesh(wispOrbGeo, yinShellMat, 'yinSpiritWisp');
+    floatingProp.add(yangWisp, yinWisp);
+
+    // Forward playful balance ring in weapon group
+    const twinSeal = createNoShadowMesh(geo(new THREE.TorusGeometry(0.2, 0.018, 5, 16)), basic('#f5d376', {
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }), 'twinFistsSeal');
+    twinSeal.position.set(0, 0.95, 0.42);
+    weapon.add(twinSeal);
+
+    updaters.push((t) => {
+      leftOrbGroup.rotation.y = t * 3.4;
+      leftOrbGroup.rotation.z = t * 2.1;
+      leftOrbGroup.position.y = -0.46 + Math.sin(t * 4.2) * 0.04;
+      leftOrbGroup.scale.setScalar(0.95 + Math.sin(t * 3.8) * 0.12);
+
+      rightOrbGroup.rotation.y = -t * 3.4;
+      rightOrbGroup.rotation.z = -t * 2.1;
+      rightOrbGroup.position.y = -0.46 + Math.cos(t * 4.2) * 0.04;
+      rightOrbGroup.scale.setScalar(0.95 + Math.cos(t * 3.8) * 0.12);
+
+      const a = t * 2.1;
+      yangWisp.position.set(Math.cos(a) * 0.56, 1.05 + Math.sin(a * 2) * 0.22, Math.sin(a) * 0.56);
+      yangWisp.rotation.y = t * 4.0;
+      yinWisp.position.set(Math.cos(a + Math.PI) * 0.56, 1.05 - Math.sin(a * 2) * 0.22, Math.sin(a + Math.PI) * 0.56);
+      yinWisp.rotation.y = -t * 4.0;
+
+      tailL.rotation.z = Math.sin(t * 3.2) * 0.14;
+      tailR.rotation.z = -Math.sin(t * 3.2) * 0.14;
+      twinSeal.rotation.z = t * 2.4;
+    });
   } else {
     // medicine_gourd (程靈素 / Cheng Lingsu)
     const jadePin = createNoShadowMesh(geo(new THREE.SphereGeometry(0.055, 7, 6)), std('#8cf0b4', { emissive: '#227a4d', emissiveIntensity: 0.4 }, true));
@@ -1309,16 +1752,23 @@ function buildWeaponAndProps(ctx, heroId, weaponType, colors, parts) {
   return updaters;
 }
 
-export function createHeroModel(heroDef = {}, side = 'player') {
+export function createHeroModel(heroDef = {}, side = 'player', options = {}) {
   const ctx = trackBuilder();
   const { geo, std, basic } = ctx;
 
   const heroId = heroDef.id || 'guojing';
-  const colors = { ...DEFAULT_COLORS, ...(heroDef.colors || {}) };
+  const heroFallbackColors = heroId === 'saodiseng'
+    ? { primary: '#7e7971', accent: '#c88b32', trim: '#d8ccb8', aura: '#ffd866' }
+    : heroId === 'fengqingyang'
+      ? { primary: '#d8e6f5', accent: '#58c4f6', trim: '#f2f9ff', aura: '#8ee4ff' }
+      : heroId === 'zhoubotong'
+        ? { primary: '#e8dec2', accent: '#4f82e8', trim: '#f7f2e3', aura: '#f5d376' }
+        : null;
+  const colors = { ...DEFAULT_COLORS, ...(heroFallbackColors || {}), ...(heroDef.colors || {}) };
   const weaponType = heroDef.weapon || 'qingfeng_sword';
 
   const isHeavy = heroId === 'guojing' || heroId === 'yangguo' || heroId === 'qiaofeng';
-  const isTall = heroId === 'zhangsanfeng';
+  const isTall = heroId === 'zhangsanfeng' || heroId === 'fengqingyang';
   const isAerial = heroId === 'xiaolongnv' || weaponType === 'silk_ribbons';
   const isFemale = heroId === 'xiaolongnv' || heroId === 'huangrong' || heroId === 'chenglingsu';
   const baseY = isAerial ? 0.28 : 0;
@@ -1394,7 +1844,8 @@ export function createHeroModel(heroDef = {}, side = 'player') {
   const trimMat = std(colors.trim, { roughness: 0.68, metalness: 0.08, flatShading: true }, true);
   const accentMat = std(colors.accent, { roughness: 0.42, metalness: 0.35, flatShading: true }, true);
   const skinMat = std('#f0ccb0', { roughness: 0.62, metalness: 0.02, flatShading: false }, true);
-  const hairMat = std(heroId === 'zhangsanfeng' ? '#dfe6ee' : heroId === 'yangguo' ? '#1c1d24' : '#18141c', { roughness: 0.6, flatShading: true }, true);
+  const isSilverHair = heroId === 'zhangsanfeng' || heroId === 'fengqingyang' || heroId === 'zhoubotong' || heroId === 'saodiseng';
+  const hairMat = std(isSilverHair ? '#e2eaf2' : heroId === 'yangguo' ? '#1c1d24' : '#18141c', { roughness: 0.6, flatShading: true }, true);
   const bootMat = std('#232028', { roughness: 0.8 }, true);
 
   // Boots peeking cleanly under skirt hem
@@ -1489,23 +1940,30 @@ export function createHeroModel(heroDef = {}, side = 'player') {
   const browGeo = geo(new THREE.BoxGeometry(0.068, 0.018, 0.02));
   const browL = createNoShadowMesh(browGeo, hairMat);
   browL.position.set(0.072, 0.162, 0.175);
-  browL.rotation.z = isHeavy ? -0.2 : heroId === 'weixiaobao' ? 0.18 : 0.08;
+  browL.rotation.z = isHeavy ? -0.2 : (heroId === 'weixiaobao' || heroId === 'zhoubotong') ? 0.18 : 0.08;
   const browR = createNoShadowMesh(browGeo, hairMat);
   browR.position.set(-0.072, 0.162, 0.175);
-  browR.rotation.z = isHeavy ? 0.2 : heroId === 'weixiaobao' ? -0.18 : -0.08;
+  browR.rotation.z = isHeavy ? 0.2 : (heroId === 'weixiaobao' || heroId === 'zhoubotong') ? -0.18 : -0.08;
   head.add(browL, browR);
 
-  // Stylized dark hair cap & topknot
-  const hairCap = createNoShadowMesh(
-    geo(new THREE.SphereGeometry(0.21, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62)),
-    hairMat,
-    'hairCap'
-  );
-  hairCap.position.set(0, 0.145, -0.018);
-  hairCap.rotation.x = -0.2;
-  head.add(hairCap);
+  // Stylized hair cap & topknot (omitted for shaved Shaolin monk saodiseng)
+  if (heroId !== 'saodiseng') {
+    const hairCap = createNoShadowMesh(
+      geo(new THREE.SphereGeometry(0.21, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62)),
+      hairMat,
+      'hairCap'
+    );
+    hairCap.position.set(0, 0.145, -0.018);
+    hairCap.rotation.x = -0.2;
+    head.add(hairCap);
+  }
 
-  if ((!isFemale || heroId === 'chenglingsu') && heroId !== 'weixiaobao') {
+  if (
+    (!isFemale || heroId === 'chenglingsu') &&
+    heroId !== 'weixiaobao' &&
+    heroId !== 'saodiseng' &&
+    heroId !== 'zhoubotong'
+  ) {
     const topknot = createNoShadowMesh(geo(new THREE.CylinderGeometry(0.065, 0.085, 0.14, 7)), hairMat, 'topknot');
     topknot.position.set(0, 0.34, -0.05);
     head.add(topknot);
@@ -1582,7 +2040,73 @@ export function createHeroModel(heroDef = {}, side = 'player') {
     body.add(weapon);
   }
 
-  // Pose state machine
+  // ── HD-2D Vanillaware Illustrated Standee Assembly (default visual style) ──
+  const standeeGroup = new THREE.Group();
+  standeeGroup.name = 'hd2dStandee';
+  // Counter-rotate root.rotation.y (±PI/2) so portrait faces camera (+Z) with a slight heroic 3/4 inward angle
+  standeeGroup.rotation.y = side === 'player' ? -Math.PI / 2 + 0.14 : Math.PI / 2 - 0.14;
+  body.add(standeeGroup);
+
+  const standeeTex = loadStandeeTexture(heroId);
+  const standeeW = 1.72;
+  const standeeH = 2.29;
+  const standeeGeo = geo(new THREE.PlaneGeometry(standeeW, standeeH));
+  const standeeMat = new THREE.MeshBasicMaterial({
+    map: standeeTex,
+    color: new THREE.Color('#ffffff'),
+    transparent: true,
+    opacity: 1,
+    alphaTest: 0.04,
+    side: THREE.DoubleSide,
+  });
+  ctx.mat(standeeMat, false);
+  const standeePlane = createNoShadowMesh(standeeGeo, standeeMat, 'standeeArt');
+  standeePlane.position.set(0, standeeH * 0.5 + 0.08, 0);
+  if (side === 'enemy') {
+    standeePlane.scale.x = -1;
+  }
+  standeeGroup.add(standeePlane);
+
+  // Luminous soft backing aura behind the arched portrait (imperial gold vs crimson-rose faction tint)
+  const backGlowColor = side === 'enemy' ? '#ff4f6d' : (colors.accent || '#f0c25c');
+  const backGlowMat = new THREE.MeshBasicMaterial({
+    map: createGlowDotTexture(),
+    color: new THREE.Color(backGlowColor),
+    transparent: true,
+    opacity: 0.42,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  ctx.mat(backGlowMat, false);
+  const backGlowPlane = createNoShadowMesh(
+    geo(new THREE.PlaneGeometry(standeeW * 1.38, standeeH * 1.18)),
+    backGlowMat,
+    'standeeAuraGlow'
+  );
+  backGlowPlane.position.set(0, standeeH * 0.5 + 0.08, -0.05);
+  standeeGroup.add(backGlowPlane);
+
+  // Crisp additive hit/evade flash card in front of the portrait
+  const flashOverlayMat = new THREE.MeshBasicMaterial({
+    map: standeeTex,
+    color: new THREE.Color('#ffffff'),
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  ctx.mat(flashOverlayMat, false);
+  const flashOverlayPlane = createNoShadowMesh(standeeGeo, flashOverlayMat, 'standeeHitFlash');
+  flashOverlayPlane.position.set(0, standeeH * 0.5 + 0.08, 0.02);
+  if (side === 'enemy') {
+    flashOverlayPlane.scale.x = -1;
+  }
+  standeeGroup.add(flashOverlayPlane);
+
+  // Pose & visual style state machine
+  let visualStyle = options.visualStyle === 'model' ? 'model' : 'standee';
   let currentPose = 'idle';
   let poseTimer = 0;
   let poseDuration = 0.45;
@@ -1592,6 +2116,24 @@ export function createHeroModel(heroDef = {}, side = 'player') {
   let flashTimer = 0;
   let phaseOffset = (heroId.charCodeAt(0) * 1.37 + (side === 'enemy' ? 2.1 : 0)) % (Math.PI * 2);
   let lastWorldPos = new THREE.Vector3();
+
+  function applyVisualStyleVisibility() {
+    const isStandee = visualStyle === 'standee';
+    for (const child of body.children) {
+      if (child === standeeGroup) {
+        child.visible = isStandee;
+      } else if (child === floatingProp) {
+        child.visible = !defeated;
+      } else {
+        child.visible = !isStandee;
+      }
+    }
+  }
+
+  function setVisualStyle(nextStyle) {
+    visualStyle = nextStyle === 'model' ? 'model' : 'standee';
+    applyVisualStyleVisibility();
+  }
 
   // Base resting arm angles
   const restLeftRotX = heroId === 'yangguo' ? -0.35 : -0.15;
@@ -1627,13 +2169,39 @@ export function createHeroModel(heroDef = {}, side = 'player') {
   }
 
   function setDefeated(flag) {
+    const wasDefeated = defeated || currentPose === 'defeated';
     defeated = Boolean(flag);
     if (defeated) {
       currentPose = 'defeated';
       poseTimer = 0.6;
-    } else if (currentPose === 'defeated') {
+    } else if (wasDefeated) {
       currentPose = 'idle';
       poseTimer = 0;
+      flashTimer = 0;
+      root.visible = true;
+      body.visible = true;
+      floatingProp.visible = true;
+      body.position.set(0, baseY, 0);
+      body.rotation.set(0, 0, 0);
+      body.scale.set(1, 1, 1);
+      head.rotation.set(0, 0, 0);
+      leftArm.rotation.set(restLeftRotX, 0, 0.18);
+      rightArm.rotation.set(restRightRotX, 0, -0.18);
+      cape.rotation.set(0.06, 0, 0);
+      standeeMat.color.set('#ffffff');
+      standeeMat.opacity = 1;
+      flashOverlayMat.opacity = 0;
+      standeeGroup.rotation.x = 0;
+      standeeGroup.scale.set(1, 1, 1);
+      shadowMat.opacity = isAerial ? 0.55 : 0.78;
+      teamRingMat.opacity = selected ? 0.98 : highlighted ? 0.9 : 0.68;
+      outerAccentMat.opacity = selected || highlighted ? 0.85 : 0.38;
+      for (const entry of ctx.flashMaterials) {
+        entry.material.emissive.copy(entry.baseEmissive);
+        entry.material.emissiveIntensity = entry.baseIntensity;
+        entry.material.opacity = entry.baseOpacity;
+      }
+      applyVisualStyleVisibility();
     }
   }
 
@@ -1648,7 +2216,10 @@ export function createHeroModel(heroDef = {}, side = 'player') {
     head.rotation.set(0, 0, 0);
     leftArm.rotation.set(restLeftRotX, 0, 0.15);
     rightArm.rotation.set(restRightRotX, 0, -0.15);
+    standeeGroup.rotation.x = 0;
+    standeeGroup.scale.set(1, 1, 1);
     flashTimer = 0;
+    applyVisualStyleVisibility();
   }
 
   function update(dt, time = 0) {
@@ -1682,6 +2253,9 @@ export function createHeroModel(heroDef = {}, side = 'player') {
     let rArmZ = -0.18 - Math.cos(t * 1.7) * 0.04;
     let hRotX = Math.sin(t * 1.6) * 0.04;
     let capeRotX = 0.06 + Math.sin(t * 3.1) * 0.09;
+    let standeeScaleX = 1;
+    let standeeScaleY = 1 + Math.sin(t * 2.4) * 0.016;
+    let standeeTiltX = 0;
 
     if (currentPose === 'attack') {
       // Wind-up -> crisp lunge strike -> settle
@@ -1689,6 +2263,8 @@ export function createHeroModel(heroDef = {}, side = 'player') {
       bZ = swing * 0.42;
       bRotX = swing * 0.26;
       bRotY = -swing * 0.28;
+      standeeScaleX = 1 + Math.max(0, swing) * 0.1;
+      standeeScaleY = 1 + Math.max(0, swing) * 0.08;
       if (heroId === 'yangguo') {
         lArmX = -1.65 * swing + restLeftRotX;
         lArmZ = 0.35 * swing;
@@ -1702,6 +2278,8 @@ export function createHeroModel(heroDef = {}, side = 'player') {
       const lift = Math.sin(p * Math.PI);
       bY += lift * 0.24;
       bRotX = -lift * 0.1;
+      standeeScaleX = 1 + lift * 0.12;
+      standeeScaleY = 1 + lift * 0.12;
       lArmX = -1.1 * lift + restLeftRotX;
       lArmZ = 0.55 * lift + 0.18;
       rArmX = -1.1 * lift + restRightRotX;
@@ -1713,6 +2291,8 @@ export function createHeroModel(heroDef = {}, side = 'player') {
       bY -= brace * 0.09;
       bZ = -brace * 0.14;
       bRotX = brace * 0.16;
+      standeeScaleX = 1 + brace * 0.06;
+      standeeScaleY = 1 - brace * 0.05;
       lArmX = -1.05 * brace;
       lArmZ = -0.45 * brace;
       rArmX = -1.05 * brace;
@@ -1722,6 +2302,8 @@ export function createHeroModel(heroDef = {}, side = 'player') {
       bZ = -recoil * 0.32;
       bRotX = -recoil * 0.28;
       bRotZ = Math.sin(p * Math.PI * 3) * 0.12;
+      standeeScaleX = 1 - recoil * 0.06;
+      standeeScaleY = 1 + recoil * 0.06;
       lArmX = -0.4 * recoil;
       rArmX = -0.4 * recoil;
       hRotX = -0.25 * recoil;
@@ -1735,6 +2317,8 @@ export function createHeroModel(heroDef = {}, side = 'player') {
     } else if (currentPose === 'victory') {
       const cheer = Math.abs(Math.sin(t * 4.2));
       bY += cheer * 0.12;
+      standeeScaleX = 1 + cheer * 0.05;
+      standeeScaleY = 1 + cheer * 0.05;
       rArmX = -2.25;
       rArmZ = -0.25;
       lArmX = -1.85;
@@ -1743,26 +2327,56 @@ export function createHeroModel(heroDef = {}, side = 'player') {
     } else if (currentPose === 'defeated') {
       const fall = Math.min(1, poseTimer / 0.45);
       const ease = 1 - Math.pow(1 - fall, 3);
-      bY = THREE.MathUtils.lerp(baseY, 0.2, ease);
-      bRotX = -ease * (Math.PI * 0.48);
-      bZ = -ease * 0.25;
-      lArmZ = ease * 0.7;
-      rArmZ = -ease * 0.7;
+      if (visualStyle === 'standee') {
+        bY = THREE.MathUtils.lerp(baseY, 0.06, ease);
+        standeeTiltX = -ease * 0.95;
+        standeeScaleX = 1 - ease * 0.12;
+        standeeScaleY = 1 - ease * 0.12;
+      } else {
+        bY = THREE.MathUtils.lerp(baseY, 0.2, ease);
+        bRotX = -ease * (Math.PI * 0.48);
+        bZ = -ease * 0.25;
+        lArmZ = ease * 0.7;
+        rArmZ = -ease * 0.7;
+      }
     }
 
     const damp = Math.min(1, safeDt * 18 || 1);
     body.position.x = THREE.MathUtils.lerp(body.position.x, bX, damp);
     body.position.y = THREE.MathUtils.lerp(body.position.y, bY, damp);
     body.position.z = THREE.MathUtils.lerp(body.position.z, bZ, damp);
-    body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, bRotX, damp);
-    body.rotation.y = THREE.MathUtils.lerp(body.rotation.y, bRotY, damp);
-    body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, bRotZ, damp);
+    body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, visualStyle === 'standee' ? bRotX * 0.35 : bRotX, damp);
+    body.rotation.y = THREE.MathUtils.lerp(body.rotation.y, visualStyle === 'standee' ? bRotY * 0.22 : bRotY, damp);
+    body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, visualStyle === 'standee' ? bRotZ * 0.45 : bRotZ, damp);
     head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, hRotX, damp);
     leftArm.rotation.x = THREE.MathUtils.lerp(leftArm.rotation.x, lArmX, damp);
     leftArm.rotation.z = THREE.MathUtils.lerp(leftArm.rotation.z, lArmZ, damp);
     rightArm.rotation.x = THREE.MathUtils.lerp(rightArm.rotation.x, rArmX, damp);
     rightArm.rotation.z = THREE.MathUtils.lerp(rightArm.rotation.z, rArmZ, damp);
     cape.rotation.x = THREE.MathUtils.lerp(cape.rotation.x, capeRotX, damp);
+
+    // Smooth HD-2D standee breathing, glow, and defeat dimming
+    standeeGroup.scale.x = THREE.MathUtils.lerp(standeeGroup.scale.x, standeeScaleX, damp);
+    standeeGroup.scale.y = THREE.MathUtils.lerp(standeeGroup.scale.y, standeeScaleY, damp);
+    standeeGroup.rotation.x = THREE.MathUtils.lerp(standeeGroup.rotation.x, standeeTiltX, damp);
+    const targetBackGlow = defeated
+      ? 0.04
+      : selected
+        ? 0.78 + Math.sin(t * 4.6) * 0.16
+        : (currentPose === 'attack' || currentPose === 'cast')
+          ? 0.82
+          : highlighted
+            ? 0.58
+            : 0.36 + Math.sin(t * 2.2) * 0.08;
+    backGlowMat.opacity = THREE.MathUtils.lerp(backGlowMat.opacity, targetBackGlow, damp);
+
+    if (defeated) {
+      standeeMat.color.setRGB(0.36, 0.36, 0.42);
+      standeeMat.opacity = THREE.MathUtils.lerp(standeeMat.opacity, 0.42, damp);
+    } else {
+      standeeMat.color.setRGB(1, 1, 1);
+      standeeMat.opacity = THREE.MathUtils.lerp(standeeMat.opacity, 1, damp);
+    }
 
     // Update hero-specific animated props (unless defeated)
     if (!defeated) {
@@ -1785,16 +2399,20 @@ export function createHeroModel(heroDef = {}, side = 'player') {
       flashTimer = Math.max(0, flashTimer - safeDt);
       const strength = flashTimer / 0.22;
       const flashColor = currentPose === 'evade' ? new THREE.Color('#77eeff') : new THREE.Color('#ffffff');
+      flashOverlayMat.color.copy(flashColor);
+      flashOverlayMat.opacity = strength * 0.88;
       for (const entry of ctx.flashMaterials) {
         entry.material.emissive.copy(entry.baseEmissive).lerp(flashColor, strength * 0.85);
         entry.material.emissiveIntensity = entry.baseIntensity + strength * 0.95;
       }
     } else if (defeated) {
+      flashOverlayMat.opacity = 0;
       for (const entry of ctx.flashMaterials) {
         entry.material.emissive.copy(entry.baseEmissive);
         entry.material.emissiveIntensity = entry.baseIntensity * 0.2;
       }
     } else {
+      flashOverlayMat.opacity = 0;
       for (const entry of ctx.flashMaterials) {
         entry.material.emissive.copy(entry.baseEmissive);
         entry.material.emissiveIntensity = entry.baseIntensity;
@@ -1805,7 +2423,7 @@ export function createHeroModel(heroDef = {}, side = 'player') {
   function getHeadAnchor(target = new THREE.Vector3()) {
     root.updateMatrixWorld(true);
     lastWorldPos.setFromMatrixPosition(root.matrixWorld);
-    const heightOffset = defeated ? 0.85 : baseY + 2.08;
+    const heightOffset = defeated ? 0.85 : baseY + (visualStyle === 'standee' ? 2.48 : 2.08);
     return target.set(lastWorldPos.x, lastWorldPos.y + heightOffset, lastWorldPos.z);
   }
 
@@ -1831,11 +2449,13 @@ export function createHeroModel(heroDef = {}, side = 'player') {
     auraRing,
     contactShadow,
     floatingProp,
+    standeeGroup,
     update,
     triggerPose,
     setSelected,
     setHighlighted,
     setDefeated,
+    setVisualStyle,
     resetPose,
     getHeadAnchor,
     dispose,

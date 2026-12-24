@@ -1391,6 +1391,19 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     return out;
   }
 
+  let visualStyle = 'standee';
+
+  function setVisualStyle(style = 'standee') {
+    visualStyle = style === 'model' ? 'model' : 'standee';
+    for (const entry of unitEntries.values()) {
+      entry.model.setVisualStyle?.(visualStyle);
+    }
+  }
+
+  function getVisualStyle() {
+    return visualStyle;
+  }
+
   function syncSquads(playerPlacements = [], enemyPlacements = []) {
     const incoming = [
       ...normalizePlacementList(playerPlacements, 'player'),
@@ -1411,6 +1424,7 @@ export function createWuxiaStage(canvas, callbacks = {}) {
         existing.col = p.col;
         existing.model.root.position.copy(pos);
         existing.model.root.rotation.y = faceYaw;
+        existing.model.setVisualStyle?.(visualStyle);
         existing.model.setDefeated(Boolean(p.defeated || (typeof p.hp === 'number' && p.hp <= 0)));
       } else {
         if (existing) {
@@ -1418,7 +1432,7 @@ export function createWuxiaStage(canvas, callbacks = {}) {
           existing.model.dispose();
         }
         const heroDef = HEROES[p.heroId] || { id: p.heroId, weapon: 'qingfeng_sword' };
-        const model = createHeroModel(heroDef, p.side);
+        const model = createHeroModel(heroDef, p.side, { visualStyle });
         model.root.position.copy(pos);
         model.root.rotation.y = faceYaw;
         model.root.userData.uid = p.uid;
@@ -2426,6 +2440,434 @@ export function createWuxiaStage(canvas, callbacks = {}) {
           it.sh.material.opacity = (1 - t) * 0.92;
         }
       });
+    } else if (vfxType === 'lotus_seal') {
+      // Golden-amber Buddhist lotus sigil ring + descending seal pillars around target (#f2c652 / #ff9b42)
+      grp.position.set(dst.x, 0, dst.z);
+      const outerSigil = addRing(grp, 0.72 * scaleMult, 1.05 * scaleMult, '#f2c652', 0.08);
+      const innerSigil = addRing(grp, 0.36 * scaleMult, 0.56 * scaleMult, '#ff9b42', 0.12);
+      const bindBand = noShadow(new THREE.Mesh(
+        new THREE.TorusGeometry(0.76 * scaleMult, 0.048, 5, 20),
+        new THREE.MeshBasicMaterial({ color: '#f2c652', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+      ));
+      bindBand.rotation.x = Math.PI / 2;
+      bindBand.position.y = 1.05;
+      grp.add(bindBand);
+
+      const petalGeo = new THREE.ConeGeometry(0.18 * scaleMult, 0.48 * scaleMult, 4);
+      const sigilPetals = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const p = noShadow(new THREE.Mesh(
+          petalGeo,
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#f2c652' : '#ff9b42', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+        ));
+        p.rotation.order = 'YXZ';
+        p.rotation.y = -a;
+        p.rotation.z = -Math.PI / 2;
+        p.scale.set(0.45, 1, 0.9);
+        p.position.set(Math.cos(a) * 0.78 * scaleMult, 0.1, Math.sin(a) * 0.78 * scaleMult);
+        grp.add(p);
+        sigilPetals.push({ p, a });
+      }
+
+      const pillarGeo = new THREE.CylinderGeometry(0.11 * scaleMult, 0.15 * scaleMult, 2.8, 6, 1, true);
+      const pillars = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+        const pl = noShadow(new THREE.Mesh(
+          pillarGeo,
+          new THREE.MeshBasicMaterial({
+            color: i % 2 === 0 ? '#ff9b42' : '#f2c652',
+            transparent: true,
+            opacity: 0.78,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          })
+        ));
+        grp.add(pl);
+        pillars.push({ pl, a });
+      }
+
+      registerVfx(grp, 0.74, (t) => {
+        const drop = Math.min(1, t / 0.42);
+        const dropEase = 1 - Math.pow(1 - drop, 3);
+        const fade = t > 0.65 ? (1 - t) / 0.35 : 1;
+
+        outerSigil.scale.setScalar(0.65 + dropEase * 0.65);
+        outerSigil.rotation.z = t * 1.4;
+        outerSigil.material.opacity = fade * 0.92;
+        innerSigil.scale.setScalar(0.55 + dropEase * 0.75);
+        innerSigil.rotation.z = -t * 2.0;
+        innerSigil.material.opacity = fade * 0.86;
+
+        bindBand.scale.setScalar(1.38 - dropEase * 0.48);
+        bindBand.position.y = 1.95 - dropEase * 0.9;
+        bindBand.rotation.z = t * 3.2;
+        bindBand.material.opacity = fade * 0.94;
+
+        for (const it of sigilPetals) {
+          const r = (0.55 + dropEase * 0.42) * scaleMult;
+          it.p.position.set(Math.cos(it.a + t * 0.9) * r, 0.1, Math.sin(it.a + t * 0.9) * r);
+          it.p.rotation.y = -(it.a + t * 0.9);
+          it.p.material.opacity = fade * 0.88;
+        }
+        for (const it of pillars) {
+          const r = (1.18 - dropEase * 0.28) * scaleMult;
+          it.pl.position.set(Math.cos(it.a) * r, 3.3 - dropEase * 2.1, Math.sin(it.a) * r);
+          it.pl.scale.set(1, 0.65 + dropEase * 0.45, 1);
+          it.pl.material.opacity = fade * 0.76;
+        }
+      });
+    } else if (vfxType === 'lotus_palm') {
+      // Expanding golden Buddha palm shockwave ring + ascending lotus petals (#ffd866)
+      grp.position.set(dst.x, 0, dst.z);
+      const waveOuter = addRing(grp, 0.38, 0.74, '#ffd866', 0.1);
+      const waveInner = addRing(grp, 0.18, 0.4, '#fff4bd', 0.22);
+      const palmCore = noShadow(new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.46 * scaleMult, 0),
+        new THREE.MeshBasicMaterial({ color: '#ffd866', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+      ));
+      palmCore.position.y = 1.05;
+      grp.add(palmCore);
+
+      const palmArc = addSlashArc(grp, 1.32 * scaleMult, 0.11, '#ffd866', Math.PI * 1.3);
+      palmArc.position.y = 1.02;
+      palmArc.rotation.x = Math.PI * 0.46;
+
+      const petalGeo = new THREE.ConeGeometry(0.17 * scaleMult, 0.44 * scaleMult, 4);
+      const petals = [];
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const m = new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? '#ffd866' : '#fff0aa',
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const pt = noShadow(new THREE.Mesh(petalGeo, m));
+        pt.scale.set(0.95, 1.0, 0.35);
+        grp.add(pt);
+        petals.push({ pt, a, rise: 1.5 + (i % 3) * 0.45 });
+      }
+
+      registerVfx(grp, 0.64, (t) => {
+        const e = 1 - Math.pow(1 - t, 3);
+        const sx = THREE.MathUtils.lerp(src.x - dst.x, 0, Math.min(1, t * 2.5));
+        const sz = THREE.MathUtils.lerp(src.z - dst.z, 0, Math.min(1, t * 2.5));
+        palmCore.position.set(sx, 1.05 + e * 0.28, sz);
+        palmCore.scale.setScalar(0.65 + e * 1.35);
+        palmCore.rotation.y = t * 4.2;
+        palmCore.material.opacity = (1 - t) * 0.92;
+
+        waveOuter.scale.setScalar(0.55 + e * 2.75 * scaleMult);
+        waveOuter.material.opacity = (1 - t) * 0.94;
+        waveInner.scale.setScalar(0.42 + e * 2.0 * scaleMult);
+        waveInner.material.opacity = (1 - t) * 0.85;
+
+        palmArc.rotation.z = t * 3.8;
+        palmArc.scale.setScalar(0.65 + e * 0.95);
+        palmArc.material.opacity = (1 - t) * 0.88;
+
+        for (const it of petals) {
+          const r = (0.42 + e * 1.55) * scaleMult;
+          it.pt.position.set(Math.cos(it.a + t * 2.4) * r, 0.25 + e * it.rise, Math.sin(it.a + t * 2.4) * r);
+          it.pt.rotation.set(0.35 + t * 1.4, it.a + t * 2.4, Math.sin(t * 4 + it.a) * 0.35);
+          it.pt.material.opacity = (1 - t) * 0.92;
+        }
+      });
+    } else if (vfxType === 'golden_lotus') {
+      // Protective translucent golden dome / 3-foot Qi wall (三尺氣牆) barrier ring (#ffdf7e)
+      grp.position.set(dst.x, 0, dst.z);
+      const dome = noShadow(new THREE.Mesh(
+        new THREE.SphereGeometry(1.18 * scaleMult, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.64),
+        new THREE.MeshBasicMaterial({
+          color: '#ffdf7e',
+          transparent: true,
+          opacity: 0.28,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      ));
+      dome.position.y = 0.08;
+
+      const lattice = noShadow(new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.22 * scaleMult, 1),
+        new THREE.MeshBasicMaterial({
+          color: '#ffdf7e',
+          wireframe: true,
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      ));
+      lattice.position.y = 1.02;
+
+      const wallRingA = noShadow(new THREE.Mesh(
+        new THREE.TorusGeometry(1.06 * scaleMult, 0.044, 6, 24),
+        new THREE.MeshBasicMaterial({ color: '#ffdf7e', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+      ));
+      wallRingA.rotation.x = Math.PI / 2;
+      wallRingA.position.y = 0.75;
+
+      const wallRingB = noShadow(new THREE.Mesh(
+        new THREE.TorusGeometry(0.92 * scaleMult, 0.032, 6, 20),
+        new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+      ));
+      wallRingB.rotation.x = Math.PI / 2;
+      wallRingB.position.y = 1.32;
+
+      const baseRing = addRing(grp, 0.86 * scaleMult, 1.16 * scaleMult, '#ffdf7e', 0.08);
+      grp.add(dome, lattice, wallRingA, wallRingB);
+
+      registerVfx(grp, 0.76, (t) => {
+        const e = 1 - Math.pow(1 - t, 3);
+        const fade = t > 0.6 ? (1 - t) / 0.4 : 1;
+        dome.scale.setScalar(0.58 + e * 0.56);
+        dome.material.opacity = fade * 0.32;
+        lattice.scale.setScalar(0.56 + e * 0.58);
+        lattice.rotation.y = t * 1.4;
+        lattice.material.opacity = fade * 0.8;
+        wallRingA.scale.setScalar(0.68 + e * 0.48);
+        wallRingA.position.y = 0.35 + e * 0.95;
+        wallRingA.rotation.z = t * 2.2;
+        wallRingA.material.opacity = fade * 0.92;
+        wallRingB.scale.setScalar(0.75 + e * 0.42);
+        wallRingB.position.y = 1.65 - e * 0.75;
+        wallRingB.rotation.z = -t * 2.4;
+        wallRingB.material.opacity = fade * 0.84;
+        baseRing.scale.setScalar(0.75 + e * 0.55);
+        baseRing.material.opacity = (1 - t) * 0.88;
+      });
+    } else if (vfxType === 'lotus_revive') {
+      // Dramatic ascending golden pillar of light + blooming 6-petal low-poly lotus at ground (#ffe58a / #fff6cf)
+      grp.position.set(dst.x, 0, dst.z);
+      const outerPillar = noShadow(new THREE.Mesh(
+        new THREE.CylinderGeometry(0.82 * scaleMult, 1.24 * scaleMult, 7.2, 12, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: '#ffe58a',
+          transparent: true,
+          opacity: 0.46,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      ));
+      outerPillar.position.y = 3.6;
+
+      const innerPillar = noShadow(new THREE.Mesh(
+        new THREE.CylinderGeometry(0.38 * scaleMult, 0.62 * scaleMult, 7.6, 10, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: '#fff6cf',
+          transparent: true,
+          opacity: 0.64,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      ));
+      innerPillar.position.y = 3.8;
+      grp.add(outerPillar, innerPillar);
+
+      const groundRing = addRing(grp, 0.52 * scaleMult, 0.95 * scaleMult, '#ffe58a', 0.08);
+      const haloRing = noShadow(new THREE.Mesh(
+        new THREE.TorusGeometry(0.95 * scaleMult, 0.042, 6, 24),
+        new THREE.MeshBasicMaterial({ color: '#fff6cf', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+      ));
+      haloRing.rotation.x = Math.PI / 2;
+      grp.add(haloRing);
+
+      // Blooming 6-petal low-poly lotus ring at ground level
+      const lotusGroup = new THREE.Group();
+      lotusGroup.position.y = 0.1;
+      const lotusPetalGeo = new THREE.ConeGeometry(0.36 * scaleMult, 1.05 * scaleMult, 4);
+      lotusPetalGeo.translate(0, 0.52 * scaleMult, 0);
+      const lotusPetals = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const pivot = new THREE.Group();
+        pivot.rotation.y = a;
+        pivot.position.set(Math.cos(a) * 0.45 * scaleMult, 0, Math.sin(a) * 0.45 * scaleMult);
+        const mesh = noShadow(new THREE.Mesh(
+          lotusPetalGeo,
+          new THREE.MeshBasicMaterial({
+            color: i % 2 === 0 ? '#ffe58a' : '#fff6cf',
+            transparent: true,
+            opacity: 0.92,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          })
+        ));
+        mesh.scale.set(0.9, 1.0, 0.34);
+        pivot.add(mesh);
+        lotusGroup.add(pivot);
+        lotusPetals.push({ pivot, mesh });
+      }
+      grp.add(lotusGroup);
+
+      // Ascending golden light motes
+      const moteGeo = new THREE.OctahedronGeometry(0.085, 0);
+      const motes = [];
+      for (let i = 0; i < 8; i++) {
+        const m = noShadow(new THREE.Mesh(
+          moteGeo,
+          new THREE.MeshBasicMaterial({
+            color: i % 2 === 0 ? '#fff6cf' : '#ffe58a',
+            transparent: true,
+            opacity: 0.95,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        ));
+        grp.add(m);
+        motes.push({ m, a: (i / 8) * Math.PI * 2, h: 2.2 + (i % 3) * 0.9 });
+      }
+
+      registerVfx(grp, 0.92, (t) => {
+        const e = 1 - Math.pow(1 - t, 3);
+        const fade = t > 0.62 ? (1 - t) / 0.38 : 1;
+
+        outerPillar.scale.set(0.55 + e * 0.85, 0.35 + e * 0.78, 0.55 + e * 0.85);
+        outerPillar.material.opacity = fade * 0.48;
+        innerPillar.scale.set(0.45 + e * 0.72, 0.4 + e * 0.8, 0.45 + e * 0.72);
+        innerPillar.material.opacity = fade * 0.68;
+
+        groundRing.scale.setScalar(0.5 + e * 2.25 * scaleMult);
+        groundRing.material.opacity = (1 - t) * 0.92;
+
+        haloRing.position.y = 0.2 + e * 2.85;
+        haloRing.scale.setScalar(0.6 + e * 0.95);
+        haloRing.rotation.z = t * 2.6;
+        haloRing.material.opacity = fade * 0.92;
+
+        lotusGroup.rotation.y = t * 0.85;
+        for (const lp of lotusPetals) {
+          lp.pivot.rotation.z = -(0.22 + e * 0.92);
+          lp.mesh.scale.set(0.75 + e * 0.35, 0.6 + e * 0.65, 0.34);
+          lp.mesh.material.opacity = fade * 0.92;
+        }
+        for (const it of motes) {
+          const r = (0.45 + e * 0.9) * scaleMult;
+          it.m.position.set(Math.cos(it.a + t * 2.8) * r, 0.25 + e * it.h, Math.sin(it.a + t * 2.8) * r);
+          it.m.rotation.y = t * 5.0 + it.a;
+          it.m.material.opacity = fade * 0.95;
+        }
+      });
+    } else if (vfxType === 'silver_slash' || vfxType === 'silver_storm') {
+      // Crisp silver-azure crescent sword slashes & swirling blade arcs (#8ee4ff / #e8f8ff)
+      const isStorm = vfxType === 'silver_storm';
+      grp.position.set(dst.x, 1.05, dst.z);
+      const count = isStorm ? 4 : 2;
+      const arcs = [];
+      for (let i = 0; i < count; i++) {
+        const col = i % 2 === 0 ? '#e8f8ff' : '#8ee4ff';
+        const radius = (isStorm ? 1.15 + i * 0.24 : 1.08 + i * 0.16) * scaleMult;
+        const arc = addSlashArc(grp, radius, isStorm ? 0.088 : 0.078, col, Math.PI * (isStorm ? 1.15 : 0.92));
+        arc.rotation.set(0.28 + i * 0.44, i * 0.85, -0.75 + i * 1.1);
+        arcs.push({ arc, delay: i * 0.09, dir: i % 2 === 0 ? 1 : -1 });
+      }
+
+      const glint = noShadow(new THREE.Mesh(
+        new THREE.OctahedronGeometry((isStorm ? 0.44 : 0.32) * scaleMult, 0),
+        new THREE.MeshBasicMaterial({ color: '#e8f8ff', transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false })
+      ));
+      grp.add(glint);
+
+      const groundRing = addRing(grp, 0.3, 0.62, '#8ee4ff', -0.94);
+
+      const bladeShards = [];
+      if (isStorm) {
+        const shardGeo = new THREE.ConeGeometry(0.055 * scaleMult, 0.64 * scaleMult, 4);
+        shardGeo.rotateX(Math.PI / 2);
+        for (let i = 0; i < 8; i++) {
+          const sh = noShadow(new THREE.Mesh(
+            shardGeo,
+            new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#e8f8ff' : '#8ee4ff', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+          ));
+          grp.add(sh);
+          bladeShards.push({ sh, a: (i / 8) * Math.PI * 2, yOff: ((i % 3) - 1) * 0.38 });
+        }
+      }
+
+      registerVfx(grp, isStorm ? 0.68 : 0.48, (t) => {
+        const e = 1 - Math.pow(1 - t, 3);
+        for (const a of arcs) {
+          const lt = Math.max(0, Math.min(1, (t - a.delay) / 0.66));
+          a.arc.visible = t >= a.delay;
+          a.arc.rotation.z += 0.2 * a.dir;
+          a.arc.scale.setScalar(0.7 + lt * (isStorm ? 0.95 : 0.68));
+          a.arc.material.opacity = (1 - lt) * 0.96;
+        }
+        glint.scale.setScalar(0.35 + Math.sin(t * Math.PI) * (isStorm ? 1.85 : 1.5));
+        glint.rotation.y = t * 6.0;
+        glint.material.opacity = 1 - t;
+        groundRing.scale.setScalar(0.65 + e * (isStorm ? 2.85 : 2.05) * scaleMult);
+        groundRing.material.opacity = (1 - t) * 0.86;
+        for (const it of bladeShards) {
+          const ang = it.a + t * 5.2;
+          const r = (0.45 + e * 1.95) * scaleMult;
+          it.sh.position.set(Math.cos(ang) * r, it.yOff + e * 0.4, Math.sin(ang) * r);
+          it.sh.lookAt(Math.cos(ang + 0.4) * (r + 1), it.yOff + e * 0.4, Math.sin(ang + 0.4) * (r + 1));
+          it.sh.material.opacity = (1 - t) * 0.92;
+        }
+      });
+    } else if (vfxType === 'twin_fists') {
+      // Dual counter-rotating Yin-Yang gold & indigo shockwave spirals (#f5d376 & #5488f5)
+      grp.position.set(dst.x, 0, dst.z);
+      const goldRing = addRing(grp, 0.36, 0.66, '#f5d376', 0.1);
+      const indigoRing = addRing(grp, 0.2, 0.46, '#5488f5', 0.18);
+
+      const goldArc = addSlashArc(grp, 1.15 * scaleMult, 0.095, '#f5d376', Math.PI * 1.35);
+      goldArc.position.y = 1.05;
+      goldArc.rotation.x = Math.PI * 0.44;
+      const indigoArc = addSlashArc(grp, 1.35 * scaleMult, 0.095, '#5488f5', Math.PI * 1.35);
+      indigoArc.position.y = 1.05;
+      indigoArc.rotation.x = -Math.PI * 0.44;
+
+      const orbGeo = new THREE.OctahedronGeometry(0.11 * scaleMult, 0);
+      const spiralOrbs = [];
+      for (let i = 0; i < 10; i++) {
+        const isGold = i % 2 === 0;
+        const orb = noShadow(new THREE.Mesh(
+          orbGeo,
+          new THREE.MeshBasicMaterial({
+            color: isGold ? '#f5d376' : '#5488f5',
+            transparent: true,
+            opacity: 0.95,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        ));
+        grp.add(orb);
+        spiralOrbs.push({ orb, a: (i / 10) * Math.PI * 2, dir: isGold ? 1 : -1 });
+      }
+
+      registerVfx(grp, 0.64, (t) => {
+        const e = 1 - Math.pow(1 - t, 3);
+        goldRing.scale.setScalar(0.55 + e * 2.55 * scaleMult);
+        goldRing.material.opacity = (1 - t) * 0.92;
+        indigoRing.scale.setScalar(0.45 + e * 2.9 * scaleMult);
+        indigoRing.material.opacity = (1 - t) * 0.9;
+
+        goldArc.rotation.z = t * 5.6;
+        goldArc.scale.setScalar(0.65 + e * 0.95);
+        goldArc.material.opacity = (1 - t) * 0.94;
+        indigoArc.rotation.z = -t * 5.6;
+        indigoArc.scale.setScalar(0.6 + e * 1.05);
+        indigoArc.material.opacity = (1 - t) * 0.94;
+
+        for (const it of spiralOrbs) {
+          const ang = it.a + it.dir * t * 4.8;
+          const r = (0.35 + e * 1.75) * scaleMult;
+          it.orb.position.set(Math.cos(ang) * r, 0.38 + e * 1.65 + Math.sin(t * 6 + it.a) * 0.16, Math.sin(ang) * r);
+          it.orb.rotation.y = it.dir * t * 6.0;
+          it.orb.material.opacity = (1 - t) * 0.95;
+        }
+      });
     } else {
       // 'qi_aura' and clean fallback burst
       grp.position.set(dst.x, 0, dst.z);
@@ -2894,6 +3336,8 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     setFormationVisual,
     setMutatorMood,
     setMatchupArcs,
+    setVisualStyle,
+    getVisualStyle,
     syncSquads,
     getUnitModel,
     getUnitHomePos,
@@ -2902,6 +3346,7 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     resetCamera,
     shake,
     spawnVfx,
+    spawnSkillVfx: spawnVfx,
     worldToScreen,
     setSelectedSlot,
     setHighlightedSlots,

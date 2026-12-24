@@ -44,14 +44,27 @@ if (included) {
       await expect(page.locator('#prepDock')).toBeVisible();
       await expect(page.locator('#previewCard')).toBeVisible();
 
+      // Verify Vanillaware hero portraits loaded cleanly in Roster cards & HD-2D standee mode is active
+      await page.waitForFunction(() => {
+        const imgs = Array.from(document.querySelectorAll('#rosterStrip .hc-art img'));
+        return imgs.length >= 3 && imgs.slice(0, 3).every((img) => img.complete && img.naturalWidth > 0);
+      });
+      expect(await page.evaluate(() => window.__game.visualStyle)).toBe('standee');
+
+      // Test 4.0 Loadout Save & Tactician Auto-Recommend
+      await page.locator('#saveLoadoutBtn').click();
+      await expect(page.locator('#loadoutBar .loadout-slot[data-slot="0"]')).toHaveClass(/has-data/);
+      await page.locator('#autoSquadBtn').click();
+
       // Select Formation & Stratagem
       await page.locator('#formationSelect').selectOption('dipper');
       await page.locator('#stratagemSelect').selectOption('armor_shatter');
 
-      // Open Guo Jing Gambits, promote Tier 1 -> Tier 2 (120g -> 20g)
+      // Open Guo Jing Gambits, verify portrait, promote Tier 1 -> Tier 2 (120g -> 20g)
       await page.locator('.hero-card[data-hero-id="guojing"]').click();
       await page.locator('#gambitBtn').click();
       await expect(page.locator('#gambitModal')).toBeVisible();
+      await expect(page.locator('#gambitHeroPortrait')).toBeVisible();
       await expect(page.locator('.gambit-rule-row')).toHaveCount(4);
       await page.locator('#promoteBtn').click();
       await page.locator('#doneGambitBtn').click();
@@ -200,6 +213,14 @@ if (included) {
     await bgmBtn.click();
     await expect(bgmBtn).toHaveAttribute('aria-pressed', 'true');
 
+    // Toggle HD-2D Standee <-> 3D Model mode cleanly
+    const visBtn = page.locator('#visualModeBtn');
+    await expect(visBtn).toHaveAttribute('aria-pressed', 'true');
+    await visBtn.click();
+    expect(await page.evaluate(() => window.__game.visualStyle)).toBe('model');
+    await visBtn.click();
+    expect(await page.evaluate(() => window.__game.visualStyle)).toBe('standee');
+
     // Toggle EN and back to ZH cleanly
     await page.locator('#langBtn').click();
     await expect(page.locator('#battleBtn')).toContainText('START BATTLE');
@@ -208,7 +229,7 @@ if (included) {
     await expect(page.locator('#battleBtn')).toContainText('開戰');
     await expect(arcsBtn).toContainText('相剋線');
 
-    // Start battle at 3x speed and verify live Bond Ultimate cut-in & battle BGM mood
+    // Start battle at 3x speed and verify live dual-portrait Bond Ultimate cut-in & battle BGM mood
     await page.locator('#battleBtn').click();
     expect(await page.evaluate(() => window.__game.bgmMood)).toBe('battle');
     await page.locator('.speed-btn[data-speed="3"]').click();
@@ -217,8 +238,14 @@ if (included) {
       null,
       { timeout: 30_000 },
     );
-    const cutinText = await page.locator('#cutinTitle').textContent();
-    expect((cutinText || '').trim().length).toBeGreaterThan(0);
+    const cutinInfo = await page.evaluate(() => ({
+      title: document.getElementById('cutinTitle')?.textContent?.trim() || '',
+      srcA: document.getElementById('cutinPortraitA')?.getAttribute('src') || '',
+      srcB: document.getElementById('cutinPortraitB')?.getAttribute('src') || '',
+    }));
+    expect(cutinInfo.title.length).toBeGreaterThan(0);
+    expect(cutinInfo.srcA).toContain('/portraits/');
+    expect(cutinInfo.srcB).toContain('/portraits/');
 
     await page.locator('#skipBtn').click();
     await expect(page.locator('#resultOverlay')).toBeVisible();

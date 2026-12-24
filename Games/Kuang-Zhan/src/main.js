@@ -27,6 +27,7 @@ import {
   simulateBattle,
 } from './engine/battle.js';
 import {
+  applyLoadoutSlot,
   applyStageVictory,
   applyTowerChoice,
   buyRelic,
@@ -41,10 +42,12 @@ import {
   markPuzzleSolved,
   placeHeroInSquad,
   promoteHero,
+  recommendBestSquadSetup,
   recordTowerBest,
   removeHeroFromSquad,
   resetHeroGambits,
   saveCampaign,
+  saveLoadoutSlot,
   setFormation,
   setStratagem,
   updateHeroGambits,
@@ -58,20 +61,20 @@ const I18N = {
   zh: {
     back_hub: '← 返回總覽',
     cutin_kicker: '✦ 合體奧義發動 ✦',
-    title_eyebrow: 'THREE.JS 3D 戰術編隊 × 真氣內勁連鎖',
+    title_eyebrow: 'HD-2D 厚塗立繪 × 3D 戰術編隊 × 真氣內勁連鎖',
     game_title: '狂戰',
-    game_subtitle: 'KUANG-ZHAN · 十二群俠 3×2 論劍戰陣',
+    game_subtitle: 'KUANG-ZHAN · 十五群俠 3×2 論劍戰陣',
     title_desc:
-      '排布十二位金庸群俠的 3×2 站位、陣法與錦囊妙計，以真氣 (AP) 出招、內勁 (PP) 見招拆招，突破宗師境界、發動雙俠合體奧義並挑戰無盡論劍塔！',
+      '排布十五位金庸群俠的 3×2 站位、陣法與錦囊妙計，以真氣 (AP) 出招、內勁 (PP) 見招拆招，施展封穴與蓮華復活、發動九組雙俠合體奧義決戰華山之巔！',
     btn_campaign: '踏入江湖・開始遠征',
     btn_continue: '重返江湖・繼續遠征',
     btn_tower: '無盡論劍塔・爬塔',
     btn_puzzle: '殘局破陣・每日論劍',
     btn_sandbox: '自由論劍沙盒',
-    feat_1: '十二群俠與境界突破',
-    feat_2: '五大陣法與錦囊妙計',
-    feat_3: '六組雙俠合體奧義',
-    feat_4: '無盡論劍塔＋六道殘局',
+    feat_1: '十五群俠精繪立繪',
+    feat_2: '五大陣法與軍師妙算',
+    feat_3: '九組雙俠合體奧義',
+    feat_4: '十關遠征＋八道殘局',
     btn_menu: '主選單',
     btn_tower_restart: '↺ 新爬塔',
     btn_daily: '今日殘局',
@@ -81,6 +84,7 @@ const I18N = {
     preset_5v5: '五絕交鋒',
     preset_tw: '天龍武當',
     preset_6v6: '華山滿編',
+    preset_15: '宗師封神',
     preview_label: '戰果預測',
     preview_win: '預計獲勝',
     preview_lose: '預計惜敗',
@@ -91,8 +95,11 @@ const I18N = {
     btn_short_puzzle: '殘局',
     btn_to_sandbox: '沙盒',
     btn_to_campaign: '遠征',
+    btn_visual_standee: '立繪',
+    btn_visual_model: '3D偶',
     btn_arcs_on: '相剋線',
     btn_arcs_off: '相剋線(關)',
+    btn_auto_squad: '✦ 妙算',
     roster_title: '群俠名冊（點選俠客後再點左方 3×2 格上陣）',
     roster_title_puzzle: '殘局固定陣容（無法換人與換秘笈，請換位與調整戰術逆轉！）',
     mini_grid_title: '我方 3×2 陣位',
@@ -112,7 +119,7 @@ const I18N = {
     btn_remove_unit: '撤下陣位',
     btn_done: '完成調整',
     shop_title: '江湖秘笈閣',
-    shop_sub: '購買十二大傳世秘笈與神兵，獲得 +AP、+PP、屠龍回血、寒玉減速或開場護罩',
+    shop_sub: '購買十四大傳世秘笈與神兵，獲得 +AP、+PP、易筋淨化、獨孤破防或開場護罩',
     tower_choice_title: '江湖奇遇 · 三選一強化',
     tower_choice_sub: '選擇一項戰利品帶往下一層論劍台',
     btn_next_stage: '前往下一回',
@@ -143,20 +150,20 @@ const I18N = {
   en: {
     back_hub: '← Game Hub',
     cutin_kicker: '✦ BOND ULTIMATE ✦',
-    title_eyebrow: 'THREE.JS 3D TACTICAL FORMATION × AP/PP CHAINS',
+    title_eyebrow: 'HD-2D PAINTERLY PORTRAITS × 3D TACTICAL FORMATION',
     game_title: 'KUANG-ZHAN',
-    game_subtitle: 'WUXIA LEGENDS · 12 HEROES 3×2 AUTO-BATTLER',
+    game_subtitle: 'WUXIA LEGENDS · 15 HEROES 3×2 AUTO-BATTLER',
     title_desc:
-      'Command 12 martial masters with 5 Formations, 4 Stratagems, Tier Promotions, 6 Bond Ultimates, 6 Tactical Puzzles, and the Roguelike Endless Huashan Tower!',
+      'Command 15 painted martial legends with 5 Formations, 4 Stratagems, Seal & Lotus Revive, 9 Bond Ultimates, 8 Tactical Puzzles, and the Roguelike Endless Huashan Tower!',
     btn_campaign: 'Start Campaign',
     btn_continue: 'Continue Campaign',
     btn_tower: 'Endless Tower',
     btn_puzzle: 'Tactical Puzzles',
     btn_sandbox: 'Free Sandbox',
-    feat_1: '12 Heroes & Promotion',
-    feat_2: '5 Formations & Stratagems',
-    feat_3: '6 Bond Ultimates',
-    feat_4: 'Endless Tower + Puzzles',
+    feat_1: '15 Painted Portraits',
+    feat_2: '5 Formations & Auto-Tactics',
+    feat_3: '9 Bond Ultimates',
+    feat_4: '10 Stages + 8 Puzzles',
     btn_menu: 'Menu',
     btn_tower_restart: '↺ New Run',
     btn_daily: 'Daily',
@@ -166,6 +173,7 @@ const I18N = {
     preset_5v5: '5v5 Masters',
     preset_tw: 'Tianlong & Wudang',
     preset_6v6: '6v6 Summit',
+    preset_15: '6v6 Legends',
     preview_label: 'Battle Preview',
     preview_win: 'Projected Win',
     preview_lose: 'Projected Loss',
@@ -176,8 +184,11 @@ const I18N = {
     btn_short_puzzle: 'Puzzles',
     btn_to_sandbox: 'Sandbox',
     btn_to_campaign: 'Campaign',
+    btn_visual_standee: 'HD-2D',
+    btn_visual_model: '3D',
     btn_arcs_on: 'Arcs',
     btn_arcs_off: 'Arcs Off',
+    btn_auto_squad: '✦ Auto',
     roster_title: 'Heroes (Select hero, then click a left 3×2 tile to deploy)',
     roster_title_puzzle: 'Locked Puzzle Squad (Win purely by 3×2 positioning & Gambits!)',
     mini_grid_title: 'Your 3×2 Grid',
@@ -197,7 +208,7 @@ const I18N = {
     btn_remove_unit: 'Remove from Grid',
     btn_done: 'Done',
     shop_title: 'Wuxia Relic Pavilion',
-    shop_sub: '12 legendary relics granting +AP, +PP, lifesteal-on-kill, frost chill, or opening barriers',
+    shop_sub: '14 legendary relics granting +AP, +PP, cleanse-regen, armor pierce, or opening barriers',
     tower_choice_title: 'Tower Fortune · Pick 1 of 3',
     tower_choice_sub: 'Choose a reward to carry into the next floor',
     btn_next_stage: 'Next Stage',
@@ -234,9 +245,11 @@ const DEBUFF_TEXT = {
   burn: { zh: '灼燒', en: 'BURN' },
   poison: { zh: '劇毒', en: 'PSN' },
   blind: { zh: '致盲', en: 'BLIND' },
+  seal: { zh: '封穴', en: 'SEAL' },
 };
 
 const el = (id) => document.getElementById(id);
+const portraitSrc = (heroId) => `./assets/portraits/${heroId}.webp`;
 
 // ── App State ──
 const app = {
@@ -259,6 +272,8 @@ const app = {
   sandboxHeroConfigs: {},
   showPreview: true,
   showMatchupArcs: true,
+  visualStyle: 'standee', // 'standee' (HD-2D painterly) | 'model' (3D miniature)
+  activeLoadoutSlot: 0,
   selectedHeroId: null,
   editingHeroId: null,
   battleSpeed: 1,
@@ -564,11 +579,20 @@ function spawnFloatingCallout({ worldPos, text, tone = 'damage' }) {
   pop.addEventListener('animationend', () => pop.remove(), { once: true });
 }
 
-function showSkillBanner({ actorName, skillName, kind, side, isPassive, isUltimate }) {
+function showSkillBanner({ actorName, actorHeroId, skillName, kind, side, isPassive, isUltimate }) {
   const banner = el('skillBanner');
   banner.classList.remove('hidden', 'enemy', 'passive');
   if (side === 'enemy') banner.classList.add('enemy');
   if (isPassive) banner.classList.add('passive');
+  const port = el('bannerPortrait');
+  if (port) {
+    if (actorHeroId && HEROES[actorHeroId]) {
+      port.src = portraitSrc(actorHeroId);
+      port.classList.remove('hidden');
+    } else {
+      port.classList.add('hidden');
+    }
+  }
   el('bannerTag').textContent = isUltimate
     ? t('tag_ultimate')
     : kind === 'stratagem'
@@ -583,10 +607,20 @@ function showSkillBanner({ actorName, skillName, kind, side, isPassive, isUltima
   app.bannerTimer = isUltimate ? 1.65 : 1.35;
 }
 
-function showUltimateCutin({ actorName, partnerName, skillZh, skillEn, side }) {
+function showUltimateCutin({ actorName, partnerName, actorHeroId, partnerHeroId, skillZh, skillEn, side }) {
   const box = el('ultimateCutin');
   box.classList.remove('hidden', 'enemy');
   if (side === 'enemy') box.classList.add('enemy');
+  const pA = el('cutinPortraitA');
+  const pB = el('cutinPortraitB');
+  if (pA) {
+    const idA = actorHeroId && HEROES[actorHeroId] ? actorHeroId : 'guojing';
+    pA.src = portraitSrc(idA);
+  }
+  if (pB) {
+    const idB = partnerHeroId && HEROES[partnerHeroId] ? partnerHeroId : (actorHeroId && HEROES[actorHeroId] ? actorHeroId : 'huangrong');
+    pB.src = portraitSrc(idB);
+  }
   el('cutinDuo').textContent = partnerName ? `${actorName} × ${partnerName}` : actorName;
   el('cutinTitle').textContent = app.lang === 'zh' ? (skillZh || skillEn) : (skillEn || skillZh);
   app.cutinTimer = 1.25;
@@ -642,6 +676,7 @@ function refreshPrepSceneAndPreview() {
   renderRosterStrip(playerUnits);
   renderMiniGrid(playerUnits);
   renderTacticsRow();
+  renderLoadoutBar();
   renderPreviewCard();
 
   el('battleBtn').disabled = playerUnits.length === 0;
@@ -684,6 +719,10 @@ function applyI18n() {
       node.textContent = app.showMatchupArcs ? t('btn_arcs_on') : t('btn_arcs_off');
       return;
     }
+    if (key === 'btn_visual_standee') {
+      node.textContent = app.visualStyle === 'standee' ? t('btn_visual_standee') : t('btn_visual_model');
+      return;
+    }
     node.textContent = t(key);
   });
   const langLabel = app.lang === 'zh' ? 'EN' : '中文';
@@ -704,6 +743,40 @@ function applyI18n() {
     sel.append(opt);
   }
   renderTacticsRow();
+  renderLoadoutBar();
+}
+
+function renderLoadoutBar() {
+  const bar = el('loadoutBar');
+  if (!bar) return;
+  const isCampaign = app.mode === 'campaign';
+  const isPuzzle = app.mode === 'puzzle';
+  bar.classList.toggle('hidden', isPuzzle);
+
+  const slots = app.campaign.loadouts || [null, null, null];
+  const labelsZh = ['隊一', '隊二', '隊三'];
+  const labelsEn = ['S1', 'S2', 'S3'];
+  bar.querySelectorAll('.loadout-slot').forEach((btn) => {
+    const idx = Number(btn.dataset.slot) || 0;
+    const saved = slots[idx];
+    btn.disabled = !isCampaign;
+    btn.classList.toggle('hidden', !isCampaign);
+    btn.classList.toggle('has-data', Boolean(saved));
+    btn.classList.toggle('active', idx === app.activeLoadoutSlot);
+    btn.textContent = app.lang === 'zh' ? labelsZh[idx] : labelsEn[idx];
+    btn.title = saved
+      ? (app.lang === 'zh' ? `套用：${saved.labelZh || labelsZh[idx]}` : `Load: ${saved.labelEn || labelsEn[idx]}`)
+      : (app.lang === 'zh' ? '空編隊槽（按 💾 儲存目前陣容）' : 'Empty slot (click 💾 to save)');
+  });
+  const saveBtn = el('saveLoadoutBtn');
+  if (saveBtn) {
+    saveBtn.disabled = !isCampaign;
+    saveBtn.classList.toggle('hidden', !isCampaign);
+  }
+  const autoBtn = el('autoSquadBtn');
+  if (autoBtn) {
+    autoBtn.disabled = isPuzzle;
+  }
 }
 
 function renderTacticsRow() {
@@ -896,8 +969,8 @@ function renderPreviewCard() {
 
   bars.classList.remove('hidden');
   const p = app.lastPreview;
-  const pPct = Math.round((p.playerHpPct ?? 0) * 100);
-  const ePct = Math.round((p.enemyHpPct ?? 0) * 100);
+  const pPct = Math.round(p.playerHpPct ?? 0);
+  const ePct = Math.round(p.enemyHpPct ?? 0);
 
   if (p.winner === 'player') {
     outcomeEl.textContent = t('preview_win');
@@ -956,14 +1029,19 @@ function renderRosterStrip(playerUnits) {
     btn.dataset.heroId = heroId;
     btn.innerHTML = `
       ${isDep ? `<span class="hc-badge">${t('deployed')}</span>` : ''}
-      <div class="hc-top">
-        <span class="hc-name">${app.lang === 'zh' ? h.zh : h.en}${stars}${relicTag}</span>
-        <span class="hc-dot" style="background:${role.color}"></span>
+      <div class="hc-art">
+        <img src="${portraitSrc(heroId)}" alt="" loading="lazy" />
       </div>
-      <div class="hc-role">${app.lang === 'zh' ? role.zh : role.en}</div>
-      <div class="hc-meta">
-        <span>HP ${Math.round(h.stats.hp * (PROMOTION_TIERS[cfg.tier || 1]?.statMult || 1))}</span>
-        <span>SPD ${h.stats.init}</span>
+      <div class="hc-body">
+        <div class="hc-top">
+          <span class="hc-name">${app.lang === 'zh' ? h.zh : h.en}${stars}${relicTag}</span>
+          <span class="hc-dot" style="background:${role.color}"></span>
+        </div>
+        <div class="hc-role">${app.lang === 'zh' ? role.zh : role.en}</div>
+        <div class="hc-meta">
+          <span>HP ${Math.round(h.stats.hp * (PROMOTION_TIERS[cfg.tier || 1]?.statMult || 1))}</span>
+          <span>SPD ${h.stats.init}</span>
+        </div>
       </div>
     `;
     btn.addEventListener('click', () => {
@@ -1001,7 +1079,8 @@ function renderMiniGrid(playerUnits) {
       btn.dataset.col = String(col);
       if (occ) {
         const h = HEROES[occ.heroId];
-        btn.textContent = app.lang === 'zh' ? h.zh : h.en.split(' ')[0];
+        const shortName = app.lang === 'zh' ? h.zh : h.en.split(' ')[0];
+        btn.innerHTML = `<img class="mini-slot-thumb" src="${portraitSrc(occ.heroId)}" alt="" /><span class="mini-slot-name">${shortName}</span>`;
       } else {
         btn.textContent = `${row === 0 ? t('front') : t('back')}${col + 1}`;
       }
@@ -1133,6 +1212,11 @@ function renderGambitModal() {
 
   el('gambitModalTitle').textContent = `${app.lang === 'zh' ? h.zh : h.en} ${tierStars(tier)} · ${app.lang === 'zh' ? '條件戰術與秘笈' : 'Gambits & Relic'}`;
   el('gambitHeroSub').textContent = `${app.lang === 'zh' ? h.titleZh : h.titleEn} · ${app.lang === 'zh' ? ROLE_LABELS[h.role].zh : ROLE_LABELS[h.role].en}`;
+  const gPort = el('gambitHeroPortrait');
+  if (gPort) {
+    gPort.src = portraitSrc(heroId);
+    gPort.alt = app.lang === 'zh' ? h.zh : h.en;
+  }
 
   const b = relic?.bonus || {};
   const m = promo.statMult;
@@ -1481,7 +1565,7 @@ function startBattle() {
   const isBossFight =
     (app.mode === 'campaign' && Boolean(getCurrentStage()?.isBoss))
     || (app.mode === 'tower' && Boolean(app.tower?.currentFloor?.isBoss))
-    || (app.mode === 'sandbox' && app.sandboxPresetId === 'huashan_6v6');
+    || (app.mode === 'sandbox' && (app.sandboxPresetId === 'huashan_6v6' || app.sandboxPresetId === 'legends_15_clash'));
   sfx.battleStart();
   sfx.setBgmMood(isBossFight ? 'boss' : 'battle');
   director.setSpeed(app.battleSpeed);
@@ -1505,6 +1589,9 @@ function playEventSfx(ev) {
     case 'cleanse':
       sfx.heal();
       break;
+    case 'unit_revived':
+      sfx.promote();
+      break;
     case 'reflect':
       sfx.reflect();
       break;
@@ -1515,9 +1602,9 @@ function playEventSfx(ev) {
     case 'counter_attack':
     case 'pursuit': {
       const vfx = ev.vfx || SKILLS[ev.skillId]?.vfx || '';
-      if (vfx.includes('dragon') || vfx.includes('solar') || vfx.includes('heavy')) {
+      if (vfx.includes('dragon') || vfx.includes('solar') || vfx.includes('heavy') || vfx.includes('lotus_palm')) {
         sfx.dragonPalm();
-      } else if (vfx.includes('needle') || vfx.includes('crimson') || vfx.includes('meridian')) {
+      } else if (vfx.includes('needle') || vfx.includes('crimson') || vfx.includes('meridian') || vfx.includes('silver')) {
         sfx.needles();
       } else {
         sfx.slash(Boolean(ev.crit));
@@ -1539,7 +1626,7 @@ function appendLogEntry(ev) {
     cls += ' passive';
   } else if (ev.type === 'unit_defeated') {
     cls += ' ko';
-  } else if (ev.type === 'heal' || ev.type === 'cleanse') {
+  } else if (ev.type === 'heal' || ev.type === 'cleanse' || ev.type === 'unit_revived') {
     cls += ' heal';
   }
   item.className = cls;
@@ -1567,7 +1654,10 @@ function renderMvpBreakdown(result) {
       const nm = heroName(u.heroId, u.aliasZh, u.aliasEn);
       return `
         <div class="mvp-row">
-          <span class="mvp-name${isMvp ? ' is-mvp' : ''}">${isMvp ? '👑 ' : ''}${nm}</span>
+          <span class="mvp-name${isMvp ? ' is-mvp' : ''}">
+            <img class="mvp-thumb" src="${portraitSrc(u.heroId)}" alt="" />
+            <span>${isMvp ? '👑 ' : ''}${nm}</span>
+          </span>
           <div class="mvp-bar-track">
             <div class="mvp-bar-dmg" style="width:${dmgW}%"></div>
             <div class="mvp-bar-heal" style="width:${healW}%"></div>
@@ -1680,8 +1770,8 @@ function handleBattleComplete(result) {
       ? t('draw_heading')
       : t('lose_heading');
 
-  const pPct = Math.round((result.playerHpPct ?? 0) * 100);
-  const ePct = Math.round((result.enemyHpPct ?? 0) * 100);
+  const pPct = Math.round(result.playerHpPct ?? 0);
+  const ePct = Math.round(result.enemyHpPct ?? 0);
   el('resultSub').textContent = app.lang === 'zh'
     ? `我方剩餘血量 ${pPct}% · 敵方剩餘血量 ${ePct}% · 共戰 ${result.stats?.rounds ?? 1} 回合`
     : `Your HP ${pPct}% · Enemy HP ${ePct}% · ${result.stats?.rounds ?? 1} Rounds`;
@@ -1922,6 +2012,22 @@ function wireEvents() {
   el('titleMuteBtn').addEventListener('click', toggleMute);
   el('muteBtn').addEventListener('click', toggleMute);
 
+  const syncVisualButton = () => {
+    const btn = el('visualModeBtn');
+    if (!btn) return;
+    const isStandee = app.visualStyle === 'standee';
+    btn.textContent = isStandee ? t('btn_visual_standee') : t('btn_visual_model');
+    btn.classList.toggle('accent', isStandee);
+    btn.setAttribute('aria-pressed', String(isStandee));
+  };
+  el('visualModeBtn')?.addEventListener('click', () => {
+    sfx.click();
+    app.visualStyle = app.visualStyle === 'standee' ? 'model' : 'standee';
+    stage.setVisualStyle?.(app.visualStyle);
+    syncVisualButton();
+  });
+  syncVisualButton();
+
   const syncArcsButton = () => {
     const btn = el('arcsToggleBtn');
     if (!btn) return;
@@ -1941,6 +2047,36 @@ function wireEvents() {
     }
   });
   syncArcsButton();
+
+  // 4.0 Squad Loadout Slots (Campaign) & Tactician Auto-Recommend
+  document.querySelectorAll('#loadoutBar .loadout-slot').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (app.mode !== 'campaign') return;
+      const idx = Number(btn.dataset.slot) || 0;
+      app.activeLoadoutSlot = idx;
+      if (app.campaign.loadouts?.[idx]) {
+        sfx.place();
+        app.campaign = applyLoadoutSlot(app.campaign, idx, getMaxSquad());
+        saveCampaign(app.campaign);
+        app.selectedHeroId = null;
+        refreshPrepSceneAndPreview();
+      } else {
+        sfx.click();
+        renderLoadoutBar();
+      }
+    });
+  });
+  el('saveLoadoutBtn')?.addEventListener('click', () => {
+    if (app.mode !== 'campaign') return;
+    sfx.promote();
+    app.campaign = saveLoadoutSlot(app.campaign, app.activeLoadoutSlot);
+    saveCampaign(app.campaign);
+    renderLoadoutBar();
+  });
+  el('autoSquadBtn')?.addEventListener('click', () => {
+    if (app.mode === 'puzzle') return;
+    applyAutoRecommend();
+  });
 
   // Campaign Stage Nav
   el('prevStageBtn').addEventListener('click', () => {
@@ -2184,6 +2320,59 @@ function wireEvents() {
   });
 }
 
+function applyAutoRecommend() {
+  if (app.mode === 'puzzle') return null;
+  const enemyUnits = getEnemyPlacements();
+  if (enemyUnits.length === 0) return null;
+  const maxSquad = getMaxSquad();
+  const opts = getBattleOptions();
+
+  const availableIds = app.mode === 'sandbox'
+    ? HERO_IDS
+    : app.mode === 'tower'
+      ? (app.tower?.unlockedHeroes || [])
+      : app.campaign.unlockedHeroes;
+  const heroConfigs = app.mode === 'sandbox'
+    ? app.sandboxHeroConfigs
+    : app.mode === 'tower'
+      ? (app.tower?.heroConfigs || {})
+      : app.campaign.heroConfigs;
+
+  const rec = recommendBestSquadSetup({
+    unlockedHeroes: availableIds,
+    heroConfigs,
+    enemyPlacements: enemyUnits,
+    battleOptions: opts,
+    maxSquad,
+  });
+  if (!rec || !rec.squad?.length) return null;
+
+  sfx.promote();
+  if (app.mode === 'campaign') {
+    app.campaign = {
+      ...app.campaign,
+      squad: rec.squad.map((u) => ({ ...u })),
+      formationId: rec.formationId,
+      stratagemId: rec.stratagemId,
+    };
+    saveCampaign(app.campaign);
+  } else if (app.mode === 'tower' && app.tower) {
+    app.tower = {
+      ...app.tower,
+      squad: rec.squad.map((u) => ({ ...u })),
+      formationId: rec.formationId,
+      stratagemId: rec.stratagemId,
+    };
+  } else if (app.mode === 'sandbox') {
+    app.sandboxPlayer = rec.squad.map((u) => ({ ...u }));
+    app.sandboxFormationId = rec.formationId;
+    app.sandboxStratagemId = rec.stratagemId;
+  }
+  app.selectedHeroId = null;
+  refreshPrepSceneAndPreview();
+  return rec;
+}
+
 function boot() {
   const canvas = el('stageCanvas');
   stage = createWuxiaStage(canvas, {
@@ -2253,6 +2442,7 @@ function boot() {
     get preview() { return app.lastPreview; },
     get matchups() { return app.lastMatchup; },
     get showMatchupArcs() { return app.showMatchupArcs; },
+    get visualStyle() { return app.visualStyle; },
     get bgmMood() { return sfx.getBgmMood(); },
     get bgmEnabled() { return sfx.isBgmEnabled(); },
     get battleResult() { return app.lastBattleResult; },
@@ -2263,6 +2453,7 @@ function boot() {
     openPuzzle: enterPuzzle,
     resetPuzzle: () => { loadPuzzleByIndex(app.puzzleIndex); refreshPrepSceneAndPreview(); },
     openSandbox: enterSandbox,
+    autoRecommend: applyAutoRecommend,
     startBattle,
     skipBattle: () => director?.skipToEnd(),
     setSpeed: (s) => { app.battleSpeed = s; director?.setSpeed(s); },
