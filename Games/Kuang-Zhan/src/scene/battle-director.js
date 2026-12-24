@@ -4,7 +4,7 @@
 // camera push-ins, melee/cover dashes, VFX triggers, floating text, and skipToEnd().
 
 import * as THREE from 'three';
-import { HEROES, SKILLS } from '../data/roster.js';
+import { HEROES, SKILLS, STRATAGEMS } from '../data/roster.js';
 import { getSlotWorldPosition } from './wuxia-stage.js';
 
 const MAJOR_PASSIVES = new Set(['qiankun', 'liaodi', 'xiada', 'meiying']);
@@ -182,14 +182,14 @@ export function createBattleDirector(stage, callbacks = {}) {
     }
   }
 
-  function formatDebuffText(noteZh, skill) {
-    const hint = `${noteZh || ''} ${skill?.debuff || ''}`.toLowerCase();
+  function formatDebuffText(noteZh, skill, debuffType = '') {
+    const hint = `${noteZh || ''} ${skill?.debuff || ''} ${debuffType || ''}`.toLowerCase();
     if (hint.includes('盲') || hint.includes('blind')) return '致盲!';
     if (hint.includes('毒') || hint.includes('poison')) return '中毒!';
     if (hint.includes('灼') || hint.includes('burn')) return '灼燒!';
     if (hint.includes('先攻') || hint.includes('速') || hint.includes('init')) return '減速!';
-    if (hint.includes('破') || hint.includes('def')) return '破防!';
-    if (hint.includes('攻') || hint.includes('atk')) return '削攻!';
+    if (hint.includes('defdown') || hint.includes('破甲') || hint.includes('破') || hint.includes('def')) return '破甲!';
+    if (hint.includes('atkdown') || hint.includes('削攻') || hint.includes('攻') || hint.includes('atk')) return '削攻!';
     return '破防!';
   }
 
@@ -240,6 +240,27 @@ export function createBattleDirector(stage, callbacks = {}) {
         if (aPos) stage?.spawnVfx?.('qi_aura', aPos, aPos, { color: '#ffd966' });
         if (tPos && ev.targetUid !== ev.actorUid) stage?.spawnVfx?.('qi_aura', tPos, tPos, { color: '#ffd966' });
         duration = 0.55;
+        break;
+      }
+
+      case 'stratagem_activate': {
+        const stratSide = ev.side === 'enemy' ? 'enemy' : 'player';
+        const isHostile = ev.stratagemId === 'armor_shatter' || ev.stratagemId === 'toxic_smoke';
+        const fromCenter = new THREE.Vector3(stratSide === 'enemy' ? 3.1 : -3.1, 0.5, 0);
+        const targetSide = ev.targetSide || (isHostile ? (stratSide === 'player' ? 'enemy' : 'player') : stratSide);
+        const targetCenter = new THREE.Vector3(targetSide === 'enemy' ? 3.1 : -3.1, 0.5, 0);
+        if (onBanner) {
+          onBanner({
+            actorName: ev.side === 'enemy' ? '敵軍錦囊' : '我軍錦囊',
+            skillName: STRATAGEMS[ev.stratagemId]?.zh || ev.noteZh || '錦囊妙計',
+            kind: 'stratagem',
+            side: ev.side || 'player',
+            isPassive: true,
+          });
+        }
+        stage?.spawnVfx?.(ev.vfx || 'stratagem_burst', fromCenter, targetCenter, { side: ev.side });
+        stage?.shake?.(0.18, 0.2);
+        duration = 0.62;
         break;
       }
 
@@ -520,7 +541,7 @@ export function createBattleDirector(stage, callbacks = {}) {
         const tUid = ev.targetUid || ev.actorUid;
         const tPos = tUid ? resolveUnitPos(tUid) : new THREE.Vector3();
         stage?.spawnVfx?.(ev.vfx || 'jade_mist', tPos, tPos);
-        emitFloat(tUid, formatDebuffText(ev.noteZh, skill), 'debuff');
+        emitFloat(tUid, formatDebuffText(ev.noteZh, skill, ev.debuff || ev.status || ''), 'debuff');
         duration = 0.34;
         break;
       }

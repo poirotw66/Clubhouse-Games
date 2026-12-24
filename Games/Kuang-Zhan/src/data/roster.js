@@ -1219,6 +1219,42 @@ export const RELICS = Object.freeze({
     cost: 115,
     bonus: { pp: 1, mdef: 8 },
   },
+  tulong_saber: {
+    id: 'tulong_saber',
+    zh: '屠龍寶刀',
+    en: 'Dragon-Slaying Saber',
+    descZh: '外功 +12、暴擊 +20%，擊殺敵人立即回復 20% 生命！',
+    descEn: '+12 ATK, +20% CRIT; defeating a foe restores 20% max HP.',
+    cost: 150,
+    bonus: { atk: 12, crit: 20, killHealPct: 0.2 },
+  },
+  qiankun_bag: {
+    id: 'qiankun_bag',
+    zh: '乾坤一氣袋',
+    en: 'Qiankun Satchel',
+    descZh: '+1 真氣 (AP) 且 +1 內勁 (PP)，但最大生命 -15%！',
+    descEn: '+1 AP & +1 PP, at the cost of -15% max HP.',
+    cost: 165,
+    bonus: { ap: 1, pp: 1, hpPct: -0.15 },
+  },
+  xuanming_jade: {
+    id: 'xuanming_jade',
+    zh: '玄冥寒玉',
+    en: 'Xuanming Frost Jade',
+    descZh: '內勁 +10、內防 +10，每次攻擊附加「減速」壓制敵先攻！',
+    descEn: '+10 MAG, +10 MDEF; attacks inflict INIT Down.',
+    cost: 135,
+    bonus: { mag: 10, mdef: 10, chillOnHit: true },
+  },
+  golden_bell: {
+    id: 'golden_bell',
+    zh: '金鐘罩秘本',
+    en: 'Golden Bell Manual',
+    descZh: '生命 +35、物防 +10，開場自帶 45% 護體氣罩！',
+    descEn: '+35 HP, +10 DEF; starts battle with a 45% single-hit barrier.',
+    cost: 140,
+    bonus: { hp: 35, def: 10, startShield: 0.45 },
+  },
 });
 
 export const RELIC_IDS = Object.freeze(Object.keys(RELICS));
@@ -1744,6 +1780,243 @@ export function getDailyPuzzleIndex(date = new Date()) {
   const dayCode = y * 10000 + m * 100 + d;
   return dayCode % TACTICAL_PUZZLES.length;
 }
+
+// ── 武林陣法 (Formation Stances) ──
+export const FORMATIONS = Object.freeze({
+  none: {
+    id: 'none',
+    zh: '散勢自由陣',
+    en: 'Standard Stance',
+    descZh: '無陣法增減，保持原味屬性。',
+    descEn: 'Balanced baseline with no formation modifiers.',
+    color: '#c8bfa8',
+    effects: {},
+  },
+  spearhead: {
+    id: 'spearhead',
+    zh: '鋒矢衝鋒陣',
+    en: 'Spearhead Charge',
+    descZh: '前排外功/內勁 +18%、暴擊 +12%，但前排防禦 -12%。',
+    descEn: 'Front Row +18% ATK/MAG & +12% CRIT, -12% DEF.',
+    color: '#ff9642',
+    effects: { frontAtkPct: 0.18, frontMagPct: 0.18, frontCrit: 12, frontDefPct: -0.12 },
+  },
+  bagua: {
+    id: 'bagua',
+    zh: '八卦守禦陣',
+    en: 'Bagua Bastion',
+    descZh: '全軍物防/內防 +18%，且前排開場獲得 28% 護體氣罩。',
+    descEn: 'All allies +18% DEF/MDEF; Front Row begins with a 28% barrier.',
+    color: '#62d2f0',
+    effects: { allDefPct: 0.18, allMdefPct: 0.18, frontStartShield: 0.28 },
+  },
+  cloudstep: {
+    id: 'cloudstep',
+    zh: '輕功奇襲陣',
+    en: 'Cloud-Step Ambush',
+    descZh: '後排先攻 +6、閃避 +12%、外功/內勁 +15%。',
+    descEn: 'Back Row +6 INIT, +12% EVA, and +15% ATK/MAG.',
+    color: '#c89cff',
+    effects: { backInit: 6, backEva: 12, backAtkPct: 0.15, backMagPct: 0.15 },
+  },
+  yinyang: {
+    id: 'yinyang',
+    zh: '陰陽回春陣',
+    en: 'Yin-Yang Sanctuary',
+    descZh: '全軍治療效力 +28%，每回合結束全軍回復 8% 最大生命。',
+    descEn: '+28% healing power; all allies recover 8% max HP each round.',
+    color: '#5de8a6',
+    effects: { healBonusPct: 0.28, teamRegenPct: 0.08 },
+  },
+  dipper: {
+    id: 'dipper',
+    zh: '天罡連環陣',
+    en: 'Big Dipper Chain',
+    descZh: '全軍被動反擊／追擊／合體奧義傷害 +25%，主將開場 +1 PP！',
+    descEn: '+25% counter/pursuit/Bond Ult damage; highest-INIT ally gets +1 PP!',
+    color: '#ffd966',
+    effects: { chainDamagePct: 0.25, leadBonusPp: 1 },
+  },
+});
+
+export const FORMATION_IDS = Object.freeze(Object.keys(FORMATIONS));
+
+// ── 戰前錦囊妙計 (Battle Stratagems — deterministic opening maneuvers) ──
+export const STRATAGEMS = Object.freeze({
+  none: {
+    id: 'none',
+    zh: '無錦囊',
+    en: 'No Stratagem',
+    descZh: '不使用戰前錦囊。',
+    descEn: 'No opening stratagem.',
+  },
+  first_strike: {
+    id: 'first_strike',
+    zh: '先發制人',
+    en: 'First Strike',
+    descZh: '開場令我軍全體先攻 +8，搶占先手制敵機先！',
+    descEn: 'Grants all allies +8 INIT at battle start to seize first move.',
+    vfx: 'stratagem_burst',
+  },
+  armor_shatter: {
+    id: 'armor_shatter',
+    zh: '破甲強襲',
+    en: 'Armor Shatter',
+    descZh: '開場重創敵方陣勢，令敵軍前排陷入「破甲」（物防/內防 -25%）！',
+    descEn: 'Inflicts Armor Break (-25% DEF/MDEF) on the enemy front row at start.',
+    vfx: 'stratagem_burst',
+  },
+  qi_surge: {
+    id: 'qi_surge',
+    zh: '連環真氣',
+    en: 'Qi Surge',
+    descZh: '開場為我軍外功/內勁最高的主將額外注入 +1 真氣 (AP)！',
+    descEn: 'Grants +1 bonus AP to your highest-offense hero at battle start.',
+    vfx: 'qi_aura',
+  },
+  toxic_smoke: {
+    id: 'toxic_smoke',
+    zh: '奇門迷煙',
+    en: 'Bewildering Smoke',
+    descZh: '開場向敵方前排拋出奇門迷煙，施加「致盲」與「中毒」！',
+    descEn: 'Envelops enemy front row in Blind & Poison smoke at battle start.',
+    vfx: 'lime_cloud',
+  },
+});
+
+export const STRATAGEM_IDS = Object.freeze(Object.keys(STRATAGEMS));
+
+// ── 俠客武學境界突破 (Hero Promotion Tiers: Lv 1 -> Lv 2 -> Lv 3) ──
+// Tier 3 grants +1 AP to offensive roles or +1 PP to tank/support/control roles!
+export const PROMOTION_TIERS = Object.freeze({
+  1: { tier: 1, zh: '一重・初入江湖', en: 'Tier I · Initiate', cost: 0, statMult: 1.0, bonusAp: 0, bonusPp: 0 },
+  2: { tier: 2, zh: '二重・一代宗師', en: 'Tier II · Master', cost: 100, statMult: 1.12, bonusAp: 0, bonusPp: 0 },
+  3: { tier: 3, zh: '三重・絕頂高手', en: 'Tier III · Legend', cost: 180, statMult: 1.26, bonusResource: true },
+});
+
+export const TIER3_AP_ROLES = Object.freeze(
+  new Set(['duelist', 'phantom', 'berserker', 'aerial', 'warlord', 'marksman'])
+);
+
+// ── 無盡論劍塔・戰場天地異象 (Endless Tower Mutators) ──
+export const TOWER_MUTATORS = Object.freeze({
+  calm: {
+    id: 'calm',
+    zh: '風平浪靜',
+    en: 'Clear Skies',
+    descZh: '無天地異象，純粹比拼武學與陣法。',
+    descEn: 'Standard battlefield conditions.',
+    tint: null,
+    effects: {},
+  },
+  gale_winds: {
+    id: 'gale_winds',
+    zh: '狂風驟雨',
+    en: 'Raging Gale',
+    descZh: '雙方遠程與輕功傷害 +25%，但閃避 -8%。',
+    descEn: 'Ranged & aerial damage +25%, evasion -8% for both sides.',
+    tint: '#58b4d1',
+    effects: { rangedAerialDmgPct: 0.25, evaDelta: -8 },
+  },
+  qi_boil: {
+    id: 'qi_boil',
+    zh: '內勁沸騰',
+    en: 'Boiling Inner Qi',
+    descZh: '雙方全體開場額外 +1 內勁 (PP)，見招拆招火花四濺！',
+    descEn: 'Every combatant starts with +1 bonus PP!',
+    tint: '#d966ff',
+    effects: { bonusPp: 1 },
+  },
+  blood_moon: {
+    id: 'blood_moon',
+    zh: '血月狂戰',
+    en: 'Blood Moon Frenzy',
+    descZh: '雙方暴擊率 +15%、暴擊倍率提升至 1.85×！',
+    descEn: '+15% CRIT and 1.85x critical damage for both sides!',
+    tint: '#ff4763',
+    effects: { critDelta: 15, critMult: 1.85 },
+  },
+  iron_bastion: {
+    id: 'iron_bastion',
+    zh: '玄鐵壁壘',
+    en: 'Iron Bastion',
+    descZh: '雙方前排減傷 20%，破甲與內勁穿透至關重要！',
+    descEn: 'Front Row takes 20% less damage for both sides.',
+    tint: '#e6b84c',
+    effects: { frontMitigation: 0.2 },
+  },
+  rapid_clash: {
+    id: 'rapid_clash',
+    zh: '電光石火',
+    en: 'Lightning Tempo',
+    descZh: '雙方全體開場額外 +1 真氣 (AP)，節奏狂暴加速！',
+    descEn: 'Every combatant starts with +1 bonus AP!',
+    tint: '#5de8a6',
+    effects: { bonusAp: 1 },
+  },
+});
+
+export const TOWER_MUTATOR_IDS = Object.freeze(Object.keys(TOWER_MUTATORS));
+
+// ── 無盡論劍塔・三選一江湖奇遇祝福 (Roguelike Tower Boons) ──
+export const TOWER_BOONS = Object.freeze([
+  {
+    id: 'boon_atk',
+    zh: '神兵淬火',
+    en: 'Tempered Blades',
+    descZh: '我軍全體外功與內勁永久 +14%',
+    descEn: 'All allies gain +14% ATK & MAG for this run.',
+    bonus: { atkPct: 0.14, magPct: 0.14 },
+  },
+  {
+    id: 'boon_hp',
+    zh: '大還丹氣',
+    en: 'Grand Restoration Pill',
+    descZh: '我軍全體最大生命永久 +18%、物防/內防 +3',
+    descEn: 'All allies gain +18% max HP and +3 DEF/MDEF.',
+    bonus: { hpPct: 0.18, def: 3, mdef: 3 },
+  },
+  {
+    id: 'boon_speed',
+    zh: '輕功秘訣',
+    en: 'Wind-Step Secret',
+    descZh: '我軍全體先攻 +6、閃避 +10%',
+    descEn: 'All allies gain +6 INIT and +10% EVA.',
+    bonus: { init: 6, eva: 10 },
+  },
+  {
+    id: 'boon_crit',
+    zh: '破綻洞察',
+    en: 'Eye for Openings',
+    descZh: '我軍全體暴擊 +18%、命中 +12%',
+    descEn: 'All allies gain +18% CRIT and +12% ACC.',
+    bonus: { crit: 18, acc: 12 },
+  },
+  {
+    id: 'boon_pp',
+    zh: '氣海貫通',
+    en: 'Meridian Awakening',
+    descZh: '我軍全體開場額外 +1 內勁 (PP)！',
+    descEn: 'All allies gain +1 PP at battle start!',
+    bonus: { pp: 1 },
+  },
+  {
+    id: 'boon_ult',
+    zh: '雙俠共鳴',
+    en: 'Resonant Bonds',
+    descZh: '我軍合體奧義與反擊／追擊傷害永久 +35%！',
+    descEn: 'Bond Ultimates, counters & pursuits deal +35% damage!',
+    bonus: { chainDamagePct: 0.35 },
+  },
+  {
+    id: 'boon_shield',
+    zh: '金剛護心',
+    en: 'Diamond Heart Ward',
+    descZh: '我軍全體開場自帶 30% 護體氣罩！',
+    descEn: 'All allies start each floor with a 30% single-hit barrier.',
+    bonus: { startShield: 0.3 },
+  },
+]);
 
 export function cloneDefaultGambits(heroId) {
   const h = HEROES[heroId];

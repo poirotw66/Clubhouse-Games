@@ -55,15 +55,16 @@
 
         <div class="title-actions">
           <button id="startBtn" type="button" class="btn-imperial" data-i18n="btn_campaign">踏入江湖・開始遠征</button>
+          <button id="towerBtn" type="button" class="btn-violet" data-i18n="btn_tower">無盡論劍塔・爬塔</button>
           <button id="puzzleBtn" type="button" class="btn-crimson" data-i18n="btn_puzzle">殘局破陣・每日論劍</button>
           <button id="sandboxBtn" type="button" class="btn-jade" data-i18n="btn_sandbox">自由論劍沙盒</button>
         </div>
 
         <div class="title-feature-pills">
-          <span data-i18n="feat_1">十二大金庸群俠</span>
-          <span data-i18n="feat_2">六組雙俠合體奧義</span>
-          <span data-i18n="feat_3">16 種條件式戰術</span>
-          <span data-i18n="feat_4">六道必敗逆轉殘局</span>
+          <span data-i18n="feat_1">十二群俠與境界突破</span>
+          <span data-i18n="feat_2">五大陣法與錦囊妙計</span>
+          <span data-i18n="feat_3">六組雙俠合體奧義</span>
+          <span data-i18n="feat_4">無盡論劍塔＋六道殘局</span>
         </div>
       </div>
     </section>
@@ -79,6 +80,13 @@
             <div id="arenaSubtitle" class="arena-sub">襄陽城門外 · 青石城垣</div>
           </div>
           <button id="nextStageBtn" type="button" class="icon-btn" aria-label="下一關">▶</button>
+        </div>
+        <div id="towerNav" class="stage-nav tower-nav hidden">
+          <div class="stage-meta">
+            <div id="towerFloorTitle" class="stage-title">無盡論劍塔 · 第 1 層</div>
+            <div id="towerMutatorSub" class="arena-sub">風平浪靜 · 最高紀錄 0 層</div>
+          </div>
+          <button id="towerRestartBtn" type="button" class="preset-chip" data-i18n="btn_tower_restart">↺ 新爬塔</button>
         </div>
         <div id="puzzleNav" class="stage-nav puzzle-nav hidden">
           <button id="prevPuzzleBtn" type="button" class="icon-btn" aria-label="上一題">◀</button>
@@ -124,6 +132,7 @@
         <span id="squadCountBadge" class="hud-stat">陣容 3/3</span>
         <span id="goldBadge" class="hud-stat gold">💰 120</span>
         <button id="shopBtn" type="button" class="hud-pill accent" data-i18n="btn_shop">秘笈閣</button>
+        <button id="toTowerBtn" type="button" class="hud-pill" data-i18n="btn_short_tower">論劍塔</button>
         <button id="toPuzzleBtn" type="button" class="hud-pill" data-i18n="btn_short_puzzle">殘局</button>
         <button id="modeSwitchBtn" type="button" class="hud-pill" data-i18n="btn_to_sandbox">沙盒</button>
         <button id="resetCamBtn" type="button" class="hud-pill" title="重置鏡頭">⌖</button>
@@ -157,7 +166,11 @@
       </div>
 
       <div class="dock-right">
-        <button id="gambitBtn" type="button" class="btn-outline" data-i18n="btn_gambit">⚙ 編輯戰術 / 秘笈</button>
+        <div id="tacticsRow" class="tactics-row">
+          <select id="formationSelect" class="tactic-select" aria-label="選擇武林陣法"></select>
+          <select id="stratagemSelect" class="tactic-select" aria-label="選擇戰前錦囊"></select>
+        </div>
+        <button id="gambitBtn" type="button" class="btn-outline" data-i18n="btn_gambit">⚙ 編輯戰術 / 突破</button>
         <button id="battleBtn" type="button" class="btn-battle" data-i18n="btn_battle">開戰・論劍！</button>
       </div>
     </section>
@@ -206,6 +219,10 @@
             <label for="relicSelect" data-i18n="equip_relic">配戴秘笈／神兵</label>
             <select id="relicSelect"></select>
             <div id="relicDesc" class="relic-desc"></div>
+            <div id="promoteRow" class="promote-row">
+              <span id="promoteTierBadge" class="tier-pill">一重・初入江湖</span>
+              <button id="promoteBtn" type="button" class="btn-promote">⚡ 突破至二重（100 兩）</button>
+            </div>
           </div>
         </div>
 
@@ -240,6 +257,19 @@
       </div>
     </div>
 
+    <!-- ENDLESS TOWER 3-CHOICE BOON MODAL -->
+    <div id="towerChoiceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="towerChoiceTitle">
+      <div class="modal-panel tower-choice-panel">
+        <div class="modal-head">
+          <div>
+            <h2 id="towerChoiceTitle" data-i18n="tower_choice_title">江湖奇遇 · 三選一強化</h2>
+            <p id="towerChoiceSub" class="modal-sub" data-i18n="tower_choice_sub">選擇一項戰利品帶往下一層論劍台</p>
+          </div>
+        </div>
+        <div id="towerChoicesGrid" class="tower-choices-grid"></div>
+      </div>
+    </div>
+
     <!-- RESULT OVERLAY -->
     <div id="resultOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="modal-panel result-panel">
@@ -248,6 +278,7 @@
         <p id="resultSub" class="result-sub"></p>
 
         <div id="resultStatsGrid" class="result-stats-grid"></div>
+        <div id="resultMvpBox" class="result-mvp-box hidden"></div>
         <div id="resultRewardsBox" class="result-rewards hidden"></div>
         <div id="resultTipBox" class="result-tip hidden"></div>
 

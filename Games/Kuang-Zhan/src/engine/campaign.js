@@ -5,12 +5,25 @@ import {
   HEROES,
   HERO_IDS,
   RELICS,
+  RELIC_IDS,
+  ARENAS,
+  FORMATIONS,
+  STRATAGEMS,
+  PROMOTION_TIERS,
+  TOWER_MUTATOR_IDS,
+  TOWER_BOONS,
   CAMPAIGN_STAGES,
   TACTICAL_PUZZLES,
   cloneDefaultGambits,
 } from '../data/roster.js';
+import { createRng } from './battle.js';
 
 export const STORAGE_KEY = 'kuang_zhan_save_v1';
+
+function normalizeTier(tier) {
+  const n = Math.floor(Number(tier) || 1);
+  return Math.max(1, Math.min(3, n));
+}
 
 function cloneGambits(gambits, heroId) {
   if (!Array.isArray(gambits)) return cloneDefaultGambits(heroId);
@@ -27,6 +40,7 @@ function buildDefaultHeroConfigs() {
   for (const id of HERO_IDS) {
     configs[id] = {
       relicId: null,
+      tier: 1,
       gambits: cloneDefaultGambits(id),
     };
   }
@@ -39,6 +53,7 @@ function cloneState(state) {
     const src = state.heroConfigs?.[id];
     heroConfigs[id] = {
       relicId: src?.relicId && RELICS[src.relicId] ? src.relicId : null,
+      tier: normalizeTier(src?.tier),
       gambits: cloneGambits(src?.gambits, id),
     };
   }
@@ -49,6 +64,7 @@ function cloneState(state) {
       heroId: u.heroId,
       row: u.row === 1 ? 1 : 0,
       col: Math.max(0, Math.min(2, Number(u.col) || 0)),
+      tier: normalizeTier(u.tier ?? heroConfigs[u.heroId]?.tier ?? 1),
       relicId: u.relicId && RELICS[u.relicId] ? u.relicId : null,
       gambits: cloneGambits(u.gambits, u.heroId),
     }));
@@ -75,6 +91,9 @@ function cloneState(state) {
     ),
     completedStages: [...(state.completedStages || [])],
     completedPuzzles,
+    formationId: state.formationId && FORMATIONS[state.formationId] ? state.formationId : 'none',
+    stratagemId: state.stratagemId && STRATAGEMS[state.stratagemId] ? state.stratagemId : 'none',
+    bestTowerFloor: Math.max(0, Math.floor(Number(state.bestTowerFloor) || 0)),
     squad,
     heroConfigs,
   };
@@ -86,6 +105,7 @@ function syncHeroConfigToSquad(state, heroId) {
   for (const unit of state.squad) {
     if (unit.heroId === heroId) {
       unit.relicId = cfg.relicId;
+      unit.tier = normalizeTier(cfg.tier);
       unit.gambits = cloneGambits(cfg.gambits, heroId);
     }
   }
@@ -101,11 +121,15 @@ export function createInitialCampaign() {
     highestUnlockedStage: 0,
     completedStages: [],
     completedPuzzles: [],
+    formationId: 'none',
+    stratagemId: 'none',
+    bestTowerFloor: 0,
     squad: [
       {
         heroId: 'guojing',
         row: 0,
         col: 1,
+        tier: 1,
         relicId: null,
         gambits: cloneDefaultGambits('guojing'),
       },
@@ -113,6 +137,7 @@ export function createInitialCampaign() {
         heroId: 'linghuchong',
         row: 0,
         col: 0,
+        tier: 1,
         relicId: null,
         gambits: cloneDefaultGambits('linghuchong'),
       },
@@ -120,6 +145,7 @@ export function createInitialCampaign() {
         heroId: 'chenglingsu',
         row: 1,
         col: 1,
+        tier: 1,
         relicId: null,
         gambits: cloneDefaultGambits('chenglingsu'),
       },
@@ -156,6 +182,9 @@ export function loadCampaign() {
       highestUnlockedStage: parsed.highestUnlockedStage ?? 0,
       completedStages: Array.isArray(parsed.completedStages) ? parsed.completedStages : [],
       completedPuzzles: Array.isArray(parsed.completedPuzzles) ? parsed.completedPuzzles : [],
+      formationId: parsed.formationId ?? base.formationId,
+      stratagemId: parsed.stratagemId ?? base.stratagemId,
+      bestTowerFloor: Number.isFinite(parsed.bestTowerFloor) ? parsed.bestTowerFloor : 0,
       squad: Array.isArray(parsed.squad) && parsed.squad.length > 0 ? parsed.squad : base.squad,
       heroConfigs: parsed.heroConfigs || base.heroConfigs,
     });
@@ -257,12 +286,14 @@ export function placeHeroInSquad(state, heroId, row, col, maxSquad = 6) {
 
   const cfg = next.heroConfigs[heroId] || {
     relicId: null,
+    tier: 1,
     gambits: cloneDefaultGambits(heroId),
   };
   const newEntry = {
     heroId,
     row,
     col,
+    tier: normalizeTier(cfg.tier),
     relicId: cfg.relicId,
     gambits: cloneGambits(cfg.gambits, heroId),
   };
@@ -272,6 +303,7 @@ export function placeHeroInSquad(state, heroId, row, col, maxSquad = 6) {
     const occupant = next.squad[occupantIdx];
     next.heroConfigs[occupant.heroId] = {
       relicId: occupant.relicId,
+      tier: normalizeTier(occupant.tier),
       gambits: cloneGambits(occupant.gambits, occupant.heroId),
     };
     next.squad[occupantIdx] = newEntry;
@@ -296,6 +328,7 @@ export function removeHeroFromSquad(state, row, col) {
   const [removed] = next.squad.splice(idx, 1);
   next.heroConfigs[removed.heroId] = {
     relicId: removed.relicId,
+    tier: normalizeTier(removed.tier),
     gambits: cloneGambits(removed.gambits, removed.heroId),
   };
   return next;
@@ -385,6 +418,7 @@ function unlockHeroInState(next, heroId) {
   if (!next.heroConfigs[heroId]) {
     next.heroConfigs[heroId] = {
       relicId: null,
+      tier: 1,
       gambits: cloneDefaultGambits(heroId),
     };
   }
@@ -421,6 +455,401 @@ export function applyStageVictory(state, stageIndex) {
     next.gold += Math.round(stage.rewardGold * 0.4);
   }
 
+  return next;
+}
+
+export function setFormation(state, formationId) {
+  if (!FORMATIONS[formationId]) return state;
+  const next = cloneState(state);
+  next.formationId = formationId;
+  return next;
+}
+
+export function setStratagem(state, stratagemId) {
+  if (!STRATAGEMS[stratagemId]) return state;
+  const next = cloneState(state);
+  next.stratagemId = stratagemId;
+  return next;
+}
+
+export function promoteHero(state, heroId) {
+  if (!HEROES[heroId]) return state;
+  const currentTier = normalizeTier(state.heroConfigs?.[heroId]?.tier);
+  if (currentTier >= 3) return state;
+  const nextTier = currentTier + 1;
+  const cost = PROMOTION_TIERS[nextTier]?.cost || 0;
+  if ((state.gold || 0) < cost) return state;
+
+  const next = cloneState(state);
+  next.gold -= cost;
+  next.heroConfigs[heroId].tier = nextTier;
+  syncHeroConfigToSquad(next, heroId);
+  return next;
+}
+
+export function recordTowerBest(state, floor) {
+  const safeFloor = Math.max(0, Math.floor(Number(floor) || 0));
+  const next = cloneState(state);
+  next.bestTowerFloor = Math.max(next.bestTowerFloor || 0, safeFloor);
+  return next;
+}
+
+// ── Endless Tower Pure State Machine (無盡論劍塔) ──
+
+const ARENA_IDS = Object.freeze(Object.keys(ARENAS));
+const NON_CALM_MUTATOR_IDS = Object.freeze(TOWER_MUTATOR_IDS.filter((id) => id !== 'calm'));
+const BOSS_FORMATIONS = Object.freeze(['spearhead', 'bagua', 'cloudstep', 'yinyang', 'dipper']);
+const FRONT_SLOT_ORDER = Object.freeze([1, 0, 2]);
+const BACK_SLOT_ORDER = Object.freeze([1, 0, 2]);
+
+function pickOpenSlot(occupiedSet, preferRow) {
+  const rowOrder = preferRow === 1 ? [1, 0] : [0, 1];
+  for (const row of rowOrder) {
+    const cols = row === 0 ? FRONT_SLOT_ORDER : BACK_SLOT_ORDER;
+    for (const col of cols) {
+      const key = `${row},${col}`;
+      if (!occupiedSet.has(key)) {
+        occupiedSet.add(key);
+        return { row, col };
+      }
+    }
+  }
+  return null;
+}
+
+function shuffleDeterministic(items, rng) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function cloneTowerRun(runState) {
+  const heroConfigs = {};
+  for (const id of HERO_IDS) {
+    const src = runState.heroConfigs?.[id];
+    heroConfigs[id] = {
+      relicId: src?.relicId && RELICS[src.relicId] ? src.relicId : null,
+      tier: normalizeTier(src?.tier),
+      gambits: cloneGambits(src?.gambits, id),
+    };
+  }
+
+  const squad = (Array.isArray(runState.squad) ? runState.squad : [])
+    .filter((u) => u && HEROES[u.heroId])
+    .map((u) => ({
+      heroId: u.heroId,
+      row: u.row === 1 ? 1 : 0,
+      col: Math.max(0, Math.min(2, Number(u.col) || 0)),
+      tier: normalizeTier(u.tier ?? heroConfigs[u.heroId]?.tier ?? 1),
+      relicId: u.relicId && RELICS[u.relicId] ? u.relicId : null,
+      gambits: cloneGambits(u.gambits, u.heroId),
+    }));
+
+  const currentFloor = runState.currentFloor
+    ? {
+        ...runState.currentFloor,
+        enemies: (runState.currentFloor.enemies || []).map((e) => ({
+          ...e,
+          gambits: cloneGambits(e.gambits, e.heroId),
+        })),
+      }
+    : generateTowerFloor(runState.floor || 1, runState.runSeed || 1001);
+
+  return {
+    unlockedHeroes: [...new Set((runState.unlockedHeroes || []).filter((id) => HEROES[id]))],
+    squad,
+    floor: Math.max(1, Math.floor(Number(runState.floor) || 1)),
+    maxSquad: Math.max(3, Math.min(6, Math.floor(Number(runState.maxSquad) || 3))),
+    boons: [...(runState.boons || [])],
+    relicInventory: [...(runState.relicInventory || []).filter((id) => RELICS[id])],
+    formationId: runState.formationId && FORMATIONS[runState.formationId] ? runState.formationId : 'none',
+    stratagemId: runState.stratagemId && STRATAGEMS[runState.stratagemId] ? runState.stratagemId : 'none',
+    pendingChoices: Array.isArray(runState.pendingChoices)
+      ? runState.pendingChoices.map((c) => ({ ...c }))
+      : null,
+    runSeed: Number.isFinite(Number(runState.runSeed)) ? Math.floor(Number(runState.runSeed)) : 1001,
+    heroConfigs,
+    currentFloor,
+  };
+}
+
+export function generateTowerFloor(floor, runSeed = 1001) {
+  const safeFloor = Math.max(1, Math.floor(Number(floor) || 1));
+  const safeRunSeed = Number.isFinite(Number(runSeed)) ? Math.floor(Number(runSeed)) : 1001;
+  const seed = ((safeRunSeed + safeFloor * 7919) >>> 0) || 1001;
+  const rng = createRng(seed);
+
+  const arenaId = ARENA_IDS[(safeFloor - 1) % ARENA_IDS.length];
+  const mutatorId =
+    safeFloor === 1
+      ? 'calm'
+      : NON_CALM_MUTATOR_IDS[Math.floor(rng() * NON_CALM_MUTATOR_IDS.length)];
+  const isBoss = safeFloor % 3 === 0;
+  const enemyCount = safeFloor === 1 ? 3 : safeFloor <= 3 ? 4 : safeFloor <= 5 ? 5 : 6;
+  const baseScale = Math.round((0.78 + (safeFloor - 1) * 0.065) * 1000) / 1000;
+  const enemyFormationId = isBoss
+    ? BOSS_FORMATIONS[Math.floor(rng() * BOSS_FORMATIONS.length)]
+    : 'none';
+
+  const pickedIds = shuffleDeterministic(HERO_IDS, rng).slice(0, enemyCount);
+  const occupied = new Set();
+  const enemies = pickedIds.map((heroId, idx) => {
+    const hero = HEROES[heroId];
+    const slot = pickOpenSlot(occupied, hero.preferRow ?? 0) || { row: 0, col: idx % 3 };
+    const isBossLead = isBoss && idx === 0;
+    const scale = isBossLead ? Math.round((baseScale + 0.12) * 1000) / 1000 : baseScale;
+    const relicId = isBossLead ? RELICS[RELIC_IDS[Math.floor(rng() * RELIC_IDS.length)]].id : null;
+    const tier = isBossLead && safeFloor >= 6 ? 2 : 1;
+
+    return {
+      heroId,
+      row: slot.row,
+      col: slot.col,
+      scale,
+      tier,
+      relicId,
+      aliasZh: isBossLead ? `塔主・${hero.zh}` : hero.zh,
+      aliasEn: isBossLead ? `Warden ${hero.en}` : hero.en,
+      gambits: cloneDefaultGambits(heroId),
+    };
+  });
+
+  return {
+    floor: safeFloor,
+    arenaId,
+    mutatorId,
+    isBoss,
+    enemyFormationId,
+    scale: baseScale,
+    seed,
+    enemies,
+  };
+}
+
+export function createTowerRun(seed = Date.now() % 100000) {
+  const runSeed = Number.isFinite(Number(seed)) ? Math.floor(Number(seed)) : 1001;
+  const heroConfigs = buildDefaultHeroConfigs();
+  const starterIds = ['guojing', 'linghuchong', 'chenglingsu'];
+
+  return {
+    unlockedHeroes: [...starterIds],
+    squad: [
+      {
+        heroId: 'guojing',
+        row: 0,
+        col: 1,
+        tier: 1,
+        relicId: null,
+        gambits: cloneDefaultGambits('guojing'),
+      },
+      {
+        heroId: 'linghuchong',
+        row: 0,
+        col: 0,
+        tier: 1,
+        relicId: null,
+        gambits: cloneDefaultGambits('linghuchong'),
+      },
+      {
+        heroId: 'chenglingsu',
+        row: 1,
+        col: 1,
+        tier: 1,
+        relicId: null,
+        gambits: cloneDefaultGambits('chenglingsu'),
+      },
+    ],
+    floor: 1,
+    maxSquad: 3,
+    boons: [],
+    relicInventory: [],
+    formationId: 'none',
+    stratagemId: 'none',
+    pendingChoices: null,
+    runSeed,
+    heroConfigs,
+    currentFloor: generateTowerFloor(1, runSeed),
+  };
+}
+
+export function generateTowerChoices(runState) {
+  const safeFloor = Math.max(1, Math.floor(Number(runState.floor) || 1));
+  const safeRunSeed = Number.isFinite(Number(runState.runSeed)) ? Math.floor(Number(runState.runSeed)) : 1001;
+  const rng = createRng(((safeRunSeed + safeFloor * 3571) >>> 0) || 3571);
+  const usedIds = new Set();
+
+  const pickPromotableHero = (excludedHeroId = null) => {
+    const squadIds = (runState.squad || []).map((u) => u.heroId);
+    const deployedCandidates = squadIds.filter(
+      (id) => id !== excludedHeroId && normalizeTier(runState.heroConfigs?.[id]?.tier) < 3
+    );
+    if (deployedCandidates.length > 0) {
+      return deployedCandidates[Math.floor(rng() * deployedCandidates.length)];
+    }
+    const unlockedCandidates = (runState.unlockedHeroes || []).filter(
+      (id) => id !== excludedHeroId && normalizeTier(runState.heroConfigs?.[id]?.tier) < 3
+    );
+    if (unlockedCandidates.length > 0) {
+      return unlockedCandidates[Math.floor(rng() * unlockedCandidates.length)];
+    }
+    return null;
+  };
+
+  const makeBoonChoice = (avoidId = null) => {
+    const pool = TOWER_BOONS.filter((b) => `boon_${b.id}` !== avoidId && !usedIds.has(`boon_${b.id}`));
+    const list = pool.length > 0 ? pool : TOWER_BOONS;
+    const boon = list[Math.floor(rng() * list.length)];
+    const choice = {
+      id: `boon_${boon.id}`,
+      kind: 'boon',
+      boonId: boon.id,
+      zh: `江湖奇遇・${boon.zh}`,
+      en: `Boon: ${boon.en}`,
+      descZh: boon.descZh,
+      descEn: boon.descEn,
+    };
+    usedIds.add(choice.id);
+    return choice;
+  };
+
+  const makePromoteChoice = (heroId) => {
+    const hero = HEROES[heroId];
+    const nextTier = normalizeTier(runState.heroConfigs?.[heroId]?.tier) + 1;
+    const tierInfo = PROMOTION_TIERS[nextTier] || PROMOTION_TIERS[3];
+    const choice = {
+      id: `promote_${heroId}`,
+      kind: 'promote',
+      heroId,
+      zh: `境界突破・${hero.zh}`,
+      en: `Promote ${hero.en}`,
+      descZh: `${hero.zh} 突破至${tierInfo.zh}`,
+      descEn: `Advance ${hero.en} to ${tierInfo.en}`,
+    };
+    usedIds.add(choice.id);
+    return choice;
+  };
+
+  // Choice A: Recruit an unowned hero (if < 12 unlocked), else Promote a deployed hero
+  let choiceA = null;
+  let promotedHeroA = null;
+  const unownedHeroes = HERO_IDS.filter((id) => !(runState.unlockedHeroes || []).includes(id));
+  if (unownedHeroes.length > 0) {
+    const heroId = unownedHeroes[Math.floor(rng() * unownedHeroes.length)];
+    const hero = HEROES[heroId];
+    choiceA = {
+      id: `recruit_${heroId}`,
+      kind: 'recruit',
+      heroId,
+      zh: `招募俠客・${hero.zh}`,
+      en: `Recruit ${hero.en}`,
+      descZh: hero.titleZh,
+      descEn: hero.titleEn,
+    };
+    usedIds.add(choiceA.id);
+  } else {
+    const heroId = pickPromotableHero();
+    if (heroId) {
+      promotedHeroA = heroId;
+      choiceA = makePromoteChoice(heroId);
+    } else {
+      choiceA = makeBoonChoice();
+    }
+  }
+
+  // Choice B: Acquire a random unowned Relic (prioritizing rare/legendary relics >= 135 gold), else Promote
+  let choiceB = null;
+  const ownedRelics = new Set(runState.relicInventory || []);
+  const unownedRelics = RELIC_IDS.filter((id) => !ownedRelics.has(id));
+  if (unownedRelics.length > 0) {
+    const rareUnowned = unownedRelics.filter((id) => (RELICS[id].cost || 0) >= 135);
+    const pool = rareUnowned.length > 0 ? rareUnowned : unownedRelics;
+    const relicId = pool[Math.floor(rng() * pool.length)];
+    const relic = RELICS[relicId];
+    choiceB = {
+      id: `relic_${relicId}`,
+      kind: 'relic',
+      relicId,
+      zh: `神兵秘笈・${relic.zh}`,
+      en: `Relic: ${relic.en}`,
+      descZh: relic.descZh,
+      descEn: relic.descEn,
+    };
+    usedIds.add(choiceB.id);
+  } else {
+    const heroId = pickPromotableHero(promotedHeroA);
+    if (heroId) {
+      choiceB = makePromoteChoice(heroId);
+    } else {
+      choiceB = makeBoonChoice();
+    }
+  }
+
+  // Choice C: Permanent team Boon from TOWER_BOONS
+  const choiceC = makeBoonChoice();
+
+  return [choiceA, choiceB, choiceC];
+}
+
+export function applyTowerChoice(runState, choiceIndex) {
+  const next = cloneTowerRun(runState);
+  const choices =
+    Array.isArray(next.pendingChoices) && next.pendingChoices.length > 0
+      ? next.pendingChoices
+      : generateTowerChoices(next);
+  const choice = choices[choiceIndex];
+  if (!choice) return runState;
+
+  const nextFloor = next.floor + 1;
+  const nextMaxSquad = Math.min(6, 3 + Math.floor(nextFloor / 2));
+
+  if (choice.kind === 'recruit' && HEROES[choice.heroId]) {
+    if (!next.unlockedHeroes.includes(choice.heroId)) {
+      next.unlockedHeroes.push(choice.heroId);
+    }
+    if (!next.heroConfigs[choice.heroId]) {
+      next.heroConfigs[choice.heroId] = {
+        relicId: null,
+        tier: 1,
+        gambits: cloneDefaultGambits(choice.heroId),
+      };
+    }
+    const alreadyInSquad = next.squad.some((u) => u.heroId === choice.heroId);
+    if (!alreadyInSquad && next.squad.length < nextMaxSquad) {
+      const occupied = new Set(next.squad.map((u) => `${u.row},${u.col}`));
+      const slot = pickOpenSlot(occupied, HEROES[choice.heroId].preferRow ?? 0);
+      if (slot) {
+        const cfg = next.heroConfigs[choice.heroId];
+        next.squad.push({
+          heroId: choice.heroId,
+          row: slot.row,
+          col: slot.col,
+          tier: cfg.tier,
+          relicId: cfg.relicId,
+          gambits: cloneGambits(cfg.gambits, choice.heroId),
+        });
+      }
+    }
+  } else if (choice.kind === 'promote' && HEROES[choice.heroId]) {
+    const cfg = next.heroConfigs[choice.heroId];
+    if (cfg && cfg.tier < 3) {
+      cfg.tier = normalizeTier(cfg.tier + 1);
+      syncHeroConfigToSquad(next, choice.heroId);
+    }
+  } else if (choice.kind === 'relic' && RELICS[choice.relicId]) {
+    if (!next.relicInventory.includes(choice.relicId)) {
+      next.relicInventory.push(choice.relicId);
+    }
+  } else if (choice.kind === 'boon' && TOWER_BOONS.some((b) => b.id === choice.boonId)) {
+    next.boons.push(choice.boonId);
+  }
+
+  next.maxSquad = nextMaxSquad;
+  next.floor = nextFloor;
+  next.pendingChoices = null;
+  next.currentFloor = generateTowerFloor(nextFloor, next.runSeed);
   return next;
 }
 

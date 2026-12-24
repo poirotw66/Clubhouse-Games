@@ -4,7 +4,7 @@
 // atmospheric particles, and 18 stylized martial-arts VFX bursts.
 
 import * as THREE from 'three';
-import { ARENAS, HEROES } from '../data/roster.js';
+import { ARENAS, HEROES, FORMATIONS, TOWER_MUTATORS } from '../data/roster.js';
 import { createHeroModel, createGlowDotTexture, createTaijiTexture } from './hero-models.js';
 
 const COL_Z = [-2.3, 0, 2.3];
@@ -746,6 +746,335 @@ function buildAtmosphereParticles(particleType, accentColor) {
   return { points, update };
 }
 
+function addFlatSigilBar(parent, x1, z1, x2, z2, width, mat, y = 0.01) {
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  const len = Math.hypot(dx, dz);
+  if (len <= 0.0001) return null;
+  const mesh = noShadow(new THREE.Mesh(new THREE.PlaneGeometry(len, width), mat));
+  mesh.rotation.order = 'YXZ';
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.rotation.y = -Math.atan2(dz, dx);
+  mesh.position.set((x1 + x2) * 0.5, y, (z1 + z2) * 0.5);
+  parent.add(mesh);
+  return mesh;
+}
+
+function makeSigilMat(color, opacity = 0.7) {
+  return new THREE.MeshBasicMaterial({
+    color,
+    transparent: true,
+    opacity,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+}
+
+function buildFormationSigil(side, formationId) {
+  const def = FORMATIONS[formationId];
+  if (!def || formationId === 'none') return null;
+
+  const group = new THREE.Group();
+  group.name = `formation_${side}_${formationId}`;
+  group.position.set(side === 'enemy' ? 3.15 : -3.15, 0.03, 0);
+  if (side === 'enemy') group.rotation.y = Math.PI;
+  const spinDir = side === 'enemy' ? -1 : 1;
+
+  if (formationId === 'spearhead') {
+    const chevrons = [
+      { tipX: 1.98, tailX: 0.32, spanZ: 2.86, width: 0.16, color: '#ff9642', baseOp: 0.78 },
+      { tipX: 0.96, tailX: -0.74, spanZ: 2.28, width: 0.13, color: '#ffbe55', baseOp: 0.62 },
+      { tipX: -0.14, tailX: -1.78, spanZ: 1.66, width: 0.11, color: '#ff7728', baseOp: 0.48 },
+    ];
+    const items = [];
+    for (let i = 0; i < chevrons.length; i++) {
+      const c = chevrons[i];
+      const mat = makeSigilMat(c.color, c.baseOp);
+      const sub = new THREE.Group();
+      addFlatSigilBar(sub, c.tailX, -c.spanZ, c.tipX, 0, c.width, mat, 0.008 + i * 0.002);
+      addFlatSigilBar(sub, c.tailX, c.spanZ, c.tipX, 0, c.width, mat, 0.008 + i * 0.002);
+      group.add(sub);
+      items.push({ sub, mat, baseOp: c.baseOp, phase: i * 1.15 });
+    }
+    const shaftMat = makeSigilMat('#ffd26a', 0.42);
+    addFlatSigilBar(group, -1.85, 0, 1.92, 0, 0.1, shaftMat, 0.006);
+    const tipMat = makeSigilMat('#ffe48f', 0.85);
+    const tip = noShadow(new THREE.Mesh(new THREE.CircleGeometry(0.32, 4), tipMat));
+    tip.rotation.x = -Math.PI / 2;
+    tip.scale.set(1.25, 0.72, 1);
+    tip.position.set(1.98, 0.014, 0);
+    group.add(tip);
+
+    return {
+      group,
+      updateFn: (t) => {
+        for (const it of items) {
+          const wave = 0.5 + 0.5 * Math.sin(t * 3.8 - it.phase);
+          it.sub.position.x = wave * 0.09;
+          it.mat.opacity = it.baseOp * (0.62 + wave * 0.52);
+        }
+        const tipPulse = 0.5 + 0.5 * Math.sin(t * 4.4);
+        tip.scale.set(1.15 + tipPulse * 0.22, 0.68 + tipPulse * 0.14, 1);
+        tipMat.opacity = 0.65 + tipPulse * 0.32;
+        shaftMat.opacity = 0.28 + tipPulse * 0.24;
+      },
+    };
+  }
+
+  if (formationId === 'bagua') {
+    const outerSpin = new THREE.Group();
+    const innerSpin = new THREE.Group();
+    group.add(outerSpin, innerSpin);
+
+    const outerMat = makeSigilMat('#62d2f0', 0.66);
+    const outerRing = noShadow(new THREE.Mesh(new THREE.RingGeometry(2.58, 2.74, 8), outerMat));
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.y = 0.008;
+    outerSpin.add(outerRing);
+
+    const rimMat = makeSigilMat('#a6f0ff', 0.44);
+    const rimRing = noShadow(new THREE.Mesh(new THREE.RingGeometry(2.8, 2.86, 8), rimMat));
+    rimRing.rotation.x = -Math.PI / 2;
+    rimRing.position.y = 0.006;
+    outerSpin.add(rimRing);
+
+    const barMat = makeSigilMat('#9ae8ff', 0.72);
+    const nodeGeo = new THREE.BoxGeometry(0.14, 0.04, 0.14);
+    const trigramBits = [7, 3, 5, 1, 6, 2, 4, 0];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const trigram = new THREE.Group();
+      trigram.rotation.y = a;
+      const bits = trigramBits[i];
+      for (let b = 0; b < 3; b++) {
+        const r = 1.98 + b * 0.17;
+        if ((bits >> b) & 1) {
+          addFlatSigilBar(trigram, r, -0.34, r, 0.34, 0.075, barMat, 0.012);
+        } else {
+          addFlatSigilBar(trigram, r, -0.34, r, -0.07, 0.075, barMat, 0.012);
+          addFlatSigilBar(trigram, r, 0.07, r, 0.34, 0.075, barMat, 0.012);
+        }
+      }
+      outerSpin.add(trigram);
+
+      const va = (i / 8) * Math.PI * 2;
+      const node = noShadow(new THREE.Mesh(nodeGeo, rimMat));
+      node.position.set(Math.cos(va) * 2.66, 0.02, Math.sin(va) * 2.66);
+      node.rotation.y = -va + Math.PI / 4;
+      outerSpin.add(node);
+    }
+
+    const innerMat = makeSigilMat('#4fb4d6', 0.56);
+    const innerOct = noShadow(new THREE.Mesh(new THREE.RingGeometry(1.36, 1.48, 8), innerMat));
+    innerOct.rotation.x = -Math.PI / 2;
+    innerOct.position.y = 0.01;
+    const coreOct = noShadow(new THREE.Mesh(new THREE.RingGeometry(0.56, 0.65, 8), innerMat));
+    coreOct.rotation.x = -Math.PI / 2;
+    coreOct.position.y = 0.012;
+    innerSpin.add(innerOct, coreOct);
+
+    return {
+      group,
+      updateFn: (t) => {
+        outerSpin.rotation.y = t * 0.22 * spinDir;
+        innerSpin.rotation.y = -t * 0.18 * spinDir;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 2.1);
+        outerMat.opacity = 0.5 + pulse * 0.24;
+        barMat.opacity = 0.55 + pulse * 0.28;
+        innerMat.opacity = 0.4 + (1 - pulse) * 0.25;
+      },
+    };
+  }
+
+  if (formationId === 'cloudstep') {
+    const backAnchor = new THREE.Group();
+    backAnchor.position.set(-1.05, 0, 0);
+    group.add(backAnchor);
+
+    const spinA = new THREE.Group();
+    const spinB = new THREE.Group();
+    backAnchor.add(spinA, spinB);
+
+    const arcMats = [
+      makeSigilMat('#c89cff', 0.72),
+      makeSigilMat('#e8d4ff', 0.64),
+      makeSigilMat('#a36eff', 0.56),
+    ];
+    const arcSpecs = [
+      { parent: spinA, rIn: 1.56, rOut: 1.78, start: 0.15, len: Math.PI * 0.85, y: 0.012, mat: arcMats[0] },
+      { parent: spinA, rIn: 1.56, rOut: 1.78, start: Math.PI + 0.15, len: Math.PI * 0.72, y: 0.012, mat: arcMats[1] },
+      { parent: spinB, rIn: 2.02, rOut: 2.18, start: 0.7, len: Math.PI * 0.65, y: 0.018, mat: arcMats[2] },
+      { parent: spinB, rIn: 1.12, rOut: 1.24, start: Math.PI * 1.1, len: Math.PI * 0.9, y: 0.016, mat: arcMats[1] },
+    ];
+    for (const s of arcSpecs) {
+      const arc = noShadow(new THREE.Mesh(new THREE.RingGeometry(s.rIn, s.rOut, 20, 1, s.start, s.len), s.mat));
+      arc.rotation.x = -Math.PI / 2;
+      arc.position.y = s.y;
+      s.parent.add(arc);
+    }
+
+    // Elongated wind crescents framing the full 3-column backline
+    const wingMat = makeSigilMat('#d8b8ff', 0.52);
+    for (const dirZ of [-1, 1]) {
+      const wing = noShadow(new THREE.Mesh(new THREE.RingGeometry(1.12, 1.28, 14, 1, 0.25, Math.PI * 0.72), wingMat));
+      wing.rotation.order = 'YXZ';
+      wing.rotation.x = -Math.PI / 2;
+      wing.rotation.y = dirZ > 0 ? Math.PI * 0.25 : -Math.PI * 0.75;
+      wing.position.set(0, 0.008, dirZ * 1.85);
+      backAnchor.add(wing);
+    }
+
+    const moteGeo = new THREE.OctahedronGeometry(0.11, 0);
+    const moteMat = makeSigilMat('#f0e4ff', 0.85);
+    const motes = [];
+    for (let i = 0; i < 6; i++) {
+      const m = noShadow(new THREE.Mesh(moteGeo, moteMat));
+      backAnchor.add(m);
+      motes.push({ m, phase: (i / 6) * Math.PI * 2 });
+    }
+
+    return {
+      group,
+      updateFn: (t) => {
+        spinA.rotation.y = t * 0.95 * spinDir;
+        spinB.rotation.y = -t * 0.62 * spinDir;
+        const breeze = 0.5 + 0.5 * Math.sin(t * 2.8);
+        wingMat.opacity = 0.34 + breeze * 0.28;
+        arcMats[0].opacity = 0.52 + breeze * 0.28;
+        arcMats[1].opacity = 0.44 + (1 - breeze) * 0.28;
+        for (const it of motes) {
+          const a = t * 1.35 * spinDir + it.phase;
+          it.m.position.set(Math.cos(a) * 1.05, 0.14 + Math.sin(a * 2) * 0.12, Math.sin(a) * 2.85);
+          it.m.rotation.y = t * 2.6 + it.phase;
+          it.m.scale.setScalar(0.85 + 0.25 * Math.sin(t * 4 + it.phase));
+        }
+      },
+    };
+  }
+
+  if (formationId === 'yinyang') {
+    const outerRingMat = makeSigilMat('#5de8a6', 0.68);
+    const midRingMat = makeSigilMat('#b8ffe0', 0.52);
+    const innerRingMat = makeSigilMat('#3fd690', 0.72);
+    const petalMatA = makeSigilMat('#5de8a6', 0.52);
+    const petalMatB = makeSigilMat('#c4ffe4', 0.44);
+
+    const ringOuter = noShadow(new THREE.Mesh(new THREE.RingGeometry(2.44, 2.6, 28), outerRingMat));
+    ringOuter.rotation.x = -Math.PI / 2;
+    ringOuter.position.y = 0.008;
+    const ringMid = noShadow(new THREE.Mesh(new THREE.RingGeometry(1.72, 1.82, 24), midRingMat));
+    ringMid.rotation.x = -Math.PI / 2;
+    ringMid.position.y = 0.01;
+    const ringInner = noShadow(new THREE.Mesh(new THREE.RingGeometry(0.84, 0.96, 24), innerRingMat));
+    ringInner.rotation.x = -Math.PI / 2;
+    ringInner.position.y = 0.012;
+    group.add(ringOuter, ringMid, ringInner);
+
+    const lotusPivot = new THREE.Group();
+    const petalGeo = new THREE.CircleGeometry(0.46, 4);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const petal = noShadow(new THREE.Mesh(petalGeo, i % 2 === 0 ? petalMatA : petalMatB));
+      petal.rotation.order = 'YXZ';
+      petal.rotation.x = -Math.PI / 2;
+      petal.rotation.y = a;
+      petal.scale.set(1.62, 0.62, 1);
+      petal.position.set(Math.cos(a) * 1.66, 0.011, -Math.sin(a) * 1.66);
+      lotusPivot.add(petal);
+
+      const ba = a + Math.PI / 8;
+      const bud = noShadow(new THREE.Mesh(petalGeo, petalMatB));
+      bud.rotation.order = 'YXZ';
+      bud.rotation.x = -Math.PI / 2;
+      bud.rotation.y = ba;
+      bud.scale.set(0.85, 0.36, 1);
+      bud.position.set(Math.cos(ba) * 2.18, 0.014, -Math.sin(ba) * 2.18);
+      lotusPivot.add(bud);
+    }
+    group.add(lotusPivot);
+
+    return {
+      group,
+      updateFn: (t) => {
+        lotusPivot.rotation.y = t * 0.14 * spinDir;
+        const breathe = 0.5 + 0.5 * Math.sin(t * 2.0);
+        const s = 0.965 + breathe * 0.06;
+        group.scale.set(s, 1, s);
+        outerRingMat.opacity = 0.48 + breathe * 0.28;
+        innerRingMat.opacity = 0.5 + (1 - breathe) * 0.3;
+        midRingMat.opacity = 0.36 + breathe * 0.24;
+        petalMatA.opacity = 0.38 + breathe * 0.24;
+        petalMatB.opacity = 0.28 + (1 - breathe) * 0.24;
+      },
+    };
+  }
+
+  // 'dipper' — 7-star Big Dipper constellation
+  const stars = [
+    [1.22, 2.18],   // 天樞
+    [0.18, 2.38],   // 天璇
+    [-0.45, 1.24],  // 天璣
+    [0.64, 1.02],   // 天權
+    [0.48, -0.22],  // 玉衡
+    [-0.08, -1.42], // 開陽
+    [-1.08, -2.52], // 搖光
+  ];
+  const edges = [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]];
+
+  const faintRingMat = makeSigilMat('#ffd966', 0.24);
+  const faintRing = noShadow(new THREE.Mesh(new THREE.RingGeometry(2.68, 2.75, 24), faintRingMat));
+  faintRing.rotation.x = -Math.PI / 2;
+  faintRing.position.y = 0.005;
+  group.add(faintRing);
+
+  const lineMat = makeSigilMat('#ffd966', 0.62);
+  for (const [a, b] of edges) {
+    addFlatSigilBar(group, stars[a][0], stars[a][1], stars[b][0], stars[b][1], 0.075, lineMat, 0.01);
+  }
+
+  const starNodes = [];
+  const coreGeo = new THREE.OctahedronGeometry(0.16, 0);
+  const haloGeo = new THREE.RingGeometry(0.19, 0.32, 6);
+  for (let i = 0; i < stars.length; i++) {
+    const [sx, sz] = stars[i];
+    const node = new THREE.Group();
+    node.position.set(sx, 0.018, sz);
+
+    const coreMat = makeSigilMat('#fff2b8', 0.94);
+    const core = noShadow(new THREE.Mesh(coreGeo, coreMat));
+    core.scale.set(1, 0.35, 1);
+
+    const haloMat = makeSigilMat('#ffd966', 0.68);
+    const halo = noShadow(new THREE.Mesh(haloGeo, haloMat));
+    halo.rotation.x = -Math.PI / 2;
+
+    addFlatSigilBar(node, -0.36, 0, 0.36, 0, 0.04, haloMat, 0.004);
+    addFlatSigilBar(node, 0, -0.36, 0, 0.36, 0.04, haloMat, 0.004);
+
+    node.add(core, halo);
+    group.add(node);
+    starNodes.push({ core, halo, coreMat, haloMat, phase: i * 0.62 });
+  }
+
+  return {
+    group,
+    updateFn: (t) => {
+      for (const sn of starNodes) {
+        const twinkle = 0.5 + 0.5 * Math.sin(t * 3.4 - sn.phase);
+        const s = 0.86 + twinkle * 0.34;
+        sn.halo.scale.setScalar(s);
+        sn.halo.rotation.z = t * 0.6 * spinDir + sn.phase;
+        sn.core.scale.set(0.9 + twinkle * 0.25, 0.35, 0.9 + twinkle * 0.25);
+        sn.coreMat.opacity = 0.72 + twinkle * 0.28;
+        sn.haloMat.opacity = 0.42 + twinkle * 0.42;
+      }
+      lineMat.opacity = 0.44 + 0.22 * (0.5 + 0.5 * Math.sin(t * 2.2));
+      faintRingMat.opacity = 0.16 + 0.12 * (0.5 + 0.5 * Math.cos(t * 1.6));
+    },
+  };
+}
+
 export function createWuxiaStage(canvas, callbacks = {}) {
   const { onSlotClick, onSlotHover, onFrame } = callbacks;
 
@@ -935,15 +1264,74 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     }
   }
 
+  // Formation ground sigils container (one optional sigil per side)
+  const formationGroup = new THREE.Group();
+  formationGroup.name = 'formationSigils';
+  scene.add(formationGroup);
+  const formationEntries = { player: null, enemy: null };
+
+  function setFormationVisual(side, formationId) {
+    const safeSide = side === 'enemy' ? 'enemy' : 'player';
+    const safeId = FORMATIONS[formationId] ? formationId : 'none';
+    const prev = formationEntries[safeSide];
+    if ((prev?.id || 'none') === safeId) return;
+    if (prev) {
+      formationGroup.remove(prev.group);
+      disposeObjectTree(prev.group);
+      formationEntries[safeSide] = null;
+    }
+    if (safeId === 'none') return;
+    const built = buildFormationSigil(safeSide, safeId);
+    if (!built) return;
+    formationGroup.add(built.group);
+    formationEntries[safeSide] = { id: safeId, group: built.group, updateFn: built.updateFn };
+  }
+
   // Arena container & particle system
   let arenaGroup = null;
   let arenaAnims = [];
   let particleSys = null;
   let currentArenaId = null;
 
+  // Base arena lighting colors (restored when mutator mood resets to 'calm')
+  const baseFogColor = new THREE.Color(ARENAS.xiangyang.fogColor);
+  const baseRimColor = new THREE.Color('#8fd2ff');
+  const baseAccentColor = new THREE.Color(ARENAS.xiangyang.accentColor);
+  const baseMoonColor = new THREE.Color('#ffe3ad');
+  let currentMutatorId = 'calm';
+
+  function setMutatorMood(mutatorId) {
+    const mutator = TOWER_MUTATORS[mutatorId] || TOWER_MUTATORS.calm;
+    currentMutatorId = mutator.id;
+    const tintHex = mutator.tint;
+
+    if (!tintHex) {
+      scene.fog.color.copy(baseFogColor);
+      scene.fog.density = 0.024;
+      rimLight.color.copy(baseRimColor);
+      rimLight.intensity = 0.9;
+      accentLight.color.copy(baseAccentColor);
+      accentLight.intensity = 1.35;
+      moonMat.color.copy(baseMoonColor);
+      return;
+    }
+
+    const tintColor = new THREE.Color(tintHex);
+    scene.fog.color.copy(baseFogColor).lerp(tintColor, 0.28);
+    scene.fog.density = mutator.id === 'blood_moon' ? 0.029 : mutator.id === 'gale_winds' ? 0.027 : 0.026;
+    rimLight.color.copy(baseRimColor).lerp(tintColor, 0.62);
+    rimLight.intensity = mutator.id === 'blood_moon' ? 1.18 : 1.08;
+    accentLight.color.copy(baseAccentColor).lerp(tintColor, 0.58);
+    accentLight.intensity = mutator.id === 'qi_boil' || mutator.id === 'rapid_clash' ? 1.65 : 1.5;
+    moonMat.color.copy(baseMoonColor).lerp(tintColor, mutator.id === 'blood_moon' ? 0.72 : 0.35);
+  }
+
   function setArena(arenaId) {
     const arena = ARENAS[arenaId] || ARENAS.xiangyang;
-    if (arena.id === currentArenaId && arenaGroup) return;
+    if (arena.id === currentArenaId && arenaGroup) {
+      if (currentMutatorId !== 'calm') setMutatorMood('calm');
+      return;
+    }
     currentArenaId = arena.id;
 
     if (arenaGroup) {
@@ -964,13 +1352,15 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     skyMat.map = createSkyGradientTexture(arena.skyTop, arena.skyBottom, arena.accentColor);
     skyMat.needsUpdate = true;
 
-    scene.fog.color.set(arena.fogColor);
+    baseFogColor.set(arena.fogColor);
+    baseRimColor.set(arena.id === 'heimuya' ? '#ff6384' : arena.id === 'taohua' ? '#ffc2d9' : arena.id === 'huashan' ? '#9be8ff' : '#8fd2ff');
+    baseAccentColor.set(arena.accentColor);
+    baseMoonColor.set(arena.id === 'heimuya' ? '#ff5c72' : arena.id === 'huashan' ? '#e8f7ff' : '#ffe3ad');
+
     hemiLight.color.set(arena.ambientColor);
     hemiLight.groundColor.set(arena.groundColor);
     sunLight.color.set(arena.sunColor);
-    accentLight.color.set(arena.accentColor);
-    rimLight.color.set(arena.id === 'heimuya' ? '#ff6384' : arena.id === 'taohua' ? '#ffc2d9' : arena.id === 'huashan' ? '#9be8ff' : '#8fd2ff');
-    moonMat.color.set(arena.id === 'heimuya' ? '#ff5c72' : arena.id === 'huashan' ? '#e8f7ff' : '#ffe3ad');
+    setMutatorMood('calm');
 
     const built = buildArenaBackdrop(arena);
     arenaGroup = built.group;
@@ -1855,6 +2245,187 @@ export function createWuxiaStage(canvas, callbacks = {}) {
           }
         }
       });
+    } else if (vfxType === 'stratagem_burst') {
+      grp.position.set(dst.x, 0, dst.z);
+      const goldRing = addRing(grp, 0.72, 1.18, '#ffd966', 0.08);
+      const jadeRing = addRing(grp, 0.45, 0.84, '#5de8a6', 0.14);
+      const coreRing = addRing(grp, 0.18, 0.42, '#fff4c4', 0.2);
+
+      // Unrolling imperial edict scroll plane + twin golden scroll rods
+      const edictMat = new THREE.MeshBasicMaterial({
+        color: '#ffe07d',
+        transparent: true,
+        opacity: 0.38,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const edict = noShadow(new THREE.Mesh(new THREE.PlaneGeometry(3.6 * scaleMult, 1.35 * scaleMult), edictMat));
+      edict.rotation.x = -Math.PI / 2;
+      edict.position.y = 0.22;
+      const rodGeo = new THREE.CylinderGeometry(0.08, 0.08, 3.8 * scaleMult, 8);
+      rodGeo.rotateX(Math.PI / 2);
+      const rodMat = new THREE.MeshBasicMaterial({
+        color: '#ffd966',
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const rodL = noShadow(new THREE.Mesh(rodGeo, rodMat));
+      const rodR = noShadow(new THREE.Mesh(rodGeo, rodMat));
+      rodL.position.set(-0.2, 0.24, 0);
+      rodR.position.set(0.2, 0.24, 0);
+      grp.add(edict, rodL, rodR);
+
+      // Central imperial pillar + 6 rising golden/jade beams across the 3x2 grid
+      const centerPillar = noShadow(new THREE.Mesh(
+        new THREE.CylinderGeometry(0.88, 1.32, 6.8, 10, 1, true),
+        new THREE.MeshBasicMaterial({ color: '#ffd966', transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+      ));
+      centerPillar.position.y = 3.4;
+      grp.add(centerPillar);
+
+      const beams = [];
+      const beamOffsets = [
+        [-1.05, -2.2], [-1.05, 0], [-1.05, 2.2],
+        [1.05, -2.2], [1.05, 0], [1.05, 2.2],
+      ];
+      const beamGeo = new THREE.CylinderGeometry(0.16, 0.3, 5.4, 8, 1, true);
+      for (let i = 0; i < beamOffsets.length; i++) {
+        const [bx, bz] = beamOffsets[i];
+        const bMat = new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? '#ffd966' : '#5de8a6',
+          transparent: true,
+          opacity: 0.56,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const beam = noShadow(new THREE.Mesh(beamGeo, bMat));
+        beam.position.set(bx, 1.8, bz);
+        grp.add(beam);
+        beams.push({ beam, delay: i * 0.04 });
+      }
+
+      const moteGeo = new THREE.OctahedronGeometry(0.12, 0);
+      const motes = [];
+      for (let i = 0; i < 10; i++) {
+        const m = noShadow(new THREE.Mesh(
+          moteGeo,
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#fff2b8' : '#7ef5be', transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false })
+        ));
+        grp.add(m);
+        motes.push({ m, a: (i / 10) * Math.PI * 2 });
+      }
+
+      registerVfx(grp, 0.95, (t) => {
+        const e = 1 - Math.pow(1 - t, 3);
+        const fade = t > 0.6 ? (1 - t) / 0.4 : 1;
+        goldRing.scale.setScalar(0.5 + e * 4.4 * scaleMult);
+        goldRing.material.opacity = (1 - t) * 0.94;
+        jadeRing.scale.setScalar(0.4 + e * 3.8 * scaleMult);
+        jadeRing.material.opacity = (1 - t) * 0.88;
+        coreRing.scale.setScalar(0.45 + e * 2.6 * scaleMult);
+        coreRing.material.opacity = (1 - t) * 0.82;
+
+        edict.scale.set(0.15 + e * 1.15, 1 + e * 0.55, 1);
+        edict.position.y = 0.22 + e * 0.55;
+        edictMat.opacity = fade * 0.42;
+        const spread = (0.25 + e * 1.95) * scaleMult;
+        rodL.position.set(-spread, 0.24 + e * 0.55, 0);
+        rodR.position.set(spread, 0.24 + e * 0.55, 0);
+        rodMat.opacity = fade * 0.92;
+
+        centerPillar.scale.set(0.65 + e * 0.95, 0.5 + e * 0.75, 0.65 + e * 0.95);
+        centerPillar.material.opacity = fade * 0.36;
+
+        for (const it of beams) {
+          const lt = Math.max(0, Math.min(1, (t - it.delay) / 0.76));
+          it.beam.visible = t >= it.delay;
+          it.beam.position.y = 0.8 + lt * 2.8;
+          it.beam.scale.set(0.75 + lt * 0.6, 0.4 + Math.sin(lt * Math.PI) * 0.9, 0.75 + lt * 0.6);
+          it.beam.material.opacity = (1 - lt) * 0.62;
+        }
+        for (const it of motes) {
+          const r = 0.6 + e * 2.9 * scaleMult;
+          it.m.position.set(Math.cos(it.a + t * 2.8) * r, 0.35 + e * 3.6, Math.sin(it.a + t * 2.8) * r);
+          it.m.rotation.y = t * 4.5 + it.a;
+          it.m.material.opacity = (1 - t) * 0.95;
+        }
+      });
+    } else if (vfxType === 'frost_nova') {
+      grp.position.set(dst.x, 0, dst.z);
+      const outerRing = addRing(grp, 0.42, 0.74, '#7ee8ff', 0.09);
+      const innerHex = noShadow(new THREE.Mesh(
+        new THREE.TorusGeometry(0.75 * scaleMult, 0.048, 4, 6),
+        new THREE.MeshBasicMaterial({ color: '#e6fbff', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+      ));
+      innerHex.rotation.x = Math.PI / 2;
+      innerHex.position.y = 0.14;
+      grp.add(innerHex);
+
+      const core = noShadow(new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.42 * scaleMult, 0),
+        new THREE.MeshBasicMaterial({ color: '#d8f8ff', transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false })
+      ));
+      core.scale.set(0.85, 1.45, 0.85);
+      core.position.y = 0.95;
+      grp.add(core);
+
+      const spikeGeo = new THREE.ConeGeometry(0.14 * scaleMult, 0.86 * scaleMult, 4);
+      const spikes = [];
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const m = new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? '#66dcff' : '#eefaff',
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const sp = noShadow(new THREE.Mesh(spikeGeo, m));
+        sp.rotation.order = 'YXZ';
+        sp.rotation.y = -a;
+        sp.rotation.z = -1.05;
+        grp.add(sp);
+        spikes.push({ sp, a });
+      }
+
+      const shardGeo = new THREE.OctahedronGeometry(0.085, 0);
+      const shards = [];
+      for (let i = 0; i < 8; i++) {
+        const sh = noShadow(new THREE.Mesh(
+          shardGeo,
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#a8f0ff' : '#ffffff', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+        ));
+        grp.add(sh);
+        shards.push({ sh, a: (i / 8) * Math.PI * 2 });
+      }
+
+      registerVfx(grp, 0.62, (t) => {
+        const e = 1 - Math.pow(1 - t, 3);
+        outerRing.scale.setScalar(0.55 + e * 3.1 * scaleMult);
+        outerRing.material.opacity = (1 - t) * 0.92;
+        innerHex.scale.setScalar(0.55 + e * 2.55 * scaleMult);
+        innerHex.rotation.z = t * 1.6;
+        innerHex.material.opacity = (1 - t) * 0.95;
+        core.scale.set(0.65 + e * 0.85, 1.15 + e * 0.9, 0.65 + e * 0.85);
+        core.rotation.y = t * 3.6;
+        core.material.opacity = (1 - t) * 0.92;
+        for (const it of spikes) {
+          const r = 0.25 + e * 1.68 * scaleMult;
+          it.sp.position.set(Math.cos(it.a) * r, 0.35 + Math.sin(t * Math.PI) * 0.35, Math.sin(it.a) * r);
+          it.sp.scale.setScalar(0.6 + e * 0.72);
+          it.sp.material.opacity = (1 - t) * 0.94;
+        }
+        for (const it of shards) {
+          const r = 0.35 + e * 2.1 * scaleMult;
+          it.sh.position.set(Math.cos(it.a + t * 2.1) * r, 0.55 + e * 1.8, Math.sin(it.a + t * 2.1) * r);
+          it.sh.rotation.set(t * 4, it.a, t * 3);
+          it.sh.material.opacity = (1 - t) * 0.92;
+        }
+      });
     } else {
       // 'qi_aura' and clean fallback burst
       grp.position.set(dst.x, 0, dst.z);
@@ -2045,6 +2616,8 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     if (!paused) {
       elapsedTime += dt;
       for (const fn of arenaAnims) fn(elapsedTime);
+      if (formationEntries.player?.updateFn) formationEntries.player.updateFn(elapsedTime);
+      if (formationEntries.enemy?.updateFn) formationEntries.enemy.updateFn(elapsedTime);
       if (particleSys) particleSys.update(dt, elapsedTime);
       for (const entry of unitEntries.values()) {
         entry.model.update(dt, elapsedTime);
@@ -2202,6 +2775,9 @@ export function createWuxiaStage(canvas, callbacks = {}) {
       particleSys.points.geometry.dispose();
       particleSys.points.material.dispose();
     }
+    disposeObjectTree(formationGroup);
+    formationEntries.player = null;
+    formationEntries.enemy = null;
     disposeObjectTree(tileGroup);
     disposeObjectTree(skyDome);
     disposeObjectTree(moon);
@@ -2214,6 +2790,8 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     camera,
     renderer,
     setArena,
+    setFormationVisual,
+    setMutatorMood,
     syncSquads,
     getUnitModel,
     getUnitHomePos,

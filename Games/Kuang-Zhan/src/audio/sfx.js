@@ -148,5 +148,16 @@ export function createWuxiaSfx() {
         tone(PENTATONIC[idx] * 1.5, { type: 'triangle', dur: 0.28, gain: 0.09, delay: 0.06 + i * 0.045 });
       });
     },
+    promote() {
+      [0, 3, 5, 7].forEach((idx, i) => {
+        tone(PENTATONIC[idx] * 1.25, { type: 'triangle', dur: 0.26, gain: 0.1, delay: i * 0.06 });
+      });
+      tone(783.99, { type: 'sine', dur: 0.42, gain: 0.11, delay: 0.24 });
+    },
+    stratagem() {
+      tone(146.83, { type: 'sine', dur: 0.34, gain: 0.18, endFreq: 92 });
+      tone(587.33, { type: 'triangle', dur: 0.24, gain: 0.09, delay: 0.05 });
+      tone(880.0, { type: 'sine', dur: 0.26, gain: 0.08, delay: 0.12 });
+    },
   };
 }

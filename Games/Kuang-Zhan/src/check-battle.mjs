@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { HEROES, SKILLS, CAMPAIGN_STAGES, RELICS, TACTICAL_PUZZLES, cloneDefaultGambits } from './data/roster.js';
+import {
+  HEROES,
+  SKILLS,
+  CAMPAIGN_STAGES,
+  RELICS,
+  TACTICAL_PUZZLES,
+  TOWER_MUTATORS,
+  cloneDefaultGambits,
+} from './data/roster.js';
 import {
   createRng,
   computeActiveBonds,
@@ -25,6 +33,14 @@ import {
   updateHeroGambits,
   resetHeroGambits,
   applyStageVictory,
+  setFormation,
+  setStratagem,
+  promoteHero,
+  recordTowerBest,
+  createTowerRun,
+  generateTowerFloor,
+  generateTowerChoices,
+  applyTowerChoice,
   createSandboxPreset,
 } from './engine/campaign.js';
 
@@ -1095,6 +1111,418 @@ test('16. Kuang-Zhan 2.0 campaign: markPuzzleSolved, getPuzzle, unlockRecruit2 (
   const twRes = simulateBattle(tw.playerPlacements, tw.enemyPlacements, { seed: tw.seed });
   assert.ok(twRes.stats.bondUltimates >= 2, 'tianlong_wudang preset should unleash multiple Bond Ultimates');
   assert.ok(SKILLS.qiaofeng_roar.pattern === 'all_enemies');
+});
+
+// ── 17. All 5 Formations measurably alter stats / shield / regen / PP / chain damage ──
+test('17. Formations (spearhead, bagua, cloudstep, yinyang, dipper) apply exact modifiers', () => {
+  const pair = [
+    { heroId: 'guojing', row: 0, col: 1 },
+    { heroId: 'chenglingsu', row: 1, col: 1 },
+  ];
+  const base = instantiateSquad(pair, 'player', { formationId: 'none' });
+  const spear = instantiateSquad(pair, 'player', { formationId: 'spearhead' });
+  assert.ok(spear[0].atk > base[0].atk && spear[0].mag > base[0].mag, 'spearhead boosts front ATK/MAG');
+  assert.equal(spear[0].crit, base[0].crit + 12, 'spearhead grants front +12 CRIT');
+  assert.ok(spear[0].def < base[0].def, 'spearhead reduces front DEF');
+  assert.equal(spear[1].atk, base[1].atk, 'spearhead leaves back row ATK unchanged');
+
+  const bagua = instantiateSquad(pair, 'player', { formationId: 'bagua' });
+  assert.ok(bagua[0].def > base[0].def && bagua[0].mdef > base[0].mdef, 'bagua boosts front DEF/MDEF');
+  assert.ok(bagua[1].def > base[1].def && bagua[1].mdef > base[1].mdef, 'bagua boosts back DEF/MDEF');
+  assert.equal(bagua[0].shieldMitigation, 0.28, 'bagua grants front 28% start shield');
+  assert.equal(bagua[1].shieldMitigation, 0, 'bagua does not shield back row');
+
+  const cloud = instantiateSquad(pair, 'player', { formationId: 'cloudstep' });
+  assert.equal(cloud[1].init, base[1].init + 6, 'cloudstep grants back +6 INIT');
+  assert.equal(cloud[1].eva, base[1].eva + 12, 'cloudstep grants back +12 EVA');
+  assert.ok(cloud[1].atk > base[1].atk && cloud[1].mag > base[1].mag, 'cloudstep boosts back ATK/MAG');
+  assert.equal(cloud[0].init, base[0].init, 'cloudstep leaves front INIT unchanged');
+
+  // yinyang: +28% healing bonus + 8% maxHp round-end team regen
+  const healBase = simulateBattle(
+    [
+      { heroId: 'guojing', row: 0, col: 1, gambits: [] },
+      { heroId: 'chenglingsu', row: 1, col: 1, gambits: [{ skillId: 'yaowang_heal', cond1: 'any', cond2: 'any', enabled: true }] },
+    ],
+    [{ heroId: 'yangguo', row: 0, col: 1, scale: 1.5, gambits: [{ skillId: 'xuantie_pierce', cond1: 'any', cond2: 'any', enabled: true }] }],
+    { seed: 1701, maxRounds: 1, playerFormation: 'none' }
+  );
+  const healYin = simulateBattle(
+    [
+      { heroId: 'guojing', row: 0, col: 1, gambits: [] },
+      { heroId: 'chenglingsu', row: 1, col: 1, gambits: [{ skillId: 'yaowang_heal', cond1: 'any', cond2: 'any', enabled: true }] },
+    ],
+    [{ heroId: 'yangguo', row: 0, col: 1, scale: 1.5, gambits: [{ skillId: 'xuantie_pierce', cond1: 'any', cond2: 'any', enabled: true }] }],
+    { seed: 1701, maxRounds: 1, playerFormation: 'yinyang' }
+  );
+  const baseHealEvt = healBase.events.find((e) => e.type === 'heal' && e.skillId === 'yaowang_heal');
+  const yinHealEvt = healYin.events.find((e) => e.type === 'heal' && e.skillId === 'yaowang_heal');
+  assert.ok(baseHealEvt && yinHealEvt && yinHealEvt.amount > baseHealEvt.amount, 'yinyang boosts active healing');
+  const yinRegen = healYin.events.find((e) => e.type === 'heal' && e.skillId === 'yinyang');
+  assert.ok(yinRegen && yinRegen.amount > 0, 'yinyang heals damaged units at round end');
+
+  // dipper: highest-INIT ally gets +1 PP & counters/pursuits/Bond Ults deal +25% damage
+  const dipperSquad = instantiateSquad(
+    [
+      { heroId: 'guojing', row: 0, col: 1 }, // init 13
+      { heroId: 'linghuchong', row: 0, col: 0 }, // init 25 (highest)
+    ],
+    'player',
+    { formationId: 'dipper' }
+  );
+  assert.equal(dipperSquad.find((u) => u.heroId === 'linghuchong').pp, 3, 'dipper grants highest-INIT ally +1 PP');
+  assert.equal(dipperSquad.find((u) => u.heroId === 'guojing').pp, 2, 'dipper grants +1 PP only to highest-INIT ally');
+
+  const chainBase = simulateBattle(
+    [
+      { heroId: 'guojing', row: 0, col: 0 },
+      { heroId: 'huangrong', row: 1, col: 0 },
+    ],
+    [{ heroId: 'guojing', row: 0, col: 1, scale: 2.0, gambits: [] }],
+    { seed: 1702, maxRounds: 1, playerFormation: 'none' }
+  );
+  const chainDipper = simulateBattle(
+    [
+      { heroId: 'guojing', row: 0, col: 0 },
+      { heroId: 'huangrong', row: 1, col: 0 },
+    ],
+    [{ heroId: 'guojing', row: 0, col: 1, scale: 2.0, gambits: [] }],
+    { seed: 1702, maxRounds: 1, playerFormation: 'dipper' }
+  );
+  const ultBase = chainBase.events.find((e) => e.type === 'attack_hit' && e.skillId === 'ult_xialv');
+  const ultDipper = chainDipper.events.find((e) => e.type === 'attack_hit' && e.skillId === 'ult_xialv');
+  assert.ok(ultBase && ultDipper && ultDipper.amount > ultBase.amount, 'dipper boosts Bond Ultimate damage');
+  const pursuitBase = chainBase.events.find((e) => e.type === 'pursuit' && e.skillId === 'taohua_pursuit');
+  const pursuitDipper = chainDipper.events.find((e) => e.type === 'pursuit' && e.skillId === 'taohua_pursuit');
+  assert.ok(pursuitBase && pursuitDipper && pursuitDipper.amount > pursuitBase.amount, 'dipper boosts pursuit damage');
+});
+
+// ── 18. All 4 Stratagems emit stratagem_activate and apply exact effects ──
+test('18. Stratagems (first_strike, armor_shatter, qi_surge, toxic_smoke) emit & apply effects', () => {
+  const fsRes = simulateBattle(
+    [
+      { heroId: 'guojing', row: 0, col: 1, gambits: [] },
+      { heroId: 'chenglingsu', row: 1, col: 1, gambits: [] },
+    ],
+    [{ heroId: 'guojing', row: 0, col: 1, scale: 1.5, gambits: [] }],
+    { seed: 1801, maxRounds: 1, playerStratagem: 'first_strike' }
+  );
+  assert.ok(
+    fsRes.events.some((e) => e.type === 'stratagem_activate' && e.side === 'player' && e.stratagemId === 'first_strike'),
+    'first_strike emits stratagem_activate'
+  );
+  const fsBuff = fsRes.events.find((e) => e.type === 'buff_apply' && e.skillId === 'first_strike');
+  assert.ok(fsBuff && fsBuff.targetUids.length === 2);
+  assert.equal(fsRes.finalUnits.find((u) => u.uid === 'player_0_1_guojing').init, HEROES.guojing.stats.init + 8);
+
+  // armor_shatter: applies defDown (-25% DEF & MDEF) and increases damage
+  const asNone = simulateBattle(
+    [{ heroId: 'linghuchong', row: 0, col: 1, gambits: [{ skillId: 'dugu_pojian', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [
+      { heroId: 'guojing', row: 0, col: 1, scale: 1.4, gambits: [] },
+      { heroId: 'chenglingsu', row: 1, col: 1, scale: 1.4, gambits: [] },
+    ],
+    { seed: 1802, maxRounds: 1, playerStratagem: 'none' }
+  );
+  const asRes = simulateBattle(
+    [{ heroId: 'linghuchong', row: 0, col: 1, gambits: [{ skillId: 'dugu_pojian', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [
+      { heroId: 'guojing', row: 0, col: 1, scale: 1.4, gambits: [] },
+      { heroId: 'chenglingsu', row: 1, col: 1, scale: 1.4, gambits: [] },
+    ],
+    { seed: 1802, maxRounds: 1, playerStratagem: 'armor_shatter' }
+  );
+  assert.ok(asRes.events.some((e) => e.type === 'stratagem_activate' && e.stratagemId === 'armor_shatter'));
+  const defDownEvt = asRes.events.find((e) => e.type === 'debuff_apply' && e.debuff === 'defDown');
+  assert.ok(defDownEvt && defDownEvt.targetUid === 'enemy_0_1_guojing', 'armor_shatter targets enemy front row');
+  assert.equal(
+    defDownEvt.targetState.def,
+    Math.round(Math.round(HEROES.guojing.stats.def * 1.4) * 0.75),
+    'defDown reduces effective DEF by 25%'
+  );
+  const baseHit = asNone.events.find((e) => e.type === 'attack_hit');
+  const shredHit = asRes.events.find((e) => e.type === 'attack_hit');
+  assert.ok(shredHit.amount > baseHit.amount, 'defDown increases incoming damage');
+
+  // armor_shatter defDown is cleansable by yaowang_heal
+  const cleanseRes = simulateBattle(
+    [{ heroId: 'guojing', row: 0, col: 1, gambits: [] }],
+    [{ heroId: 'chenglingsu', row: 1, col: 1, gambits: [{ skillId: 'yaowang_heal', cond1: 'any', cond2: 'any', enabled: true }] }],
+    { seed: 1803, maxRounds: 1, playerStratagem: 'armor_shatter' }
+  );
+  const cleanseHealEvt = cleanseRes.events.find((e) => e.type === 'heal' && e.skillId === 'yaowang_heal');
+  assert.ok(cleanseHealEvt, 'yaowang_heal should fire to cleanse defDown');
+  assert.deepEqual(cleanseHealEvt.targetState.debuffs, [], 'yaowang_heal clears defDown');
+  assert.ok(
+    !cleanseRes.finalUnits.find((u) => u.side === 'enemy').debuffs.includes('defDown'),
+    'defDown should remain cleansed'
+  );
+
+  // qi_surge: +1 AP to highest Math.max(atk, mag) alive ally
+  const qsRes = simulateBattle(
+    [
+      { heroId: 'guojing', row: 0, col: 1, gambits: [] }, // max(27,10)=27
+      { heroId: 'yangguo', row: 0, col: 0, gambits: [] }, // max(35,14)=35 (highest)
+      { heroId: 'chenglingsu', row: 1, col: 1, gambits: [] }, // max(10,29)=29
+    ],
+    [{ heroId: 'guojing', row: 0, col: 1, scale: 2.0, gambits: [] }],
+    { seed: 1804, maxRounds: 1, playerStratagem: 'qi_surge' }
+  );
+  assert.ok(qsRes.events.some((e) => e.type === 'stratagem_activate' && e.stratagemId === 'qi_surge'));
+  const apEvt = qsRes.events.find((e) => e.type === 'refund_ap' && e.skillId === 'qi_surge');
+  assert.ok(apEvt && apEvt.targetUid === 'player_0_0_yangguo' && apEvt.amount === 1);
+
+  // toxic_smoke: blind AND poison on enemy front row (or back row when front empty)
+  const tsRes = simulateBattle(
+    [{ heroId: 'guojing', row: 0, col: 1, gambits: [] }],
+    [{ heroId: 'huangrong', row: 1, col: 1, scale: 1.5, gambits: [] }],
+    { seed: 1805, maxRounds: 1, playerStratagem: 'toxic_smoke' }
+  );
+  assert.ok(tsRes.events.some((e) => e.type === 'stratagem_activate' && e.stratagemId === 'toxic_smoke'));
+  assert.ok(tsRes.events.some((e) => e.type === 'debuff_apply' && e.skillId === 'toxic_smoke' && e.debuff === 'blind'));
+  assert.ok(tsRes.events.some((e) => e.type === 'debuff_apply' && e.skillId === 'toxic_smoke' && e.debuff === 'poison'));
+  assert.ok(tsRes.events.some((e) => e.type === 'dot_tick' && e.debuff === 'poison'), 'poison DoT ticks at end of round 1');
+});
+
+// ── 19. Hero Promotion Tiers (1 -> 2 -> 3) & Campaign Formation/Stratagem helpers ──
+test('19. Hero Promotion (Tier 1 -> 2 -> 3) scales stats, grants AP/PP, and syncs campaign state', () => {
+  let state = createInitialCampaign();
+  assert.equal(state.formationId, 'none');
+  assert.equal(state.stratagemId, 'none');
+  assert.equal(state.bestTowerFloor, 0);
+  assert.equal(state.heroConfigs.linghuchong.tier, 1);
+
+  state = setFormation(state, 'dipper');
+  state = setStratagem(state, 'qi_surge');
+  assert.equal(state.formationId, 'dipper');
+  assert.equal(state.stratagemId, 'qi_surge');
+  assert.equal(setFormation(state, 'invalid').formationId, 'dipper');
+  assert.equal(setStratagem(state, 'invalid').stratagemId, 'qi_surge');
+
+  // Give enough gold to test Tier 1 -> 2 (100) and Tier 2 -> 3 (180)
+  state.gold = 90;
+  assert.equal(promoteHero(state, 'linghuchong').heroConfigs.linghuchong.tier, 1, 'Insufficient gold blocks Tier 2');
+
+  state.gold = 600;
+  state = promoteHero(state, 'linghuchong');
+  assert.equal(state.gold, 500);
+  assert.equal(state.heroConfigs.linghuchong.tier, 2);
+  assert.equal(state.squad.find((u) => u.heroId === 'linghuchong').tier, 2);
+
+  state = promoteHero(state, 'linghuchong');
+  assert.equal(state.gold, 320);
+  assert.equal(state.heroConfigs.linghuchong.tier, 3);
+  assert.equal(promoteHero(state, 'linghuchong').gold, 320, 'Tier 3 cannot promote further');
+
+  // Promote tank (guojing) to Tier 3 -> +1 PP
+  state = promoteHero(promoteHero(state, 'guojing'), 'guojing');
+  assert.equal(state.gold, 40);
+  assert.equal(state.heroConfigs.guojing.tier, 3);
+
+  const t1 = buildUnitSnapshot(instantiateSquad([{ heroId: 'linghuchong', row: 0, col: 0, tier: 1 }], 'player')[0]);
+  const t2 = buildUnitSnapshot(instantiateSquad([{ heroId: 'linghuchong', row: 0, col: 0, tier: 2 }], 'player')[0]);
+  const t3Off = buildUnitSnapshot(instantiateSquad([{ heroId: 'linghuchong', row: 0, col: 0, tier: 3 }], 'player')[0]);
+  const t3Tank = buildUnitSnapshot(instantiateSquad([{ heroId: 'guojing', row: 0, col: 1, tier: 3 }], 'player')[0]);
+  const t3Heal = buildUnitSnapshot(instantiateSquad([{ heroId: 'chenglingsu', row: 1, col: 1, tier: 3 }], 'player')[0]);
+
+  assert.equal(t1.tier, 1);
+  assert.equal(t2.tier, 2);
+  assert.ok(t2.maxHp > t1.maxHp && t2.atk > t1.atk && t2.def > t1.def);
+  assert.equal(t3Off.tier, 3);
+  assert.ok(t3Off.maxHp > t2.maxHp && t3Off.atk > t2.atk);
+  assert.equal(t3Off.maxAp, HEROES.linghuchong.stats.ap + 1, 'Offensive Tier 3 role grants +1 AP');
+  assert.equal(t3Off.maxPp, HEROES.linghuchong.stats.pp);
+  assert.equal(t3Tank.maxPp, HEROES.guojing.stats.pp + 1, 'Vanguard Tier 3 role grants +1 PP');
+  assert.equal(t3Tank.maxAp, HEROES.guojing.stats.ap);
+  assert.equal(t3Heal.maxPp, HEROES.chenglingsu.stats.pp + 1, 'Healer Tier 3 role grants +1 PP');
+});
+
+// ── 20. New Legendary Relics + Per-Unit Contribution & MVP tracking ──
+test('20. New Relics (tulong_saber, qiankun_bag, xuanming_jade, golden_bell) & MVP tracking', () => {
+  // qiankun_bag: +1 AP, +1 PP, -15% HP (min 40)
+  const qkNormal = instantiateSquad([{ heroId: 'guojing', row: 0, col: 1, relicId: 'qiankun_bag' }], 'player')[0];
+  assert.equal(qkNormal.maxAp, HEROES.guojing.stats.ap + 1);
+  assert.equal(qkNormal.maxPp, HEROES.guojing.stats.pp + 1);
+  assert.equal(qkNormal.maxHp, Math.round(HEROES.guojing.stats.hp * 0.85));
+  const qkLow = instantiateSquad([{ heroId: 'chenglingsu', row: 1, col: 1, scale: 0.25, relicId: 'qiankun_bag' }], 'player')[0];
+  assert.equal(qkLow.maxHp, 40, 'qiankun_bag enforces minimum 40 maxHp');
+
+  // golden_bell: startShield 0.45 mitigates first hit
+  const bellUnit = buildUnitSnapshot(instantiateSquad([{ heroId: 'guojing', row: 0, col: 1, relicId: 'golden_bell' }], 'player')[0]);
+  assert.equal(bellUnit.shielded, true);
+  const noBellHit = simulateBattle(
+    [{ heroId: 'guojing', row: 0, col: 1, gambits: [] }],
+    [{ heroId: 'linghuchong', row: 0, col: 1, gambits: [{ skillId: 'dugu_pojian', cond1: 'any', cond2: 'any', enabled: true }] }],
+    { seed: 2001, maxRounds: 1 }
+  ).events.find((e) => e.type === 'attack_hit');
+  const bellHit = simulateBattle(
+    [{ heroId: 'guojing', row: 0, col: 1, relicId: 'golden_bell', gambits: [] }],
+    [{ heroId: 'linghuchong', row: 0, col: 1, gambits: [{ skillId: 'dugu_pojian', cond1: 'any', cond2: 'any', enabled: true }] }],
+    { seed: 2001, maxRounds: 1 }
+  ).events.find((e) => e.type === 'attack_hit');
+  assert.ok(bellHit.amount < noBellHit.amount, 'golden_bell mitigates first incoming hit');
+
+  // tulong_saber: killHealPct heals self 20% maxHp on kill
+  const tulongRes = simulateBattle(
+    [{ heroId: 'linghuchong', row: 0, col: 1, relicId: 'tulong_saber', gambits: [{ skillId: 'dugu_pojian', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [
+      { heroId: 'linghuchong', row: 0, col: 1, scale: 0.35, relicId: 'lingbo_scroll', gambits: [{ skillId: 'dugu_pojian', cond1: 'any', cond2: 'any', enabled: true }] },
+    ],
+    { seed: 2002, maxRounds: 2 }
+  );
+  const killHealEvt = tulongRes.events.find((e) => e.type === 'heal' && e.skillId === 'tulong_saber');
+  const firstHitOnPlayer = tulongRes.events.find((e) => e.type === 'attack_hit' && e.targetUid === 'player_0_1_linghuchong');
+  assert.ok(firstHitOnPlayer && killHealEvt, 'tulong_saber heals wielder upon defeating an enemy');
+  assert.equal(
+    killHealEvt.amount,
+    Math.min(firstHitOnPlayer.amount, Math.round(HEROES.linghuchong.stats.hp * 0.2)),
+    'tulong_saber heals up to 20% maxHp'
+  );
+
+  // xuanming_jade: chillOnHit inflicts initDown on surviving enemy
+  const xmRes = simulateBattle(
+    [{ heroId: 'dongfang', row: 1, col: 1, relicId: 'xuanming_jade', gambits: [{ skillId: 'guimei_steal', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [{ heroId: 'guojing', row: 0, col: 1, scale: 1.8, gambits: [] }],
+    { seed: 2003, maxRounds: 1 }
+  );
+  const chillEvt = xmRes.events.find((e) => e.type === 'debuff_apply' && e.skillId === 'xuanming_jade' && e.debuff === 'initDown');
+  assert.ok(chillEvt, 'xuanming_jade inflicts initDown on hit');
+  assert.equal(chillEvt.targetState.init, HEROES.guojing.stats.init - 7, 'initDown lowers INIT by 7');
+
+  // unitStats & mvpUid populated cleanly on simulateBattle and previewBattle
+  const preset = createSandboxPreset('classic_3v3');
+  const sim = simulateBattle(preset.playerPlacements, preset.enemyPlacements, { seed: preset.seed });
+  const prev = previewBattle(preset.playerPlacements, preset.enemyPlacements, { seed: preset.seed });
+  assert.equal(sim.unitStats.length, 6);
+  assert.deepEqual(prev.unitStats, sim.unitStats);
+  assert.equal(prev.mvpUid, sim.mvpUid);
+  const playerStats = sim.unitStats.filter((s) => s.side === 'player');
+  assert.equal(playerStats.length, 3);
+  assert.equal(sim.unitStats[0].side, 'player', 'unitStats sorts player entries first');
+  assert.equal(sim.mvpUid, sim.unitStats[0].uid, 'mvpUid matches highest-contribution player unit');
+  assert.ok(sim.unitStats.some((s) => s.damageDealt > 0 && s.damageTaken >= 0));
+});
+
+// ── 21. Endless Tower lifecycle, mutators, boons, and recordTowerBest ──
+test('21. Endless Tower lifecycle (floors 1-9, choices, boons, mutators, best floor)', () => {
+  let run = createTowerRun(9901);
+  assert.equal(run.floor, 1);
+  assert.equal(run.maxSquad, 3);
+  assert.deepEqual(run.unlockedHeroes, ['guojing', 'linghuchong', 'chenglingsu']);
+  assert.equal(run.currentFloor.mutatorId, 'calm');
+  assert.equal(run.currentFloor.enemies.length, 3);
+
+  const seenArenas = new Set();
+  const expectedCounts = [0, 3, 4, 4, 5, 5, 6, 6, 6, 6];
+  for (let f = 1; f <= 9; f += 1) {
+    const fl = generateTowerFloor(f, 9901);
+    const flRepeat = generateTowerFloor(f, 9901);
+    assert.deepEqual(fl, flRepeat, `Floor ${f} generation must be deterministic`);
+    seenArenas.add(fl.arenaId);
+    assert.equal(fl.enemies.length, expectedCounts[f], `Floor ${f} enemy count`);
+    assert.equal(fl.isBoss, f % 3 === 0, `Floor ${f} boss flag`);
+    if (f === 1) {
+      assert.equal(fl.mutatorId, 'calm');
+    } else {
+      assert.ok(TOWER_MUTATORS[fl.mutatorId] && fl.mutatorId !== 'calm', `Floor ${f} has active mutator`);
+    }
+    if (fl.isBoss) {
+      assert.notEqual(fl.enemyFormationId, 'none', `Boss floor ${f} uses a formation`);
+      assert.ok(fl.enemies[0].scale > fl.scale, `Boss lead on floor ${f} gets +0.12 scale`);
+    }
+  }
+  assert.equal(seenArenas.size, 5, 'Tower cycles through all 5 arenas');
+
+  // Test choices (recruit, rare relic, boon) and applying choices through floor 6
+  const c1 = generateTowerChoices(run);
+  assert.equal(c1.length, 3);
+  assert.equal(c1[0].kind, 'recruit');
+  assert.equal(c1[1].kind, 'relic');
+  assert.equal(c1[2].kind, 'boon');
+  assert.ok(RELICS[c1[1].relicId].cost >= 135, 'Choice B prioritizes rare/legendary relics');
+
+  run.pendingChoices = c1;
+  run = applyTowerChoice(run, 0); // recruit
+  assert.equal(run.floor, 2);
+  assert.equal(run.maxSquad, 4);
+  assert.equal(run.unlockedHeroes.length, 4);
+  assert.equal(run.pendingChoices, null);
+  assert.equal(run.currentFloor.floor, 2);
+
+  run = applyTowerChoice(run, 1); // relic
+  assert.equal(run.floor, 3);
+  assert.equal(run.relicInventory.length, 1);
+
+  run = applyTowerChoice(run, 2); // boon
+  assert.equal(run.floor, 4);
+  assert.equal(run.maxSquad, 5);
+  assert.equal(run.boons.length, 1);
+
+  // Run tower combat with stacked boons & active mutators
+  const galeNone = simulateBattle(
+    [{ heroId: 'dongfang', row: 1, col: 1, gambits: [{ skillId: 'guimei_steal', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [{ heroId: 'guojing', row: 0, col: 1, scale: 1.6, gambits: [] }],
+    { seed: 2101, maxRounds: 1, mutatorId: 'calm' }
+  );
+  const galeActive = simulateBattle(
+    [{ heroId: 'dongfang', row: 1, col: 1, gambits: [{ skillId: 'guimei_steal', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [{ heroId: 'guojing', row: 0, col: 1, scale: 1.6, gambits: [] }],
+    { seed: 2101, maxRounds: 1, mutatorId: 'gale_winds' }
+  );
+  assert.ok(
+    galeActive.events.find((e) => e.type === 'attack_hit').amount >
+      galeNone.events.find((e) => e.type === 'attack_hit').amount,
+    'gale_winds boosts ranged damage'
+  );
+  assert.equal(galeActive.initialUnits[0].eva, HEROES.dongfang.stats.eva - 8, 'gale_winds lowers EVA by 8');
+
+  const qiBoil = instantiateSquad([{ heroId: 'guojing', row: 0, col: 1 }], 'player', { mutatorId: 'qi_boil' })[0];
+  assert.equal(qiBoil.pp, HEROES.guojing.stats.pp + 1, 'qi_boil grants +1 PP');
+  const rapidClash = instantiateSquad([{ heroId: 'guojing', row: 0, col: 1 }], 'player', { mutatorId: 'rapid_clash' })[0];
+  assert.equal(rapidClash.ap, HEROES.guojing.stats.ap + 1, 'rapid_clash grants +1 AP');
+  const bloodMoon = instantiateSquad([{ heroId: 'guojing', row: 0, col: 1 }], 'player', { mutatorId: 'blood_moon' })[0];
+  assert.equal(bloodMoon.crit, HEROES.guojing.stats.crit + 15, 'blood_moon grants +15 CRIT');
+
+  const ironNone = simulateBattle(
+    [{ heroId: 'linghuchong', row: 0, col: 1, gambits: [{ skillId: 'dugu_pojian', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [{ heroId: 'guojing', row: 0, col: 1, scale: 1.6, gambits: [] }],
+    { seed: 2102, maxRounds: 1, mutatorId: 'calm' }
+  ).events.find((e) => e.type === 'attack_hit');
+  const ironActive = simulateBattle(
+    [{ heroId: 'linghuchong', row: 0, col: 1, gambits: [{ skillId: 'dugu_pojian', cond1: 'any', cond2: 'any', enabled: true }] }],
+    [{ heroId: 'guojing', row: 0, col: 1, scale: 1.6, gambits: [] }],
+    { seed: 2102, maxRounds: 1, mutatorId: 'iron_bastion' }
+  ).events.find((e) => e.type === 'attack_hit');
+  assert.ok(ironActive.amount < ironNone.amount, 'iron_bastion reduces front-row damage');
+
+  const stacked = instantiateSquad(
+    [{ heroId: 'guojing', row: 0, col: 1 }],
+    'player',
+    { boons: ['boon_atk', 'boon_atk', 'boon_pp', 'boon_shield'] }
+  )[0];
+  assert.ok(stacked.atk > HEROES.guojing.stats.atk * 1.25, 'boon_atk stacks');
+  assert.equal(stacked.pp, HEROES.guojing.stats.pp + 1, 'boon_pp grants +1 PP');
+  assert.equal(stacked.shieldMitigation, 0.3, 'boon_shield grants 30% start shield');
+
+  // When all 12 heroes & all relics are owned, choices A & B fall back to promote
+  const maxedRun = {
+    ...run,
+    unlockedHeroes: Object.keys(HEROES),
+    relicInventory: Object.keys(RELICS),
+  };
+  const maxedChoices = generateTowerChoices(maxedRun);
+  assert.equal(maxedChoices[0].kind, 'promote', 'Choice A falls back to promote when all 12 heroes unlocked');
+  assert.equal(maxedChoices[1].kind, 'promote', 'Choice B falls back to promote when all relics owned');
+  assert.equal(maxedChoices[2].kind, 'boon');
+
+  // recordTowerBest keeps highest floor monotonically
+  let campaign = createInitialCampaign();
+  campaign = recordTowerBest(campaign, 5);
+  assert.equal(campaign.bestTowerFloor, 5);
+  campaign = recordTowerBest(campaign, 3);
+  assert.equal(campaign.bestTowerFloor, 5);
+  campaign = recordTowerBest(campaign, 9);
+  assert.equal(campaign.bestTowerFloor, 9);
 });
 
 console.log(`\nAll ${passed} checks passed.`);
