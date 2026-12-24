@@ -49,6 +49,7 @@ import {
   setStratagem,
   updateHeroGambits,
 } from './engine/campaign.js';
+import { analyzeTacticalMatchups } from './engine/matchup.js';
 import { createWuxiaStage } from './scene/wuxia-stage.js';
 import { createBattleDirector } from './scene/battle-director.js';
 import { createWuxiaSfx } from './audio/sfx.js';
@@ -90,6 +91,8 @@ const I18N = {
     btn_short_puzzle: '殘局',
     btn_to_sandbox: '沙盒',
     btn_to_campaign: '遠征',
+    btn_arcs_on: '相剋線',
+    btn_arcs_off: '相剋線(關)',
     roster_title: '群俠名冊（點選俠客後再點左方 3×2 格上陣）',
     roster_title_puzzle: '殘局固定陣容（無法換人與換秘笈，請換位與調整戰術逆轉！）',
     mini_grid_title: '我方 3×2 陣位',
@@ -173,6 +176,8 @@ const I18N = {
     btn_short_puzzle: 'Puzzles',
     btn_to_sandbox: 'Sandbox',
     btn_to_campaign: 'Campaign',
+    btn_arcs_on: 'Arcs',
+    btn_arcs_off: 'Arcs Off',
     roster_title: 'Heroes (Select hero, then click a left 3×2 tile to deploy)',
     roster_title_puzzle: 'Locked Puzzle Squad (Win purely by 3×2 positioning & Gambits!)',
     mini_grid_title: 'Your 3×2 Grid',
@@ -253,11 +258,13 @@ const app = {
   sandboxSeed: 5801,
   sandboxHeroConfigs: {},
   showPreview: true,
+  showMatchupArcs: true,
   selectedHeroId: null,
   editingHeroId: null,
   battleSpeed: 1,
   battlePaused: false,
   lastPreview: null,
+  lastMatchup: { arcs: [], insights: [] },
   lastBattleResult: null,
   unitStates: new Map(),
   plateEls: new Map(),
@@ -621,9 +628,14 @@ function refreshPrepSceneAndPreview() {
 
   if (playerUnits.length > 0 && enemyUnits.length > 0) {
     app.lastPreview = previewBattle(playerUnits, enemyUnits, opts);
+    app.lastMatchup = analyzeTacticalMatchups(playerUnits, enemyUnits, {
+      selectedHeroId: app.selectedHeroId,
+    });
   } else {
     app.lastPreview = null;
+    app.lastMatchup = { arcs: [], insights: [] };
   }
+  stage.setMatchupArcs(app.showMatchupArcs ? app.lastMatchup.arcs : []);
 
   renderTopBar();
   renderBriefAndBonds(playerUnits);
@@ -666,6 +678,10 @@ function applyI18n() {
     }
     if (key === 'roster_title' && app.mode === 'puzzle') {
       node.textContent = t('roster_title_puzzle');
+      return;
+    }
+    if (key === 'btn_arcs_on') {
+      node.textContent = app.showMatchupArcs ? t('btn_arcs_on') : t('btn_arcs_off');
       return;
     }
     node.textContent = t(key);
@@ -792,7 +808,7 @@ function renderBriefAndBonds(playerUnits) {
   }
   strip.classList.remove('hidden');
   const briefEl = el('stageBriefText');
-  briefEl.classList.remove('hint');
+  briefEl.classList.remove('hint', 'warn', 'good');
 
   if (app.mode === 'campaign') {
     const st = getCurrentStage();
@@ -819,6 +835,20 @@ function renderBriefAndBonds(playerUnits) {
     briefEl.textContent = app.lang === 'zh'
       ? '自由論劍模式：十二群俠、五大陣法、四大錦囊與十二秘笈全開放！'
       : 'Sandbox: All 12 heroes, 5 formations, 4 stratagems & 12 relics unlocked!';
+  }
+
+  if (
+    app.showMatchupArcs
+    && app.lastMatchup?.insights?.length > 0
+    && !(app.mode === 'puzzle' && app.showPuzzleHint)
+  ) {
+    const insights = app.lastMatchup.insights;
+    const picked = (app.selectedHeroId && insights.find((i) => i.heroId === app.selectedHeroId))
+      || insights.find((i) => i.tone === 'warn');
+    if (picked) {
+      briefEl.classList.add(picked.tone === 'warn' ? 'warn' : 'good');
+      briefEl.textContent = app.lang === 'zh' ? picked.zh : picked.en;
+    }
   }
 
   const bonds = computeActiveBonds(playerUnits);
@@ -1431,6 +1461,7 @@ function startBattle() {
   app.selectedHeroId = null;
   stage.setSelectedSlot(null);
   stage.clearSlotHighlights();
+  stage.setMatchupArcs([]);
 
   const opts = getBattleOptions();
   const result = simulateBattle(playerUnits, enemyUnits, opts);
@@ -1447,7 +1478,12 @@ function startBattle() {
   el('battleProgressFill').style.width = '0%';
   el('pauseBtn').textContent = t('btn_pause');
 
+  const isBossFight =
+    (app.mode === 'campaign' && Boolean(getCurrentStage()?.isBoss))
+    || (app.mode === 'tower' && Boolean(app.tower?.currentFloor?.isBoss))
+    || (app.mode === 'sandbox' && app.sandboxPresetId === 'huashan_6v6');
   sfx.battleStart();
+  sfx.setBgmMood(isBossFight ? 'boss' : 'battle');
   director.setSpeed(app.battleSpeed);
   director.setPaused(false);
   director.play(result);
@@ -1556,6 +1592,7 @@ function handleBattleComplete(result) {
 
   const won = result.winner === 'player';
   const draw = result.winner === 'draw';
+  sfx.setBgmMood('result');
   if (won) sfx.victory();
   else sfx.defeat();
 
@@ -1708,6 +1745,7 @@ function enterPrep() {
   el('topBar').classList.remove('hidden');
   el('prepDock').classList.remove('hidden');
   stage.resetCamera();
+  sfx.setBgmMood('prep');
   applyI18n();
   refreshPrepSceneAndPreview();
 }
@@ -1808,7 +1846,9 @@ function enterTitle() {
   stage.setFormationVisual('player', 'dipper');
   stage.setFormationVisual('enemy', 'spearhead');
   stage.syncSquads(demo.playerPlacements, demo.enemyPlacements);
+  stage.setMatchupArcs([]);
   stage.resetCamera();
+  sfx.setBgmMood('title');
   applyI18n();
 }
 
@@ -1850,6 +1890,28 @@ function wireEvents() {
   el('titleLangBtn').addEventListener('click', toggleLang);
   el('langBtn').addEventListener('click', toggleLang);
 
+  const syncBgmButtons = () => {
+    const enabled = sfx.isBgmEnabled();
+    const icon = enabled ? '🎵' : '🎶';
+    for (const id of ['titleBgmBtn', 'bgmBtn']) {
+      const btn = el(id);
+      if (!btn) continue;
+      btn.textContent = icon;
+      btn.setAttribute('aria-pressed', String(enabled));
+      btn.classList.toggle('off', !enabled);
+    }
+  };
+  const toggleBgm = () => {
+    const next = !sfx.isBgmEnabled();
+    if (next) sfx.unlockAudio();
+    sfx.setBgmEnabled(next);
+    syncBgmButtons();
+    if (next) sfx.click();
+  };
+  el('titleBgmBtn').addEventListener('click', toggleBgm);
+  el('bgmBtn').addEventListener('click', toggleBgm);
+  syncBgmButtons();
+
   const toggleMute = () => {
     const next = !sfx.isMuted();
     sfx.setMuted(next);
@@ -1859,6 +1921,26 @@ function wireEvents() {
   };
   el('titleMuteBtn').addEventListener('click', toggleMute);
   el('muteBtn').addEventListener('click', toggleMute);
+
+  const syncArcsButton = () => {
+    const btn = el('arcsToggleBtn');
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', String(app.showMatchupArcs));
+    btn.classList.toggle('accent', app.showMatchupArcs);
+    btn.classList.toggle('off', !app.showMatchupArcs);
+    btn.textContent = app.showMatchupArcs ? t('btn_arcs_on') : t('btn_arcs_off');
+  };
+  el('arcsToggleBtn').addEventListener('click', () => {
+    sfx.click();
+    app.showMatchupArcs = !app.showMatchupArcs;
+    syncArcsButton();
+    if (app.phase === 'prep') {
+      refreshPrepSceneAndPreview();
+    } else {
+      stage.setMatchupArcs([]);
+    }
+  });
+  syncArcsButton();
 
   // Campaign Stage Nav
   el('prevStageBtn').addEventListener('click', () => {
@@ -2169,6 +2251,10 @@ function boot() {
     get towerRun() { return app.tower; },
     get arenaId() { return getCurrentArenaId(); },
     get preview() { return app.lastPreview; },
+    get matchups() { return app.lastMatchup; },
+    get showMatchupArcs() { return app.showMatchupArcs; },
+    get bgmMood() { return sfx.getBgmMood(); },
+    get bgmEnabled() { return sfx.isBgmEnabled(); },
     get battleResult() { return app.lastBattleResult; },
     get campaign() { return app.campaign; },
     startCampaign: enterCampaign,

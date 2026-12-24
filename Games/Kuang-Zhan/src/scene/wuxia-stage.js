@@ -2677,6 +2677,18 @@ export function createWuxiaStage(canvas, callbacks = {}) {
       camera.lookAt(currentLook);
     }
 
+    // Update animated 3D matchup arcs (gliding energy beads + pulse)
+    for (let i = 0; i < matchupArcEntries.length; i++) {
+      const entry = matchupArcEntries[i];
+      const u = (elapsedTime * entry.speed + entry.phase) % 1;
+      const pt = entry.curve.getPoint(u);
+      entry.bead.position.copy(pt);
+      const nextPt = entry.curve.getPoint(Math.min(1, u + 0.04));
+      entry.bead.lookAt(nextPt);
+      const pulse = 0.78 + Math.sin(elapsedTime * 6 + i) * 0.22;
+      entry.tubeMat.opacity = entry.baseOpacity * pulse;
+    }
+
     if (renderer) renderer.render(scene, camera);
   }
 
@@ -2725,6 +2737,94 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     highlightedSlotKeys.clear();
   }
 
+  // ── 3D Tactical Matchup Arcs (Prep Phase Counter / Threat / Bond Indicators) ──
+  const matchupArcGroup = new THREE.Group();
+  matchupArcGroup.name = 'matchupArcGroup';
+  scene.add(matchupArcGroup);
+  const matchupArcEntries = [];
+  const ARC_COLORS = {
+    counter: '#4ef2a1',
+    threat: '#ff4d6d',
+    column_warn: '#ff7038',
+    bond: '#ffd86b',
+  };
+
+  function setMatchupArcs(arcs = []) {
+    while (matchupArcGroup.children.length > 0) {
+      const child = matchupArcGroup.children[0];
+      matchupArcGroup.remove(child);
+      disposeObjectTree(child);
+    }
+    matchupArcEntries.length = 0;
+
+    if (!Array.isArray(arcs) || arcs.length === 0) return;
+
+    arcs.forEach((arc, idx) => {
+      const fromPos = getSlotWorldPosition(arc.fromSide, arc.fromRow, arc.fromCol);
+      const toPos = getSlotWorldPosition(arc.toSide, arc.toRow, arc.toCol);
+      fromPos.y = 1.05;
+      toPos.y = 1.05;
+
+      const dist = fromPos.distanceTo(toPos);
+      const mid = fromPos.clone().add(toPos).multiplyScalar(0.5);
+      const lift = arc.kind === 'bond'
+        ? Math.max(1.35, dist * 0.34)
+        : Math.max(1.85, dist * 0.28) + (idx % 3) * 0.22;
+      mid.y += lift;
+
+      const curve = new THREE.QuadraticBezierCurve3(fromPos, mid, toPos);
+      const colorHex = ARC_COLORS[arc.kind] || '#ffd86b';
+      const radius = arc.emphasize ? 0.055 : 0.036;
+      const baseOpacity = arc.emphasize ? 0.88 : (arc.kind === 'column_warn' ? 0.85 : 0.62);
+
+      const holder = new THREE.Group();
+      const tubeGeo = new THREE.TubeGeometry(curve, 18, radius, 5, false);
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: baseOpacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const tubeMesh = noShadow(new THREE.Mesh(tubeGeo, tubeMat));
+      holder.add(tubeMesh);
+
+      // Animated directional arrowhead / glowing qi bead sliding along the curve
+      const beadGeo = new THREE.ConeGeometry(arc.emphasize ? 0.14 : 0.105, arc.emphasize ? 0.34 : 0.26, 6);
+      beadGeo.rotateX(Math.PI / 2);
+      const beadMat = new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const bead = noShadow(new THREE.Mesh(beadGeo, beadMat));
+      const halo = noShadow(new THREE.Mesh(
+        new THREE.OctahedronGeometry(arc.emphasize ? 0.15 : 0.11, 0),
+        new THREE.MeshBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      ));
+      bead.add(halo);
+      holder.add(bead);
+
+      matchupArcGroup.add(holder);
+      matchupArcEntries.push({
+        curve,
+        bead,
+        tubeMat,
+        baseOpacity,
+        speed: arc.kind === 'column_warn' ? 0.95 : arc.kind === 'bond' ? 0.45 : 0.68,
+        phase: (idx * 0.27) % 1,
+      });
+    });
+  }
+
   if (canvas) {
     canvas.addEventListener('pointerdown', handlePointerDown);
     canvas.addEventListener('pointermove', handlePointerMove);
@@ -2770,6 +2870,7 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     }
     activeVfx.length = 0;
 
+    setMatchupArcs([]);
     if (arenaGroup) disposeObjectTree(arenaGroup);
     if (particleSys) {
       particleSys.points.geometry.dispose();
@@ -2792,6 +2893,7 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     setArena,
     setFormationVisual,
     setMutatorMood,
+    setMatchupArcs,
     syncSquads,
     getUnitModel,
     getUnitHomePos,

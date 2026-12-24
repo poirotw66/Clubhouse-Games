@@ -1836,3 +1836,20 @@ button:active {
     flex-direction: column;
   }
 }
+
+/* ── Matchup Insight Alert & Arcs Toggle Styling ── */
+.brief-text.warn {
+  border-left-color: #ff6b42;
+  color: #ffd3c4;
+}
+
+.brief-text.good {
+  border-left-color: #4ef2a1;
+  color: #caffea;
+}
+
+.hud-pill.off,
+.ghost-pill.off {
+  opacity: 0.52;
+  border-color: rgba(255, 255, 255, 0.16);
+}

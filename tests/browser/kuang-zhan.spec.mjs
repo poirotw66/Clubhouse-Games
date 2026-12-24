@@ -171,18 +171,46 @@ if (included) {
     test.setTimeout(90_000);
     const errors = attachErrorTracker(page);
     await bootKuangZhan(page);
+    await expect(page.locator('#titleBgmBtn')).toBeVisible();
+    expect(await page.evaluate(() => window.__game.bgmMood)).toBe('title');
 
     await page.locator('#sandboxBtn').click();
     await expect(page.locator('#sandboxPresets')).toBeVisible();
+    const prepInfo = await page.evaluate(() => ({
+      mood: window.__game.bgmMood,
+      arcCount: window.__game.matchups?.arcs?.length || 0,
+      hasBondArc: (window.__game.matchups?.arcs || []).some((a) => a.kind === 'bond'),
+    }));
+    expect(prepInfo.mood).toBe('prep');
+    expect(prepInfo.arcCount).toBeGreaterThan(0);
+    expect(prepInfo.hasBondArc).toBe(true);
+
+    // Toggle 3D Matchup Arcs & Adaptive BGM buttons cleanly
+    const arcsBtn = page.locator('#arcsToggleBtn');
+    await expect(arcsBtn).toHaveAttribute('aria-pressed', 'true');
+    await arcsBtn.click();
+    await expect(arcsBtn).toHaveAttribute('aria-pressed', 'false');
+    await arcsBtn.click();
+    await expect(arcsBtn).toHaveAttribute('aria-pressed', 'true');
+
+    const bgmBtn = page.locator('#bgmBtn');
+    await expect(bgmBtn).toHaveAttribute('aria-pressed', 'true');
+    await bgmBtn.click();
+    await expect(bgmBtn).toHaveAttribute('aria-pressed', 'false');
+    await bgmBtn.click();
+    await expect(bgmBtn).toHaveAttribute('aria-pressed', 'true');
 
     // Toggle EN and back to ZH cleanly
     await page.locator('#langBtn').click();
     await expect(page.locator('#battleBtn')).toContainText('START BATTLE');
+    await expect(arcsBtn).toContainText('Arcs');
     await page.locator('#langBtn').click();
     await expect(page.locator('#battleBtn')).toContainText('開戰');
+    await expect(arcsBtn).toContainText('相剋線');
 
-    // Start battle at 3x speed and verify live Bond Ultimate cut-in appears
+    // Start battle at 3x speed and verify live Bond Ultimate cut-in & battle BGM mood
     await page.locator('#battleBtn').click();
+    expect(await page.evaluate(() => window.__game.bgmMood)).toBe('battle');
     await page.locator('.speed-btn[data-speed="3"]').click();
     await page.waitForFunction(
       () => !document.getElementById('ultimateCutin')?.classList.contains('hidden'),
@@ -194,6 +222,7 @@ if (included) {
 
     await page.locator('#skipBtn').click();
     await expect(page.locator('#resultOverlay')).toBeVisible();
+    expect(await page.evaluate(() => window.__game.bgmMood)).toBe('result');
     expect(errors).toEqual([]);
   });
   });

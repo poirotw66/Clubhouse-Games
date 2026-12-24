@@ -43,6 +43,7 @@ import {
   applyTowerChoice,
   createSandboxPreset,
 } from './engine/campaign.js';
+import { analyzeTacticalMatchups } from './engine/matchup.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -1523,6 +1524,40 @@ test('21. Endless Tower lifecycle (floors 1-9, choices, boons, mutators, best fl
   assert.equal(campaign.bestTowerFloor, 5);
   campaign = recordTowerBest(campaign, 9);
   assert.equal(campaign.bestTowerFloor, 9);
+});
+
+// ── 22. Tactical Matchup Analyzer (bonds, column-pierce warnings, counters, threats, focus) ──
+test('22. Tactical matchup analyzer emits bond, column_warn, counter, threat arcs and focus insights', () => {
+  const playerStacked = [
+    { heroId: 'guojing', row: 0, col: 0 },
+    { heroId: 'huangrong', row: 1, col: 0 }, // stacked behind Guo Jing in col 0 + Xialv bond
+  ];
+  const enemySquad = [
+    { heroId: 'yangguo', row: 0, col: 0 }, // column piercer
+    { heroId: 'dongfang', row: 1, col: 1 }, // mag attacker vs heavy Guo Jing; phantom countered by Huang Rong truestrike
+  ];
+
+  const allView = analyzeTacticalMatchups(playerStacked, enemySquad);
+  assert.ok(allView.arcs.some((a) => a.kind === 'bond' && a.fromHeroId === 'guojing' && a.toHeroId === 'huangrong'), 'Active bond emits bond arc');
+  assert.ok(allView.arcs.some((a) => a.kind === 'column_warn' && a.toCol === 0), 'Stacked col vs Yang Guo emits column_warn arc');
+  assert.ok(allView.insights.some((i) => i.tone === 'warn' && i.zh.includes('縱列')), 'Stacked col emits column pierce warning insight');
+  assert.ok(allView.arcs.some((a) => a.kind === 'counter' && a.fromHeroId === 'huangrong' && a.toHeroId === 'dongfang'), 'Huang Rong counters phantom Dongfang');
+  assert.ok(allView.arcs.some((a) => a.kind === 'threat' && a.fromHeroId === 'dongfang' && a.toHeroId === 'guojing'), 'Dongfang threatens heavy Guo Jing');
+  assert.ok(allView.arcs.length <= 7, 'Arc count stays capped at <= 7');
+
+  // Selecting Huang Rong emphasizes her arcs and adds a positive counter insight
+  const focused = analyzeTacticalMatchups(playerStacked, enemySquad, { selectedHeroId: 'huangrong' });
+  assert.ok(focused.arcs.some((a) => a.kind === 'counter' && a.fromHeroId === 'huangrong' && a.emphasize === true), 'Selected hero counter arc is emphasized');
+  assert.ok(focused.arcs.some((a) => a.kind === 'column_warn'), 'Column warning remains visible while hero is selected');
+  assert.ok(focused.insights.some((i) => i.heroId === 'huangrong' && i.tone === 'good'), 'Selected hero emits counter insight');
+
+  // Staggering columns eliminates column_warn
+  const playerStaggered = [
+    { heroId: 'guojing', row: 0, col: 0 },
+    { heroId: 'huangrong', row: 1, col: 2 },
+  ];
+  const staggeredView = analyzeTacticalMatchups(playerStaggered, enemySquad);
+  assert.ok(!staggeredView.arcs.some((a) => a.kind === 'column_warn'), 'Staggered formation clears column_warn');
 });
 
 console.log(`\nAll ${passed} checks passed.`);
