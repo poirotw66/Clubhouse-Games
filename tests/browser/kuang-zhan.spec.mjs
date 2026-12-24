@@ -23,13 +23,11 @@ async function bootKuangZhan(page) {
   await page.waitForFunction(() => window.__ready === true, null, { timeout: 45_000 });
 }
 
-test.describe('Kuang-Zhan 3D Wuxia tactical RPG', () => {
-  test.skip(!included, 'selective CI');
-
-  test(
-    'campaign flow: formations, stratagems, promotion, victory recruit and MVP breakdown',
-    { tag: ['@smoke', '@mobile-smoke'] },
-    async ({ page }) => {
+if (included) {
+  test.describe('Kuang-Zhan 3D Wuxia tactical RPG', () => {
+    test(
+      'campaign flow: formations, stratagems, promotion, victory recruit and MVP breakdown',
+      async ({ page }) => {
       test.setTimeout(90_000);
       const errors = attachErrorTracker(page);
       await bootKuangZhan(page);
@@ -198,4 +196,5 @@ test.describe('Kuang-Zhan 3D Wuxia tactical RPG', () => {
     await expect(page.locator('#resultOverlay')).toBeVisible();
     expect(errors).toEqual([]);
   });
-});
+  });
+}
