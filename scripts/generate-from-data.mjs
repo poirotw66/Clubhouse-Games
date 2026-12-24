@@ -31,6 +31,7 @@ function seasonalTitle(folder) {
     href: './Games/' + folder + '/', image: 'assets/previews/' + folder };
 }
 export const BOUTIQUE_TITLES = [
+  seasonalTitle('Kuang-Zhan'),
   seasonalTitle('Toy-Boxing'),
   seasonalTitle('Baseball-Life'),
   seasonalTitle('Dynasty'),

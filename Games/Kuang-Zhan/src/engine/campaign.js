@@ -589,7 +589,7 @@ export function generateTowerFloor(floor, runSeed = 1001) {
       : NON_CALM_MUTATOR_IDS[Math.floor(rng() * NON_CALM_MUTATOR_IDS.length)];
   const isBoss = safeFloor % 3 === 0;
   const enemyCount = safeFloor === 1 ? 3 : safeFloor <= 3 ? 4 : safeFloor <= 5 ? 5 : 6;
-  const baseScale = Math.round((0.78 + (safeFloor - 1) * 0.065) * 1000) / 1000;
+  const baseScale = Math.round((0.68 + (safeFloor - 1) * 0.08) * 1000) / 1000;
   const enemyFormationId = isBoss
     ? BOSS_FORMATIONS[Math.floor(rng() * BOSS_FORMATIONS.length)]
     : 'none';

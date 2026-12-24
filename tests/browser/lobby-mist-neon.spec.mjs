@@ -162,10 +162,10 @@ test('single-game lucky label fits alongside usable search on narrow phones', as
   }
 });
 
-test('boutique gallery supports keyboard matrix navigation across the 24 curated titles', async ({ page }) => {
+test('boutique gallery supports keyboard matrix navigation across the 25 curated titles', async ({ page }) => {
   await page.goto('./');
   const cards = page.locator('#flagship-showcase .flagship-card');
-  await expect(cards).toHaveCount(24);
+  await expect(cards).toHaveCount(25);
 
   // ArrowDown focuses first card
   await page.keyboard.press('ArrowDown');
@@ -226,7 +226,7 @@ test('lobby caches FX settings and refreshes after same-page, cross-page and mot
   await expect(canvas).toBeVisible();
 });
 
-test('flagship showcase renders twenty-four curated previews with valid local art and direct play links', async ({ page }) => {
+test('flagship showcase renders twenty-five curated previews with valid local art and direct play links', async ({ page }) => {
   await page.goto('./');
   const showcase = page.locator('#flagship-showcase');
   await expect(showcase).toBeVisible();
@@ -234,6 +234,7 @@ test('flagship showcase renders twenty-four curated previews with valid local ar
 
   const expected = [
     ...[
+      ['Kuang-Zhan', '狂戰'],
       ['Toy-Boxing', '玩具拳擊'],
       ['Baseball-Life', '棒球人生'],
       ['Dynasty', '球團王朝'],

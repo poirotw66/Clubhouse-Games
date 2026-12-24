@@ -94,7 +94,7 @@
         {
           "name": "狂戰",
           "en": "Kuang-Zhan",
-          "desc": "Three.js 3D 武俠戰陣：排布郭靖、令狐沖、東方不敗、喬峰、段譽、張三豐等十二位群俠 3×2 站位與條件戰術，發動雙俠合體奧義並挑戰六道必敗逆轉殘局。",
+          "desc": "Three.js 3D 武俠戰陣：排布十二位金庸群俠 3×2 站位、五大陣法與戰前錦囊，突破絕頂境界、發動六組雙俠合體奧義，挑戰六道逆轉殘局與無盡論劍塔。",
           "players": "1 人",
           "specPath": "02-board/kuang-zhan.md",
           "gameFolder": "Kuang-Zhan"

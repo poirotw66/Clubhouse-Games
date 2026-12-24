@@ -1717,10 +1717,13 @@ function enterCampaign() {
   enterPrep();
 }
 
-function enterTower(fresh = false) {
+function enterTower(fresh = false, customSeed = null) {
   app.mode = 'tower';
   if (fresh || !app.tower) {
-    app.tower = createTowerRun(Date.now() % 100000);
+    const seed = Number.isFinite(Number(customSeed)) && customSeed !== null
+      ? Number(customSeed)
+      : (Date.now() % 100000);
+    app.tower = createTowerRun(seed);
   }
   app.selectedHeroId = null;
   enterPrep();

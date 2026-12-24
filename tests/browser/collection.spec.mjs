@@ -41,9 +41,9 @@ test('highlight reel plays the six featured challenges in order, releases media 
 test('collection filters keep keyboard focus, game volume and available titles in sync', async ({ page }) => {
   await page.goto('./');
   const cards = page.locator('.flagship-card:visible');
-  for (const shelf of ['2', '1', '3', '4', 'all']) {
+  for (const shelf of ['5', '2', '1', '3', '4', 'all']) {
     await page.locator('[data-shelf="' + shelf + '"]').click();
-    await expect(cards).toHaveCount(shelf === 'all' ? 24 : 6);
+    await expect(cards).toHaveCount(shelf === 'all' ? 25 : shelf === '5' ? 1 : 6);
     if (shelf !== 'all') await expect(cards.first()).toHaveAttribute('data-edition', shelf);
     await page.keyboard.press('ArrowDown');
     await expect(cards.first()).toHaveClass(/is-matrix-focused/);
