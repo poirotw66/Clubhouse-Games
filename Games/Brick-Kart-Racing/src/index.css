@@ -113,6 +113,7 @@ body {
   .kart-radar canvas { width: clamp(48px,10vw,75px) !important; height: auto !important; }
   .kart-lap { left: 5px; top: 5px; padding: 3px 6px; }
   .kart-lap > p:first-child, .kart-lap > p:nth-child(2) { display: none; }
+  .kart-coins { left: 74px; top: 5px; padding: 2px 6px; }
   .kart-item { left: 5px; top: auto; bottom: 5px; }
   .kart-item > div > div { height: 38px; width: 38px; border-radius: 8px; }
   .kart-item canvas { max-width: 34px; max-height: 34px; }

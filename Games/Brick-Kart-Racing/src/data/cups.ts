@@ -33,6 +33,14 @@ export const CUPS: CupDef[] = [
     mirror: true,
     requiresBrickCupWin: true,
   },
+  {
+    id: 'champion-cup',
+    name: '傳奇積木盃',
+    blurb: '橫跨冰晶雪原、熔岩工坊與霓虹夜城的終極巡迴賽',
+    trackIds: ['glacier-loop', 'volcano-foundry', 'neon-city'],
+    mirror: false,
+    requiresBrickCupWin: false,
+  },
 ];
 
 export function cupById(id: string): CupDef | undefined {

@@ -1,7 +1,19 @@
-// Unit tests for Mode-7 projection, slipstream aerodynamics, and ghost trace serialization.
+// Unit tests for Mode-7 projection, slipstream aerodynamics, ghost trace serialization, and deep gameplay systems.
 import {startStorm, roadCondition, sampleStorm} from './engine/storm.ts';
 import {bestLapKey} from './engine/raceOptions.ts';
-import {createRace, stepRace} from './engine/race.ts';
+import {
+  createRace,
+  stepRace,
+  rollItem,
+  useItem,
+  MAX_COINS,
+  COIN_SPEED_BONUS,
+  ROCKET_START_BOOST,
+  TRIPLE_BOOST_DURATION,
+  MAGNET_DURATION,
+  MAGNET_COIN_RADIUS,
+} from './engine/race.ts';
+import {buildCoinSpots, buildItemSpots} from './engine/trackAssets.ts';
 import {TRACKS, trackControlPoints} from './data/tracks.ts';
 import {
   groundStartRow,
@@ -736,6 +748,282 @@ console.log('Testing Boundary curbs, shoulder scrub and barrier bounce...');
   }
   assert(roadCondition(slick).speed > roadCondition(rain).speed, 'slicks faster in dry sector');
   assert(bestLapKey('test', {mode:'storm'}) === 'test:storm', 'distinct storm record');
+}
+
+// ============================================================================
+// 7. All 5 Tracks: Closed Splines, Bounds, Item Spots & Coin Spots
+// ============================================================================
+console.log('Testing all 5 tracks (including glacier-loop & volcano-foundry)...');
+{
+  assert(TRACKS.length === 5, 'five tracks registered');
+  assert(TRACKS[0].id === 'brick-park', 'index 0 brick-park preserved');
+  assert(TRACKS[1].id === 'desert-yard', 'index 1 desert-yard preserved');
+  assert(TRACKS[2].id === 'neon-city', 'index 2 neon-city preserved');
+  assert(TRACKS[3].id === 'glacier-loop', 'index 3 glacier-loop');
+  assert(TRACKS[4].id === 'volcano-foundry', 'index 4 volcano-foundry');
+  assert(TRACKS[3].gripScale < 1, 'glacier-loop has icy lower gripScale');
+  assert(TRACKS[4].boostPads.length >= 4, 'volcano-foundry has double boost straightaways');
+
+  for (const def of TRACKS) {
+    const pts = trackControlPoints(def);
+    assert(pts.length === 36, `${def.id} control points`);
+    const line = buildCenterline(pts, 720);
+    assert(line.points.length === 720, `${def.id} 720 centerline samples`);
+    assert(line.spacing > 2 && Number.isFinite(line.spacing), `${def.id} valid spacing`);
+    for (const p of line.points) {
+      assert(p.x > 80 && p.x < 1968 && p.y > 80 && p.y < 1968, `${def.id} stays within world bounds`);
+    }
+    const items = buildItemSpots(def, line);
+    const coins = buildCoinSpots(def, line);
+    assert(items.length >= 9, `${def.id} has item brick spots`);
+    assert(coins.length >= 24, `${def.id} has strategic coin spots`);
+  }
+}
+
+// Helper to build headless TrackAssets for physics simulation tests
+function makeHeadlessAssets(trackIndex = 0) {
+  const def = TRACKS[trackIndex];
+  const centerline = buildCenterline(trackControlPoints(def), 720);
+  const n = centerline.points.length;
+  const grid = [];
+  for (let i = 0; i < 4; i++) {
+    const row = i < 2 ? 1 : 0;
+    const col = i % 2;
+    const idx = (n - 8 - row * 11 + n) % n;
+    const p = pointAt(centerline, idx, col === 0 ? -34 : 34);
+    const tan = centerline.tangents[idx];
+    grid.push({x: p.x, y: p.y, angle: Math.atan2(tan.y, tan.x)});
+  }
+  const surface = new Uint8Array(1024 * 1024);
+  surface.fill(1);
+  return {
+    def,
+    width: 2048,
+    height: 2048,
+    pixels: new Uint8ClampedArray(0),
+    surface,
+    maskWidth: 1024,
+    maskHeight: 1024,
+    centerline,
+    props: [],
+    itemSpots: buildItemSpots(def, centerline),
+    coinSpots: buildCoinSpots(def, centerline),
+    grid,
+  };
+}
+
+// ============================================================================
+// 8. Rocket Start & Level 3 Ultra Drift Turbo
+// ============================================================================
+console.log('Testing Rocket Start and Level 3 Ultra Drift Turbo...');
+{
+  const assets = makeHeadlessAssets(3); // glacier-loop
+
+  // Case A: Holding throttle from very start of 3 does NOT trigger Rocket Start
+  const early = createRace('glacier-loop', 'red', 'normal', {mode: 'versus', mirror: false, itemsEnabled: true}, {assets});
+  while (early.phase === 'countdown') {
+    stepRace(early, {throttle: true, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+  }
+  assert(!early.rocketStartTriggered, 'holding from 3 must NOT trigger Rocket Start');
+  assert(!early.events.includes('rocket-start'), 'no rocket-start event on early hold');
+  assert(early.racers[0].boostTime === 0, 'no launch boost on early hold');
+
+  // Case B: Holding throttle inside sweet-spot window (<= 0.95s before GO) triggers Rocket Start
+  const sweet = createRace('glacier-loop', 'red', 'normal', {mode: 'versus', mirror: false, itemsEnabled: true}, {assets});
+  while (sweet.phase === 'countdown') {
+    const inWindow = sweet.countdown <= 0.75;
+    stepRace(sweet, {throttle: inWindow, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+  }
+  assert(sweet.rocketStartTriggered, 'sweet-spot throttle triggers Rocket Start');
+  assert(sweet.events.includes('rocket-start'), 'emits rocket-start event');
+  assertClose(sweet.racers[0].boostTime, ROCKET_START_BOOST, 1e-4, 'Rocket Start grants +0.85s boost');
+  assertClose(sweet.racers[0].rocketBoostTime, ROCKET_START_BOOST, 1e-4, 'Rocket Start golden flare timer');
+
+  // Level 3 Ultra Drift Turbo trigger
+  const driftRace = createRace('volcano-foundry', 'red', 'normal', {mode: 'timeTrial', mirror: false, itemsEnabled: false}, {assets: makeHeadlessAssets(4)});
+  while (driftRace.phase === 'countdown') {
+    stepRace(driftRace, {throttle: false, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+  }
+  const p = driftRace.racers[0];
+  p.speed = 250;
+  p.vx = Math.cos(p.angle) * 250;
+  p.vy = Math.sin(p.angle) * 250;
+  // Enter drift & charge past 3.0s
+  stepRace(driftRace, {throttle: true, brake: false, steer: 1, drift: true, useItem: false}, 1 / 60);
+  assert(p.drifting, 'entered drift');
+  p.driftCharge = 3.05;
+  driftRace.events.length = 0;
+  // Release drift -> triggers Level 3 Ultra Turbo
+  stepRace(driftRace, {throttle: true, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+  assert(driftRace.events.includes('mini-turbo-3'), 'releasing 3.0s+ drift emits mini-turbo-3');
+  assert(p.boostTime >= 1.65, 'Level 3 Ultra Turbo grants ~1.7s boost');
+  assert(p.ultraBoostTime >= 1.65, 'Level 3 Ultra Turbo sets ultraBoostTime');
+}
+
+// ============================================================================
+// 9. New Tactical Items: triple-boost, lightning, magnet
+// ============================================================================
+console.log('Testing new tactical items (triple-boost, lightning, magnet)...');
+{
+  const assets = makeHeadlessAssets(0);
+
+  // Verify rollItem produces all 7 items cleanly across places
+  const seen = new Set();
+  for (let p = 1; p <= 4; p++) {
+    for (let k = 0; k < 250; k++) seen.add(rollItem(p));
+  }
+  for (const id of ['boost', 'oil', 'homing', 'shield', 'triple-boost', 'lightning', 'magnet']) {
+    assert(seen.has(id), `rollItem can produce ${id}`);
+  }
+
+  // --- triple-boost: 3 sequential charges ---
+  const state = createRace('brick-park', 'red', 'normal', {mode: 'versus', mirror: false, itemsEnabled: true}, {assets});
+  while (state.phase === 'countdown') {
+    stepRace(state, {throttle: false, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+  }
+  const player = state.racers[0];
+  player.item = 'triple-boost';
+  player.itemCharges = 3;
+
+  useItem(state, player);
+  assert(player.item === 'triple-boost' && player.itemCharges === 2, 'triple-boost charge 3 -> 2');
+  assertClose(player.boostTime, TRIPLE_BOOST_DURATION, 1e-4, 'triple-boost grants 0.72s burst');
+
+  player.boostTime = 0;
+  useItem(state, player);
+  assert(player.item === 'triple-boost' && player.itemCharges === 1, 'triple-boost charge 2 -> 1');
+  assertClose(player.boostTime, TRIPLE_BOOST_DURATION, 1e-4, 'second triple-boost burst');
+
+  player.boostTime = 0;
+  useItem(state, player);
+  assert(player.item === null && player.itemCharges === 0, 'triple-boost exhausted after 3rd use');
+  assertClose(player.boostTime, TRIPLE_BOOST_DURATION, 1e-4, 'third triple-boost burst');
+
+  // --- lightning: strikes rivals ahead, blocked cleanly by shield ---
+  const rAheadUnshielded = state.racers[1];
+  const rAheadShielded = state.racers[2];
+  const rBehind = state.racers[3];
+  player.progress = 100;
+  rAheadUnshielded.progress = 180;
+  rAheadUnshielded.coins = 5;
+  rAheadUnshielded.shields = 0;
+  rAheadUnshielded.invulnTime = 0;
+  rAheadUnshielded.spinTime = 0;
+
+  rAheadShielded.progress = 200;
+  rAheadShielded.coins = 6;
+  rAheadShielded.shields = 2;
+  rAheadShielded.invulnTime = 0;
+  rAheadShielded.spinTime = 0;
+
+  rBehind.progress = 60;
+  rBehind.spinTime = 0;
+
+  player.item = 'lightning';
+  player.itemCharges = 1;
+  state.events.length = 0;
+  useItem(state, player);
+  assert(state.events.includes('lightning'), 'lightning emits lightning event');
+  assert(state.lightningFlash > 0, 'lightning triggers screen flash');
+  assert(rAheadUnshielded.spinTime >= 1.3, 'unshielded rival ahead spins out for 1.35s');
+  assert(rAheadUnshielded.coins === 3, 'unshielded rival loses 2 coins on lightning hit');
+  assert(rAheadShielded.spinTime === 0 && rAheadShielded.shields === 1, 'shielded rival blocks lightning cleanly');
+  assert(rAheadShielded.coins === 6, 'shielded rival keeps all coins');
+  assert(rBehind.spinTime === 0, 'rival behind caster is unaffected by lightning');
+
+  // --- magnet: activates 4.5s field, attracts distant coins, bumps adjacent rival ---
+  const magState = createRace('brick-park', 'red', 'normal', {mode: 'versus', mirror: false, itemsEnabled: true}, {assets});
+  while (magState.phase === 'countdown') {
+    stepRace(magState, {throttle: false, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+  }
+  const mp = magState.racers[0];
+  mp.item = 'magnet';
+  mp.itemCharges = 1;
+  useItem(magState, mp);
+  assertClose(mp.magnetTime, MAGNET_DURATION, 1e-4, 'magnet activates for 4.5s');
+
+  // Place a coin 120 units away (inside MAGNET_COIN_RADIUS = 175) and step until pulled & collected
+  for (let idx = 1; idx < magState.racers.length; idx++) {
+    magState.racers[idx].x = mp.x - 500;
+    magState.racers[idx].y = mp.y - 500;
+  }
+  magState.coins = [{x: mp.x + 120, y: mp.y, baseX: mp.x + 120, baseY: mp.y, respawn: 0}];
+  const startCoins = mp.coins;
+  for (let i = 0; i < 30; i++) {
+    stepRace(magState, {throttle: false, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+  }
+  assert(mp.coins === startCoins + 1, 'magnet pulls and collects distant track coin');
+  assert(MAGNET_COIN_RADIUS >= 150, 'magnet attraction radius is wide');
+
+  // Adjacent rival within MAGNET_BUMP_DIST gets shoved sideways
+  const rival = magState.racers[1];
+  rival.x = mp.x;
+  rival.y = mp.y + 42;
+  rival.vx = 0;
+  rival.vy = 0;
+  stepRace(magState, {throttle: false, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+  assert(rival.vy > 80, 'magnet shoves adjacent rival sideways');
+}
+
+// ============================================================================
+// 10. Track Coins System (Cap 10, +12% Top Speed, -2 on Hit)
+// ============================================================================
+console.log('Testing Track Coins system (speed cap +12%, drop on hit)...');
+{
+  const assets = makeHeadlessAssets(0);
+
+  // Measure steady-state top speed with 0 coins vs 10 coins
+  function measureTopSpeed(coinCount) {
+    const s = createRace('brick-park', 'red', 'normal', {mode: 'timeTrial', mirror: false, itemsEnabled: false}, {assets});
+    s.coins = [];
+    while (s.phase === 'countdown') {
+      stepRace(s, {throttle: false, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+    }
+    const p = s.racers[0];
+    p.coins = coinCount;
+    // Keep kart aligned on straight centerline and accelerate for 3 seconds
+    for (let i = 0; i < 180; i++) {
+      const aim = pointAt(assets.centerline, p.lastIdx + 20, 0);
+      p.angle = Math.atan2(aim.y - p.y, aim.x - p.x);
+      stepRace(s, {throttle: true, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+    }
+    return p.speed;
+  }
+
+  const speed0 = measureTopSpeed(0);
+  const speed10 = measureTopSpeed(10);
+  const ratio = speed10 / speed0;
+  assertClose(ratio, 1 + MAX_COINS * COIN_SPEED_BONUS, 0.015, '10 coins grant +12% top speed');
+
+  // Verify coin pickup caps at MAX_COINS (10) and oil hit drops 2 coins (clamped at 0)
+  const cs = createRace('brick-park', 'red', 'normal', {mode: 'versus', mirror: false, itemsEnabled: true}, {assets});
+  while (cs.phase === 'countdown') {
+    stepRace(cs, {throttle: false, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+  }
+  const cp = cs.racers[0];
+  cp.coins = 9;
+  cs.coins = [
+    {x: cp.x, y: cp.y, baseX: cp.x, baseY: cp.y, respawn: 0},
+    {x: cp.x, y: cp.y, baseX: cp.x, baseY: cp.y, respawn: 0},
+  ];
+  stepRace(cs, {throttle: false, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+  assert(cp.coins === MAX_COINS, 'coin counter caps cleanly at 10');
+
+  // Oil hit drops 2 coins (10 -> 8)
+  cp.invulnTime = 0;
+  cp.slipTime = 0;
+  cp.shields = 0;
+  cs.oils.push({x: cp.x, y: cp.y, life: 10, owner: 1});
+  stepRace(cs, {throttle: false, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+  assert(cp.coins === 8, 'oil hit drops 2 coins');
+
+  // Dropping from 1 coin clamps at 0 (never negative)
+  cp.coins = 1;
+  cp.invulnTime = 0;
+  cp.slipTime = 0;
+  cs.oils.push({x: cp.x, y: cp.y, life: 10, owner: 1});
+  stepRace(cs, {throttle: false, brake: false, steer: 0, drift: false, useItem: false}, 1 / 60);
+  assert(cp.coins === 0, 'coin drop never goes below 0');
 }
 
 console.log('check-physics: ok');

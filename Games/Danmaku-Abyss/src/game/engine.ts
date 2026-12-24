@@ -29,10 +29,24 @@ import {
   KILL_SCORE,
   MAX_POWER_TIER,
   MIDWAY_SEC,
+  OVERDRIVE_BASE_SEC,
+  OVERDRIVE_CAPTURE_GAIN,
+  OVERDRIVE_DMG_MULT,
+  OVERDRIVE_FIRE_MULT,
+  OVERDRIVE_GRAZE_GAIN,
+  OVERDRIVE_MAX_GAUGE,
+  OVERDRIVE_PARRY_GAIN,
+  OVERDRIVE_POINTBLANK_GAIN,
+  OVERDRIVE_SHOCKWAVE_R,
+  OVERDRIVE_TIME_SCALE,
+  PARRY_BASE_RADIUS,
+  PARRY_SCORE_PER_BULLET,
+  PERFECT_CAPTURE_STAGE_BONUS,
   RESPAWN_INVULN_SEC,
   SCORE_PER_BOMB,
   SCORE_PER_LIFE,
   STAGE_COUNT,
+  STAR_CRYSTAL_SCORE,
   START_BOMBS,
   START_LIVES,
   type Emitter,
@@ -48,6 +62,7 @@ import {
   UPGRADE_BY_ID,
   conditionalEffect,
   effect,
+  hasSynergy,
   type Condition,
 } from './upgrades';
 import type { Bullet, Enemy, PlayerInput, PowerFragment, RunConfig, RunState } from './types';
@@ -98,6 +113,7 @@ export function activeConditions(s: RunState): Set<Condition> {
   if (s.focus) active.add('focused');
   if (s.bombs <= 0) active.add('bombless');
   if (s.powerTier >= MAX_POWER_TIER) active.add('fullPower');
+  if (s.overdrive >= OVERDRIVE_MAX_GAUGE && s.overdriveLeft <= 0) active.add('overdriveReady');
 
   for (const e of s.enemies) {
     if (e.entryTo) continue;
@@ -116,7 +132,20 @@ export function activeConditions(s: RunState): Set<Condition> {
  * be silently ignored by one call site.
  */
 export function effectNow(s: RunState, key: Parameters<typeof effect>[1]): number {
-  return effect(s.upgrades, key) + conditionalEffect(s.upgrades, key, activeConditions(s));
+  const taken = s.upgrades;
+  if (taken.length === 0) return 0;
+  let total = 0;
+  let hasCond = false;
+  for (let i = 0; i < taken.length; i++) {
+    const def = UPGRADE_BY_ID[taken[i]];
+    if (!def) continue;
+    const v = def.effects[key];
+    if (typeof v === 'number') total += v;
+    if (!hasCond && def.conditional && typeof def.conditional.effects[key] === 'number') {
+      hasCond = true;
+    }
+  }
+  return hasCond ? total + conditionalEffect(taken, key, activeConditions(s)) : total;
 }
 
 // ── Derived player stats ─────────────────────────────────────────────────────
@@ -140,6 +169,39 @@ export function grazeRadius(s: RunState): number {
   return r;
 }
 
+export function parryRadius(s: RunState): number {
+  return PARRY_BASE_RADIUS * (1 + Math.max(0, effectNow(s, 'grazeRangePct')) * 0.25);
+}
+
+export function specialCooldown(s: RunState): number {
+  const base = craftOf(s).special.cooldown;
+  const mult = Math.max(0.4, 1 + effectNow(s, 'specialCdPct'));
+  return Math.max(1.5, base * mult);
+}
+
+export function overdriveDuration(s: RunState): number {
+  const synBonus = hasSynergy(s.upgrades, 'chrono_alchemy') ? 1.2 : 0;
+  return Math.max(1.5, OVERDRIVE_BASE_SEC + effectNow(s, 'overdriveDurationSec') + synBonus);
+}
+
+export function overdriveChargeMult(s: RunState): number {
+  return Math.max(0.25, 1 + effectNow(s, 'overdriveChargePct'));
+}
+
+export function parryCounterDamage(s: RunState): number {
+  const base = 28 + s.powerTier * 7;
+  let dmg = base * (1 + effectNow(s, 'damagePct'));
+  if (s.overdriveLeft > 0) dmg *= OVERDRIVE_DMG_MULT + effectNow(s, 'overdriveDamagePct');
+  return Math.max(1, Math.round(dmg));
+}
+
+function arcLightningDamage(s: RunState): number {
+  const base = 46 + s.powerTier * 14;
+  let dmg = base * (1 + effectNow(s, 'damagePct'));
+  if (s.overdriveLeft > 0) dmg *= OVERDRIVE_DMG_MULT + effectNow(s, 'overdriveDamagePct');
+  return Math.max(1, Math.round(dmg));
+}
+
 export function computeSteering(shipX: number, shipY: number, targetX: number, targetY: number) {
   const dx = targetX - shipX;
   const dy = targetY - shipY;
@@ -161,16 +223,25 @@ export function moveSpeed(s: RunState): number {
   return speed;
 }
 
-/** Volleys per second, rising with power tier and fireRatePct. */
+/** Volleys per second, rising with power tier, fireRatePct, Overdrive, and Bullet Deluge synergy. */
 export function fireRate(s: RunState): number {
   const base = 5.5 + s.powerTier * 1.1;
-  return Math.max(1, base * (1 + effectNow(s, 'fireRatePct')) * craftOf(s).fireRateMult);
+  let rate = base * (1 + effectNow(s, 'fireRatePct')) * craftOf(s).fireRateMult;
+  if (s.overdriveLeft > 0) rate *= OVERDRIVE_FIRE_MULT;
+  if (hasSynergy(s.upgrades, 'bullet_deluge')) rate *= 1.18;
+  return Math.max(1, rate);
 }
 
 export function shotsPerVolley(s: RunState): number {
+  const delugeBonus =
+    hasSynergy(s.upgrades, 'bullet_deluge') && (s.focus || s.overdriveLeft > 0) ? 1 : 0;
   return Math.max(
     1,
-    1 + Math.floor(s.powerTier / 2) + effectNow(s, 'shotWidth') + craftOf(s).shotWidthBonus,
+    1 +
+      Math.floor(s.powerTier / 2) +
+      effectNow(s, 'shotWidth') +
+      craftOf(s).shotWidthBonus +
+      delugeBonus,
   );
 }
 
@@ -199,6 +270,8 @@ export function shotDamage(s: RunState, dist: number): number {
   let dmg =
     base * (1 + effectNow(s, 'damagePct')) * rangeDamageMult(s, dist) * craft.damageMult;
   if (s.specialLeft > 0 && craft.special.kind === 'overdrive') dmg *= 1.7;
+  if (s.overdriveLeft > 0) dmg *= OVERDRIVE_DMG_MULT + effectNow(s, 'overdriveDamagePct');
+  if (dist < 135 && hasSynergy(s.upgrades, 'point_blank_fury')) dmg *= 1.3;
   return dmg;
 }
 
@@ -329,6 +402,7 @@ export function createRun(
     peakGrazeMult: 1,
     score: 0,
     captures: 0,
+    spellsCaptured: 0,
     upgrades: [],
     offered: [],
     midwayLeft: config.skipMidway ? 0 : MIDWAY_SEC,
@@ -343,6 +417,13 @@ export function createRun(
     specialLeft: 0,
     facingX: 0,
     facingY: -1,
+    overdrive: 0,
+    overdriveLeft: 0,
+    overdriveMax: OVERDRIVE_BASE_SEC,
+    parryCount: 0,
+    arcCount: 0,
+    fxBeams: [],
+    captureBanner: null,
   };
 
   if (config.skipMidway) {
@@ -371,7 +452,6 @@ function clone(s: RunState): RunState {
     bullets: s.bullets.map((b) => ({ ...b })),
     enemies: s.enemies.map((e) => ({
       ...e,
-      card: e.card ? { ...e.card, emitters: e.card.emitters.map((m: Emitter) => ({ ...m })) } : null,
       emitterClocks: e.emitterClocks.slice(),
       emitterAngles: e.emitterAngles.slice(),
       entryTo: e.entryTo ? { ...e.entryTo } : null,
@@ -382,6 +462,8 @@ function clone(s: RunState): RunState {
     offered: s.offered.slice(),
     config: { ...s.config },
     capturedCardIds: s.capturedCardIds.slice(),
+    fxBeams: s.fxBeams.map((b) => ({ ...b })),
+    captureBanner: s.captureBanner ? { ...s.captureBanner } : null,
   };
 }
 
@@ -404,6 +486,8 @@ function makeEnemy(
     card,
     cardIndex: 0,
     cardElapsed: 0,
+    cardDamaged: false,
+    cardBombed: false,
     emitterClocks: card ? allEmitters(card).map(() => 0) : [],
     emitterAngles: card ? allEmitters(card).map(() => 0) : [],
     entryTo,
@@ -434,6 +518,115 @@ export function emitterActive(card: SpellCard, index: number, hpFrac: number): b
   return false;
 }
 
+// ── Targeting, Bullet Alchemy & Graze Arc Helpers ────────────────────────────
+
+function nearestEnemy(s: RunState, fromX: number, fromY: number): Enemy | null {
+  let best: Enemy | null = null;
+  let bestDist = Infinity;
+  for (const e of s.enemies) {
+    if (e.hp <= 0 || e.entryTo) continue;
+    const d = Math.hypot(e.x - fromX, e.y - fromY);
+    if (d < bestDist) {
+      bestDist = d;
+      best = e;
+    }
+  }
+  if (!best) {
+    for (const e of s.enemies) {
+      if (e.hp <= 0) continue;
+      const d = Math.hypot(e.x - fromX, e.y - fromY);
+      if (d < bestDist) {
+        bestDist = d;
+        best = e;
+      }
+    }
+  }
+  return best;
+}
+
+function addOverdrive(s: RunState, rawAmount: number, allowWhileActive = false): void {
+  if (!allowWhileActive && s.overdriveLeft > 0) return;
+  s.overdrive = Math.min(OVERDRIVE_MAX_GAUGE, s.overdrive + rawAmount);
+}
+
+function spawnStarCrystals(s: RunState, bullets: readonly Bullet[], cap: number): void {
+  if (bullets.length === 0 || cap <= 0) return;
+  const maxTotal = 54;
+  const room = Math.max(0, maxTotal - s.fragments.length);
+  const count = Math.min(cap, bullets.length, room);
+  if (count <= 0) return;
+  const stride = Math.max(1, Math.floor(bullets.length / count));
+  for (let i = 0; i < count; i++) {
+    const b = bullets[(i * stride) % bullets.length];
+    s.fragments.push({
+      id: s.nextId++,
+      x: b.x,
+      y: b.y,
+      vy: -24,
+      age: 0,
+      kind: 'star',
+      autoPull: true,
+    });
+  }
+}
+
+function collectFragment(s: RunState, f: PowerFragment): void {
+  if (f.kind === 'star') {
+    s.score += Math.round(STAR_CRYSTAL_SCORE * s.grazeMult);
+    if (s.powerTier < MAX_POWER_TIER && f.id % 4 === 0) {
+      s.powerTier = Math.min(MAX_POWER_TIER, s.powerTier + 1);
+    }
+  } else {
+    s.powerTier = Math.min(MAX_POWER_TIER, s.powerTier + 1);
+  }
+  const cdRefund = effectNow(s, 'fragmentCdRefundSec');
+  if (cdRefund > 0) {
+    s.specialCd = Math.max(0, s.specialCd - cdRefund);
+  }
+}
+
+function emitGrazeLightning(s: RunState, bolts: number): void {
+  const target = nearestEnemy(s, s.px, s.py);
+  if (!target) return;
+  target.hp -= arcLightningDamage(s) * bolts;
+  s.arcCount += bolts;
+  s.fxBeams.push({
+    id: s.nextId++,
+    x1: s.px,
+    y1: s.py - 8,
+    x2: target.x,
+    y2: target.y,
+    kind: 'arc',
+    life: 0.24,
+    maxLife: 0.24,
+  });
+}
+
+function handleGrazeTriggered(s: RunState, isParry: boolean): void {
+  s.grazeCount += 1;
+  s.grazeMult = Math.min(GRAZE_MAX_MULT, s.grazeMult + grazeGain(s));
+  const baseGain = isParry ? OVERDRIVE_PARRY_GAIN : OVERDRIVE_GRAZE_GAIN;
+  addOverdrive(s, baseGain * overdriveChargeMult(s));
+
+  const arcBolts = effectNow(s, 'grazeArcBolts');
+  if (arcBolts > 0 && s.grazeCount % 6 === 0) {
+    emitGrazeLightning(s, arcBolts);
+  }
+  if (hasSynergy(s.upgrades, 'graze_storm') && s.grazeCount % 5 === 0) {
+    emitGrazeLightning(s, 1);
+  }
+}
+
+function applyEmergencyPulse(s: RunState, pulseGain: number): void {
+  addOverdrive(s, pulseGain, true);
+  for (const e of s.enemies) {
+    if (e.entryTo) continue;
+    if (Math.hypot(e.x - s.px, e.y - s.py) <= 220) {
+      e.hp -= 120;
+    }
+  }
+}
+
 // ── Player shots ─────────────────────────────────────────────────────────────
 //
 // Player fire is modelled as instantaneous hitscan volleys rather than travelling
@@ -447,6 +640,7 @@ export function emitterActive(card: SpellCard, index: number, hpFrac: number): b
  *   balanced — even fan across reach
  *   wide     — broader reach, outer lanes deal less (spray)
  *   needle   — narrow corridor, full damage only when aligned
+ *   twin     — twin-lance balanced corridor with gentle center focus
  */
 function fireVolley(s: RunState): void {
   const craft = craftOf(s);
@@ -455,9 +649,17 @@ function fireVolley(s: RunState): void {
   const style = craft.shotStyle;
   const baseReach = 26 + shots * 9 + reachBonus;
   const reach =
-    style === 'wide' ? baseReach * 1.35 : style === 'needle' ? baseReach * 0.55 : baseReach;
+    style === 'wide'
+      ? baseReach * 1.35
+      : style === 'needle'
+        ? baseReach * 0.55
+        : style === 'twin'
+          ? baseReach * 1.05
+          : baseReach;
   // Needle punches a little farther ahead; wide is more forgiving below the ship.
-  const aheadSlack = style === 'needle' ? 55 : style === 'wide' ? 28 : 40;
+  const aheadSlack =
+    style === 'needle' ? 55 : style === 'wide' ? 28 : style === 'twin' ? 44 : 40;
+  const hasFury = hasSynergy(s.upgrades, 'point_blank_fury');
 
   for (const e of s.enemies) {
     if (e.entryTo) continue; // still gliding in, not yet a target
@@ -478,8 +680,20 @@ function fireVolley(s: RunState): void {
       // Damage concentrates on the centre line.
       const edge = Math.min(1, lateral / Math.max(1, reach));
       weight = shots * (1.55 - edge * 1.05);
+    } else if (style === 'twin') {
+      // Twin-lance: dependable balanced profile with mild focus across inner twin lanes.
+      const edge = Math.min(1, lateral / Math.max(1, reach));
+      weight = shots * (1.1 - edge * 0.22);
     }
     e.hp -= shotDamage(s, dist) * weight;
+
+    // Close-range ("point-blank") weapon hits trickle Overdrive energy.
+    if (dist < 135) {
+      addOverdrive(
+        s,
+        OVERDRIVE_POINTBLANK_GAIN * overdriveChargeMult(s) * (hasFury ? 1.5 : 1),
+      );
+    }
   }
 }
 
@@ -565,19 +779,19 @@ function emitFrom(s: RunState, e: Enemy, emitter: Emitter, index: number, volley
   }
 }
 
-function advanceBullet(b: Bullet, dt: number): void {
+function advanceBullet(b: Bullet, dt: number, motionDt: number): void {
   b.age += dt;
   if (b.waveform === 'spiral') {
-    b.angle += b.curl * dt;
+    b.angle += b.curl * motionDt;
   } else if (b.waveform === 'accel') {
-    b.speed += 150 * dt;
+    b.speed += 150 * motionDt;
   } else if (b.waveform === 'reverse') {
     // Slows to a stop, then comes back the way it came. Punishes anyone who
     // dodges once and stops paying attention.
-    b.speed -= 130 * dt;
+    b.speed -= 130 * motionDt;
   }
-  b.x += Math.cos(b.angle) * b.speed * dt;
-  b.y += Math.sin(b.angle) * b.speed * dt;
+  b.x += Math.cos(b.angle) * b.speed * motionDt;
+  b.y += Math.sin(b.angle) * b.speed * motionDt;
 }
 
 function offField(b: Bullet): boolean {
@@ -593,6 +807,14 @@ function offField(b: Bullet): boolean {
  * dangerous decision that keeps a stock of lives from making death cheap.
  */
 function killPlayer(s: RunState): void {
+  for (const e of s.enemies) {
+    if (e.isBoss) e.cardDamaged = true;
+  }
+  const pulse = effectNow(s, 'emergencyPulse');
+  if (pulse > 0) {
+    applyEmergencyPulse(s, pulse);
+  }
+
   s.lives -= 1;
   s.grazeMult = 1;
   const droppedTier = s.powerTier > 1 ? 1 : 0;
@@ -666,8 +888,14 @@ export function takeUpgrade(state: RunState, id: string): RunState {
 function activateSpecial(s: RunState): void {
   const craft = craftOf(s);
   const spec = craft.special;
-  s.specialCd = spec.cooldown;
+  s.specialCd = specialCooldown(s);
   s.specialLeft = spec.duration;
+
+  const odGain = effectNow(s, 'specialOverdriveGain');
+  if (odGain > 0) {
+    addOverdrive(s, odGain, true);
+  }
+
   if (spec.kind === 'dash') {
     // Brief mercy so the dash is a real escape, not a suicide button.
     s.invuln = Math.max(s.invuln, spec.duration + 0.08);
@@ -675,6 +903,35 @@ function activateSpecial(s: RunState): void {
     // Cancel bullets inside the (boosted) graze ring on cast.
     const r = grazeRadius(s) * 1.15;
     s.bullets = s.bullets.filter((b) => Math.hypot(b.x - s.px, b.y - s.py) > r);
+  }
+}
+
+/** Trigger Abyss Overdrive: 5s time-dilation + shockwave bullet alchemy + fire/dmg boost. */
+function activateOverdrive(s: RunState): void {
+  const dur = overdriveDuration(s);
+  s.overdrive = 0;
+  s.overdriveLeft = dur;
+  s.overdriveMax = dur;
+
+  // Activation shockwave clears nearby bullets and alchemizes them into golden Star Crystals.
+  const cancelled: Bullet[] = [];
+  const surviving: Bullet[] = [];
+  for (const b of s.bullets) {
+    if (Math.hypot(b.x - s.px, b.y - s.py) <= OVERDRIVE_SHOCKWAVE_R) {
+      cancelled.push(b);
+    } else {
+      surviving.push(b);
+    }
+  }
+  s.bullets = surviving;
+  spawnStarCrystals(s, cancelled, 24);
+
+  // Chrono Alchemy synergy immediately collects every fragment & Star Crystal on screen.
+  if (hasSynergy(s.upgrades, 'chrono_alchemy')) {
+    for (const f of s.fragments) {
+      collectFragment(s, f);
+    }
+    s.fragments = [];
   }
 }
 
@@ -689,11 +946,30 @@ export function step(state: RunState, input: PlayerInput, dt: number): RunState 
   s.focus = input.focus;
   s.invuln = Math.max(0, s.invuln - dt);
 
-  // 1) Craft special timers + activation (before move so dash slides this tick).
+  // Decay visual beams & capture banner timers deterministically.
+  if (s.fxBeams.length > 0) {
+    const aliveBeams = [];
+    for (const beam of s.fxBeams) {
+      beam.life -= dt;
+      if (beam.life > 0) aliveBeams.push(beam);
+    }
+    s.fxBeams = aliveBeams;
+  }
+  if (s.captureBanner) {
+    s.captureBanner.timer -= dt;
+    if (s.captureBanner.timer <= 0) s.captureBanner = null;
+  }
+
+  // 1) Craft special & Abyss Overdrive timers + activation.
   s.specialCd = Math.max(0, s.specialCd - dt);
   if (s.specialLeft > 0) s.specialLeft = Math.max(0, s.specialLeft - dt);
+  if (s.overdriveLeft > 0) s.overdriveLeft = Math.max(0, s.overdriveLeft - dt);
+
   if (input.special && s.specialCd <= 0 && s.specialLeft <= 0) {
     activateSpecial(s);
+  }
+  if (input.overdrive && s.overdrive >= OVERDRIVE_MAX_GAUGE && s.overdriveLeft <= 0) {
+    activateOverdrive(s);
   }
 
   // 2) Move + facing.
@@ -717,13 +993,21 @@ export function step(state: RunState, input: PlayerInput, dt: number): RunState 
   // 3) Bomb.
   if (input.bomb && s.bombs > 0 && s.invuln <= 0) {
     s.bombs -= 1;
+    for (const e of s.enemies) {
+      if (e.isBoss) e.cardBombed = true;
+    }
+    const pulse = effectNow(s, 'emergencyPulse');
+    if (pulse > 0) {
+      spawnStarCrystals(s, s.bullets, 8);
+      applyEmergencyPulse(s, pulse);
+    }
     s.bullets = [];
     s.invuln = BOMB_INVULN_SEC + effectNow(s, 'invulnSec');
     // Bailing out costs the multiplier you built by staying close.
     if (BOMB_CLEARS_GRAZE) s.grazeMult = 1;
   }
 
-  // 3) Spawn: midway pressure until the timer runs out, then the stage boss.
+  // 3b) Spawn: midway pressure until the timer runs out, then the stage boss.
   if (!s.bossSpawned) {
     s.midwayLeft -= dt;
     const wave = Math.floor((MIDWAY_SEC - s.midwayLeft) / 8);
@@ -814,6 +1098,46 @@ export function step(state: RunState, input: PlayerInput, dt: number): RunState 
       if (e.card && !s.capturedCardIds.includes(e.card.id)) {
         s.capturedCardIds.push(e.card.id);
       }
+      // Bullet Alchemy: cleared spell-card bullets crystallize into golden Star Crystals.
+      spawnStarCrystals(s, s.bullets, 20);
+
+      // Perfect Spell Card Capture Bonus: defeated without taking a hit AND without bombing.
+      const perfectCapture = !e.cardDamaged && !e.cardBombed;
+      if (perfectCapture) {
+        s.spellsCaptured += 1;
+        const perfectBonus = PERFECT_CAPTURE_STAGE_BONUS * s.stage;
+        s.score += perfectBonus;
+        addOverdrive(s, OVERDRIVE_CAPTURE_GAIN, true);
+        s.captureBanner = {
+          text: `★ 完封收卡 +${perfectBonus.toLocaleString('en-US')}`,
+          subtext: e.card?.name ?? '',
+          timer: 2.6,
+          maxTimer: 2.6,
+        };
+        // Burst extra power fragments & golden Star Crystals from the boss.
+        for (let i = 0; i < 3; i++) {
+          s.fragments.push({
+            id: s.nextId++,
+            x: e.x + (i - 1) * 28,
+            y: e.y + 10,
+            vy: -42 - i * 6,
+            age: 0,
+            kind: 'power',
+          });
+        }
+        for (let i = 0; i < 6; i++) {
+          const angle = (Math.PI * 2 * i) / 6;
+          s.fragments.push({
+            id: s.nextId++,
+            x: e.x + Math.cos(angle) * 22,
+            y: e.y + Math.sin(angle) * 22,
+            vy: -30,
+            age: 0,
+            kind: 'star',
+            autoPull: true,
+          });
+        }
+      }
     } else {
       s.lastCardResult = 'timeout';
     }
@@ -828,6 +1152,8 @@ export function step(state: RunState, input: PlayerInput, dt: number): RunState 
         card,
         cardIndex: nextIndex,
         cardElapsed: 0,
+        cardDamaged: false,
+        cardBombed: false,
         hp: card.hp,
         maxHp: card.hp,
         emitterClocks: allEmitters(card).map(() => 0),
@@ -839,15 +1165,55 @@ export function step(state: RunState, input: PlayerInput, dt: number): RunState 
   }
   s.enemies = survivors;
 
-  // 7) Bullets: advance, graze, hit.
+  // 7) Bullets: time-dilated advance, Mirror Parry counter-beams, graze, hit.
   const hitR = hitboxRadius(s);
   const grazeR = grazeRadius(s);
+  const parryActive = s.specialLeft > 0 && craft.special.kind === 'parry';
+  const parryR = parryActive ? parryRadius(s) : 0;
+  const bulletDt = s.overdriveLeft > 0 ? dt * OVERDRIVE_TIME_SCALE : dt;
   const kept: Bullet[] = [];
   let died = false;
   for (const b of s.bullets) {
-    advanceBullet(b, dt);
+    advanceBullet(b, dt, bulletDt);
     if (b.age > b.lifetime || offField(b)) continue;
     const d = Math.hypot(b.x - s.px, b.y - s.py);
+
+    // Mirror Parry intercepts incoming enemy bullets before they can harm the craft.
+    if (parryActive && d <= b.r + parryR) {
+      s.parryCount += 1;
+      handleGrazeTriggered(s, true);
+      s.score += Math.round(PARRY_SCORE_PER_BULLET * s.grazeMult);
+
+      const target = nearestEnemy(s, b.x, b.y);
+      if (target) {
+        target.hp -= parryCounterDamage(s);
+      }
+      if (s.fxBeams.length < 36) {
+        s.fxBeams.push({
+          id: s.nextId++,
+          x1: b.x,
+          y1: b.y,
+          x2: target ? target.x : b.x,
+          y2: target ? target.y : 12,
+          kind: 'parry',
+          life: 0.22,
+          maxLife: 0.22,
+        });
+      }
+      if (s.fragments.length < 48) {
+        s.fragments.push({
+          id: s.nextId++,
+          x: b.x,
+          y: b.y,
+          vy: -20,
+          age: 0,
+          kind: 'star',
+          autoPull: true,
+        });
+      }
+      continue;
+    }
+
     if (d <= b.r + hitR) {
       if (s.invuln <= 0 && !died) {
         died = true;
@@ -855,8 +1221,7 @@ export function step(state: RunState, input: PlayerInput, dt: number): RunState 
       }
     } else if (!b.grazed && d <= b.r + grazeR) {
       b.grazed = true;
-      s.grazeCount += 1;
-      s.grazeMult = Math.min(GRAZE_MAX_MULT, s.grazeMult + grazeGain(s));
+      handleGrazeTriggered(s, false);
     }
     kept.push(b);
   }
@@ -866,22 +1231,35 @@ export function step(state: RunState, input: PlayerInput, dt: number): RunState 
   if (died) killPlayer(s);
   if (s.phase !== 'playing') return s;
 
-  // 8) Fragments.
+  // 8) Fragments & Star Crystals.
   const pull = fragmentPull(s);
   const keptFrags: PowerFragment[] = [];
   for (const f of s.fragments) {
     f.age += dt;
-    f.vy = Math.min(70, f.vy + 60 * dt);
-    f.y += f.vy * dt;
-    if (pull > 0) {
+    const isStar = f.kind === 'star';
+    const strongPull = Boolean(f.autoPull || isStar);
+    if (strongPull) {
       const dx = s.px - f.x;
       const dy = s.py - f.y;
       const dd = Math.hypot(dx, dy) || 1;
-      f.x += (dx / dd) * 70 * pull * dt;
-      f.y += (dy / dd) * 70 * pull * dt;
+      const pullSpeed = 340 + pull * 65;
+      f.x += (dx / dd) * pullSpeed * dt;
+      f.y += (dy / dd) * pullSpeed * dt;
+    } else {
+      f.vy = Math.min(70, f.vy + 60 * dt);
+      f.y += f.vy * dt;
+      if (pull > 0) {
+        const dx = s.px - f.x;
+        const dy = s.py - f.y;
+        const dd = Math.hypot(dx, dy) || 1;
+        f.x += (dx / dd) * 70 * pull * dt;
+        f.y += (dy / dd) * 70 * pull * dt;
+      }
     }
-    if (f.age >= FRAGMENT_ARM_SEC && Math.hypot(f.x - s.px, f.y - s.py) < 22) {
-      s.powerTier = Math.min(MAX_POWER_TIER, s.powerTier + 1);
+    const armSec = isStar ? 0.12 : FRAGMENT_ARM_SEC;
+    const pickR = isStar ? 26 : 22;
+    if (f.age >= armSec && Math.hypot(f.x - s.px, f.y - s.py) < pickR) {
+      collectFragment(s, f);
       continue;
     }
     if (f.y < FIELD_H + 30 && f.age < 12) keptFrags.push(f);

@@ -42,6 +42,9 @@ export interface Enemy {
   card: SpellCard | null;
   cardIndex: number;
   cardElapsed: number;
+  /** Per-card tracking for Perfect Spell Card Capture Bonus (no hit, no bomb). */
+  cardDamaged?: boolean;
+  cardBombed?: boolean;
   /** Per-emitter accumulated time, so each emitter keeps its own volley cadence. */
   emitterClocks: number[];
   emitterAngles: number[];
@@ -58,6 +61,30 @@ export interface PowerFragment {
   y: number;
   vy: number;
   age: number;
+  /** 'power' (default) restores power tier; 'star' is a golden Star Crystal from bullet alchemy. */
+  kind?: 'power' | 'star';
+  /** Auto-pulls straight to the player (used for alchemy Star Crystals & Chrono Alchemy). */
+  autoPull?: boolean;
+}
+
+/** Short-lived visual beam emitted by Mirror Parry counter-beams or Graze lightning arcs. */
+export interface FxBeam {
+  id: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  kind: 'parry' | 'arc';
+  life: number;
+  maxLife: number;
+}
+
+/** Floating celebration callout when a Boss Spell Card is captured cleanly (no hit, no bomb). */
+export interface CaptureBanner {
+  text: string;
+  subtext: string;
+  timer: number;
+  maxTimer: number;
 }
 
 export type Phase = 'playing' | 'upgrade' | 'won' | 'lost';
@@ -72,6 +99,8 @@ export interface PlayerInput {
   bomb: boolean;
   /** Craft special (edge-triggered, like bomb). */
   special: boolean;
+  /** Abyss Overdrive activation (V key / HUD button when overdrive >= 100). */
+  overdrive?: boolean;
 }
 
 /**
@@ -117,6 +146,8 @@ export interface RunState {
   peakGrazeMult: number;
   score: number;
   captures: number;
+  /** Boss spell cards defeated without taking a hit AND without using a Bomb. */
+  spellsCaptured: number;
 
   /** Upgrade ids taken this run, in order. */
   upgrades: string[];
@@ -150,4 +181,19 @@ export interface RunState {
    */
   facingX: number;
   facingY: number;
+
+  /** Abyss Overdrive gauge (0..100). */
+  overdrive: number;
+  /** Remaining seconds of active Abyss Overdrive time-dilation. */
+  overdriveLeft: number;
+  /** Total duration of the current Overdrive activation (for HUD gauge ratio). */
+  overdriveMax: number;
+
+  /** Telemetry counters for presentation juice (parries & lightning arcs). */
+  parryCount: number;
+  arcCount: number;
+  /** Short-lived visual beams (Mirror Parry counter-beams & graze lightning arcs). */
+  fxBeams: FxBeam[];
+  /** Floating celebration banner for Perfect Spell Card Capture Bonus. */
+  captureBanner: CaptureBanner | null;
 }

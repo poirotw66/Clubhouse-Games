@@ -14,6 +14,7 @@ import {bestLapKey, formatTime, type RaceMode, type RaceOptions} from '../engine
 import {readStormBests} from '../engine/storm';
 import {BrickPreview} from './BrickPreview';
 import {hasSeenHowTo, HowToOverlay} from './HowToOverlay';
+import {TrackPreview} from './TrackPreview';
 
 interface Props {
   charId: string;
@@ -129,7 +130,15 @@ export function MainMenu({
         }} />
       )}
       <div inert={showHowTo} className="mx-auto w-full max-w-4xl">
-        <header className="kart-garage-hero" style={{backgroundImage: `linear-gradient(100deg,rgba(5,12,25,.98) 8%,rgba(5,12,25,.85) 46%,rgba(5,12,25,.2)),url(${import.meta.env.BASE_URL}tracks/${track.id}.jpg)`}}>
+        <header
+          className="kart-garage-hero"
+          style={{
+            backgroundImage:
+              track.hasPhotoArt === false
+                ? `linear-gradient(115deg, rgba(5,12,25,0.92) 10%, ${track.theme.skyTop}cc 55%, ${track.theme.curbA}88 100%)`
+                : `linear-gradient(100deg,rgba(5,12,25,.98) 8%,rgba(5,12,25,.85) 46%,rgba(5,12,25,.2)),url(${import.meta.env.BASE_URL}tracks/${track.id}.jpg)`,
+          }}
+        >
           <img
             src="./title-logo.svg"
             alt="Brick Kart Racing"
@@ -226,7 +235,7 @@ export function MainMenu({
         {grandPrix && (
           <section className="mb-6">
             <h2 className="mb-3 text-sm font-bold tracking-widest text-slate-400">選擇盃賽</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               {CUPS.map((cup) => {
                 const unlocked = isCupUnlocked(progress, cup.id);
                 const active = cup.id === cupId;
@@ -392,12 +401,26 @@ export function MainMenu({
                     }`}
                   >
                     <div className="flex justify-center overflow-hidden rounded-xl">
-                      <img
-                        src={`${import.meta.env.BASE_URL}tracks/${t.id}.jpg`}
-                        alt=""
-                        className="h-[116px] w-full object-cover"
-                        draggable={false}
-                      />
+                      {t.hasPhotoArt === false ? (
+                        <div
+                          className="relative flex h-[116px] w-full items-center justify-center overflow-hidden rounded-xl border border-white/10"
+                          style={{
+                            background: `linear-gradient(135deg, ${t.theme.skyTop}, ${t.theme.skyBottom} 58%, ${t.theme.ground})`,
+                          }}
+                        >
+                          <TrackPreview def={t} size={108} mirror={options.mirror} />
+                          <span className="absolute right-2 top-2 rounded-md bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                            {t.id === 'glacier-loop' ? '❄️ 冰面飄移' : '🌋 雙加速帶'}
+                          </span>
+                        </div>
+                      ) : (
+                        <img
+                          src={`${import.meta.env.BASE_URL}tracks/${t.id}.jpg`}
+                          alt=""
+                          className="h-[116px] w-full object-cover"
+                          draggable={false}
+                        />
+                      )}
                     </div>
                     <p className="mt-1 font-bold">
                       {t.name}

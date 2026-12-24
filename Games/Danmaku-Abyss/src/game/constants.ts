@@ -226,3 +226,27 @@ export interface SpellCard {
    */
   phases?: Array<{ belowHpFrac: number; emitters: Emitter[] }>;
 }
+
+/** Abyss Overdrive gauge & time-dilation constants. */
+export const OVERDRIVE_MAX_GAUGE = 100;
+export const OVERDRIVE_BASE_SEC = 5.0;
+/** Enemy bullets move at 45% speed (55% slowdown) during Abyss Overdrive. */
+export const OVERDRIVE_TIME_SCALE = 0.45;
+export const OVERDRIVE_FIRE_MULT = 1.4;
+export const OVERDRIVE_DMG_MULT = 1.4;
+export const OVERDRIVE_SHOCKWAVE_R = 135;
+export const OVERDRIVE_GRAZE_GAIN = 4;
+export const OVERDRIVE_POINTBLANK_GAIN = 0.65;
+export const OVERDRIVE_PARRY_GAIN = 8;
+export const OVERDRIVE_CAPTURE_GAIN = 45;
+
+/** Aegis Mirror Parry base interception radius & scoring. */
+export const PARRY_BASE_RADIUS = 76;
+export const PARRY_SCORE_PER_BULLET = 80;
+
+/** Golden Star Crystal pickup score (scaled by grazeMult). */
+export const STAR_CRYSTAL_SCORE = 45;
+
+/** Perfect (no-hit, no-bomb) Boss Spell Card Capture Bonus per stage. */
+export const PERFECT_CAPTURE_STAGE_BONUS = 5000;
+

@@ -119,10 +119,38 @@ export function observeJuice(
 
   // Craft special cast (cooldown jumped up from ready).
   if (next.specialCd > prev.specialCd && next.specialLeft > prev.specialLeft) {
-    juice.shake = Math.max(juice.shake, 0.4);
-    juice.flash = Math.max(juice.flash, 0.35);
-    burst(juice, next.px, next.py, 190, 14, 125);
-    audio.impact(0.35);
+    const isParry = next.craftId === 'aegis';
+    juice.shake = Math.max(juice.shake, isParry ? 0.48 : 0.4);
+    juice.flash = Math.max(juice.flash, isParry ? 0.42 : 0.35);
+    burst(juice, next.px, next.py, isParry ? 48 : 190, 14, 130);
+    audio.impact(0.38);
+  }
+
+  // Mirror Parry reflected bullets into golden counter-beams.
+  if (next.parryCount > prev.parryCount) {
+    const reflected = next.parryCount - prev.parryCount;
+    juice.shake = Math.max(juice.shake, 0.32);
+    juice.flash = Math.max(juice.flash, 0.24);
+    burst(juice, next.px, next.py, 48, Math.min(16, 4 + reflected * 3), 145);
+    burst(juice, next.px, next.py, 188, Math.min(8, 2 + reflected * 2), 115);
+    audio.combo(Math.min(10, 4 + reflected));
+  }
+
+  // Graze lightning arcs fired.
+  if (next.arcCount > prev.arcCount) {
+    juice.shake = Math.max(juice.shake, 0.28);
+    burst(juice, next.px, next.py - 8, 195, 8, 120);
+    audio.combo(6);
+  }
+
+  // Abyss Overdrive activated!
+  if (next.overdriveLeft > prev.overdriveLeft) {
+    juice.shake = Math.max(juice.shake, 0.85);
+    juice.hitStop = Math.max(juice.hitStop, 0.055);
+    juice.flash = Math.max(juice.flash, 0.72);
+    burst(juice, next.px, next.py, 48, 20, 195);
+    burst(juice, next.px, next.py, 188, 16, 155);
+    audio.capture();
   }
 
   // Spell capture or timeout banner.
@@ -135,6 +163,17 @@ export function observeJuice(
       burst(juice, boss?.x ?? FIELD_CX, boss?.y ?? 120, 300, 20, 135);
       audio.capture();
     }
+  }
+
+  // Perfect Spell Card Capture Bonus (no-hit, no-bomb) golden fireworks!
+  if (next.spellsCaptured > prev.spellsCaptured) {
+    juice.shake = Math.max(juice.shake, 0.9);
+    juice.hitStop = Math.max(juice.hitStop, 0.075);
+    juice.flash = Math.max(juice.flash, 0.78);
+    const boss = next.enemies.find((e) => e.isBoss) ?? prev.enemies.find((e) => e.isBoss);
+    burst(juice, boss?.x ?? FIELD_CX, boss?.y ?? 120, 48, 28, 185);
+    burst(juice, boss?.x ?? FIELD_CX, boss?.y ?? 120, 185, 16, 145);
+    audio.capture();
   }
 
   // Boss fully defeated (left the field).

@@ -68,11 +68,36 @@ function homeY(stance: Stance): number {
 
 function pilot(s: RunState, bombPolicy: BombPolicy, stance: Stance = 'keepBack'): PlayerInput {
   const hit = hitboxRadius(s);
-  const near = s.bullets.filter((b) => Math.hypot(b.x - s.px, b.y - s.py) < 150);
-
-  // Present danger decides focus mode and the bomb, before any movement choice.
+  const px = s.px;
+  const py = s.py;
+  const nearX: number[] = [];
+  const nearY: number[] = [];
+  const nearVx: number[] = [];
+  const nearVy: number[] = [];
+  const nearR: number[] = [];
   let closestNow = Infinity;
-  for (const b of near) closestNow = Math.min(closestNow, Math.hypot(b.x - s.px, b.y - s.py) - b.r - hit);
+  let parryNear = 0;
+
+  const bullets = s.bullets;
+  for (let i = 0; i < bullets.length; i++) {
+    const b = bullets[i];
+    const dx = b.x - px;
+    const dy = b.y - py;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= 22500) continue; // 150^2
+    const d = Math.sqrt(d2);
+    if (d < 72) parryNear += 1;
+    const margin = d - b.r - hit;
+    if (margin < closestNow) closestNow = margin;
+    nearX.push(b.x);
+    nearY.push(b.y);
+    nearVx.push(Math.cos(b.angle) * b.speed);
+    nearVy.push(Math.sin(b.angle) * b.speed);
+    nearR.push(b.r);
+  }
+
+  const nearLen = nearX.length;
+  // Present danger decides focus mode and the bomb, before any movement choice.
   const focus = closestNow < 34;
   const speed = focus
     ? FOCUS_SPEED * (1 + effect(s.upgrades, 'focusSpeedPct'))
@@ -80,37 +105,42 @@ function pilot(s: RunState, bombPolicy: BombPolicy, stance: Stance = 'keepBack')
 
   let bestDir: [number, number] = [0, 0];
   let bestScore = -Infinity;
+  const targetHomeY = homeY(stance);
 
-  for (const [dx, dy] of DIRS) {
+  for (let di = 0; di < DIRS.length; di++) {
+    const dir = DIRS[di];
+    const dx = dir[0];
+    const dy = dir[1];
     let worst = Infinity;
     let blocked = false;
     for (let k = 1; k <= SAMPLES; k++) {
       const t = (LOOKAHEAD * k) / SAMPLES;
-      const nx = s.px + dx * speed * t;
-      const ny = s.py + dy * speed * t;
+      const nx = px + dx * speed * t;
+      const ny = py + dy * speed * t;
       if (nx < 10 || nx > FIELD_W - 10 || ny < 10 || ny > FIELD_H - 10) {
         blocked = true;
         break;
       }
-      for (const b of near) {
-        const bx = b.x + Math.cos(b.angle) * b.speed * t;
-        const by = b.y + Math.sin(b.angle) * b.speed * t;
-        worst = Math.min(worst, Math.hypot(bx - nx, by - ny) - b.r - hit);
+      for (let bi = 0; bi < nearLen; bi++) {
+        const rx = nearX[bi] + nearVx[bi] * t - nx;
+        const ry = nearY[bi] + nearVy[bi] * t - ny;
+        const m = Math.sqrt(rx * rx + ry * ry) - nearR[bi] - hit;
+        if (m < worst) worst = m;
       }
     }
     if (blocked) continue;
 
-    const endX = s.px + dx * speed * LOOKAHEAD;
-    const endY = s.py + dy * speed * LOOKAHEAD;
+    const endX = px + dx * speed * LOOKAHEAD;
+    const endY = py + dy * speed * LOOKAHEAD;
     // Safety dominates; the rest is a mild pull toward a normal standing spot,
     // and toward the middle horizontally so it does not paint itself into a
     // corner during a quiet moment.
-    const safety = Math.min(worst === Infinity ? 200 : worst, 200);
-    const home = -Math.abs(endX - FIELD_W / 2) * 0.02 - Math.abs(endY - homeY(stance)) * 0.02;
+    const safety = worst === Infinity || worst > 200 ? 200 : worst;
+    const home = -Math.abs(endX - FIELD_W / 2) * 0.02 - Math.abs(endY - targetHomeY) * 0.02;
     const score = safety + home;
     if (score > bestScore) {
       bestScore = score;
-      bestDir = [dx, dy];
+      bestDir = dir;
     }
   }
 
@@ -122,13 +152,21 @@ function pilot(s: RunState, bombPolicy: BombPolicy, stance: Stance = 'keepBack')
       special = closestNow < 22 && s.invuln <= 0;
     } else if (craft.special.kind === 'rift') {
       // Rift: erase cluster of bullets within expanding graze zone
-      special = (closestNow < 26 || near.length >= 4) && s.invuln <= 0;
+      special = (closestNow < 26 || nearLen >= 4) && s.invuln <= 0;
     } else if (craft.special.kind === 'overdrive') {
       // Overdrive: trigger burst damage on boss when safe or invulnerable
       const boss = s.enemies.find((e) => e.isBoss);
       special = Boolean(boss) && (closestNow > 26 || s.invuln > 0);
+    } else if (craft.special.kind === 'parry') {
+      // Mirror Parry: reflect nearby bullets into golden counter-beams
+      special = (closestNow < 30 || parryNear >= 3) && s.invuln <= 0;
     }
   }
+
+  const overdrive =
+    s.overdrive >= 100 &&
+    s.overdriveLeft <= 0 &&
+    (closestNow < 36 || nearLen >= 10 || s.enemies.some((e) => e.isBoss));
 
   return {
     dx: bestDir[0],
@@ -136,6 +174,7 @@ function pilot(s: RunState, bombPolicy: BombPolicy, stance: Stance = 'keepBack')
     focus,
     bomb: bombPolicy === 'panic' && closestNow < 8 && s.invuln <= 0,
     special,
+    overdrive,
   };
 }
 
@@ -298,8 +337,10 @@ function mean(xs: number[]): number {
 // ── 1) How far a run gets, and how long it takes ─────────────────────────────
 console.log(`=== 一趟能走多遠（相同駕駛、${SEEDS.length} 個種子）===\n`);
 console.log('靈擊策略 | 平均到達  通關率  平均分數   平均時長  平均擦彈  倍率  Capture');
+const policyRuns: Record<BombPolicy, RunResult[]> = { never: [], panic: [] };
 for (const policy of ['never', 'panic'] as BombPolicy[]) {
   const rs = SEEDS.map((s) => playRun(s, policy));
+  policyRuns[policy] = rs;
   const label = policy === 'never' ? '從不使用' : '危險就按';
   console.log(
     `${label} | ${mean(rs.map((r) => r.stage)).toFixed(2)} / ${STAGE_COUNT}   ` +
@@ -318,8 +359,8 @@ for (const policy of ['never', 'panic'] as BombPolicy[]) {
 // decision. The bomb should buy survival and give up score.
 console.log('\n=== 靈擊是不是免費保險 ===\n');
 {
-  const never = SEEDS.map((s) => playRun(s, 'never'));
-  const panic = SEEDS.map((s) => playRun(s, 'panic'));
+  const never = policyRuns.never;
+  const panic = policyRuns.panic;
   const dStage = mean(panic.map((r) => r.stage)) - mean(never.map((r) => r.stage));
   // Raw score is the wrong yardstick: surviving longer scores more no matter
   // what, so a bomb that only bought survival would still look like it paid.
@@ -555,8 +596,8 @@ for (let stage = 1; stage <= STAGE_COUNT; stage++) {
 }
 
 
-// ── 6) Craft balance: verify all 3 crafts clear balanced runs with specials ──
-console.log('\n=== 三種機體特技實戰與通關驗證（含特技規則觸發）===\n');
+// ── 6) Craft balance: verify all 4 crafts clear balanced runs with specials ──
+console.log('\n=== 四種機體特技實戰與通關驗證（含特技規則觸發）===\n');
 console.log('機體   | 特技  平均到達  通關率  平均分數   平均時長  Capture');
 for (const craft of CRAFTS) {
   const rs = SEEDS.slice(0, 8).map((seedCode) =>

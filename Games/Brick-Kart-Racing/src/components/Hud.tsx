@@ -4,6 +4,12 @@ import {formatTime, type ItemId} from '../engine/race';
 import type {TelemetryData} from '../engine/telemetry';
 import {BrickPreview} from './BrickPreview';
 
+export interface HudCallout {
+  text: string;
+  sub?: string;
+  tone: 'gold' | 'purple' | 'cyan' | 'amber';
+}
+
 export interface HudSnapshot {
   place: number;
   lap: number;
@@ -12,8 +18,12 @@ export interface HudSnapshot {
   bestLap: number;
   speed: number;
   item: ItemId | null;
+  itemCharges: number;
   itemRoll: number;
   shields: number;
+  coins: number;
+  coinDelta: number;
+  magnetTime: number;
   driftLevel: number;
   /** 0–1 progress toward max drift charge while drifting. */
   driftFill: number;
@@ -23,6 +33,8 @@ export interface HudSnapshot {
   lapFlash: number;
   /** Optional callout under lap banner (e.g. new best lap). */
   lapNote: string;
+  /** Prominent action callout (Rocket Start, Ultra Turbo, Lightning, Magnet). */
+  callout: HudCallout | null;
   itemsEnabled: boolean;
   timeTrial: boolean;
   storm?: import('../engine/storm').StormRun | null;
@@ -40,22 +52,42 @@ export interface HudSnapshot {
 
 const ITEM_LABEL: Record<ItemId, string> = {
   boost: '加速磚',
+  'triple-boost': '三連黃金菇',
   oil: '油漬磚',
   homing: '追蹤飛磚',
   shield: '三連盾',
+  lightning: '雷霆風暴',
+  magnet: '磁力超載',
 };
 
-const PLACE_SUFFIX = ['', 'st', 'nd', 'rd', 'th'];
-const DRIFT_COLOR = ['#94a3b8', '#4fc3ff', '#ff9a2e', '#c56bff'];
-const DRIFT_LABEL = ['蓄力', '藍噴', '橘噴', '紫噴'];
+const ALL_ITEMS: ItemId[] = [
+  'boost',
+  'triple-boost',
+  'oil',
+  'homing',
+  'shield',
+  'lightning',
+  'magnet',
+];
 
-function ItemSlot({item, roll}: {item: ItemId | null; roll: number}) {
+const PLACE_SUFFIX = ['', 'st', 'nd', 'rd', 'th'];
+const DRIFT_COLOR = ['#94a3b8', '#4fc3ff', '#ff9a2e', '#c084fc'];
+const DRIFT_LABEL = ['蓄力', '藍噴', '橘噴', '紫電 ULTRA'];
+
+function ItemSlot({
+  item,
+  charges,
+  roll,
+}: {
+  item: ItemId | null;
+  charges: number;
+  roll: number;
+}) {
   // While the roulette spins, cycle the icon for a beat before it settles.
   const spinning = roll > 0;
   const shown = useMemo<string | null>(() => {
     if (!spinning) return item;
-    const cycle: ItemId[] = ['boost', 'oil', 'homing', 'shield'];
-    return cycle[Math.floor(roll * 12) % cycle.length];
+    return ALL_ITEMS[Math.floor(roll * 14) % ALL_ITEMS.length];
   }, [item, roll, spinning]);
 
   const bricks = useMemo(() => itemIconBricks(shown), [shown]);
@@ -63,7 +95,7 @@ function ItemSlot({item, roll}: {item: ItemId | null; roll: number}) {
   return (
     <div className="flex flex-col items-center">
       <div
-        className={`grid h-20 w-20 place-items-center rounded-2xl border-2 bg-slate-900/70 backdrop-blur-sm ${
+        className={`relative grid h-20 w-20 place-items-center rounded-2xl border-2 bg-slate-900/70 backdrop-blur-sm ${
           item && !spinning ? 'border-amber-400' : 'border-white/25'
         }`}
       >
@@ -72,6 +104,11 @@ function ItemSlot({item, roll}: {item: ItemId | null; roll: number}) {
         ) : (
           <span className="text-2xl text-white/25">?</span>
         )}
+        {item === 'triple-boost' && !spinning && charges > 0 && (
+          <span className="absolute -right-1.5 -top-1.5 rounded-full border border-amber-200 bg-amber-400 px-1.5 py-0.5 font-mono text-[11px] font-black leading-none text-slate-950 shadow">
+            ×{charges}
+          </span>
+        )}
       </div>
       <span className="mt-1 text-[11px] font-bold text-white/80 drop-shadow">
         {item && !spinning ? ITEM_LABEL[item] : '道具'}
@@ -79,6 +116,13 @@ function ItemSlot({item, roll}: {item: ItemId | null; roll: number}) {
     </div>
   );
 }
+
+const CALLOUT_STYLE: Record<HudCallout['tone'], string> = {
+  gold: 'border-amber-300 bg-amber-500/90 text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.75)]',
+  purple: 'border-fuchsia-300 bg-purple-600/90 text-white shadow-[0_0_24px_rgba(192,132,252,0.8)]',
+  cyan: 'border-cyan-300 bg-cyan-600/90 text-white shadow-[0_0_22px_rgba(34,211,238,0.75)]',
+  amber: 'border-yellow-200 bg-yellow-500/90 text-slate-950 shadow-[0_0_24px_rgba(250,204,21,0.8)]',
+};
 
 export function Hud({
   snap,
@@ -117,6 +161,26 @@ export function Hud({
         )}
       </div>
 
+      {/* Track Coins Counter (0..10, up to +12% top speed) */}
+      {!snap.storm && (
+        <div className="kart-coins absolute left-[122px] top-3 flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-slate-950/65 px-2.5 py-1.5 backdrop-blur-sm">
+          <span className="text-sm leading-none" aria-hidden="true">🪙</span>
+          <span className="font-mono text-sm font-black tabular-nums text-amber-300">
+            {snap.coins}
+            <span className="text-[11px] text-amber-200/60">/10</span>
+          </span>
+          {snap.coinDelta !== 0 && (
+            <span
+              className={`font-mono text-[11px] font-black ${
+                snap.coinDelta > 0 ? 'text-emerald-300' : 'text-rose-400'
+              }`}
+            >
+              {snap.coinDelta > 0 ? `+${snap.coinDelta}` : snap.coinDelta}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Minimap */}
       <div className="kart-radar absolute right-3 top-3 rounded-xl bg-slate-950/55 p-1 backdrop-blur-sm">
         <canvas ref={minimapRef} width={132} height={132} style={{width: 108, height: 108}} />
@@ -125,10 +189,15 @@ export function Hud({
       {/* Item slot */}
       {snap.itemsEnabled && (
         <div className="kart-item absolute left-3 top-28">
-          <ItemSlot item={snap.item} roll={snap.itemRoll} />
+          <ItemSlot item={snap.item} charges={snap.itemCharges} roll={snap.itemRoll} />
           {snap.shields > 0 && (
             <p className="mt-1 text-center text-[11px] font-bold text-cyan-300 drop-shadow">
               盾 × {snap.shields}
+            </p>
+          )}
+          {snap.magnetTime > 0 && (
+            <p className="mt-1 text-center font-mono text-[11px] font-black text-cyan-300 drop-shadow">
+              🧲 {snap.magnetTime.toFixed(1)}s
             </p>
           )}
         </div>
@@ -162,6 +231,22 @@ export function Hud({
           </p>
         )}
       </div>
+
+      {/* Action Callout (Rocket Start, Ultra Turbo, Lightning, Magnet) */}
+      {snap.callout && (
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-10">
+          <div
+            className={`rounded-full border-2 px-4 py-1 text-center backdrop-blur-sm ${CALLOUT_STYLE[snap.callout.tone]}`}
+          >
+            <p className="text-xs font-black tracking-wider whitespace-nowrap sm:text-sm">
+              {snap.callout.text}
+            </p>
+            {snap.callout.sub && (
+              <p className="text-[10px] font-bold opacity-90">{snap.callout.sub}</p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Slipstream callout */}
       {snap.slipstream > 0.25 && (
@@ -209,13 +294,20 @@ export function Hud({
       {/* Countdown */}
       {snap.phase === 'countdown' && (
         <div className="absolute inset-0 grid place-items-center">
-          <p className="text-8xl font-black text-white drop-shadow-[0_4px_0_rgba(0,0,0,0.4)]">
-            {snap.countdown > 3
-              ? '準備'
-              : snap.countdown > 0
-                ? Math.ceil(snap.countdown)
-                : 'GO!'}
-          </p>
+          <div className="text-center">
+            <p className="text-8xl font-black text-white drop-shadow-[0_4px_0_rgba(0,0,0,0.4)]">
+              {snap.countdown > 3
+                ? '準備'
+                : snap.countdown > 0
+                  ? Math.ceil(snap.countdown)
+                  : 'GO!'}
+            </p>
+            {snap.countdown > 0 && snap.countdown <= 0.95 && (
+              <p className="mt-1 rounded-full bg-amber-400/90 px-3 py-0.5 text-xs font-black tracking-wider text-slate-950 shadow">
+                ⚡ 現在按住油門可觸發完美起跑！
+              </p>
+            )}
+          </div>
         </div>
       )}
 

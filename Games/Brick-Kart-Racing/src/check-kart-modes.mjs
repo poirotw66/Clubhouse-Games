@@ -151,6 +151,34 @@ assert(cupById('mirror-cup')?.requiresBrickCupWin === true, 'mirror gated');
   assert(playerOverallPlace(after3) === 1, 'overall 1st');
 }
 
+// --- Champion Cup (5 tracks / 3 cups expansion) ---------------------------
+{
+  assert(CUPS.length === 3, 'three cups total');
+  const champ = cupById('champion-cup');
+  assert(champ && champ.trackIds.length === 3, 'champion cup has 3 tracks');
+  assert(
+    champ.trackIds[0] === 'glacier-loop' &&
+      champ.trackIds[1] === 'volcano-foundry' &&
+      champ.trackIds[2] === 'neon-city',
+    'champion cup track lineup',
+  );
+  assert(isCupUnlocked(EMPTY_PROGRESS, 'champion-cup'), 'champion cup unlocked');
+
+  let session = createCupSession('champion-cup', 'yellow', '玩家', 'hard');
+  assert(session.entrants.length === 4 && session.rivals.length === 3, 'champion cup roster');
+  for (let i = 0; i < 3; i++) {
+    assert(isLastCupRace(session) === (i === 2), `champion cup last race flag at ${i}`);
+    session = applyRacePlaces(session, {
+      player: 1,
+      [session.rivals[0].charId]: 2,
+      [session.rivals[1].charId]: 3,
+      [session.rivals[2].charId]: 4,
+    });
+  }
+  assert(playerOverallPlace(session) === 1, 'champion cup overall win');
+  assert(cupStandings(session)[0].points === 45, '3 wins = 45 points');
+}
+
 // --- Slipstream -----------------------------------------------------------
 {
   const leader = {x: 100, y: 0, angle: 0, speed: 200};
@@ -365,6 +393,11 @@ assert(rivalForChar('blue').id === 'brawler', 'blue is brawler');
   playEvent('drift-tier-3');
   playEvent('heavy-bump');
   playEvent('wall-collision');
+  playEvent('rocket-start');
+  playEvent('coin');
+  playEvent('coin-drop');
+  playEvent('lightning');
+  playEvent('magnet-up');
   playFinish(true);
   playFinish(false);
 }

@@ -73,6 +73,15 @@ export function shieldBrickBricks(): Brick[] {
   return [{x: 0, y: 0, z: 0.6, w: 1.2, d: 1.2, h: 1.2, color: '#3ad0e8', studs: [1, 1]}];
 }
 
+/** Gleaming golden brick coin placed along strategic racing lines. */
+export function coinBrickBricks(): Brick[] {
+  return [
+    {x: 0, y: 0, z: 1.4, w: 1.9, d: 0.65, h: 1.9, color: '#f5b800'},
+    {x: 0, y: 0, z: 1.4, w: 1.15, d: 0.85, h: 1.15, color: '#ffe55c'},
+    {x: 0, y: 0, z: 2.42, w: 1.1, d: 0.55, h: 0.35, color: '#ffd026', studs: [1, 1]},
+  ];
+}
+
 /** Chunky icons for the HUD item slot, drawn with the same brick renderer. */
 export function itemIconBricks(item: string | null): Brick[] {
   switch (item) {
@@ -81,6 +90,29 @@ export function itemIconBricks(item: string | null): Brick[] {
         {x: 0, y: 1.0, z: 0.5, w: 3.0, d: 1.0, h: 1.0, color: '#f07018', studs: [3, 1]},
         {x: 0, y: 0, z: 0.5, w: 2.0, d: 1.0, h: 1.0, color: '#f4c024', studs: [2, 1]},
         {x: 0, y: -1.0, z: 0.5, w: 1.0, d: 1.0, h: 1.0, color: '#ffe066', studs: [1, 1]},
+      ];
+    case 'triple-boost':
+      return [
+        {x: -1.3, y: 0.8, z: 0.6, w: 1.3, d: 1.3, h: 1.1, color: '#f59e0b', studs: [1, 1]},
+        {x: -1.3, y: 0.8, z: 1.45, w: 1.7, d: 1.7, h: 0.7, color: '#fde047', studs: [2, 2]},
+        {x: 1.3, y: 0.8, z: 0.6, w: 1.3, d: 1.3, h: 1.1, color: '#f59e0b', studs: [1, 1]},
+        {x: 1.3, y: 0.8, z: 1.45, w: 1.7, d: 1.7, h: 0.7, color: '#fde047', studs: [2, 2]},
+        {x: 0, y: -1.0, z: 0.7, w: 1.4, d: 1.4, h: 1.2, color: '#fb923c', studs: [1, 1]},
+        {x: 0, y: -1.0, z: 1.65, w: 1.9, d: 1.9, h: 0.75, color: '#fef08a', studs: [2, 2]},
+      ];
+    case 'lightning':
+      return [
+        {x: -0.5, y: 0, z: 2.5, w: 1.5, d: 0.9, h: 1.1, color: '#fef08a', studs: [1, 1]},
+        {x: 0.1, y: 0, z: 1.6, w: 2.1, d: 0.9, h: 0.9, color: '#facc15', studs: [2, 1]},
+        {x: 0.5, y: 0, z: 0.65, w: 1.1, d: 0.9, h: 1.1, color: '#f59e0b'},
+      ];
+    case 'magnet':
+      return [
+        {x: -1.1, y: 0.4, z: 0.9, w: 0.9, d: 2.4, h: 1.3, color: '#06b6d4', studs: [1, 2]},
+        {x: 1.1, y: 0.4, z: 0.9, w: 0.9, d: 2.4, h: 1.3, color: '#06b6d4', studs: [1, 2]},
+        {x: 0, y: 1.3, z: 0.9, w: 2.6, d: 0.9, h: 1.3, color: '#0891b2', studs: [2, 1]},
+        {x: -1.1, y: -1.0, z: 0.9, w: 0.95, d: 0.7, h: 1.35, color: '#f43f5e'},
+        {x: 1.1, y: -1.0, z: 0.9, w: 0.95, d: 0.7, h: 1.35, color: '#e2e8f0'},
       ];
     case 'oil':
       return oilBrickBricks();
@@ -133,6 +165,21 @@ export function propBricks(kind: PropKind): Brick[] {
         {x: 0, y: 0, z: 3.2, w: 0.6, d: 0.6, h: 5.2, color: '#5a6070'},
         {x: 0, y: 0, z: 6.1, w: 1.8, d: 1.8, h: 0.8, color: '#ffe98a'},
         {x: 0, y: 0, z: 6.7, w: 1.2, d: 1.2, h: 0.5, color: '#3a3f4a', studs: [1, 1]},
+      ];
+    case 'crystal':
+      return [
+        {x: 0, y: 0, z: 0.6, w: 2.8, d: 2.8, h: 1.2, color: '#bae6fd', studs: [2, 2]},
+        {x: 0, y: 0, z: 2.3, w: 1.8, d: 1.8, h: 2.4, color: '#38bdf8', studs: [2, 2]},
+        {x: 0, y: 0, z: 4.3, w: 1.1, d: 1.1, h: 1.8, color: '#7dd3fc', studs: [1, 1]},
+        {x: 1.1, y: 0.3, z: 1.5, w: 1.0, d: 1.0, h: 2.0, color: '#e0f2fe', studs: [1, 1]},
+      ];
+    case 'pillar':
+      return [
+        {x: 0, y: 0, z: 0.6, w: 2.8, d: 2.8, h: 1.2, color: '#27272a', studs: [2, 2]},
+        {x: 0, y: 0, z: 2.2, w: 2.0, d: 2.0, h: 2.0, color: '#3f3f46'},
+        {x: 0, y: 0, z: 3.5, w: 2.2, d: 2.2, h: 0.65, color: '#f97316'},
+        {x: 0, y: 0, z: 4.6, w: 1.8, d: 1.8, h: 1.6, color: '#18181b', studs: [2, 2]},
+        {x: 0, y: 0, z: 5.65, w: 1.1, d: 1.1, h: 0.55, color: '#facc15', studs: [1, 1]},
       ];
     case 'block':
     default:

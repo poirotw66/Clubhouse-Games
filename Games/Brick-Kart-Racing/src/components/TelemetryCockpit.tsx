@@ -5,9 +5,12 @@ import {formatTime} from '../engine/race';
 
 const ITEM_NAME_MAP: Record<ItemId, {name: string; icon: string; color: string}> = {
   boost: {name: '加速磚', icon: '⚡', color: 'text-amber-400 border-amber-400/40 bg-amber-500/10'},
+  'triple-boost': {name: '三連黃金菇', icon: '🍄', color: 'text-yellow-300 border-yellow-400/50 bg-yellow-500/15'},
   oil: {name: '油漬磚', icon: '🛢️', color: 'text-purple-400 border-purple-400/40 bg-purple-500/10'},
   homing: {name: '追蹤飛磚', icon: '🚀', color: 'text-rose-400 border-rose-400/40 bg-rose-500/10'},
   shield: {name: '三連盾', icon: '🛡️', color: 'text-cyan-400 border-cyan-400/40 bg-cyan-500/10'},
+  lightning: {name: '雷霆風暴', icon: '🌩️', color: 'text-yellow-200 border-yellow-300/60 bg-yellow-500/20'},
+  magnet: {name: '磁力超載', icon: '🧲', color: 'text-cyan-300 border-cyan-400/50 bg-cyan-500/15'},
 };
 
 const PLACE_BADGES: Record<number, {text: string; color: string}> = {

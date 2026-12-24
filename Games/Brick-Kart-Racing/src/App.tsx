@@ -2,7 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {BackToMenu} from '@clubhouse/shared/BackToMenu';
 import {OriginLoreModal} from '@clubhouse/shared/OriginLoreModal';
 import {BRICK_KART_LORE} from '@clubhouse/shared/lore/sportsArcade';
-import {Hud, type HudSnapshot} from './components/Hud';
+import {Hud, type HudCallout, type HudSnapshot} from './components/Hud';
 import {MainMenu} from './components/MainMenu';
 import {CornerPractice} from './components/CornerPractice';
 import {readStormBests, saveStormBests} from './engine/storm';
@@ -118,8 +118,12 @@ const EMPTY_HUD: HudSnapshot = {
   bestLap: 0,
   speed: 0,
   item: null,
+  itemCharges: 0,
   itemRoll: 0,
   shields: 0,
+  coins: 0,
+  coinDelta: 0,
+  magnetTime: 0,
   driftLevel: 0,
   driftFill: 0,
   boosting: false,
@@ -127,6 +131,7 @@ const EMPTY_HUD: HudSnapshot = {
   phase: 'countdown',
   lapFlash: 0,
   lapNote: '',
+  callout: null,
   itemsEnabled: true,
   timeTrial: false,
   slipstream: 0,
@@ -334,6 +339,10 @@ export default function App() {
     let finishedHandled = false;
     let lastSteer = 0;
     let lastBrake = false;
+    let calloutData: HudCallout | null = null;
+    let calloutTimer = 0;
+    let coinDeltaVal = 0;
+    let coinDeltaTimer = 0;
     const recordKey = bestLapKey(tid, opts, diff);
     if (state.storm) state.storm.previous = readStormBests(recordKey).times;
     const cup = session ? cupDef(session) : null;
@@ -412,6 +421,48 @@ export default function App() {
             }
           }
 
+          if (ev === 'rocket-start') {
+            calloutData = {
+              text: '🚀 完美起跑！ROCKET START',
+              sub: '黃金起跑衝刺 +0.85s',
+              tone: 'gold',
+            };
+            calloutTimer = 1.5;
+            shake(canvasRef.current, 0.7);
+            haptic('win');
+          } else if (ev === 'mini-turbo-3') {
+            calloutData = {
+              text: '⚡ 紫電極速！ULTRA TURBO',
+              sub: '三段極限渦輪釋放',
+              tone: 'purple',
+            };
+            calloutTimer = 1.35;
+            shake(canvasRef.current, 0.65);
+            haptic('tap');
+          } else if (ev === 'lightning') {
+            calloutData = {
+              text: '🌩️ 雷霆風暴！LIGHTNING',
+              sub: '電擊前方所有對手',
+              tone: 'amber',
+            };
+            calloutTimer = 1.4;
+            shake(canvasRef.current, 1.3);
+            haptic('impact');
+          } else if (ev === 'magnet-up') {
+            calloutData = {
+              text: '🧲 磁力超載！MAGNET',
+              sub: '廣域吸幣 + 極速 +10%',
+              tone: 'cyan',
+            };
+            calloutTimer = 1.3;
+          } else if (ev === 'coin') {
+            coinDeltaVal = 1;
+            coinDeltaTimer = 0.75;
+          } else if (ev === 'coin-drop') {
+            coinDeltaVal = -2;
+            coinDeltaTimer = 1.0;
+          }
+
           // The final crossing emits player-finish instead of lap.
           if (opts.mode === 'timeTrial' && (ev === 'lap' || ev === 'player-finish')) {
             const lastLap = player.lapTimes.at(-1) ?? 0;
@@ -468,6 +519,14 @@ export default function App() {
         );
 
         if (lapFlashRef.current > 0) lapFlashRef.current -= dt;
+        if (calloutTimer > 0) {
+          calloutTimer = Math.max(0, calloutTimer - dt);
+          if (calloutTimer === 0) calloutData = null;
+        }
+        if (coinDeltaTimer > 0) {
+          coinDeltaTimer = Math.max(0, coinDeltaTimer - dt);
+          if (coinDeltaTimer === 0) coinDeltaVal = 0;
+        }
 
         if (player.finished && !finishedHandled) {
           finishedHandled = true;
@@ -606,8 +665,12 @@ export default function App() {
           bestLap: laps.length ? Math.min(...laps) : 0,
           speed: player.speed,
           item: player.item,
+          itemCharges: player.itemCharges,
           itemRoll: player.itemRoll,
           shields: player.shields,
+          coins: player.coins,
+          coinDelta: coinDeltaVal,
+          magnetTime: player.magnetTime,
           driftLevel: player.drifting ? driftLevel(player.driftCharge) : 0,
           driftFill: player.drifting ? driftFill(player.driftCharge) : 0,
           boosting: player.boostTime > 0,
@@ -615,6 +678,7 @@ export default function App() {
           phase: state.phase,
           lapFlash: Math.max(0, lapFlashRef.current),
           lapNote: lapNoteRef.current,
+          callout: calloutData,
           itemsEnabled: state.itemsEnabled,
           timeTrial: state.mode === 'timeTrial' || !!state.storm,
           storm: state.storm,

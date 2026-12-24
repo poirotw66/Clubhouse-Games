@@ -56,11 +56,53 @@ function buildBackdrop(def: TrackDef): Backdrop {
   sctx.fillStyle = grad;
   sctx.fillRect(0, 0, SKY_PLATE_W, SKY_PLATE_H);
 
-  const skyPhoto = getTrackSkyImage(def.id);
-  if (skyPhoto.complete && skyPhoto.naturalWidth > 0) {
+  const skyPhoto = def.hasPhotoArt === false ? null : getTrackSkyImage(def.id);
+  if (skyPhoto && skyPhoto.complete && skyPhoto.naturalWidth > 0) {
     sctx.save();
     sctx.globalAlpha = 0.88;
     sctx.drawImage(skyPhoto, 0, 0, SKY_PLATE_W, SKY_PLATE_H);
+    sctx.restore();
+  } else if (def.id === 'glacier-loop') {
+    // Crisp arctic aurora ribbons & alpine starfield
+    sctx.save();
+    for (let i = 0; i < 3; i++) {
+      const ag = sctx.createLinearGradient(0, 35 + i * 28, SKY_PLATE_W, 90 + i * 24);
+      ag.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      ag.addColorStop(0.35, i === 1 ? 'rgba(52, 211, 153, 0.34)' : 'rgba(125, 211, 252, 0.36)');
+      ag.addColorStop(0.7, 'rgba(192, 132, 252, 0.22)');
+      ag.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      sctx.fillStyle = ag;
+      sctx.fillRect(0, 28 + i * 32, SKY_PLATE_W, 38);
+    }
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    for (let i = 0; i < 42; i++) {
+      const sx = (i * 97 + 23) % SKY_PLATE_W;
+      const sy = (i * 41 + 11) % Math.floor(SKY_PLATE_H * 0.55);
+      sctx.fillRect(sx, sy, 2, 2);
+    }
+    sctx.restore();
+  } else if (def.id === 'volcano-foundry') {
+    // Glowing molten sky horizon & drifting foundry embers
+    sctx.save();
+    const glow = sctx.createRadialGradient(
+      SKY_PLATE_W * 0.5,
+      SKY_PLATE_H * 1.02,
+      20,
+      SKY_PLATE_W * 0.5,
+      SKY_PLATE_H * 0.95,
+      SKY_PLATE_W * 0.65,
+    );
+    glow.addColorStop(0, 'rgba(255, 196, 54, 0.65)');
+    glow.addColorStop(0.45, 'rgba(234, 88, 12, 0.38)');
+    glow.addColorStop(1, 'rgba(28, 7, 9, 0)');
+    sctx.fillStyle = glow;
+    sctx.fillRect(0, 0, SKY_PLATE_W, SKY_PLATE_H);
+    for (let i = 0; i < 36; i++) {
+      const sx = (i * 89 + 17) % SKY_PLATE_W;
+      const sy = (i * 53 + 29) % Math.floor(SKY_PLATE_H * 0.85);
+      sctx.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.7)' : 'rgba(249, 115, 22, 0.6)';
+      sctx.fillRect(sx, sy, 2, 2);
+    }
     sctx.restore();
   }
 
@@ -308,6 +350,40 @@ export function renderFrame(rc: RenderContext, state: RaceState, cam: Camera): v
     });
   });
 
+  // Gleaming golden brick coins along strategic racing lines.
+  state.coins.forEach((coin, i) => {
+    if (coin.respawn > 0) return;
+    const bob = Math.sin(state.time * 4.2 + i * 0.7) * 3.5;
+    push(coin.x, coin.y, (sx, sy, scale, alpha) => {
+      ctx.globalAlpha = alpha;
+      drawShadow(ctx, sx, sy, 8 * scale, alpha * 0.28);
+      const sheet = sprites.coin;
+      drawSprite(ctx, sheet, frameFor(sheet, state.time * 4.6 + i * 0.5), sx, sy, scale * 0.9, 6 + bob);
+      ctx.globalAlpha = 1;
+    });
+  });
+
+  for (const bolt of state.lightningBolts) {
+    const t = bolt.life / bolt.maxLife;
+    push(bolt.x, bolt.y, (sx, sy, scale, alpha) => {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, alpha * t * 1.4);
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = Math.max(2, 5 * scale);
+      ctx.beginPath();
+      const topY = Math.max(0, sy - 220 * scale);
+      ctx.moveTo(sx + 8 * scale, topY);
+      ctx.lineTo(sx - 10 * scale, topY + (sy - topY) * 0.35);
+      ctx.lineTo(sx + 11 * scale, topY + (sy - topY) * 0.65);
+      ctx.lineTo(sx, sy - 6 * scale);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1, 2.2 * scale);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
   for (const oil of state.oils) {
     push(oil.x, oil.y, (sx, sy, scale, alpha) => {
       ctx.globalAlpha = alpha * Math.min(1, oil.life);
@@ -360,12 +436,45 @@ export function renderFrame(rc: RenderContext, state: RaceState, cam: Camera): v
       ctx.globalAlpha = alpha;
       drawShadow(ctx, sx, sy, 17 * scale, alpha * 0.3);
 
+      // Pulsing cyan magnetic aura ring around kart when Magnet Overdrive is active.
+      if (r.magnetTime > 0) {
+        ctx.save();
+        const pulse = 1 + Math.sin(state.time * 14) * 0.12;
+        ctx.globalAlpha = alpha * 0.55;
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = Math.max(1.5, 2.6 * scale);
+        ctx.beginPath();
+        ctx.ellipse(sx, sy - 6 * scale, 32 * scale * pulse, 13 * scale * pulse, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = alpha * 0.25;
+        ctx.fillStyle = '#06b6d4';
+        ctx.fill();
+        ctx.restore();
+      }
+
       if (r.invulnTime > 0 && r.spinTime <= 0 && Math.floor(state.time * 18) % 2 === 0) {
         ctx.globalAlpha = alpha * 0.45;
       }
       const spinYaw = r.spinTime > 0 ? yaw : yaw;
       drawSprite(ctx, sheet, frameFor(sheet, spinYaw), sx, sy, scale);
       ctx.globalAlpha = alpha;
+
+      // Golden Rocket Start / Purple Ultra Turbo rear exhaust flare
+      if (r.rocketBoostTime > 0 || r.ultraBoostTime > 0) {
+        const isUltra = r.ultraBoostTime > 0;
+        const flicker = 0.85 + Math.sin(state.time * 42) * 0.2;
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.88;
+        ctx.fillStyle = isUltra ? '#c084fc' : '#fde047';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy - 6 * scale, 16 * scale * flicker, 6 * scale * flicker, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy - 6 * scale, 8 * scale * flicker, 3 * scale * flicker, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       if (r.shields > 0) {
         const shieldSheet = sprites.shield;
@@ -388,10 +497,14 @@ export function renderFrame(rc: RenderContext, state: RaceState, cam: Camera): v
       // Mini-turbo spark colour badge under the drifting kart.
       const level = r.drifting ? driftLevel(r.driftCharge) : 0;
       if (level > 0) {
-        ctx.globalAlpha = alpha * 0.85;
-        ctx.fillStyle = ['#dcdcdc', '#4fc3ff', '#ff9a2e', '#c56bff'][level];
-        const w = 26 * scale;
-        ctx.fillRect(sx - w / 2, sy - 2, w, Math.max(1.5, 3 * scale));
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.fillStyle = ['#dcdcdc', '#4fc3ff', '#ff9a2e', '#c084fc'][level];
+        const w = (level === 3 ? 34 : 26) * scale;
+        ctx.fillRect(sx - w / 2, sy - 2, w, Math.max(1.8, (level === 3 ? 4.2 : 3) * scale));
+        if (level === 3) {
+          ctx.fillStyle = '#f5d0fe';
+          ctx.fillRect(sx - w * 0.35, sy - 3, w * 0.7, Math.max(1.2, 2 * scale));
+        }
       }
       ctx.globalAlpha = 1;
     });
@@ -415,13 +528,27 @@ export function renderFrame(rc: RenderContext, state: RaceState, cam: Camera): v
     ctx.stroke();
     ctx.restore();
   }
+  // --- Lightning Storm screen flash -----------------------------------------
+  if (state.lightningFlash > 0) {
+    ctx.save();
+    const flashAlpha = Math.min(0.68, (state.lightningFlash / 0.55) * 0.65);
+    ctx.fillStyle = `rgba(254, 249, 195, ${flashAlpha})`;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
   // --- Boost speed lines ----------------------------------------------------
   const player = state.racers[state.playerIndex];
   if (player.boostTime > 0) {
     ctx.save();
-    ctx.globalAlpha = 0.4;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
+    ctx.globalAlpha = player.ultraBoostTime > 0 ? 0.52 : 0.4;
+    ctx.strokeStyle =
+      player.ultraBoostTime > 0
+        ? '#e9d5ff'
+        : player.rocketBoostTime > 0
+          ? '#fef08a'
+          : '#ffffff';
+    ctx.lineWidth = player.ultraBoostTime > 0 ? 2.5 : 2;
     const t = performance.now() * 0.02;
     for (let i = 0; i < 14; i++) {
       const a = ((i / 14) * Math.PI * 2 + t) % (Math.PI * 2);

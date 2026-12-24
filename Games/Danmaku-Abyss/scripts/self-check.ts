@@ -25,6 +25,14 @@ import {
   GRAZE_DECAY_PER_SEC,
   GRAZE_MAX_MULT,
   GRAZE_STEP,
+  OVERDRIVE_BASE_SEC,
+  OVERDRIVE_CAPTURE_GAIN,
+  OVERDRIVE_DMG_MULT,
+  OVERDRIVE_FIRE_MULT,
+  OVERDRIVE_GRAZE_GAIN,
+  OVERDRIVE_PARRY_GAIN,
+  OVERDRIVE_TIME_SCALE,
+  PERFECT_CAPTURE_STAGE_BONUS,
   STAGE_COUNT,
 } from '../src/game/constants.js';
 import {
@@ -39,9 +47,15 @@ import {
   hitboxRadius,
   intensityFor,
   moveSpeed,
+  overdriveChargeMult,
+  overdriveDuration,
+  parryCounterDamage,
+  parryRadius,
   rangeDamageMult,
   scaleEmitter,
   shotDamage,
+  shotsPerVolley,
+  specialCooldown,
   step,
   takeUpgrade,
 } from '../src/game/engine.js';
@@ -71,7 +85,15 @@ import {
   todayKey,
 } from '../src/game/daily.js';
 import { hashString, mulberry32, shuffle, streamRng } from '../src/game/rng.js';
-import { UPGRADES, declaredConditions, declaredEffectKeys } from '../src/game/upgrades.js';
+import {
+  SYNERGIES,
+  UPGRADES,
+  activeSynergies,
+  declaredConditions,
+  declaredEffectKeys,
+  synergiesForUpgrade,
+  synergyProgress,
+} from '../src/game/upgrades.js';
 import type { Bullet, Enemy, PlayerInput, RunState } from '../src/game/types.js';
 
 let passed = 0;
@@ -1795,6 +1817,465 @@ const IDLE: PlayerInput = { dx: 0, dy: 0, focus: false, bomb: false, special: fa
   assert.equal(tuned.form,1);
   assert.equal(tuned.hp,140);
   ok('three eclipse clears, defeat and amplifier purchase');
+}
+
+// ── 25) 4th Craft 「星盾・鏡反 (aegis)」 & Mirror Parry counter-beams ──────────
+{
+  const aegisDef = CRAFTS.find((c) => c.id === 'aegis');
+  assert.ok(aegisDef, 'aegis craft must be registered in CRAFTS');
+  assert.equal(aegisDef!.unlockClears, 0, 'aegis must be starter-available (unlockClears = 0)');
+  assert.equal(isCraftUnlocked(aegisDef!, 0), true, 'aegis must be unlocked at 0 clears');
+  assert.equal(aegisDef!.special.kind, 'parry');
+
+  const bossTarget: Enemy = {
+    id: 77,
+    x: FIELD_W / 2,
+    y: 120,
+    hp: 1000,
+    maxHp: 1000,
+    r: 26,
+    isBoss: true,
+    card: null,
+    cardIndex: 0,
+    cardElapsed: 0,
+    cardDamaged: false,
+    cardBombed: false,
+    emitterClocks: [],
+    emitterAngles: [],
+    entryTo: null,
+    entryFrom: null,
+    entryT: 1,
+    score: 2000,
+  };
+
+  let s = createRun('AEGIS-PARRY', { craftId: 'aegis' });
+  s = {
+    ...s,
+    invuln: 0,
+    bossSpawned: true,
+    midwayLeft: 0,
+    enemies: [bossTarget],
+    bullets: [
+      {
+        id: 501,
+        x: s.px + 25,
+        y: s.py - 10,
+        angle: Math.PI / 2,
+        speed: 0,
+        r: 5,
+        hue: 320,
+        age: 0,
+        lifetime: 6,
+        waveform: 'linear',
+        curl: 0,
+        grazed: false,
+      },
+      {
+        id: 502,
+        x: s.px - 20,
+        y: s.py,
+        angle: Math.PI / 2,
+        speed: 0,
+        r: 5,
+        hue: 320,
+        age: 0,
+        lifetime: 6,
+        waveform: 'linear',
+        curl: 0,
+        grazed: false,
+      },
+      {
+        id: 503,
+        x: 20,
+        y: 20,
+        angle: Math.PI / 2,
+        speed: 0,
+        r: 5,
+        hue: 320,
+        age: 0,
+        lifetime: 6,
+        waveform: 'linear',
+        curl: 0,
+        grazed: false,
+      },
+    ],
+  };
+
+  const dmgPerBullet = parryCounterDamage(s);
+  assert.ok(dmgPerBullet > 0, 'parryCounterDamage must be positive');
+  assert.ok(parryRadius(s) >= 70, 'parry radius must be generous');
+
+  const after = step(s, { ...IDLE, special: true }, FIXED_DT);
+  assert.ok(after.specialLeft > 0, 'Mirror Parry active window must engage');
+  assert.equal(after.parryCount, 2, 'two nearby bullets must be reflected by Mirror Parry');
+  assert.equal(after.bullets.length, 1, 'only the far bullet outside parry radius should survive');
+  assert.equal(after.bullets[0].id, 503);
+  assert.ok(after.enemies[0].hp <= 1000 - dmgPerBullet * 2, 'counter-beams must immediately damage nearest enemy/boss');
+  assert.ok(after.score > s.score, 'reflected bullets must award bonus score');
+  assert.ok(after.grazeMult > s.grazeMult, 'reflected bullets must raise graze multiplier');
+  assert.ok(
+    Math.abs(after.overdrive - OVERDRIVE_PARRY_GAIN * 2) < 1e-4,
+    `each reflected bullet must add ${OVERDRIVE_PARRY_GAIN} Overdrive energy`,
+  );
+  assert.ok(after.fxBeams.some((b) => b.kind === 'parry'), 'Mirror Parry must emit golden counter-beams');
+  assert.ok(after.fragments.some((f) => f.kind === 'star'), 'Mirror Parry must crystallize reflected bullets into Star Crystals');
+  assert.equal(after.lives, s.lives, 'parried bullets must not hurt the player');
+  ok('4th craft 星盾・鏡反 (aegis) Mirror Parry reflects bullets into counter-beams, score, graze, and Overdrive');
+}
+
+// ── 26) Abyss Overdrive gauge, time-dilation, damage/fire boost, Star Crystals ─
+{
+  const dummyEnemy: Enemy = {
+    id: 10,
+    x: FIELD_W / 2,
+    y: 120,
+    hp: 99999,
+    maxHp: 99999,
+    r: 12,
+    isBoss: false,
+    card: null,
+    cardIndex: 0,
+    cardElapsed: 0,
+    emitterClocks: [],
+    emitterAngles: [],
+    entryTo: null,
+    entryFrom: null,
+    entryT: 1,
+    score: 100,
+  };
+
+  // Charging via graze (+4 per graze)
+  let s = createRun('OD-TEST');
+  s = {
+    ...s,
+    invuln: 0,
+    bossSpawned: true,
+    midwayLeft: 0,
+    enemies: [dummyEnemy],
+    bullets: [
+      {
+        id: 601,
+        x: s.px + 18,
+        y: s.py,
+        angle: Math.PI / 2,
+        speed: 0,
+        r: 4,
+        hue: 180,
+        age: 0,
+        lifetime: 5,
+        waveform: 'linear',
+        curl: 0,
+        grazed: false,
+      },
+    ],
+  };
+  const grazed = step(s, IDLE, FIXED_DT);
+  assert.equal(grazed.grazeCount, 1);
+  assert.ok(
+    Math.abs(grazed.overdrive - OVERDRIVE_GRAZE_GAIN) < 1e-4,
+    `grazing a bullet must charge Overdrive by +${OVERDRIVE_GRAZE_GAIN}`,
+  );
+
+  // Activating Overdrive at 100%
+  const ready: RunState = {
+    ...s,
+    overdrive: 100,
+    bullets: [
+      // Inside activation shockwave ring (135px) -> converted to golden Star Crystal
+      {
+        id: 701,
+        x: s.px + 40,
+        y: s.py - 40,
+        angle: Math.PI / 2,
+        speed: 100,
+        r: 5,
+        hue: 10,
+        age: 0,
+        lifetime: 6,
+        waveform: 'linear',
+        curl: 0,
+        grazed: false,
+      },
+      // Far outside shockwave -> survives and slows down by 55% (0.45x speed)
+      {
+        id: 702,
+        x: 30,
+        y: 30,
+        angle: 0,
+        speed: 100,
+        r: 5,
+        hue: 10,
+        age: 0,
+        lifetime: 6,
+        waveform: 'linear',
+        curl: 0,
+        grazed: false,
+      },
+    ],
+  };
+
+  const active = step(ready, { ...IDLE, overdrive: true }, FIXED_DT);
+  assert.equal(active.overdrive, 0, 'activating Overdrive must spend the 100% gauge');
+  assert.ok(
+    Math.abs(active.overdriveLeft - OVERDRIVE_BASE_SEC) < 1e-4,
+    `Overdrive must run for ${OVERDRIVE_BASE_SEC}s`,
+  );
+  assert.equal(active.bullets.length, 1, 'activation shockwave must cancel nearby bullets');
+  assert.equal(active.bullets[0].id, 702);
+  assert.ok(
+    active.fragments.some((f) => f.kind === 'star' && f.autoPull),
+    'cancelled shockwave bullets must turn into auto-pulling golden Star Crystals',
+  );
+
+  // Verify 55% time-dilation on surviving bullet velocity (100 u/s * 0.45 * FIXED_DT)
+  const expectedDx = 100 * OVERDRIVE_TIME_SCALE * FIXED_DT;
+  const actualDx = active.bullets[0].x - 30;
+  assert.ok(
+    Math.abs(actualDx - expectedDx) < 1e-4,
+    `Overdrive must slow enemy bullets by 55% (expected dx=${expectedDx.toFixed(4)}, got ${actualDx.toFixed(4)})`,
+  );
+
+  // Verify +40% fire rate & +40% damage during Overdrive
+  assert.ok(
+    Math.abs(fireRate(active) / fireRate(s) - OVERDRIVE_FIRE_MULT) < 1e-4,
+    'Overdrive must boost fire rate by +40%',
+  );
+  assert.ok(
+    Math.abs(shotDamage(active, 100) / shotDamage(s, 100) - OVERDRIVE_DMG_MULT) < 1e-4,
+    'Overdrive must boost damage by +40%',
+  );
+  ok('Abyss Overdrive charges, activates 5s time-dilation (-55% bullet speed), +40% fire/dmg, and bullet alchemy');
+}
+
+// ── 27) 6 New Upgrades + 4 Build Synergies (流派共鳴套裝) ────────────────────
+{
+  const newIds = ['mirror_charge', 'chrono_lens', 'arc_graze', 'aegis_pulse', 'star_seeker', 'overdrive_core'];
+  for (const id of newIds) {
+    assert.ok(UPGRADES.some((u) => u.id === id), `missing required new upgrade '${id}'`);
+  }
+  assert.equal(SYNERGIES.length, 4, 'must define exactly 4 Build Synergies');
+
+  const base = createRun('SYN-TEST', { craftId: 'aegis' });
+
+  // Individual upgrade effects
+  const withMirror = { ...base, upgrades: ['mirror_charge'] };
+  assert.ok(specialCooldown(withMirror) < specialCooldown(base), 'mirror_charge must reduce special CD');
+  const castMirror = step(withMirror, { ...IDLE, special: true }, FIXED_DT);
+  assert.equal(castMirror.overdrive, 15, 'mirror_charge must charge +15% Overdrive on special cast');
+
+  const withChrono = { ...base, upgrades: ['chrono_lens'] };
+  assert.ok(overdriveDuration(withChrono) > overdriveDuration(base) + 1.4, 'chrono_lens must add +1.5s Overdrive');
+  assert.ok(
+    shotDamage({ ...withChrono, overdriveLeft: 2 }, 100) > shotDamage({ ...base, overdriveLeft: 2 }, 100),
+    'chrono_lens must boost damage during Overdrive',
+  );
+
+  const withCore = { ...base, upgrades: ['overdrive_core'] };
+  assert.ok(overdriveChargeMult(withCore) > 1.4, 'overdrive_core must raise Overdrive charge speed by +45%');
+  assert.ok(
+    fireRate({ ...withCore, overdrive: 100, overdriveLeft: 0 }) > fireRate({ ...withCore, overdrive: 50, overdriveLeft: 0 }),
+    'overdrive_core must boost fire rate when Overdrive is full & ready',
+  );
+
+  // aegis_pulse grants +20% Overdrive on bomb
+  const withPulse = step({ ...base, upgrades: ['aegis_pulse'], invuln: 0, overdrive: 10 }, { ...IDLE, bomb: true }, FIXED_DT);
+  assert.equal(withPulse.overdrive, 30, 'aegis_pulse must grant +20% Overdrive on bomb');
+
+  // star_seeker refunds 0.35s special CD on fragment pickup
+  const withSeeker = step(
+    {
+      ...base,
+      upgrades: ['star_seeker'],
+      specialCd: 4.0,
+      fragments: [{ id: 88, x: base.px, y: base.py, vy: 0, age: 1.5, kind: 'power' }],
+    },
+    IDLE,
+    FIXED_DT,
+  );
+  assert.ok(withSeeker.specialCd < 3.7, 'star_seeker must refund 0.35s special cooldown on fragment pickup');
+
+  // Synergy 1: point_blank_fury (any 2 of muzzle, recklessness, scorched)
+  assert.equal(activeSynergies(['muzzle']).has('point_blank_fury'), false);
+  assert.equal(activeSynergies(['muzzle', 'muzzle']).has('point_blank_fury'), false, 'duplicate of 1 card should not trigger 2-card synergy');
+  assert.equal(activeSynergies(['muzzle', 'scorched']).has('point_blank_fury'), true);
+  const pbBase = { ...base, upgrades: ['muzzle', 'recklessness'] };
+  const pbSingle = { ...base, upgrades: ['muzzle'] };
+  // Near damage should exceed mere additive nearBonusPct because of 1.3x synergy
+  assert.ok(
+    shotDamage(pbBase, 60) > shotDamage(pbSingle, 60) * 1.4,
+    'point_blank_fury must add +30% extra point-blank damage',
+  );
+
+  // Synergy 2: graze_storm (every 5 grazes) & arc_graze (every 6 grazes)
+  assert.equal(activeSynergies(['brush', 'arc_graze']).has('graze_storm'), true);
+  const arcTarget: Enemy = {
+    id: 42,
+    x: base.px,
+    y: 120,
+    hp: 2000,
+    maxHp: 2000,
+    r: 20,
+    isBoss: false,
+    card: null,
+    cardIndex: 0,
+    cardElapsed: 0,
+    emitterClocks: [],
+    emitterAngles: [],
+    entryTo: null,
+    entryFrom: null,
+    entryT: 1,
+    score: 100,
+  };
+  let sArc: RunState = {
+    ...base,
+    upgrades: ['brush', 'arc_graze'],
+    invuln: 99,
+    bossSpawned: true,
+    midwayLeft: 0,
+    enemies: [arcTarget],
+    grazeCount: 4, // next graze is #5 -> triggers graze_storm!
+    bullets: [
+      { id: 901, x: base.px + 18, y: base.py, angle: 0, speed: 0, r: 4, hue: 190, age: 0, lifetime: 5, waveform: 'linear', curl: 0, grazed: false },
+    ],
+  };
+  sArc = step(sArc, IDLE, FIXED_DT);
+  assert.equal(sArc.arcCount, 1, 'graze_storm synergy must fire a lightning bolt on the 5th graze');
+  assert.ok(sArc.fxBeams.some((b) => b.kind === 'arc'), 'lightning arc must emit an arc FxBeam');
+  // 6th graze triggers arc_graze!
+  sArc = step(
+    {
+      ...sArc,
+      bullets: [
+        { id: 902, x: base.px + 18, y: base.py, angle: 0, speed: 0, r: 4, hue: 190, age: 0, lifetime: 5, waveform: 'linear', curl: 0, grazed: false },
+      ],
+    },
+    IDLE,
+    FIXED_DT,
+  );
+  assert.equal(sArc.arcCount, 2, 'arc_graze upgrade must fire a lightning bolt on the 6th graze');
+
+  // Synergy 3: bullet_deluge (any 2 of fan, broadside, swarm, crown)
+  const deluge = { ...base, upgrades: ['fan', 'swarm'], focus: true };
+  assert.equal(activeSynergies(deluge.upgrades).has('bullet_deluge'), true);
+  assert.equal(
+    shotsPerVolley(deluge),
+    shotsPerVolley({ ...deluge, focus: false }) + 1,
+    'bullet_deluge must grant +1 extra micro-shot during Focus or Overdrive',
+  );
+  assert.ok(
+    fireRate(deluge) > fireRate({ ...base, upgrades: ['swarm'] }) * 1.15,
+    'bullet_deluge must grant +18% fire rate',
+  );
+
+  // Synergy 4: chrono_alchemy (any 2 of stopwatch, magnet, salvage, chrono_lens, star_seeker, overdrive_core)
+  const alch: RunState = {
+    ...base,
+    upgrades: ['stopwatch', 'star_seeker'],
+    overdrive: 100,
+    powerTier: 1,
+    fragments: [
+      { id: 950, x: 40, y: 40, vy: 0, age: 0, kind: 'power' },
+      { id: 951, x: 360, y: 40, vy: 0, age: 0, kind: 'star', autoPull: true },
+    ],
+  };
+  assert.equal(activeSynergies(alch.upgrades).has('chrono_alchemy'), true);
+  assert.ok(overdriveDuration(alch) >= OVERDRIVE_BASE_SEC + 1.2 - 1e-4, 'chrono_alchemy must add +1.2s Overdrive');
+  const alchActive = step(alch, { ...IDLE, overdrive: true }, FIXED_DT);
+  assert.equal(alchActive.fragments.length, 0, 'chrono_alchemy must auto-collect all fragments on Overdrive activation');
+  assert.equal(alchActive.powerTier, 2, 'collected power fragment must raise powerTier');
+  assert.ok(alchActive.score > 0, 'collected star crystal must award score');
+
+  // Preview helper check
+  const hints = synergiesForUpgrade('scorched', ['muzzle']);
+  assert.equal(hints[0]?.willActivate, true, 'synergiesForUpgrade must detect 1-away activation');
+  assert.equal(synergyProgress(['muzzle']).find((x) => x.def.id === 'point_blank_fury')?.oneAway, true);
+
+  ok('all 6 new upgrades and all 4 Build Synergies activate and alter gameplay cleanly');
+}
+
+// ── 28) Boss Spell Card Capture Bonus (「★ 完封收卡」) ────────────────────────
+{
+  // A) Clean no-hit, no-bomb Boss Spell Card defeat -> awards Perfect Capture Bonus
+  let clean = createRun('PERFECT-CAP', { startStage: 2, endStage: 2, skipMidway: true, singleCard: true });
+  const boss = clean.enemies.find((e) => e.isBoss)!;
+  clean = {
+    ...clean,
+    invuln: 0,
+    overdrive: 10,
+    enemies: [{ ...boss, entryTo: null, entryFrom: null, entryT: 1, hp: 1, cardDamaged: false, cardBombed: false }],
+    px: boss.x,
+    py: boss.y + 80,
+  };
+  let afterClean = clean;
+  for (let i = 0; i < 30 && afterClean.captures === 0; i++) {
+    afterClean = step(afterClean, IDLE, FIXED_DT);
+  }
+  assert.equal(afterClean.captures, 1, 'boss spell card must be captured');
+  assert.equal(afterClean.spellsCaptured, 1, 'no-hit no-bomb capture must increment spellsCaptured');
+  assert.ok(
+    afterClean.score >= PERFECT_CAPTURE_STAGE_BONUS * 2,
+    `stage 2 perfect capture must grant at least +${PERFECT_CAPTURE_STAGE_BONUS * 2} bonus score`,
+  );
+  assert.ok(
+    afterClean.overdrive >= 10 + OVERDRIVE_CAPTURE_GAIN,
+    `perfect capture must award +${OVERDRIVE_CAPTURE_GAIN}% Overdrive charge`,
+  );
+  assert.ok(
+    afterClean.captureBanner?.text.includes('★ 完封收卡'),
+    'perfect capture must set the floating ★ 完封收卡 banner',
+  );
+  assert.ok(afterClean.fragments.length >= 3, 'perfect capture must burst extra fragments');
+
+  // B) Using a Bomb during the card forfeits Perfect Capture Bonus
+  let bombed = createRun('BOMBED-CAP', { startStage: 2, endStage: 2, skipMidway: true, singleCard: true });
+  const bossB = bombed.enemies.find((e) => e.isBoss)!;
+  bombed = {
+    ...bombed,
+    invuln: 0,
+    enemies: [{ ...bossB, entryTo: null, entryFrom: null, entryT: 1, hp: 500, cardDamaged: false, cardBombed: false }],
+    px: bossB.x,
+    py: bossB.y + 80,
+  };
+  bombed = step(bombed, { ...IDLE, bomb: true }, FIXED_DT);
+  assert.equal(bombed.enemies[0]?.cardBombed, true, 'bombing must mark cardBombed on the boss');
+  bombed = {
+    ...bombed,
+    enemies: [{ ...bombed.enemies[0], hp: 1 }],
+  };
+  let afterBombed = bombed;
+  for (let i = 0; i < 30 && afterBombed.captures === 0; i++) {
+    afterBombed = step(afterBombed, IDLE, FIXED_DT);
+  }
+  assert.equal(afterBombed.captures, 1, 'bombed card still counts as a regular capture');
+  assert.equal(afterBombed.spellsCaptured, 0, 'bombed card must NOT count as a perfect spell capture');
+  assert.equal(afterBombed.captureBanner, null, 'bombed card must NOT show ★ 完封收卡 banner');
+
+  // C) Taking a hit during the card also forfeits Perfect Capture Bonus
+  let hitRun = createRun('HIT-CAP', { startStage: 2, endStage: 2, skipMidway: true, singleCard: true });
+  const bossC = hitRun.enemies.find((e) => e.isBoss)!;
+  hitRun = {
+    ...hitRun,
+    invuln: 0,
+    enemies: [{ ...bossC, entryTo: null, entryFrom: null, entryT: 1, hp: 500, cardDamaged: false, cardBombed: false }],
+    bullets: [
+      { id: 999, x: hitRun.px, y: hitRun.py, angle: 0, speed: 0, r: 6, hue: 0, age: 0, lifetime: 5, waveform: 'linear', curl: 0, grazed: false },
+    ],
+  };
+  hitRun = step(hitRun, IDLE, FIXED_DT);
+  assert.equal(hitRun.enemies[0]?.cardDamaged, true, 'taking a hit must mark cardDamaged on the boss');
+  hitRun = {
+    ...hitRun,
+    enemies: [{ ...hitRun.enemies[0], hp: 1 }],
+    px: hitRun.enemies[0].x,
+    py: hitRun.enemies[0].y + 80,
+  };
+  let afterHit = hitRun;
+  for (let i = 0; i < 30 && afterHit.captures === 0; i++) {
+    afterHit = step(afterHit, IDLE, FIXED_DT);
+  }
+  assert.equal(afterHit.spellsCaptured, 0, 'damaged card must NOT count as a perfect spell capture');
+
+  ok('Boss Spell Card Capture Bonus (★ 完封收卡) awards bonus on clean capture and forfeits on hit or bomb');
 }
 
 console.log(`\nself-check: ok (${passed} checks)`);

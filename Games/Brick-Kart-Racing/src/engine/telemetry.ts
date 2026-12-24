@@ -294,7 +294,10 @@ export function generateSpotterMessage(
   behindRacerName: string | null,
 ): {message: string; urgent: boolean} {
   if (state.phase === 'countdown') {
-    return {message: '🚦 引擎暖機待命！緊盯倒數信號，起步立即全油門推進！', urgent: false};
+    return {
+      message: '🚦 引擎暖機待命！倒數 1 時按住油門可觸發「完美起跑」！',
+      urgent: state.countdown <= 0.95,
+    };
   }
 
   if (state.phase === 'finished' || player.finished) {
@@ -310,6 +313,14 @@ export function generateSpotterMessage(
     return {
       message: '🚨 飛彈警報！偵測到追蹤飛磚鎖定！若持有護盾請即刻展開防禦！',
       urgent: true,
+    };
+  }
+
+  // Magnet Overdrive active
+  if (player.magnetTime > 0) {
+    return {
+      message: `🧲 磁力超載啟動中（剩餘 ${player.magnetTime.toFixed(1)}s）！吸取金幣並撞開身旁對手！`,
+      urgent: false,
     };
   }
 
@@ -337,25 +348,28 @@ export function generateSpotterMessage(
 
   // Drift boost ready
   if (player.drifting) {
-    if (player.driftCharge >= 2.0) {
+    if (player.driftCharge >= 3.0) {
       return {
-        message: '💥 MAX 紫色三級渦輪蓄滿！出彎瞬間鬆開甩尾鍵，釋放極致狂暴噴射！',
+        message: '💥 MAX 紫電三級渦輪蓄滿！出彎瞬間鬆開飄移鍵，釋放極致狂暴噴射！',
         urgent: true,
       };
     }
-    if (player.driftCharge >= 1.2) {
+    if (player.driftCharge >= 1.8) {
       return {message: '⚡ 橘色二級渦輪充能完畢！準備出彎加速！', urgent: false};
     }
-    if (player.driftCharge >= 0.5) {
+    if (player.driftCharge >= 0.85) {
       return {message: '⚡ 藍色初級小噴充能就緒！', urgent: false};
     }
   }
 
-  // Behind rival holding homing weapon
-  const rivalBehind = state.racers.find((r) => r.place === player.place + 1);
-  if (rivalBehind && rivalBehind.item === 'homing') {
+  // Behind rival holding homing or lightning weapon
+  const rivalBehind = state.racers.find((r) => r.place > player.place && (r.item === 'homing' || r.item === 'lightning'));
+  if (rivalBehind) {
     return {
-      message: `⚠️ 威脅雷達：後方 ${behindRacerName ?? '對手'} 持有追蹤飛磚，提高警覺！`,
+      message:
+        rivalBehind.item === 'lightning'
+          ? `🌩️ 威脅雷達：後方 ${rivalBehind.name} 持有雷霆風暴，快留護盾防禦！`
+          : `⚠️ 威脅雷達：後方 ${behindRacerName ?? rivalBehind.name} 持有追蹤飛磚，提高警覺！`,
       urgent: true,
     };
   }

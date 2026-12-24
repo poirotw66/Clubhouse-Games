@@ -1,10 +1,12 @@
 import React, { useMemo } from 'react';
-import { hitboxRadius, grazeRadius } from '../game/engine';
+import { hitboxRadius, grazeRadius, specialCooldown } from '../game/engine';
 import { craftById, DEFAULT_CRAFT_ID } from '../game/crafts';
-import { UPGRADE_BY_ID, CONDITION_TEXT } from '../game/upgrades';
+import { PERFECT_CAPTURE_STAGE_BONUS } from '../game/constants';
+import { UPGRADE_BY_ID, CONDITION_TEXT, synergyProgress } from '../game/upgrades';
 import type { DailyBestRecord } from '../game/daily';
 import type { ModeDef } from '../game/modes';
 import type { RunState } from '../game/types';
+import { CraftPortrait } from './CraftPortrait';
 
 interface CabinetWingsProps {
   hud: RunState | null;
@@ -14,18 +16,62 @@ interface CabinetWingsProps {
   activeMode: ModeDef | undefined;
 }
 
-export function CabinetLeftWing({ hud }: { hud: RunState | null }): React.ReactElement {
+const SYNERGY_BADGE_STYLE: Record<string, { active: string; near: string }> = {
+  rose: {
+    active: 'border-rose-400/80 bg-rose-950/60 text-rose-100 shadow-[0_0_12px_rgba(251,113,133,0.45)]',
+    near: 'border-rose-500/30 bg-slate-900/70 text-rose-300/75',
+  },
+  cyan: {
+    active: 'border-cyan-400/80 bg-cyan-950/60 text-cyan-100 shadow-[0_0_12px_rgba(34,211,238,0.45)]',
+    near: 'border-cyan-500/30 bg-slate-900/70 text-cyan-300/75',
+  },
+  fuchsia: {
+    active: 'border-fuchsia-400/80 bg-fuchsia-950/60 text-fuchsia-100 shadow-[0_0_12px_rgba(232,121,249,0.45)]',
+    near: 'border-fuchsia-500/30 bg-slate-900/70 text-fuchsia-300/75',
+  },
+  amber: {
+    active: 'border-amber-400/80 bg-amber-950/60 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.45)]',
+    near: 'border-amber-500/30 bg-slate-900/70 text-amber-300/75',
+  },
+};
+
+export function CabinetLeftWing({
+  hud,
+  onTriggerOverdrive,
+}: {
+  hud: RunState | null;
+  onTriggerOverdrive?: () => void;
+}): React.ReactElement {
   const craft = craftById(hud?.craftId ?? DEFAULT_CRAFT_ID);
   const upgrades = useMemo(() => {
     if (!hud?.upgrades) return [];
     return hud.upgrades.map((id) => UPGRADE_BY_ID[id]).filter(Boolean);
   }, [hud?.upgrades]);
 
+  const synergies = useMemo(() => {
+    return synergyProgress(hud?.upgrades ?? []).filter((st) => st.active || st.oneAway);
+  }, [hud?.upgrades]);
+
   const hr = hud ? hitboxRadius(hud) : 3.2;
-  const gr = hud ? grazeRadius(hud) : 18;
+  const gr = hud ? grazeRadius(hud) : 26;
   const specialCd = hud?.specialCd ?? 0;
-  const specialMax = craft.special.cooldown;
+  const specialMax = hud ? specialCooldown(hud) : craft.special.cooldown;
   const specialRatio = specialCd <= 0 ? 1 : Math.max(0, 1 - specialCd / specialMax);
+
+  const od = hud?.overdrive ?? 0;
+  const odLeft = hud?.overdriveLeft ?? 0;
+  const odMax = hud?.overdriveMax || 5;
+  const odReady = od >= 100 && odLeft <= 0;
+  const odRatio = odLeft > 0 ? Math.max(0, Math.min(1, odLeft / odMax)) : Math.min(1, od / 100);
+
+  const shotLabel =
+    craft.shotStyle === 'wide'
+      ? '寬幅重擊'
+      : craft.shotStyle === 'needle'
+        ? '細針穿孔'
+        : craft.shotStyle === 'twin'
+          ? '雙槍鏡盾'
+          : '均衡扇射';
 
   return (
     <aside
@@ -41,16 +87,15 @@ export function CabinetLeftWing({ hud }: { hud: RunState | null }): React.ReactE
       {/* Craft Hologram Silhouette Card */}
       <div className="rounded-xl border border-cyan-500/30 bg-[#0a1226]/90 p-3 shadow-[0_0_20px_rgba(34,211,238,0.12)]">
         <div className="flex items-center gap-2.5 mb-2">
-          <img
-            src={`${import.meta.env.BASE_URL}crafts/${craft.id}.jpg`}
-            alt={craft.name}
+          <CraftPortrait
+            craft={craft}
             className="w-10 h-10 rounded-lg border border-cyan-400/40 object-cover shadow"
           />
           <div className="flex-1">
             <div className="flex items-center justify-between">
               <span className="font-display text-sm font-bold text-slate-100">{craft.name}</span>
               <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-900/60 text-cyan-200">
-                {craft.shotStyle === 'wide' ? '寬幅重擊' : craft.shotStyle === 'needle' ? '細針穿孔' : '均衡扇射'}
+                {shotLabel}
               </span>
             </div>
             <span className="text-[10px] text-slate-400 block line-clamp-1">{craft.blurb}</span>
@@ -88,7 +133,75 @@ export function CabinetLeftWing({ hud }: { hud: RunState | null }): React.ReactE
             />
           </div>
         </div>
+
+        {/* Abyss Overdrive Gauge */}
+        <div
+          className={`mt-2 rounded-lg p-2 border transition-all ${
+            odLeft > 0
+              ? 'bg-amber-950/50 border-amber-400/80 shadow-[0_0_14px_rgba(251,191,36,0.4)]'
+              : odReady
+                ? 'bg-cyan-950/60 border-amber-300/80 shadow-[0_0_16px_rgba(251,191,36,0.45)]'
+                : 'bg-slate-900/70 border-slate-800'
+          }`}
+        >
+          <div className="flex items-center justify-between text-xs mb-1">
+            <span className="font-bold text-amber-200">深淵爆發 [V]</span>
+            <span className="font-mono text-[10px] text-cyan-200">
+              {odLeft > 0 ? `ACTIVE ${odLeft.toFixed(1)}s` : odReady ? 'READY!' : `${Math.floor(od)}%`}
+            </span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div
+              className={`h-full transition-all duration-100 ${
+                odLeft > 0 || odReady
+                  ? 'bg-gradient-to-r from-amber-300 via-yellow-200 to-cyan-300 shadow-[0_0_10px_rgba(253,224,71,0.9)]'
+                  : 'bg-gradient-to-r from-cyan-500 to-amber-400'
+              }`}
+              style={{ width: `${odRatio * 100}%` }}
+            />
+          </div>
+          {odReady && onTriggerOverdrive && (
+            <button
+              type="button"
+              onClick={onTriggerOverdrive}
+              className="mt-1.5 w-full rounded-md bg-gradient-to-r from-amber-400 to-cyan-300 py-1 text-[11px] font-black text-slate-950 shadow hover:brightness-110 cursor-pointer"
+            >
+              ✦ 啟動深淵爆發 (V)
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Build Synergies (流派共鳴套裝) */}
+      {synergies.length > 0 && (
+        <div className="rounded-xl border border-amber-400/35 bg-[#120f24]/90 p-2.5 shadow-[0_0_18px_rgba(251,191,36,0.12)]">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="font-display text-[11px] tracking-wider text-amber-300">
+              流派共鳴 // SYNERGY
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            {synergies.map((st) => {
+              const style = SYNERGY_BADGE_STYLE[st.def.accent] ?? SYNERGY_BADGE_STYLE.cyan;
+              return (
+                <div
+                  key={st.def.id}
+                  className={`rounded-lg border px-2 py-1.5 text-xs ${st.active ? style.active : style.near}`}
+                  title={st.def.desc}
+                >
+                  <div className="flex items-center justify-between font-bold">
+                    <span>{st.active ? `★ ${st.def.name}` : st.def.name}</span>
+                    <span className="font-mono text-[10px]">
+                      {st.active ? '共鳴啟動' : `${st.owned}/${st.def.required}`}
+                    </span>
+                  </div>
+                  <p className="text-[10px] opacity-85 mt-0.5 leading-snug">{st.def.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Active Upgrades Loadout */}
       <div className="flex-1 flex flex-col rounded-xl border border-fuchsia-500/25 bg-[#0e0c24]/85 p-3 shadow-[0_0_20px_rgba(232,121,249,0.08)]">
@@ -101,7 +214,7 @@ export function CabinetLeftWing({ hud }: { hud: RunState | null }): React.ReactE
 
         {upgrades.length === 0 ? (
           <div className="flex-1 flex items-center justify-center text-center p-4 text-xs text-slate-500">
-            完成每階段擊破即可自選強化，構築專屬戰機流派。
+            完成每階段擊破即可自選強化，湊齊 2 張同流派強化啟動共鳴套裝。
           </div>
         ) : (
           <ul className="space-y-1.5 overflow-y-auto pr-1 max-h-64 text-xs">
@@ -140,10 +253,6 @@ export function CabinetLeftWing({ hud }: { hud: RunState | null }): React.ReactE
 
 export function CabinetRightWing({
   hud,
-  best,
-  dailyBest,
-  isDailyRun,
-  activeMode,
 }: CabinetWingsProps): React.ReactElement {
   const boss = hud?.enemies.find((e) => e.isBoss);
   const grazeMult = hud?.grazeMult ?? 1;
@@ -154,6 +263,8 @@ export function CabinetRightWing({
   const cardTimeRemaining = boss?.card
     ? Math.max(0, boss.card.timeLimit - boss.cardElapsed)
     : 0;
+  const perfectIntact = boss ? !boss.cardDamaged && !boss.cardBombed : false;
+  const perfectBonus = PERFECT_CAPTURE_STAGE_BONUS * (hud?.stage ?? 1);
 
   return (
     <aside
@@ -199,9 +310,13 @@ export function CabinetRightWing({
                 {cardTimeRemaining.toFixed(1)}s
               </span>
             </div>
-            <div className="mt-1 flex items-center justify-between text-[11px] text-fuchsia-400/80">
-              <span>Capture 加成</span>
-              <span className="font-mono">+50,000 PTS</span>
+            <div className="mt-1 flex items-center justify-between text-[11px]">
+              <span className={perfectIntact ? 'text-amber-300 font-bold' : 'text-slate-500'}>
+                {perfectIntact ? '★ 完封收卡可達成' : '已受擊／使用靈擊'}
+              </span>
+              <span className={`font-mono ${perfectIntact ? 'text-amber-200 font-bold' : 'text-slate-500 line-through'}`}>
+                +{perfectBonus.toLocaleString('en-US')}
+              </span>
             </div>
           </div>
         ) : (
@@ -232,6 +347,12 @@ export function CabinetRightWing({
             style={{ width: `${grazeRatio * 100}%` }}
           />
         </div>
+        {(hud?.spellsCaptured ?? 0) > 0 && (
+          <div className="mt-2 flex items-center justify-between text-[11px] text-amber-200">
+            <span>★ 本局完封收卡</span>
+            <span className="font-mono font-bold">{hud?.spellsCaptured} 張</span>
+          </div>
+        )}
       </div>
 
       {/* Arcade Keybinds Guide */}
@@ -250,6 +371,10 @@ export function CabinetRightWing({
         <div className="flex justify-between items-center text-[11px]">
           <span className="text-slate-400">專屬特技</span>
           <span className="font-mono text-teal-300">[X] 冷卻技</span>
+        </div>
+        <div className="flex justify-between items-center text-[11px]">
+          <span className="text-slate-400">深淵爆發</span>
+          <span className="font-mono text-yellow-300">[V] 時緩煉金</span>
         </div>
         <div className="flex justify-between items-center text-[11px]">
           <span className="text-slate-400">全屏靈擊</span>

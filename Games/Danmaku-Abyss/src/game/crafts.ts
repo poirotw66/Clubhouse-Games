@@ -8,10 +8,10 @@ import type { RunState } from './types';
 export const PROGRESS_STORAGE_KEY = 'danmaku-abyss:progress-v1';
 
 /** How hitscan volleys distribute damage across the field. */
-export type ShotStyle = 'balanced' | 'wide' | 'needle';
+export type ShotStyle = 'balanced' | 'wide' | 'needle' | 'twin';
 
 /** Cooldown special unique to each craft (X / 特技 button). */
-export type SpecialKind = 'dash' | 'overdrive' | 'rift';
+export type SpecialKind = 'dash' | 'overdrive' | 'rift' | 'parry';
 
 export interface CraftSpecial {
   kind: SpecialKind;
@@ -52,10 +52,11 @@ export interface CraftDef {
 }
 
 /**
- * Three crafts with readable tradeoffs — not flat reskins:
- *   迅羽  balanced starter + dash special
- *   重炮  wide hard shots + overdrive special
- *   縫影  needle stream, tiny hitbox + rift special
+ * Four crafts with readable tradeoffs — not flat reskins:
+ *   迅羽      balanced starter + dash special
+ *   重炮      wide hard shots + overdrive special
+ *   縫影      needle stream, tiny hitbox + rift special
+ *   星盾・鏡反 twin-lance starter + Mirror Parry counter-beam special
  */
 export const CRAFTS: readonly CraftDef[] = [
   {
@@ -129,6 +130,30 @@ export const CRAFTS: readonly CraftDef[] = [
     grazeRangeMult: 1.2,
     hullHue: 280,
     beamHue: 300,
+  },
+  {
+    id: 'aegis',
+    name: '星盾・鏡反',
+    blurb: '雙槍均衡・特技「鏡界彈反」將近身敵彈化為金色反擊光束',
+    unlockClears: 0,
+    shotStyle: 'twin',
+    special: {
+      kind: 'parry',
+      name: '鏡界彈反',
+      blurb: '張開鏡盾將範圍內敵彈轉化為反擊光束，同時拉升擦彈倍率與爆發槽',
+      cooldown: 7.5,
+      duration: 0.55,
+    },
+    fireRateMult: 0.96,
+    damageMult: 1.04,
+    shotWidthBonus: 0,
+    reachBonus: 6,
+    focusSpeedMult: 1.05,
+    fastSpeedMult: 0.98,
+    hitboxMult: 0.94,
+    grazeRangeMult: 1.1,
+    hullHue: 48,
+    beamHue: 185,
   },
 ];
 

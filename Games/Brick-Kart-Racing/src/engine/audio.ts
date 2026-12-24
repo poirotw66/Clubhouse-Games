@@ -363,6 +363,77 @@ export function playHomingChirp(): void {
   setTimeout(() => beep(1850, 0.07, 'sine'), 50);
 }
 
+/** Crisp bright chime for collecting a golden track coin (B5 -> E6). */
+export function playCoin(): void {
+  const c = ac();
+  if (!c || muted) return;
+  const t = c.currentTime;
+  const osc = c.createOscillator();
+  const gain = c.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(987.77, t);
+  osc.frequency.setValueAtTime(1318.51, t + 0.055);
+  gain.gain.setValueAtTime(0.14, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+  osc.connect(gain);
+  gain.connect(gameOutput(c));
+  osc.start(t);
+  osc.stop(t + 0.22);
+}
+
+/** Golden launch fanfare + turbo surge for Rocket Start. */
+export function playRocketStart(): void {
+  const c = ac();
+  if (!c || muted) return;
+  whoosh(0.52, 220, 1480);
+  beep(587.33, 0.14, 'triangle');
+  setTimeout(() => beep(880, 0.16, 'triangle'), 70);
+  setTimeout(() => beep(1174.66, 0.26, 'sine'), 145);
+}
+
+/** Dramatic crackling thunderbolt sweep for Lightning Storm. */
+export function playLightning(): void {
+  const c = ac();
+  if (!c || muted) return;
+  const t = c.currentTime;
+  const osc = c.createOscillator();
+  const sub = c.createOscillator();
+  const gain = c.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(1600, t);
+  osc.frequency.exponentialRampToValueAtTime(95, t + 0.45);
+  sub.type = 'square';
+  sub.frequency.setValueAtTime(220, t);
+  sub.frequency.exponentialRampToValueAtTime(52, t + 0.5);
+  gain.gain.setValueAtTime(0.22, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.52);
+  osc.connect(gain);
+  sub.connect(gain);
+  gain.connect(gameOutput(c));
+  osc.start(t);
+  sub.start(t);
+  osc.stop(t + 0.52);
+  sub.stop(t + 0.52);
+}
+
+/** Sci-fi ascending magnetic resonance pulse for Magnet Overdrive. */
+export function playMagnetUp(): void {
+  const c = ac();
+  if (!c || muted) return;
+  const t = c.currentTime;
+  const osc = c.createOscillator();
+  const gain = c.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(320, t);
+  osc.frequency.exponentialRampToValueAtTime(960, t + 0.26);
+  gain.gain.setValueAtTime(0.16, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+  osc.connect(gain);
+  gain.connect(gameOutput(c));
+  osc.start(t);
+  osc.stop(t + 0.3);
+}
+
 /** Maps simulation events onto sounds. */
 export function playEvent(event: string): void {
   if (muted) return;
@@ -372,6 +443,21 @@ export function playEvent(event: string): void {
       break;
     case 'go':
       beep(880, 0.35);
+      break;
+    case 'rocket-start':
+      playRocketStart();
+      break;
+    case 'coin':
+      playCoin();
+      break;
+    case 'coin-drop':
+      beep(340, 0.1, 'triangle');
+      break;
+    case 'lightning':
+      playLightning();
+      break;
+    case 'magnet-up':
+      playMagnetUp();
       break;
     case 'boost':
       whoosh(0.4, 260, 1100);

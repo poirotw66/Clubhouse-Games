@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import {
   CRAFTS,
   isCraftUnlocked,
-  type CraftDef,
   type ProgressSave,
 } from '../game/crafts';
+import { CraftPortrait } from './CraftPortrait';
 
 interface CraftHangarModalProps {
   progress: ProgressSave;
@@ -56,7 +56,7 @@ export function CraftHangarModal({
         </div>
 
         {/* Craft Selector Tabs */}
-        <div className="grid grid-cols-3 gap-2 mt-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3.5">
           {CRAFTS.map((craft) => {
             const isCraftUnlk = isCraftUnlocked(craft, progress.clearCount);
             const isSelectedTab = activeTabId === craft.id;
@@ -73,12 +73,11 @@ export function CraftHangarModal({
                     : 'border-slate-800 bg-slate-900/50 hover:bg-slate-850 hover:border-slate-700'
                 }`}
               >
-                <img
-                  src={`${import.meta.env.BASE_URL}crafts/${craft.id}.jpg`}
-                  alt={craft.name}
+                <CraftPortrait
+                  craft={craft}
                   className="w-10 h-10 rounded-lg border border-cyan-400/30 object-cover mb-1 shadow"
                 />
-                <span className="font-bold text-sm text-slate-100">{craft.name}</span>
+                <span className="font-bold text-xs sm:text-sm text-slate-100 leading-tight">{craft.name}</span>
                 <span className="text-[10px] mt-0.5 font-mono">
                   {isEquippedThis ? (
                     <span className="text-cyan-300 font-bold">使用中</span>
@@ -96,24 +95,20 @@ export function CraftHangarModal({
         {/* Selected Fighter Detailed Hologram Card */}
         <div className="mt-3.5 flex-1 overflow-y-auto space-y-3 pr-1">
           <div className="rounded-xl border border-cyan-500/30 bg-[#070b18]/90 p-4 shadow-[inset_0_0_24px_rgba(34,211,238,0.06)]">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <span className="font-display text-lg font-black text-slate-100">{activeCraft.id.toUpperCase()} 戰術規格</span>
                 <p className="text-xs text-slate-300 mt-0.5">{activeCraft.blurb}</p>
               </div>
               <div
-                className="w-14 h-14 rounded-xl flex items-center justify-center border shadow-inner overflow-hidden"
+                className="w-14 h-14 shrink-0 rounded-xl flex items-center justify-center border shadow-inner overflow-hidden"
                 style={{
                   borderColor: `hsl(${activeCraft.hullHue}, 80%, 60%)`,
                   background: `hsla(${activeCraft.hullHue}, 80%, 20%, 0.4)`,
                   boxShadow: `0 0 16px hsla(${activeCraft.beamHue}, 90%, 60%, 0.4)`,
                 }}
               >
-                <img
-                  src={`${import.meta.env.BASE_URL}crafts/${activeCraft.id}.jpg`}
-                  alt={activeCraft.name}
-                  className="w-full h-full object-cover"
-                />
+                <CraftPortrait craft={activeCraft} className="w-full h-full object-cover" />
               </div>
             </div>
 
@@ -132,7 +127,7 @@ export function CraftHangarModal({
               <div className="rounded-lg bg-slate-900/80 p-2.5 border border-slate-800">
                 <span className="text-[10px] text-slate-400 block font-mono">HITBOX // 判定尺寸</span>
                 <span className="font-display text-sm font-bold text-fuchsia-300">
-                  {(activeCraft.hitboxMult * 3.2).toFixed(1)} px ({activeCraft.hitboxMult < 1 ? '超微型' : '標準型'})
+                  {(activeCraft.hitboxMult * 3.2).toFixed(1)} px ({activeCraft.hitboxMult < 1 ? '精準微型' : '標準型'})
                 </span>
                 <span className="text-[10px] text-slate-400 block mt-0.5">
                   集中速度：×{activeCraft.focusSpeedMult.toFixed(2)}

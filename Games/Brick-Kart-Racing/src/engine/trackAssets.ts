@@ -44,6 +44,7 @@ function awaitImage(img: HTMLImageElement): Promise<void> {
 export async function preloadTrackArt(): Promise<void> {
   const waits: Promise<void>[] = [];
   for (const t of TRACKS) {
+    if (t.hasPhotoArt === false) continue;
     waits.push(awaitImage(getTrackAlbedo(t.id)));
     waits.push(awaitImage(getTrackSkyImage(t.id)));
   }
@@ -68,6 +69,11 @@ export interface ItemBrickSpot {
   y: number;
 }
 
+export interface CoinSpot {
+  x: number;
+  y: number;
+}
+
 export interface TrackAssets {
   def: TrackDef;
   width: number;
@@ -80,6 +86,7 @@ export interface TrackAssets {
   centerline: Centerline;
   props: Prop[];
   itemSpots: ItemBrickSpot[];
+  coinSpots?: CoinSpot[];
   /** Start grid slots; slot 0 is the back row, where the player is placed. */
   grid: {x: number; y: number; angle: number}[];
 }
@@ -194,7 +201,7 @@ function buildTexture(def: TrackDef, line: Centerline, roadWidth: number): HTMLC
   ctx.fillStyle = th.ground;
   ctx.fillRect(0, 0, WORLD_SIZE, WORLD_SIZE);
 
-  const albedo = getTrackAlbedo(def.id);
+  const albedo = def.hasPhotoArt === false ? null : getTrackAlbedo(def.id);
   if (albedo && albedo.complete && albedo.naturalWidth > 0) {
     ctx.save();
     ctx.globalAlpha = 0.72;
@@ -213,6 +220,36 @@ function buildTexture(def: TrackDef, line: Centerline, roadWidth: number): HTMLC
     ctx.fillRect(Math.round(x / STUD_PX) * STUD_PX, Math.round(y / STUD_PX) * STUD_PX, w, h);
   }
   ctx.globalAlpha = 1;
+
+  // Distinct procedural biome accents for Glacier Loop & Volcano Foundry.
+  if (def.id === 'glacier-loop') {
+    ctx.save();
+    for (let i = 0; i < 65; i++) {
+      const x = Math.round((rand() * WORLD_SIZE) / STUD_PX) * STUD_PX;
+      const y = Math.round((rand() * WORLD_SIZE) / STUD_PX) * STUD_PX;
+      const w = 48 + rand() * 140;
+      const h = 24 + rand() * 64;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(240, 249, 255, 0.55)' : 'rgba(125, 211, 252, 0.35)';
+      ctx.fillRect(x, y, w, h);
+    }
+    ctx.restore();
+  } else if (def.id === 'volcano-foundry') {
+    ctx.save();
+    for (let i = 0; i < 55; i++) {
+      const x = rand() * WORLD_SIZE;
+      const y = rand() * WORLD_SIZE;
+      const r = 28 + rand() * 75;
+      const grad = ctx.createRadialGradient(x, y, r * 0.12, x, y, r);
+      grad.addColorStop(0, 'rgba(255, 214, 64, 0.78)');
+      grad.addColorStop(0.45, 'rgba(249, 115, 22, 0.55)');
+      grad.addColorStop(1, 'rgba(124, 24, 14, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
@@ -324,13 +361,47 @@ function buildProps(def: TrackDef, line: Centerline): Prop[] {
   return props;
 }
 
-function buildItemSpots(def: TrackDef, line: Centerline): ItemBrickSpot[] {
+export function buildItemSpots(def: TrackDef, line: Centerline): ItemBrickSpot[] {
   const n = line.points.length;
   const spots: ItemBrickSpot[] = [];
   for (const frac of def.itemRows) {
     const idx = Math.floor(frac * n) % n;
     for (const lateral of [-42, 0, 42]) {
       const p = pointAt(line, idx, lateral);
+      spots.push({x: p.x, y: p.y});
+    }
+  }
+  return spots;
+}
+
+/**
+ * Places gleaming golden brick coins in 3-coin arcs along strategic apexes and
+ * risk-reward corners, avoiding the start grid and item rows.
+ */
+export function buildCoinSpots(def: TrackDef, line: Centerline): CoinSpot[] {
+  const n = line.points.length;
+  const spots: CoinSpot[] = [];
+  const clusters = 10;
+  for (let c = 0; c < clusters; c++) {
+    let frac = 0.09 + (c / clusters) * 0.84;
+    // Nudge slightly away from any item row so coins stay readable.
+    for (const row of def.itemRows) {
+      if (Math.abs(frac - row) < 0.032) {
+        frac = Math.min(0.93, frac + 0.036);
+      }
+    }
+    const baseIdx = Math.floor(frac * n) % n;
+    // Measure local turn direction to hug the inside apex (or risk-reward line).
+    const tPrev = line.tangents[(baseIdx - 8 + n) % n];
+    const tNext = line.tangents[(baseIdx + 8) % n];
+    const turnCross = tPrev.x * tNext.y - tPrev.y * tNext.x;
+    const apexSign = Math.abs(turnCross) > 0.04 ? Math.sign(turnCross) : c % 2 === 0 ? -1 : 1;
+    // Alternate apex-hugging and slightly wider risk-reward lines.
+    const baseLateral = apexSign * (c % 3 === 2 ? 40 : 30);
+
+    for (const offsetIdx of [-5, 0, 5]) {
+      const idx = (baseIdx + offsetIdx + n) % n;
+      const p = pointAt(line, idx, baseLateral);
       spots.push({x: p.x, y: p.y});
     }
   }
@@ -392,6 +463,7 @@ export function buildTrackAssets(def: TrackDef, rawPts: Vec2[], roadWidth = ROAD
     centerline,
     props: buildProps(def, centerline),
     itemSpots: buildItemSpots(def, centerline),
+    coinSpots: buildCoinSpots(def, centerline),
     grid: buildGrid(centerline),
   };
   return assets;

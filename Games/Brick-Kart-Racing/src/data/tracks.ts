@@ -18,7 +18,7 @@ export interface TrackTheme {
   props: PropKind[];
 }
 
-export type PropKind = 'tree' | 'cone' | 'sign' | 'lamp' | 'cactus' | 'block';
+export type PropKind = 'tree' | 'cone' | 'sign' | 'lamp' | 'cactus' | 'block' | 'crystal' | 'pillar';
 
 export interface TrackDef {
   id: string;
@@ -34,6 +34,10 @@ export interface TrackDef {
   boostPads: number[];
   /** Fractions around the lap where a row of item bricks sits. */
   itemRows: number[];
+  /** Lateral grip multiplier (defaults to 1; icy tracks are slightly lower for crisp drift feel). */
+  gripScale?: number;
+  /** True when static photo albedo/sky/thumbnail plates exist in public/tracks/. */
+  hasPhotoArt?: boolean;
   theme: TrackTheme;
 }
 
@@ -52,6 +56,7 @@ export const TRACKS: TrackDef[] = [
     squashY: 0.94,
     boostPads: [0.22, 0.62],
     itemRows: [0.16, 0.46, 0.78],
+    hasPhotoArt: true,
     theme: {
       ground: '#3f9a3a',
       groundAlt: '#369031',
@@ -82,6 +87,7 @@ export const TRACKS: TrackDef[] = [
     squashY: 0.96,
     boostPads: [0.12, 0.48, 0.79],
     itemRows: [0.28, 0.58, 0.88],
+    hasPhotoArt: true,
     theme: {
       ground: '#d9b271',
       groundAlt: '#cea764',
@@ -112,6 +118,7 @@ export const TRACKS: TrackDef[] = [
     squashY: 0.98,
     boostPads: [0.08, 0.35, 0.66, 0.9],
     itemRows: [0.2, 0.44, 0.7, 0.94],
+    hasPhotoArt: true,
     theme: {
       ground: '#1c2340',
       groundAlt: '#182038',
@@ -125,6 +132,70 @@ export const TRACKS: TrackDef[] = [
       hillsFar: '#3a2060',
       fog: '#3a2060',
       props: ['lamp', 'block', 'sign', 'lamp', 'cone', 'block'],
+    },
+  },
+  {
+    id: 'glacier-loop',
+    name: '冰晶雪原',
+    subtitle: '寬闊 S 彎雪原，冰面滑行飄移超暢快',
+    difficulty: 2,
+    radius: 0.34,
+    harmonics: [
+      {k: 2, a: 0.08, p: 0.25},
+      {k: 4, a: 0.055, p: 1.45},
+      {k: 3, a: 0.025, p: 2.8},
+    ],
+    squashX: 1.1,
+    squashY: 0.94,
+    boostPads: [0.18, 0.52, 0.82],
+    itemRows: [0.26, 0.6, 0.9],
+    gripScale: 0.84,
+    hasPhotoArt: false,
+    theme: {
+      ground: '#d4ecfb',
+      groundAlt: '#bce0f6',
+      road: '#6b9ac4',
+      roadAlt: '#82b3dc',
+      curbA: '#38bdf8',
+      curbB: '#f8fafc',
+      skyTop: '#0f2c59',
+      skyBottom: '#93d5f8',
+      hills: '#2b587c',
+      hillsFar: '#6ea4c9',
+      fog: '#a5dcf8',
+      props: ['crystal', 'tree', 'crystal', 'sign', 'lamp', 'crystal'],
+    },
+  },
+  {
+    id: 'volcano-foundry',
+    name: '熔岩工坊',
+    subtitle: '高難度髮夾彎與雙重加速直線',
+    difficulty: 3,
+    radius: 0.32,
+    harmonics: [
+      {k: 3, a: 0.08, p: 0.45},
+      {k: 6, a: 0.055, p: 1.25},
+      {k: 2, a: 0.048, p: 2.15},
+    ],
+    squashX: 1.07,
+    squashY: 0.96,
+    boostPads: [0.14, 0.19, 0.54, 0.59, 0.84],
+    itemRows: [0.28, 0.48, 0.74, 0.93],
+    gripScale: 0.96,
+    hasPhotoArt: false,
+    theme: {
+      ground: '#2c120f',
+      groundAlt: '#4a1911',
+      road: '#3e383d',
+      roadAlt: '#312c30',
+      curbA: '#ff5a1f',
+      curbB: '#ffcb36',
+      skyTop: '#1b0709',
+      skyBottom: '#8f2512',
+      hills: '#2e0d0e',
+      hillsFar: '#641a12',
+      fog: '#5e1a10',
+      props: ['pillar', 'block', 'pillar', 'lamp', 'cone', 'pillar'],
     },
   },
 ];

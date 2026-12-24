@@ -29,7 +29,15 @@ export type EffectKey =
   | 'invulnSec' // longer respawn/bomb mercy
   | 'cardTimeSec' // longer spell-card timers
   | 'nearBonusPct' // steepens the close-range damage reward
-  | 'fragmentPullPct'; // fragments drift toward you
+  | 'fragmentPullPct' // fragments drift toward you
+  | 'specialCdPct' // reduces craft special cooldown (negative = shorter)
+  | 'specialOverdriveGain' // % overdrive charged on special cast
+  | 'overdriveDurationSec' // extra Abyss Overdrive duration
+  | 'overdriveDamagePct' // extra damage multiplier during Abyss Overdrive
+  | 'grazeArcBolts' // releases homing lightning arc every 6 grazes
+  | 'emergencyPulse' // shockwave & overdrive gain on hit or bomb
+  | 'fragmentCdRefundSec' // special CD refunded per fragment/crystal pickup
+  | 'overdriveChargePct'; // overdrive gauge build speed multiplier
 
 export type Rarity = 'common' | 'rare' | 'epic';
 
@@ -50,7 +58,8 @@ export type Condition =
   | 'pointBlank' // something hostile within 120 units
   | 'focused' // currently in focus mode
   | 'bombless' // no bombs in reserve
-  | 'fullPower'; // power tier maxed
+  | 'fullPower' // power tier maxed
+  | 'overdriveReady'; // overdrive gauge full and not yet activated
 
 export const CONDITION_TEXT: Record<Condition, string> = {
   grazeHigh: '擦彈倍率 ≥ 2 時',
@@ -59,6 +68,7 @@ export const CONDITION_TEXT: Record<Condition, string> = {
   focused: '集中模式中',
   bombless: '沒有靈擊時',
   fullPower: '火力全滿時',
+  overdriveReady: '爆發滿槽待發時',
 };
 
 export interface UpgradeDef {
@@ -109,6 +119,53 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'magnet', name: '磁引', text: '火力碎片會朝你飄來。', rarity: 'rare', repeatable: true, effects: { fragmentPullPct: 1 } },
   { id: 'salvage', name: '打撈', text: '碎片吸引 +200%，判定點 −8%。', rarity: 'epic', effects: { fragmentPullPct: 2, hitboxPct: -0.08 } },
   { id: 'overclock', name: '超頻', text: '射速 +20%、移動 +15%，但無敵時間 −0.5 秒。', rarity: 'epic', effects: { fireRatePct: 0.2, focusSpeedPct: 0.15, fastSpeedPct: 0.15, invulnSec: -0.5 } },
+
+  // ── Overdrive / Special / Alchemy Strategy Cards ──────────────────────────
+  {
+    id: 'mirror_charge',
+    name: '鏡面蓄能',
+    text: '特技冷卻 −20%，發動特技立刻充能 15% 爆發槽。',
+    rarity: 'rare',
+    repeatable: true,
+    effects: { specialCdPct: -0.2, specialOverdriveGain: 15 },
+  },
+  {
+    id: 'chrono_lens',
+    name: '時緩鏡片',
+    text: '深淵爆發持續時間 +1.5 秒，期間傷害再 +25%。',
+    rarity: 'epic',
+    effects: { overdriveDurationSec: 1.5, overdriveDamagePct: 0.25 },
+  },
+  {
+    id: 'arc_graze',
+    name: '擦彈雷弧',
+    text: '每累積 6 次擦彈，自動釋放一道追蹤電弧重創最近敵人。',
+    rarity: 'rare',
+    effects: { grazeArcBolts: 1 },
+  },
+  {
+    id: 'aegis_pulse',
+    name: '絕境爆盾',
+    text: '受擊或啟用靈擊時釋放更大清彈衝擊波，並立刻 +20% 爆發槽。',
+    rarity: 'rare',
+    effects: { emergencyPulse: 20 },
+  },
+  {
+    id: 'star_seeker',
+    name: '尋星磁場',
+    text: '火力碎片與星晶吸引範圍大幅擴大，拾取碎片減少特技冷卻 0.35 秒。',
+    rarity: 'common',
+    repeatable: true,
+    effects: { fragmentPullPct: 1.8, fragmentCdRefundSec: 0.35 },
+  },
+  {
+    id: 'overdrive_core',
+    name: '超載爐心',
+    text: '爆發槽累積速度 +45%，滿槽未發動時射速 +15%。',
+    rarity: 'epic',
+    effects: { overdriveChargePct: 0.45 },
+    conditional: { when: 'overdriveReady', effects: { fireRatePct: 0.15 } },
+  },
 
   // ── Conditional: these are the picks that decide how you play ─────────────
   //
@@ -170,6 +227,140 @@ export const UPGRADES: UpgradeDef[] = [
 export const UPGRADE_BY_ID: Record<string, UpgradeDef> = Object.fromEntries(
   UPGRADES.map((u) => [u.id, u]),
 );
+
+// ── Build Synergies (流派共鳴套裝) ────────────────────────────────────────────
+
+export type SynergyId =
+  | 'point_blank_fury'
+  | 'graze_storm'
+  | 'bullet_deluge'
+  | 'chrono_alchemy';
+
+export interface SynergyDef {
+  id: SynergyId;
+  name: string;
+  desc: string;
+  required: number;
+  memberIds: readonly string[];
+  accent: 'rose' | 'cyan' | 'fuchsia' | 'amber';
+}
+
+export const SYNERGIES: readonly SynergyDef[] = [
+  {
+    id: 'point_blank_fury',
+    name: '貼臉狂戰',
+    desc: '近距射擊額外 +30% 傷害，並使貼臉爆發充能速度 +50%',
+    required: 2,
+    memberIds: ['muzzle', 'recklessness', 'scorched'],
+    accent: 'rose',
+  },
+  {
+    id: 'graze_storm',
+    name: '走鋼索電弧',
+    desc: '每累積 5 次擦彈，自動釋放一道共鳴閃電重創最近敵人',
+    required: 2,
+    memberIds: ['brush', 'thrill', 'brinkmanship', 'coldblood', 'arc_graze'],
+    accent: 'cyan',
+  },
+  {
+    id: 'bullet_deluge',
+    name: '極速彈幕海',
+    desc: '射速 +18%，集中或深淵爆發期間每次齊射額外 +1 發微彈',
+    required: 2,
+    memberIds: ['fan', 'broadside', 'swarm', 'crown'],
+    accent: 'fuchsia',
+  },
+  {
+    id: 'chrono_alchemy',
+    name: '時空煉金術',
+    desc: '深淵爆發持續時間 +1.2 秒，發動時立刻自動吸收全場碎片與星晶',
+    required: 2,
+    memberIds: ['stopwatch', 'magnet', 'salvage', 'chrono_lens', 'star_seeker', 'overdrive_core'],
+    accent: 'amber',
+  },
+];
+
+export interface SynergyStatus {
+  def: SynergyDef;
+  owned: number;
+  active: boolean;
+  oneAway: boolean;
+}
+
+/** Progress for each build synergy based on distinct owned member upgrades. */
+export function synergyProgress(taken: readonly string[]): SynergyStatus[] {
+  const unique = new Set(taken);
+  return SYNERGIES.map((def) => {
+    let owned = 0;
+    for (const m of def.memberIds) {
+      if (unique.has(m)) owned += 1;
+    }
+    return {
+      def,
+      owned,
+      active: owned >= def.required,
+      oneAway: owned === def.required - 1,
+    };
+  });
+}
+
+const SYNERGY_BY_ID: Record<SynergyId, SynergyDef> = Object.fromEntries(
+  SYNERGIES.map((s) => [s.id, s]),
+) as Record<SynergyId, SynergyDef>;
+
+/** Fast zero-allocation check for whether a specific build synergy is active. */
+export function hasSynergy(taken: readonly string[], id: SynergyId): boolean {
+  if (taken.length < 2) return false;
+  const def = SYNERGY_BY_ID[id];
+  if (!def) return false;
+  let firstMatch: string | null = null;
+  for (let i = 0; i < taken.length; i++) {
+    const u = taken[i];
+    if (u === firstMatch) continue;
+    if (def.memberIds.includes(u)) {
+      if (firstMatch !== null) return true;
+      firstMatch = u;
+    }
+  }
+  return false;
+}
+
+/** Set of currently active build synergy IDs. */
+export function activeSynergies(taken: readonly string[]): Set<SynergyId> {
+  const set = new Set<SynergyId>();
+  if (taken.length < 2) return set;
+  for (const def of SYNERGIES) {
+    if (hasSynergy(taken, def.id)) set.add(def.id);
+  }
+  return set;
+}
+
+/** Preview which synergies an offered upgrade belongs to and whether picking it activates them. */
+export function synergiesForUpgrade(
+  upgradeId: string,
+  taken: readonly string[],
+): Array<{ def: SynergyDef; nextOwned: number; willActivate: boolean; alreadyActive: boolean }> {
+  const unique = new Set(taken);
+  const out: Array<{
+    def: SynergyDef;
+    nextOwned: number;
+    willActivate: boolean;
+    alreadyActive: boolean;
+  }> = [];
+  for (const def of SYNERGIES) {
+    if (!def.memberIds.includes(upgradeId)) continue;
+    let owned = 0;
+    for (const m of def.memberIds) {
+      if (unique.has(m)) owned += 1;
+    }
+    const alreadyOwned = unique.has(upgradeId);
+    const nextOwned = alreadyOwned ? owned : owned + 1;
+    const alreadyActive = owned >= def.required;
+    const willActivate = !alreadyActive && nextOwned >= def.required;
+    out.push({ def, nextOwned, willActivate, alreadyActive });
+  }
+  return out;
+}
 
 /** Every effect key any upgrade actually declares — the honesty check reads this. */
 export function declaredEffectKeys(): EffectKey[] {

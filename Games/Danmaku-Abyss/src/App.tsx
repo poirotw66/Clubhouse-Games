@@ -64,7 +64,12 @@ import {
   type DailyBestRecord,
 } from './game/daily';
 import { randomSeedCode } from './game/rng';
-import { CONDITION_TEXT, UPGRADE_BY_ID } from './game/upgrades';
+import {
+  CONDITION_TEXT,
+  UPGRADE_BY_ID,
+  synergiesForUpgrade,
+  synergyProgress,
+} from './game/upgrades';
 import type { PlayerInput, RunState } from './game/types';
 
 const EclipseChamber = React.lazy(() => import('./components/EclipseChamber'));
@@ -93,6 +98,15 @@ function pulseHaptics(prev: RunState | null, next: RunState): void {
   if (next.bombs < prev.bombs) haptic('impact', 0.9);
   if (next.specialCd > prev.specialCd && next.specialLeft > prev.specialLeft) {
     haptic('tap', 0.75);
+  }
+  if (next.parryCount > prev.parryCount) {
+    haptic('combo', 0.65);
+  }
+  if (next.overdriveLeft > prev.overdriveLeft) {
+    haptic('combo', 1.0);
+  }
+  if (next.spellsCaptured > prev.spellsCaptured) {
+    haptic('win');
   }
   if (
     next.lastCardResult &&
@@ -146,6 +160,7 @@ export default function App(): React.ReactElement {
   const keysRef = useRef<Set<string>>(new Set());
   const bombRef = useRef(false);
   const specialRef = useRef(false);
+  const overdriveRef = useRef(false);
   const pointerRef = useRef<{ active: boolean; x: number; y: number; focus: boolean } | null>(null);
   const anchorPosRef = useRef<{ x: number; y: number } | null>(null);
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
@@ -184,6 +199,7 @@ export default function App(): React.ReactElement {
     keysRef.current.clear();
     bombRef.current = false;
     specialRef.current = false;
+    overdriveRef.current = false;
     stateRef.current = state;
     prevSimRef.current = null;
     juiceRef.current = emptyJuice();
@@ -304,7 +320,9 @@ export default function App(): React.ReactElement {
     bombRef.current = false;
     const special = specialRef.current;
     specialRef.current = false;
-    return { dx, dy, targetDistance, focus, bomb, special };
+    const overdrive = overdriveRef.current;
+    overdriveRef.current = false;
+    return { dx, dy, targetDistance, focus, bomb, special, overdrive };
   }, []);
 
   const holdTimer = useRef<number | null>(null);
@@ -320,6 +338,7 @@ export default function App(): React.ReactElement {
     activePointersRef.current.clear();
     bombRef.current = false;
     specialRef.current = false;
+    overdriveRef.current = false;
     touchFocusRef.current = false;
     setTouchFocusActive(false);
   }, [acceptingInput]);
@@ -333,6 +352,7 @@ export default function App(): React.ReactElement {
       pointerRef.current = null;
       bombRef.current = false;
       specialRef.current = false;
+      overdriveRef.current = false;
       setPaused(true);
     };
     const onVisibility = () => {
@@ -407,6 +427,11 @@ export default function App(): React.ReactElement {
       if (e.code === 'KeyX') {
         e.preventDefault();
         if (!e.repeat) specialRef.current = true;
+        return;
+      }
+      if (e.code === 'KeyV') {
+        e.preventDefault();
+        if (!e.repeat) overdriveRef.current = true;
         return;
       }
       if (e.code.startsWith('Arrow') || e.code.startsWith('Shift') || 'KeyAKeyDKeyWKeyS'.includes(e.code)) {
@@ -771,6 +796,7 @@ export default function App(): React.ReactElement {
             <p className="da-runin">
               <b>靈擊（Z）</b>清空子彈換命，擦彈倍率歸零。
               <b> 特技（X）</b>為機體專屬冷卻技，不花靈擊。
+              <b> 深淵爆發（V）</b>滿槽啟動 5 秒時緩煉金，增傷並將近彈化為星晶。
               死亡扣一命、掉一級火力，碎片會撒在你倒下的地方。
             </p>
           </div>
@@ -1013,6 +1039,9 @@ export default function App(): React.ReactElement {
   const liveConditions = s
     ? [...activeConditions(s)].filter((c) => watched.has(c))
     : [];
+  const hudSynergies = s
+    ? synergyProgress(s.upgrades).filter((st) => st.active || st.oneAway)
+    : [];
 
   const specialCd = s?.specialCd ?? 0;
   const specialLabel =
@@ -1021,6 +1050,10 @@ export default function App(): React.ReactElement {
       : (s?.specialLeft ?? 0) > 0
         ? `${activeCraft.special.name}!`
         : activeCraft.special.name;
+
+  const odPct = Math.floor(s?.overdrive ?? 0);
+  const odLeft = s?.overdriveLeft ?? 0;
+  const odReady = odPct >= 100 && odLeft <= 0;
 
   return (
     <div className="da-play">
@@ -1051,6 +1084,25 @@ export default function App(): React.ReactElement {
           >
             特技 {specialLabel}
           </span>
+          {odReady ? (
+            <button
+              type="button"
+              onClick={() => {
+                overdriveRef.current = true;
+              }}
+              aria-label="啟動深淵爆發"
+              className="da-hud-vital da-hud-vital--overdrive is-ready cursor-pointer"
+            >
+              ✦ 爆發就緒 [V]
+            </button>
+          ) : (
+            <span
+              className={`da-hud-vital da-hud-vital--overdrive${odLeft > 0 ? ' is-active' : ''}`}
+              aria-label="深淵爆發量表"
+            >
+              爆發 {odLeft > 0 ? `${odLeft.toFixed(1)}s` : `${odPct}%`}
+            </span>
+          )}
           <span className="da-hud-chip">
             機體 <b className="text-cyan-200">{activeCraft.name}</b>
           </span>
@@ -1092,11 +1144,18 @@ export default function App(): React.ReactElement {
         </div>
       </div>
 
-      {/* Conditions your picks care about, lit only while they hold. A
-          conditional upgrade is a decision about how to play, which needs the
-          state to be visible — otherwise the bonus is invisible bookkeeping. */}
-      {s && liveConditions.length > 0 && (
-        <div className="shrink-0 px-3 pb-1 flex gap-2 flex-wrap">
+      {/* Conditions & Build Synergy mini badges: visible whenever active or 1 card away. */}
+      {s && (liveConditions.length > 0 || hudSynergies.length > 0) && (
+        <div className="shrink-0 px-3 pb-1 flex gap-1.5 flex-wrap">
+          {hudSynergies.map((st) => (
+            <span
+              key={st.def.id}
+              className={`da-synergy-pill da-synergy-pill--${st.def.accent}${st.active ? ' is-active' : ''}`}
+              title={st.def.desc}
+            >
+              {st.active ? `★ ${st.def.name}` : `${st.def.name} ${st.owned}/${st.def.required}`}
+            </span>
+          ))}
           {liveConditions.map((c) => (
             <span key={c} className="da-condition">
               {CONDITION_TEXT[c]}
@@ -1107,7 +1166,7 @@ export default function App(): React.ReactElement {
 
       {boss?.card && (
         <div className="da-card-banner shrink-0 lg:hidden">
-          <span>{boss.card.name}</span>
+          <span>{!boss.cardDamaged && !boss.cardBombed ? `★ ${boss.card.name}` : boss.card.name}</span>
           <span className="tabular-nums">
             {Math.max(0, boss.card.timeLimit - boss.cardElapsed).toFixed(1)}s
           </span>
@@ -1117,7 +1176,12 @@ export default function App(): React.ReactElement {
       {/* Field with Cabinet Wings on desktop */}
       <div className="flex-1 min-h-0 flex justify-center relative overflow-hidden">
         {/* Left Wing (Desktop) */}
-        <CabinetLeftWing hud={s} />
+        <CabinetLeftWing
+          hud={s}
+          onTriggerOverdrive={() => {
+            overdriveRef.current = true;
+          }}
+        />
 
         {/* Center Battle Field Container */}
         <div
@@ -1176,6 +1240,7 @@ export default function App(): React.ReactElement {
                   {s.offered.map((id, idx) => {
                     const u = UPGRADE_BY_ID[id];
                     if (!u) return null;
+                    const synHints = synergiesForUpgrade(id, s.upgrades);
                     return (
                       <button
                         key={id}
@@ -1183,7 +1248,25 @@ export default function App(): React.ReactElement {
                         onClick={() => pick(id)}
                         className={`da-upgrade-card ${RARITY_CLASS[u.rarity] ?? 'rarity-common'}`}
                       >
-                        <span className="font-black">[{idx + 1}] {u.name}</span>
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="font-black">[{idx + 1}] {u.name}</span>
+                          {synHints.length > 0 && (
+                            <span className="flex gap-1 flex-wrap">
+                              {synHints.map((h) => (
+                                <span
+                                  key={h.def.id}
+                                  className={`da-synergy-pill da-synergy-pill--${h.def.accent}${h.willActivate || h.alreadyActive ? ' is-active' : ''}`}
+                                >
+                                  {h.willActivate
+                                    ? `★ 啟動共鳴：${h.def.name}`
+                                    : h.alreadyActive
+                                      ? `★ ${h.def.name}`
+                                      : `${h.def.name} ${h.nextOwned}/${h.def.required}`}
+                                </span>
+                              ))}
+                            </span>
+                          )}
+                        </div>
                         <span className="mt-0.5 block text-sm text-slate-400">{u.text}</span>
                         {u.conditional && (
                           <span className="mt-1 block text-xs text-fuchsia-300">
@@ -1234,6 +1317,19 @@ export default function App(): React.ReactElement {
                 關閉
               </button>
             </div>
+            {hudSynergies.length > 0 && (
+              <div className="mb-3 flex flex-wrap gap-1.5">
+                {hudSynergies.map((st) => (
+                  <span
+                    key={st.def.id}
+                    className={`da-synergy-pill da-synergy-pill--${st.def.accent}${st.active ? ' is-active' : ''}`}
+                    title={st.def.desc}
+                  >
+                    {st.active ? `★ ${st.def.name}：${st.def.desc}` : `${st.def.name} ${st.owned}/${st.def.required}`}
+                  </span>
+                ))}
+              </div>
+            )}
             <ul className="space-y-2 overflow-y-auto max-h-[60vh] pr-1 text-xs">
               {s.upgrades.map((id, idx) => {
                 const u = UPGRADE_BY_ID[id];
@@ -1259,7 +1355,7 @@ export default function App(): React.ReactElement {
         </div>
       )}
 
-      {/* Touch focus / bomb / special: kept off the field so steering never hits them. */}
+      {/* Touch focus / special / overdrive / bomb: kept off the field so steering never hits them. */}
       <div className="da-touchbar">
         <button
           type="button"
@@ -1292,6 +1388,17 @@ export default function App(): React.ReactElement {
           className="da-touch"
         >
           {activeCraft.special.name} X
+        </button>
+        <button
+          type="button"
+          aria-label="深淵爆發"
+          onPointerDown={() => {
+            overdriveRef.current = true;
+          }}
+          disabled={suspended || s?.phase !== 'playing' || !odReady}
+          className={`da-touch da-touch--overdrive${odReady ? ' is-ready' : ''}`}
+        >
+          {odLeft > 0 ? `爆發 ${odLeft.toFixed(1)}s` : odReady ? '爆發 V!' : `爆發 ${odPct}%`}
         </button>
         <button
           type="button"
@@ -1344,7 +1451,7 @@ export default function App(): React.ReactElement {
               { label: '機體', value: craftById(s.craftId).name },
               { label: '分數', value: s.score.toLocaleString('zh-Hant') },
               { label: '到達階段', value: `${Math.min(s.stage, STAGE_COUNT)} / ${s.config.endStage}` },
-              { label: 'Capture', value: String(s.captures) },
+              { label: '收卡 / 完封', value: `${s.captures} / ★${s.spellsCaptured}` },
               { label: '擦彈', value: String(s.grazeCount) },
               { label: '最高倍率', value: `×${s.peakGrazeMult.toFixed(2)}` },
               { label: '種子碼', value: s.seedCode },

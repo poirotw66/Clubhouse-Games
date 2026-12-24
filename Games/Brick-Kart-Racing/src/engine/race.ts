@@ -34,7 +34,14 @@ import {getTrackAssets, surfaceAt, type TrackAssets} from './trackAssets.ts';
 export type {RaceMode, RaceOptions};
 export {bestLapKey, DEFAULT_RACE_OPTIONS, migrateBestTimesMap};
 
-export type ItemId = 'boost' | 'oil' | 'homing' | 'shield';
+export type ItemId =
+  | 'boost'
+  | 'oil'
+  | 'homing'
+  | 'shield'
+  | 'triple-boost'
+  | 'lightning'
+  | 'magnet';
 
 export interface RaceInput {
   steer: number;
@@ -64,14 +71,24 @@ export interface Racer {
   driftDir: number;
   driftCharge: number;
   boostTime: number;
+  /** Remaining purple-electric Level 3 Ultra Turbo boost duration. */
+  ultraBoostTime: number;
+  /** Remaining golden Rocket Start exhaust flare duration. */
+  rocketBoostTime: number;
   spinTime: number;
   slipTime: number;
   invulnTime: number;
 
   item: ItemId | null;
+  /** Remaining uses for multi-charge items like triple-boost (0 when empty). */
+  itemCharges: number;
   itemRoll: number;
   shields: number;
   shieldAngle: number;
+  /** Remaining active Magnet Overdrive duration in seconds. */
+  magnetTime: number;
+  /** Collected golden brick coins (0..MAX_COINS); each grants +1.2% top speed. */
+  coins: number;
 
   lastIdx: number;
   progress: number;
@@ -112,6 +129,22 @@ export interface Homing {
   warningCooldown?: number;
 }
 
+export interface TrackCoin {
+  x: number;
+  y: number;
+  baseX: number;
+  baseY: number;
+  /** Seconds until this coin respawns; 0 means active and collectable. */
+  respawn: number;
+}
+
+export interface LightningBolt {
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+}
+
 export interface Particle {
   x: number;
   y: number;
@@ -130,11 +163,19 @@ export interface RaceState {
   racers: Racer[];
   oils: OilDrop[];
   homings: Homing[];
+  coins: TrackCoin[];
+  lightningBolts: LightningBolt[];
+  /** Screen flash intensity (seconds remaining) after a Lightning Storm strike. */
+  lightningFlash: number;
   particles: Particle[];
   /** Respawn timer per item brick spot; 0 means available. */
   itemRespawn: number[];
   phase: RacePhase;
   countdown: number;
+  /** Countdown value when player began holding throttle; null when released. */
+  rocketHoldStart: number | null;
+  /** True once Rocket Start triggered at GO for this race. */
+  rocketStartTriggered: boolean;
   time: number;
   laps: number;
   difficulty: DifficultyId;
@@ -170,6 +211,7 @@ const LATERAL_GRIP = 9;
 const DRIFT_GRIP = 2.6;
 const TURN_RATE = 2.15;
 const BOOST_TOP_MULT = 1.5;
+const ULTRA_BOOST_TOP_MULT = 1.62;
 const BOOST_ACCEL = 780;
 /** How fast speed above the current ceiling bleeds away, in units/s². */
 const SPEED_BLEED = 260;
@@ -177,6 +219,20 @@ const KART_COLLIDE_DIST = 30;
 const ITEM_PICKUP_DIST = 26;
 const OIL_HIT_DIST = 22;
 const HOMING_HIT_DIST = 26;
+
+export const MAX_COINS = 10;
+export const COIN_SPEED_BONUS = 0.012;
+export const COIN_PICKUP_DIST = 26;
+export const COIN_RESPAWN_TIME = 8.0;
+export const ROCKET_START_WINDOW = 0.95;
+export const ROCKET_START_BOOST = 0.85;
+export const TRIPLE_BOOST_DURATION = 0.72;
+export const LIGHTNING_SPIN_DURATION = 1.35;
+export const MAGNET_DURATION = 4.5;
+export const MAGNET_TOP_SPEED_MULT = 1.1;
+export const MAGNET_COIN_RADIUS = 175;
+export const MAGNET_BUMP_DIST = 54;
+
 export {
   BOUNDARY_SHOULDER_LATERAL,
   BOUNDARY_BARRIER_LATERAL,
@@ -246,13 +302,18 @@ export function createRace(
       driftDir: 0,
       driftCharge: 0,
       boostTime: 0,
+      ultraBoostTime: 0,
+      rocketBoostTime: 0,
       spinTime: 0,
       slipTime: 0,
       invulnTime: 0,
       item: null,
+      itemCharges: 0,
       itemRoll: 0,
       shields: 0,
       shieldAngle: 0,
+      magnetTime: 0,
+      coins: 0,
       lastIdx: gridIdx,
       progress: gridIdx - n,
       lap: 1,
@@ -276,15 +337,29 @@ export function createRace(
       ? extras.ghost
       : null;
 
+  const coinSpots = storm ? [] : (assets.coinSpots ?? []);
+  const coins: TrackCoin[] = coinSpots.map((spot) => ({
+    x: spot.x,
+    y: spot.y,
+    baseX: spot.x,
+    baseY: spot.y,
+    respawn: 0,
+  }));
+
   const state: RaceState = {
     assets,
     racers,
     oils: [],
     homings: [],
+    coins,
+    lightningBolts: [],
+    lightningFlash: 0,
     particles: [],
     itemRespawn: new Array(assets.itemSpots.length).fill(0),
     phase: 'countdown',
     countdown: 3.6,
+    rocketHoldStart: null,
+    rocketStartTriggered: false,
     time: 0,
     laps,
     difficulty,
@@ -302,31 +377,39 @@ export function createRace(
   return state;
 }
 
-function rollItem(place: number): ItemId {
+export function rollItem(place: number): ItemId {
   const table: Record<number, [ItemId, number][]> = {
     1: [
-      ['oil', 0.45],
+      ['oil', 0.35],
       ['shield', 0.25],
-      ['boost', 0.25],
+      ['boost', 0.2],
+      ['magnet', 0.15],
       ['homing', 0.05],
     ],
     2: [
-      ['oil', 0.25],
-      ['shield', 0.25],
-      ['boost', 0.35],
+      ['oil', 0.18],
+      ['shield', 0.2],
+      ['boost', 0.24],
       ['homing', 0.15],
+      ['magnet', 0.15],
+      ['triple-boost', 0.08],
     ],
     3: [
-      ['oil', 0.15],
-      ['shield', 0.2],
-      ['boost', 0.4],
-      ['homing', 0.25],
+      ['oil', 0.08],
+      ['shield', 0.12],
+      ['boost', 0.2],
+      ['homing', 0.18],
+      ['magnet', 0.12],
+      ['triple-boost', 0.18],
+      ['lightning', 0.12],
     ],
     4: [
-      ['oil', 0.1],
-      ['shield', 0.15],
-      ['boost', 0.4],
-      ['homing', 0.35],
+      ['shield', 0.1],
+      ['boost', 0.15],
+      ['homing', 0.18],
+      ['magnet', 0.12],
+      ['triple-boost', 0.25],
+      ['lightning', 0.2],
     ],
   };
   const rows = table[Math.min(4, Math.max(1, place))];
@@ -339,8 +422,27 @@ function rollItem(place: number): ItemId {
 }
 
 function spawnParticle(state: RaceState, p: Particle): void {
-  if (state.particles.length > 220) state.particles.shift();
+  if (state.particles.length > 260) state.particles.shift();
   state.particles.push(p);
+}
+
+function dropCoinsOnHit(state: RaceState, r: Racer, amount = 2): void {
+  const lost = Math.min(r.coins, amount);
+  if (lost <= 0) return;
+  r.coins = Math.max(0, r.coins - lost);
+  if (r.isPlayer) state.events.push('coin-drop');
+  for (let i = 0; i < lost * 3; i++) {
+    spawnParticle(state, {
+      x: r.x + (Math.random() - 0.5) * 30,
+      y: r.y + (Math.random() - 0.5) * 30,
+      z: 16 + Math.random() * 14,
+      vz: 40 + Math.random() * 35,
+      life: 0.65,
+      maxLife: 0.65,
+      size: 8,
+      color: '#fde047',
+    });
+  }
 }
 
 function spinOut(state: RaceState, r: Racer, duration = 1.35): void {
@@ -354,8 +456,11 @@ function spinOut(state: RaceState, r: Racer, duration = 1.35): void {
   r.spinTime = duration;
   r.invulnTime = duration + 0.7;
   r.boostTime = 0;
+  r.ultraBoostTime = 0;
+  r.rocketBoostTime = 0;
   r.drifting = false;
   r.driftCharge = 0;
+  dropCoinsOnHit(state, r, 2);
   state.events.push(r.isPlayer ? 'player-hit' : 'cpu-hit');
   for (let i = 0; i < 10; i++) {
     spawnParticle(state, {
@@ -371,10 +476,38 @@ function spinOut(state: RaceState, r: Racer, duration = 1.35): void {
   }
 }
 
-function useItem(state: RaceState, r: Racer): void {
+export function useItem(state: RaceState, r: Racer): void {
   if (!r.item || r.spinTime > 0) return;
   const item = r.item;
+
+  if (item === 'triple-boost') {
+    const remaining = (r.itemCharges > 0 ? r.itemCharges : 3) - 1;
+    if (remaining > 0) {
+      r.item = 'triple-boost';
+      r.itemCharges = remaining;
+    } else {
+      r.item = null;
+      r.itemCharges = 0;
+    }
+    r.boostTime = Math.max(r.boostTime, TRIPLE_BOOST_DURATION);
+    state.events.push(r.isPlayer ? 'boost' : 'boost-cpu');
+    for (let i = 0; i < 8; i++) {
+      spawnParticle(state, {
+        x: r.x - Math.cos(r.angle) * 24 + (Math.random() - 0.5) * 18,
+        y: r.y - Math.sin(r.angle) * 24 + (Math.random() - 0.5) * 18,
+        z: 10 + Math.random() * 10,
+        vz: 34,
+        life: 0.45,
+        maxLife: 0.45,
+        size: 9,
+        color: i % 2 === 0 ? '#fde047' : '#fb923c',
+      });
+    }
+    return;
+  }
+
   r.item = null;
+  r.itemCharges = 0;
 
   if (item === 'boost') {
     r.boostTime = Math.max(r.boostTime, 1.5);
@@ -384,6 +517,40 @@ function useItem(state: RaceState, r: Racer): void {
   if (item === 'shield') {
     r.shields = 3;
     state.events.push('shield-up');
+    return;
+  }
+  if (item === 'magnet') {
+    r.magnetTime = Math.max(r.magnetTime, MAGNET_DURATION);
+    state.events.push(r.isPlayer ? 'magnet-up' : 'magnet-up-cpu');
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      spawnParticle(state, {
+        x: r.x + Math.cos(a) * 28,
+        y: r.y + Math.sin(a) * 28,
+        z: 12,
+        vz: 24,
+        life: 0.5,
+        maxLife: 0.5,
+        size: 8,
+        color: '#22d3ee',
+      });
+    }
+    return;
+  }
+  if (item === 'lightning') {
+    state.lightningFlash = 0.55;
+    state.events.push('lightning');
+    for (const o of state.racers) {
+      if (o.index === r.index || o.finished) continue;
+      if (o.progress <= r.progress) continue;
+      state.lightningBolts.push({
+        x: o.x,
+        y: o.y,
+        life: 0.48,
+        maxLife: 0.48,
+      });
+      spinOut(state, o, LIGHTNING_SPIN_DURATION);
+    }
     return;
   }
   if (item === 'oil') {
@@ -445,9 +612,14 @@ function driveCpu(state: RaceState, r: Racer, dt: number): RaceInput {
     // Defensive rivals hold shields longer; brawlers fire as soon as the timer hits.
     const holdShield = r.item === 'shield' && style.defensive > 0.55 && r.place === 1;
     const saveHoming = r.item === 'homing' && r.place === 1 && style.defensive > 0.45;
-    wantItem = !holdShield && !saveHoming;
+    const saveLightning = r.item === 'lightning' && r.place === 1;
+    wantItem = !holdShield && !saveHoming && !saveLightning;
     if (wantItem) {
-      r.cpuItemTimer = (diff.cpuItemDelay * style.itemDelayScale) + Math.random() * 1.5;
+      if (r.item === 'triple-boost' && r.itemCharges > 1) {
+        r.cpuItemTimer = 0.85 + Math.random() * 0.45;
+      } else {
+        r.cpuItemTimer = diff.cpuItemDelay * style.itemDelayScale + Math.random() * 1.5;
+      }
     } else {
       r.cpuItemTimer = 0.4 + style.defensive * 0.8;
     }
@@ -477,6 +649,9 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
   r.invulnTime = Math.max(0, r.invulnTime - dt);
   r.slipTime = Math.max(0, r.slipTime - dt);
   r.itemRoll = Math.max(0, r.itemRoll - dt);
+  r.magnetTime = Math.max(0, r.magnetTime - dt);
+  r.ultraBoostTime = Math.max(0, r.ultraBoostTime - dt);
+  r.rocketBoostTime = Math.max(0, r.rocketBoostTime - dt);
   r.shieldAngle += dt * 3.4;
 
   const boostingAtEntry = r.boostTime > 0;
@@ -514,7 +689,23 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
     if (r.drifting && (!input.drift || r.speed < 70)) {
       const level = driftLevel(r.driftCharge);
       if (level > 0) {
-        r.boostTime = Math.max(r.boostTime, DRIFT_LEVELS[level - 1].boost);
+        const boostDur = DRIFT_LEVELS[level - 1].boost;
+        r.boostTime = Math.max(r.boostTime, boostDur);
+        if (level === 3) {
+          r.ultraBoostTime = Math.max(r.ultraBoostTime, boostDur);
+          for (let i = 0; i < 14; i++) {
+            spawnParticle(state, {
+              x: r.x - Math.cos(r.angle) * 24 + (Math.random() - 0.5) * 22,
+              y: r.y - Math.sin(r.angle) * 24 + (Math.random() - 0.5) * 22,
+              z: 10 + Math.random() * 14,
+              vz: 38 + Math.random() * 24,
+              life: 0.52,
+              maxLife: 0.52,
+              size: 10,
+              color: i % 2 === 0 ? '#c084fc' : '#f5d0fe',
+            });
+          }
+        }
         state.events.push(r.isPlayer ? `mini-turbo-${level}` : 'boost-cpu');
       }
       r.drifting = false;
@@ -548,6 +739,13 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
   const ry = fx;
 
   let topSpeed = (road?.speed ?? 1) * BASE_TOP_SPEED * c.topSpeed * (onRoad ? 1 : GRASS_SPEED);
+  // Track coins grant +1.2% permanent top speed per coin, up to +12% at 10 coins.
+  if (r.coins > 0) {
+    topSpeed *= 1 + Math.min(MAX_COINS, r.coins) * COIN_SPEED_BONUS;
+  }
+  if (r.magnetTime > 0) {
+    topSpeed *= MAGNET_TOP_SPEED_MULT;
+  }
   if (!r.isPlayer) {
     const style = r.rival ?? rivalForChar(r.charId);
     topSpeed *= diff.cpuSpeed * style.aggression;
@@ -581,8 +779,8 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
   }
 
   if (r.boostTime > 0) {
-    topSpeed *= BOOST_TOP_MULT;
-    r.boostTime -= dt;
+    topSpeed *= r.ultraBoostTime > 0 ? ULTRA_BOOST_TOP_MULT : BOOST_TOP_MULT;
+    r.boostTime = Math.max(0, r.boostTime - dt);
   }
 
   let vf = r.vx * fx + r.vy * fy;
@@ -606,7 +804,13 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
   if (!onRoad) vf -= vf * Math.min(1, dt * 1.6);
   if (r.spinTime > 0) vf -= vf * Math.min(1, dt * 2.4);
 
-  const grip = (road?.grip ?? 1) * (r.drifting ? DRIFT_GRIP : LATERAL_GRIP) * (onRoad ? 1 : 0.55) * c.grip;
+  const trackGrip = state.assets.def?.gripScale ?? 1;
+  const grip =
+    (road?.grip ?? 1) *
+    trackGrip *
+    (r.drifting ? DRIFT_GRIP : LATERAL_GRIP) *
+    (onRoad ? 1 : 0.55) *
+    c.grip;
   vl *= Math.exp(-grip * dt);
 
   r.vx = fx * vf + rx * vl;
@@ -694,21 +898,44 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
   }
 
   // --- Trail effects --------------------------------------------------------
-  if (r.boostTime > 0 && Math.random() < dt * 60) {
+  if (r.boostTime > 0 && Math.random() < dt * 65) {
+    const boostColor =
+      r.ultraBoostTime > 0
+        ? Math.random() < 0.5
+          ? '#c084fc'
+          : '#f5d0fe'
+        : r.rocketBoostTime > 0
+          ? Math.random() < 0.5
+            ? '#fde047'
+            : '#f59e0b'
+          : '#ffb020';
     spawnParticle(state, {
       x: r.x - fx * 32 + (Math.random() - 0.5) * 16,
       y: r.y - fy * 32 + (Math.random() - 0.5) * 16,
       z: 8 + Math.random() * 10,
-      vz: 26,
-      life: 0.4,
-      maxLife: 0.4,
-      size: 9,
-      color: '#ffb020',
+      vz: 28,
+      life: 0.42,
+      maxLife: 0.42,
+      size: r.ultraBoostTime > 0 || r.rocketBoostTime > 0 ? 11 : 9,
+      color: boostColor,
+    });
+  }
+  if (r.magnetTime > 0 && Math.random() < dt * 36) {
+    const a = Math.random() * Math.PI * 2;
+    spawnParticle(state, {
+      x: r.x + Math.cos(a) * 26,
+      y: r.y + Math.sin(a) * 26,
+      z: 10 + Math.random() * 12,
+      vz: 18,
+      life: 0.35,
+      maxLife: 0.35,
+      size: 7,
+      color: Math.random() < 0.5 ? '#22d3ee' : '#a5f3fc',
     });
   }
   if (r.drifting && Math.random() < dt * 45) {
     const level = driftLevel(r.driftCharge);
-    const colors = ['#dcdcdc', '#4fc3ff', '#ff9a2e', '#c56bff'];
+    const colors = ['#dcdcdc', '#4fc3ff', '#ff9a2e', '#c084fc'];
     spawnParticle(state, {
       x: r.x - fx * 20 - rx * r.driftDir * 14,
       y: r.y - fy * 20 - ry * r.driftDir * 14,
@@ -716,11 +943,29 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
       vz: 34,
       life: 0.35,
       maxLife: 0.35,
-      size: 7,
+      size: level === 3 ? 9 : 7,
       color: colors[level],
     });
+    if (level === 3) {
+      spawnParticle(state, {
+        x: r.x - fx * 22 + rx * r.driftDir * 14,
+        y: r.y - fy * 22 + ry * r.driftDir * 14,
+        z: 7,
+        vz: 42,
+        life: 0.3,
+        maxLife: 0.3,
+        size: 8,
+        color: '#f5d0fe',
+      });
+    }
   }
   if (!onRoad && Math.abs(r.speed) > 60 && Math.random() < dt * 40) {
+    const dustColor =
+      state.assets.def?.id === 'glacier-loop'
+        ? '#e0f2fe'
+        : state.assets.def?.id === 'volcano-foundry'
+          ? '#fb923c'
+          : '#d8cba0';
     spawnParticle(state, {
       x: r.x - fx * 22,
       y: r.y - fy * 22,
@@ -729,7 +974,7 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
       life: 0.5,
       maxLife: 0.5,
       size: 8,
-      color: '#d8cba0',
+      color: dustColor,
     });
   }
 }
@@ -743,7 +988,49 @@ function resolveCollisions(state: RaceState): void {
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const d = Math.hypot(dx, dy);
-      if (d > KART_COLLIDE_DIST || d < 0.001) continue;
+      if (d < 0.001) continue;
+
+      // Magnet Overdrive: close contact bumps adjacent rivals sideways!
+      if (d <= MAGNET_BUMP_DIST && d > KART_COLLIDE_DIST) {
+        const nx = dx / d;
+        const ny = dy / d;
+        if (a.magnetTime > 0 && b.magnetTime <= 0) {
+          b.vx += nx * 160;
+          b.vy += ny * 160;
+          b.x += nx * 4;
+          b.y += ny * 4;
+          if (a.isPlayer || b.isPlayer) state.events.push('bump');
+          spawnParticle(state, {
+            x: (a.x + b.x) / 2,
+            y: (a.y + b.y) / 2,
+            z: 14,
+            vz: 26,
+            life: 0.35,
+            maxLife: 0.35,
+            size: 8,
+            color: '#22d3ee',
+          });
+        } else if (b.magnetTime > 0 && a.magnetTime <= 0) {
+          a.vx -= nx * 160;
+          a.vy -= ny * 160;
+          a.x -= nx * 4;
+          a.y -= ny * 4;
+          if (a.isPlayer || b.isPlayer) state.events.push('bump');
+          spawnParticle(state, {
+            x: (a.x + b.x) / 2,
+            y: (a.y + b.y) / 2,
+            z: 14,
+            vz: 26,
+            life: 0.35,
+            maxLife: 0.35,
+            size: 8,
+            color: '#22d3ee',
+          });
+        }
+        continue;
+      }
+
+      if (d > KART_COLLIDE_DIST) continue;
 
       const nx = dx / d;
       const ny = dy / d;
@@ -762,6 +1049,14 @@ function resolveCollisions(state: RaceState): void {
       a.vy -= ny * bump * (mb / total);
       b.vx += nx * bump * (ma / total);
       b.vy += ny * bump * (ma / total);
+
+      if (a.magnetTime > 0 && b.magnetTime <= 0) {
+        b.vx += nx * 140;
+        b.vy += ny * 140;
+      } else if (b.magnetTime > 0 && a.magnetTime <= 0) {
+        a.vx -= nx * 140;
+        a.vy -= ny * 140;
+      }
 
       if (a.shields > 0 && b.shields === 0) {
         a.shields--;
@@ -793,14 +1088,18 @@ function stepProjectiles(state: RaceState, dt: number): void {
       if (Math.hypot(r.x - oil.x, r.y - oil.y) > OIL_HIT_DIST) continue;
       if (r.shields > 0) {
         r.shields--;
+        state.events.push(r.isPlayer ? 'shield-block' : 'shield-block-cpu');
       } else {
         r.slipTime = 1.3;
         r.invulnTime = 1.5;
         r.boostTime = 0;
+        r.ultraBoostTime = 0;
+        r.rocketBoostTime = 0;
         r.drifting = false;
         r.driftCharge = 0;
         r.vx *= 0.45;
         r.vy *= 0.45;
+        dropCoinsOnHit(state, r, 2);
         state.events.push(r.isPlayer ? 'player-slip' : 'cpu-hit');
       }
       state.oils.splice(i, 1);
@@ -864,9 +1163,61 @@ function stepItemBricks(state: RaceState, dt: number): void {
       if (r.item || r.finished) continue;
       if (Math.hypot(r.x - s.x, r.y - s.y) > ITEM_PICKUP_DIST) continue;
       r.item = rollItem(r.place);
+      r.itemCharges = r.item === 'triple-boost' ? 3 : 1;
       r.itemRoll = 0.75;
       state.itemRespawn[i] = 3.5;
       state.events.push(r.isPlayer ? 'item-get' : 'item-get-cpu');
+      break;
+    }
+  }
+}
+
+function stepCoins(state: RaceState, dt: number): void {
+  if (!state.coins.length) return;
+  const pullSpeed = 480;
+  for (const coin of state.coins) {
+    if (coin.respawn > 0) {
+      coin.respawn = Math.max(0, coin.respawn - dt);
+      if (coin.respawn === 0) {
+        coin.x = coin.baseX;
+        coin.y = coin.baseY;
+      }
+      continue;
+    }
+
+    // Magnet Overdrive pulls nearby coins smoothly toward the magnetic kart.
+    for (const r of state.racers) {
+      if (r.finished || r.magnetTime <= 0) continue;
+      const dx = r.x - coin.x;
+      const dy = r.y - coin.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.001 && dist <= MAGNET_COIN_RADIUS) {
+        const step = Math.min(dist, pullSpeed * dt);
+        coin.x += (dx / dist) * step;
+        coin.y += (dy / dist) * step;
+      }
+    }
+
+    for (const r of state.racers) {
+      if (r.finished) continue;
+      if (Math.hypot(r.x - coin.x, r.y - coin.y) > COIN_PICKUP_DIST) continue;
+      r.coins = Math.min(MAX_COINS, r.coins + 1);
+      coin.respawn = COIN_RESPAWN_TIME;
+      coin.x = coin.baseX;
+      coin.y = coin.baseY;
+      state.events.push(r.isPlayer ? 'coin' : 'coin-cpu');
+      for (let k = 0; k < 5; k++) {
+        spawnParticle(state, {
+          x: r.x + (Math.random() - 0.5) * 18,
+          y: r.y + (Math.random() - 0.5) * 18,
+          z: 14 + Math.random() * 12,
+          vz: 36 + Math.random() * 18,
+          life: 0.42,
+          maxLife: 0.42,
+          size: 7,
+          color: k % 2 === 0 ? '#fde047' : '#ffffff',
+        });
+      }
       break;
     }
   }
@@ -886,6 +1237,33 @@ function updatePlaces(state: RaceState): void {
 
 export function stepRace(state: RaceState, playerInput: RaceInput, dt: number): void {
   if (state.phase === 'countdown') {
+    // Track Rocket Start sweet spot: throttle held starting inside [0, 0.95s] before GO,
+    // without holding continuously from the start of 3.
+    if (playerInput.throttle) {
+      if (state.rocketHoldStart === null) {
+        state.rocketHoldStart = state.countdown;
+      }
+      if (
+        state.rocketHoldStart <= ROCKET_START_WINDOW &&
+        state.countdown <= ROCKET_START_WINDOW &&
+        Math.random() < dt * 35
+      ) {
+        const p = state.racers[state.playerIndex];
+        spawnParticle(state, {
+          x: p.x - Math.cos(p.angle) * 26 + (Math.random() - 0.5) * 12,
+          y: p.y - Math.sin(p.angle) * 26 + (Math.random() - 0.5) * 12,
+          z: 8,
+          vz: 26,
+          life: 0.25,
+          maxLife: 0.25,
+          size: 7,
+          color: '#fde047',
+        });
+      }
+    } else {
+      state.rocketHoldStart = null;
+    }
+
     state.countdown -= dt;
     if (state.countdown <= 0) {
       state.phase = 'racing';
@@ -893,6 +1271,32 @@ export function stepRace(state: RaceState, playerInput: RaceInput, dt: number): 
       state.events.push('go');
       // Soft start assist on easy CPU tier only.
       if (!state.storm && state.difficulty === 'easy') state.startAssist = 1.7;
+
+      // Rocket Start launch burst if throttle entered inside sweet-spot window.
+      if (
+        playerInput.throttle &&
+        state.rocketHoldStart !== null &&
+        state.rocketHoldStart >= 0 &&
+        state.rocketHoldStart <= ROCKET_START_WINDOW
+      ) {
+        const player = state.racers[state.playerIndex];
+        player.boostTime = Math.max(player.boostTime, ROCKET_START_BOOST);
+        player.rocketBoostTime = ROCKET_START_BOOST;
+        state.rocketStartTriggered = true;
+        state.events.push('rocket-start');
+        for (let i = 0; i < 16; i++) {
+          spawnParticle(state, {
+            x: player.x - Math.cos(player.angle) * 26 + (Math.random() - 0.5) * 22,
+            y: player.y - Math.sin(player.angle) * 26 + (Math.random() - 0.5) * 22,
+            z: 10 + Math.random() * 14,
+            vz: 38 + Math.random() * 28,
+            life: 0.55,
+            maxLife: 0.55,
+            size: 10,
+            color: i % 3 === 0 ? '#ffffff' : i % 2 === 0 ? '#fde047' : '#f59e0b',
+          });
+        }
+      }
     }
     // Karts stay put but the item roulette and shields keep animating.
     for (const r of state.racers) r.shieldAngle += dt * 3.4;
@@ -904,6 +1308,11 @@ export function stepRace(state: RaceState, playerInput: RaceInput, dt: number): 
 
   state.time += dt;
   if (state.startAssist > 0) state.startAssist = Math.max(0, state.startAssist - dt);
+  if (state.lightningFlash > 0) state.lightningFlash = Math.max(0, state.lightningFlash - dt);
+  for (let i = state.lightningBolts.length - 1; i >= 0; i--) {
+    state.lightningBolts[i].life -= dt;
+    if (state.lightningBolts[i].life <= 0) state.lightningBolts.splice(i, 1);
+  }
 
   for (const r of state.racers) {
     if (r.finished) {
@@ -919,6 +1328,7 @@ export function stepRace(state: RaceState, playerInput: RaceInput, dt: number): 
   resolveCollisions(state);
   stepProjectiles(state, dt);
   stepItemBricks(state, dt);
+  stepCoins(state, dt);
   updatePlaces(state);
 
   if (state.ghostLap) {

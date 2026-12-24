@@ -52,22 +52,22 @@ export function HowToOverlay({itemsEnabled, onClose}: Props) {
             <p className="mt-0.5 text-xs text-slate-400">方向鍵、WASD 或觸控鍵。撞牆時放開油門，按住煞車（↓ 或 S）倒車，再轉向回賽道。</p>
           </li>
           <li className="rounded-xl border border-white/5 bg-slate-800/80 px-3 py-2">
-            <p className="font-bold text-amber-300">飄移小噴</p>
+            <p className="font-bold text-amber-300">完美起跑 & 飄移三段噴射</p>
             <p className="mt-0.5 text-xs text-slate-400">
-              加速中按住 Shift / C 或觸控「飄移」並轉向；蓄力藍→橘→紫放開觸發小噴射。
+              倒數 1 時按住油門可觸發「完美起跑」；彎道按住 Shift / C 蓄力 藍→橘→紫電 放開觸發強力小噴！
             </p>
           </li>
           <li className="rounded-xl border border-white/5 bg-slate-800/80 px-3 py-2">
-            <p className="font-bold text-amber-300">尾流加速</p>
+            <p className="font-bold text-amber-300">賽道金幣 & 尾流加速</p>
             <p className="mt-0.5 text-xs text-slate-400">
-              貼在前車正後方可吸入尾流，短暫提高極速與加速。
+              沿彎心吃金幣（最多 10 枚，最高 +12% 極速，中彈會掉 2 枚）；貼前車後方可獲尾流加速。
             </p>
           </li>
           <li className="rounded-xl border border-white/5 bg-slate-800/80 px-3 py-2">
-            <p className="font-bold text-amber-300">道具發射</p>
+            <p className="font-bold text-amber-300">七大戰術道具</p>
             <p className="mt-0.5 text-xs text-slate-400">
               {itemsEnabled
-                ? '碾過道具磚取得一件；空白鍵、E 鍵或觸控「道具」發射。同時只能持有一件。'
+                ? '碾過道具磚取得加速磚、三連黃金菇、油漬、追蹤飛磚、三連盾、雷霆風暴或磁力超載；空白鍵 / E 發射。'
                 : '本模式關閉道具，專心練駕駛與單圈；計時賽會重播你的最佳圈幽靈車。'}
             </p>
           </li>

@@ -3,6 +3,7 @@ import type {PropKind} from '../data/tracks';
 import {renderSheet, type Brick, type SpriteSheet} from './brickModel';
 import {SPRITE_ANGLES} from './constants';
 import {
+  coinBrickBricks,
   homingBrickBricks,
   itemBrickBricks,
   kartBricks,
@@ -67,6 +68,7 @@ function build(bricks: Brick[], size: number, angles: number, pad = 4): SpriteSh
 export interface SpriteLibrary {
   karts: Map<string, SpriteSheet>;
   itemBrick: SpriteSheet;
+  coin: SpriteSheet;
   oil: SpriteSheet;
   homing: SpriteSheet;
   shield: SpriteSheet;
@@ -82,12 +84,13 @@ export function getSprites(characters: CharacterDef[]): SpriteLibrary {
   for (const c of characters) karts.set(c.id, build(kartBricks(c), 128, SPRITE_ANGLES));
 
   const props = new Map<PropKind, SpriteSheet>();
-  const kinds: PropKind[] = ['tree', 'cone', 'sign', 'lamp', 'cactus', 'block'];
+  const kinds: PropKind[] = ['tree', 'cone', 'sign', 'lamp', 'cactus', 'block', 'crystal', 'pillar'];
   for (const kind of kinds) props.set(kind, build(propBricks(kind), 96, 1));
 
   library = {
     karts,
     itemBrick: build(itemBrickBricks(), 72, SPRITE_ANGLES),
+    coin: build(coinBrickBricks(), 52, SPRITE_ANGLES),
     oil: build(oilBrickBricks(), 64, 8),
     homing: build(homingBrickBricks(), 56, SPRITE_ANGLES),
     shield: build(shieldBrickBricks(), 40, 8),
