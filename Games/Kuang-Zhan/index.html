@@ -8,7 +8,13 @@
 </head>
 <body>
   <div id="app">
-    <!-- Full-bleed Three.js 3D Wuxia Diorama -->
+    <!-- Hand-painted Vanillaware 16:9 Arena Backdrop (HD-2D default mode) -->
+    <div id="arenaBackdropWrap" class="arena-backdrop-wrap" aria-hidden="true">
+      <img id="arenaBackdrop" class="arena-backdrop" src="./assets/arenas/xiangyang.webp" alt="" />
+      <div class="arena-backdrop-vignette"></div>
+    </div>
+
+    <!-- Full-bleed Three.js 3D Wuxia Diorama & VFX Canvas -->
     <canvas id="stageCanvas" aria-label="狂戰 3D 論劍舞台"></canvas>
 
     <!-- 3D-tracked HTML floating unit HP/AP/PP plates & combat callouts -->

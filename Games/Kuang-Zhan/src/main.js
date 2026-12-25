@@ -627,13 +627,27 @@ function showUltimateCutin({ actorName, partnerName, actorHeroId, partnerHeroId,
   sfx.bondUltimate();
 }
 
+function syncArenaBackdrop(arenaId) {
+  const wrap = el('arenaBackdropWrap');
+  const img = el('arenaBackdrop');
+  if (!wrap || !img) return;
+  const safeId = ARENAS[arenaId] ? arenaId : 'xiangyang';
+  const nextSrc = `./assets/arenas/${safeId}.webp`;
+  if (img.getAttribute('src') !== nextSrc) {
+    img.setAttribute('src', nextSrc);
+  }
+  wrap.classList.toggle('hidden', app.visualStyle === 'model');
+}
+
 // ── Sync 3D Stage & Preview ──
 function refreshPrepSceneAndPreview() {
   const playerUnits = getPlayerPlacements();
   const enemyUnits = getEnemyPlacements();
   const opts = getBattleOptions();
 
-  stage.setArena(getCurrentArenaId());
+  const arenaId = getCurrentArenaId();
+  stage.setArena(arenaId);
+  syncArenaBackdrop(arenaId);
   stage.setMutatorMood(opts.mutatorId);
   stage.setFormationVisual('player', opts.playerFormation);
   stage.setFormationVisual('enemy', opts.enemyFormation);
@@ -1932,6 +1946,7 @@ function enterTitle() {
 
   const demo = createSandboxPreset('tianlong_wudang');
   stage.setArena('huashan');
+  syncArenaBackdrop('huashan');
   stage.setMutatorMood('calm');
   stage.setFormationVisual('player', 'dipper');
   stage.setFormationVisual('enemy', 'spearhead');
@@ -2024,6 +2039,7 @@ function wireEvents() {
     sfx.click();
     app.visualStyle = app.visualStyle === 'standee' ? 'model' : 'standee';
     stage.setVisualStyle?.(app.visualStyle);
+    syncArenaBackdrop(getCurrentArenaId());
     syncVisualButton();
   });
   syncVisualButton();

@@ -1090,9 +1090,10 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
-      alpha: false,
+      alpha: true,
       powerPreference: 'high-performance',
     });
+    renderer.setClearColor(0x000000, 0);
     renderer.shadowMap.enabled = false;
     renderer.setPixelRatio(Math.min(typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1101,8 +1102,9 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     renderer.setSize(width, height, false);
   }
 
+  let visualStyle = 'standee';
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(ARENAS.xiangyang.fogColor, 0.024);
+  scene.fog = new THREE.FogExp2(ARENAS.xiangyang.fogColor, 0.0);
 
   const camera = new THREE.PerspectiveCamera(40, width / Math.max(1, height), 0.1, 140);
   camera.position.copy(DEFAULT_CAM_POS);
@@ -1118,7 +1120,7 @@ export function createWuxiaStage(canvas, callbacks = {}) {
   accentLight.position.set(0, 3.8, -2.5);
   scene.add(hemiLight, sunLight, rimLight, accentLight);
 
-  // Sky dome sphere
+  // Sky dome sphere (shown in 3D miniature mode; hidden in HD-2D painted backdrop mode)
   const skyGeo = new THREE.SphereGeometry(62, 20, 14);
   const skyMat = new THREE.MeshBasicMaterial({
     map: createSkyGradientTexture(ARENAS.xiangyang.skyTop, ARENAS.xiangyang.skyBottom),
@@ -1128,6 +1130,7 @@ export function createWuxiaStage(canvas, callbacks = {}) {
   });
   skyMat.userData.ownedTexture = true;
   const skyDome = noShadow(new THREE.Mesh(skyGeo, skyMat), 'skyDome');
+  skyDome.visible = false;
   scene.add(skyDome);
 
   // Subtle distant sun/moon disc behind horizon
@@ -1140,6 +1143,7 @@ export function createWuxiaStage(canvas, callbacks = {}) {
   });
   const moon = noShadow(new THREE.Mesh(new THREE.CircleGeometry(3.4, 24), moonMat), 'skyOrb');
   moon.position.set(0, 11.5, -36);
+  moon.visible = false;
   scene.add(moon);
 
   // Interactive 3x2 grid tiles (12 slots total)
@@ -1318,7 +1322,9 @@ export function createWuxiaStage(canvas, callbacks = {}) {
 
     const tintColor = new THREE.Color(tintHex);
     scene.fog.color.copy(baseFogColor).lerp(tintColor, 0.28);
-    scene.fog.density = mutator.id === 'blood_moon' ? 0.029 : mutator.id === 'gale_winds' ? 0.027 : 0.026;
+    scene.fog.density = visualStyle === 'model'
+      ? (mutator.id === 'blood_moon' ? 0.029 : mutator.id === 'gale_winds' ? 0.027 : 0.026)
+      : 0.0;
     rimLight.color.copy(baseRimColor).lerp(tintColor, 0.62);
     rimLight.intensity = mutator.id === 'blood_moon' ? 1.18 : 1.08;
     accentLight.color.copy(baseAccentColor).lerp(tintColor, 0.58);
@@ -1326,10 +1332,23 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     moonMat.color.copy(baseMoonColor).lerp(tintColor, mutator.id === 'blood_moon' ? 0.72 : 0.35);
   }
 
+  function syncBackdropVisibility() {
+    const show3DEnv = visualStyle === 'model';
+    skyDome.visible = show3DEnv;
+    moon.visible = show3DEnv;
+    if (arenaGroup) arenaGroup.visible = show3DEnv;
+    if (scene.fog) {
+      scene.fog.density = show3DEnv
+        ? (currentMutatorId === 'blood_moon' ? 0.029 : currentMutatorId === 'gale_winds' ? 0.027 : 0.024)
+        : 0.0;
+    }
+  }
+
   function setArena(arenaId) {
     const arena = ARENAS[arenaId] || ARENAS.xiangyang;
     if (arena.id === currentArenaId && arenaGroup) {
       if (currentMutatorId !== 'calm') setMutatorMood('calm');
+      syncBackdropVisibility();
       return;
     }
     currentArenaId = arena.id;
@@ -1366,6 +1385,7 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     arenaGroup = built.group;
     arenaAnims = built.animCallbacks;
     scene.add(arenaGroup);
+    syncBackdropVisibility();
 
     particleSys = buildAtmosphereParticles(arena.particleType, arena.accentColor);
     scene.add(particleSys.points);
@@ -1391,10 +1411,9 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     return out;
   }
 
-  let visualStyle = 'standee';
-
   function setVisualStyle(style = 'standee') {
     visualStyle = style === 'model' ? 'model' : 'standee';
+    syncBackdropVisibility();
     for (const entry of unitEntries.values()) {
       entry.model.setVisualStyle?.(visualStyle);
     }
