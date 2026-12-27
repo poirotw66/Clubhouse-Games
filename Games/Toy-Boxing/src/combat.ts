@@ -378,3 +378,41 @@ export function canGuardCancelParry(stamina: number): boolean {
   return stamina >= GUARD_CANCEL_PARRY_STAMINA;
 }
 
+/** Minimum horizontal center-to-center separation so fighters never overlap/clip through each other. */
+export const MIN_BOXER_GAP = 68;
+
+/**
+ * Push two fighters cleanly apart if their x-positions overlap closer than minGap,
+ * while clamping both inside [0, maxX].
+ */
+export function resolveBoxerSeparation(
+  ax: number,
+  bx: number,
+  maxX: number,
+  minGap = MIN_BOXER_GAP,
+): [number, number] {
+  const diff = bx - ax;
+  const absDiff = Math.abs(diff);
+  if (absDiff >= minGap) return [ax, bx];
+  const sign = diff >= 0 ? 1 : -1;
+  const overlap = (minGap - absDiff) / 2;
+  let nextA = ax - sign * overlap;
+  let nextB = bx + sign * overlap;
+
+  if (nextA < 0) {
+    nextB = Math.min(maxX, nextB - nextA);
+    nextA = 0;
+  } else if (nextA > maxX) {
+    nextB = Math.max(0, nextB - (nextA - maxX));
+    nextA = maxX;
+  }
+  if (nextB < 0) {
+    nextA = Math.min(maxX, nextA - nextB);
+    nextB = 0;
+  } else if (nextB > maxX) {
+    nextA = Math.max(0, nextA - (nextB - maxX));
+    nextB = maxX;
+  }
+  return [nextA, nextB];
+}
+

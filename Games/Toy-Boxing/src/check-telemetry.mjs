@@ -41,6 +41,7 @@ for (const opp of OPPONENTS) {
 // Free mode fallback
 const freeIntel = getOpponentTacticalIntel(null, 'bear');
 assert(freeIntel.styleCategory === 'rushdown', 'Bear fallback must be rushdown');
+assert(freeIntel.opponentId === 'bear', `Free mode opponentId must match visual ID, got ${freeIntel.opponentId}`);
 
 // 3. Master Coach Hint state evaluation
 const intel = getOpponentTacticalIntel('rush');

@@ -255,7 +255,7 @@ export function getOpponentTacticalIntel(
 
   const info = visualMap[fallbackVisual] ?? visualMap.bear;
   return {
-    opponentId: 'free-cpu',
+    opponentId: fallbackVisual,
     name: fallbackVisual === 'bot' ? '藍拳機器人' : fallbackVisual === 'bunny' ? '閃電兔' : fallbackVisual === 'dino' ? '鐵拳恐龍' : '紅絨熊仔',
     tagline: '自由對戰擂台勁敵',
     styleBadge: info.badge,

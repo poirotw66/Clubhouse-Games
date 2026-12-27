@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { getCharacter, type CharacterId } from './characters';
+import { getCharacter, ringFloorImage, ringSkyImage, type CharacterId } from './characters';
 import { startAttack, tickAttack, type Height } from './combat';
 import { drawToyBoxer } from './drawBoxer';
 import { coach, exchangesPerRound, nextCue, playExchange, selectReplay, type Cue, type Exchange } from './readingPractice';
@@ -20,11 +20,27 @@ function SparringScene({ characterId, cue, choice }: { characterId: CharacterId;
     function draw() {
       if (!ctx) return;
       ctx.clearRect(0, 0, 380, 196);
-      ctx.fillStyle = '#132b3e';
-      ctx.fillRect(0, 155, 380, 41);
-      for (const y of [62, 99, 136]) {
-        ctx.fillStyle = '#446477';
-        ctx.fillRect(0, y, 380, 3);
+      const sky = ringSkyImage();
+      if (sky.complete && sky.naturalWidth > 0) {
+        ctx.drawImage(sky, 0, 0, 380, 134);
+        ctx.fillStyle = 'rgba(10, 18, 34, 0.28)';
+        ctx.fillRect(0, 0, 380, 134);
+      } else {
+        ctx.fillStyle = '#0f1d30';
+        ctx.fillRect(0, 0, 380, 134);
+      }
+      const floor = ringFloorImage();
+      if (floor.complete && floor.naturalWidth > 0) {
+        ctx.drawImage(floor, 0, 132, 380, 64);
+      } else {
+        ctx.fillStyle = '#132b3e';
+        ctx.fillRect(0, 132, 380, 64);
+      }
+      for (const y of [76, 102, 128]) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
+        ctx.fillRect(0, y + 2, 380, 3);
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+        ctx.fillRect(0, y, 380, 2.2);
       }
       for (const player of [true, false]) {
         const active = !player || choice !== undefined;
@@ -33,10 +49,11 @@ function SparringScene({ characterId, cue, choice }: { characterId: CharacterId;
         const jab = startAttack('jab', height);
         const attack = active && attacking ? tickAttack(jab, choice ? jab.profile.windup + jab.profile.active / 2 : jab.profile.windup / 2) : null;
         drawToyBoxer(ctx, {
-          x: player ? 106 : 207, y: 58, facing: player ? 1 : -1,
+          x: player ? 72 : 248, y: 54, facing: player ? 1 : -1,
           action: !active ? 'IDLE' : attacking ? 'JAB' : 'BLOCK', actionTimer: 0,
           character: getCharacter(player ? characterId : coach.visual), height, attack,
           opponentId: player ? undefined : coach.id,
+          scale: 0.74,
         });
       }
     }

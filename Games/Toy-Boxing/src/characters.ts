@@ -61,26 +61,73 @@ export function ringFloorImage(): HTMLImageElement {
 
 export function fighterBodyImage(id: CharacterId | string, opponentId?: string): HTMLImageElement {
   if (opponentId && ['pillow', 'rush', 'needle', 'feint', 'ironbelly', 'champ'].includes(opponentId)) {
-    return loadRingImage(`fighters/opponents/${opponentId}.jpg`);
+    return loadRingImage(`fighters/opponents/${opponentId}.png`);
   }
-  return loadRingImage(`fighters/${id}.jpg`);
+  return loadRingImage(`fighters/${id}.png`);
 }
 
-/** Soft full-body plate under procedural gloves / hit FX. */
+let tintCanvas: HTMLCanvasElement | null = null;
+let tintCtx: CanvasRenderingContext2D | null = null;
+
+function getTintBuffer(size: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
+  if (typeof document === 'undefined') return null;
+  if (!tintCanvas) {
+    tintCanvas = document.createElement('canvas');
+    tintCtx = tintCanvas.getContext('2d');
+  }
+  if (!tintCtx) return null;
+  if (tintCanvas.width !== size || tintCanvas.height !== size) {
+    tintCanvas.width = size;
+    tintCanvas.height = size;
+  }
+  return { canvas: tintCanvas, ctx: tintCtx };
+}
+
+export interface FighterBodyOptions {
+  tintColor?: string;
+  tintAlpha?: number;
+  scale?: number;
+}
+
+/** Crisp transparent full-body vinyl toy figurine anchored with feet at +height/2. */
 export function drawFighterBody(
   ctx: CanvasRenderingContext2D,
   id: CharacterId | string,
-  width: number,
+  _width: number,
   height: number,
   opponentId?: string,
+  options?: FighterBodyOptions,
 ): boolean {
   const img = fighterBodyImage(id, opponentId);
   if (!img.complete || img.naturalWidth === 0) return false;
-  ctx.drawImage(img, -width / 2, -height / 2 - 28, width, height + 36);
+  const scale = options?.scale ?? 1;
+  const drawSize = Math.round(height * 1.48 * scale);
+  const dx = -drawSize / 2;
+  const dy = height / 2 - drawSize + 4;
+
+  if (options?.tintColor && (options.tintAlpha ?? 0) > 0) {
+    const buf = getTintBuffer(drawSize);
+    if (buf) {
+      buf.ctx.clearRect(0, 0, drawSize, drawSize);
+      buf.ctx.globalCompositeOperation = 'source-over';
+      buf.ctx.globalAlpha = 1;
+      buf.ctx.drawImage(img, 0, 0, drawSize, drawSize);
+      buf.ctx.globalCompositeOperation = 'source-atop';
+      buf.ctx.fillStyle = options.tintColor;
+      buf.ctx.globalAlpha = options.tintAlpha ?? 0.6;
+      buf.ctx.fillRect(0, 0, drawSize, drawSize);
+      buf.ctx.globalCompositeOperation = 'source-over';
+      buf.ctx.globalAlpha = 1;
+      ctx.drawImage(buf.canvas, dx, dy, drawSize, drawSize);
+      return true;
+    }
+  }
+
+  ctx.drawImage(img, dx, dy, drawSize, drawSize);
   return true;
 }
 
-/** Kick off fighter plate loads (safe to call often). */
+/** Kick off fighter sprite loads (safe to call often). */
 export function preloadFighterBodies(): void {
   for (const id of ['bot', 'bear', 'bunny', 'dino'] as const) fighterBodyImage(id);
   for (const oppId of ['pillow', 'rush', 'needle', 'feint', 'ironbelly', 'champ'] as const) {

@@ -27,6 +27,8 @@ import {
   calculateParryLifeDecay,
   canGuardCancelDodge,
   canGuardCancelParry,
+  MIN_BOXER_GAP,
+  resolveBoxerSeparation,
 } from './combat.ts';
 
 function assert(cond, msg) {
@@ -259,6 +261,16 @@ function assert(cond, msg) {
   assert(canGuardCancelDodge(19) === false, 'stamina 19 cannot guard cancel dodge');
   assert(canGuardCancelParry(15) === true, 'stamina 15 can guard cancel parry');
   assert(canGuardCancelParry(14) === false, 'stamina 14 cannot guard cancel parry');
+}
+
+// Fighter separation prevents body overlap while respecting arena bounds.
+{
+  const [a1, b1] = resolveBoxerSeparation(300, 320, 740);
+  assert(Math.abs(b1 - a1) >= MIN_BOXER_GAP - 1e-6, `expected gap >= ${MIN_BOXER_GAP}, got ${b1 - a1}`);
+  const [a2, b2] = resolveBoxerSeparation(0, 10, 740);
+  assert(a2 === 0 && b2 >= MIN_BOXER_GAP - 1e-6, `corner clamp failed: ${a2}, ${b2}`);
+  const [a3, b3] = resolveBoxerSeparation(200, 400, 740);
+  assert(a3 === 200 && b3 === 400, 'already separated boxers should not move');
 }
 
 console.log('check-combat: ok');

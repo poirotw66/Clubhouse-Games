@@ -4,7 +4,7 @@ import { ReadingRing } from './ReadingRing';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
 import { ResultOverlay } from '@clubhouse/shared/ResultOverlay';
-import { haptic } from '@clubhouse/shared/juice';
+import { fxMultiplier, haptic } from '@clubhouse/shared/juice';
 import { TOY_BOXING_LORE } from '@clubhouse/shared/lore/sportsArcade';
 import { playGoal, playLose, playWin } from '@clubhouse/shared/synthAudio';
 import { TouchButton, touchControlsWrapClass } from '@clubhouse/shared/TouchButton';
@@ -37,6 +37,7 @@ import {
   emptyHabit,
   isStunKo,
   recordPlayerHeight,
+  resolveBoxerSeparation,
   resolveHit,
   startAttack,
   tickAttack,
@@ -78,6 +79,8 @@ import {
   playCounterCrunch,
   playDodge,
   playImpact,
+  playParry,
+  playRingBell,
   playStunWarn,
   playWhoosh,
   playWrongBlock,
@@ -185,6 +188,22 @@ interface FloatText {
   life: number;
   color: string;
   vy?: number;
+}
+
+interface ImpactRing {
+  x: number;
+  y: number;
+  life: number;
+  maxRadius: number;
+  color: string;
+  lineWidth: number;
+}
+
+function updateImpactRings(rings: ImpactRing[], dt: number): ImpactRing[] {
+  const decay = dt * 3.4;
+  return rings
+    .map((r) => ({ ...r, life: r.life - decay }))
+    .filter((r) => r.life > 0);
 }
 
 function updateParticlePhysics(particles: Particle[], dt: number): Particle[] {
@@ -361,13 +380,16 @@ export default function ToyBoxing() {
     timeLeft: ROUND_TIME,
     round: 1,
     particles: [] as Particle[],
+    impactRings: [] as ImpactRing[],
     screenShake: 0,
     timeScale: 1.0,
     hitStop: 0,
     isKO: false,
+    koFlash: 0,
     parryEffect: null as { x: number; y: number; life: number; text: string } | null,
     habit: emptyHabit() as HabitMemory,
     floatTexts: [] as FloatText[],
+    combo: { side: null as 'player' | 'cpu' | null, count: 0, timer: 0 },
     koReason: null as 'health' | 'stun' | null,
   });
 
@@ -423,7 +445,7 @@ export default function ToyBoxing() {
 
   const pressControl = (code: string) => {
     if (pausedRef.current || showLoreRef.current || engineRef.current.isKO) return;
-    if (['KeyJ', 'KeyK', 'KeyL', 'KeyW', 'KeyI'].includes(code)) {
+    if (['KeyJ', 'KeyK', 'KeyL', 'KeyW', 'ArrowUp', 'KeyI'].includes(code)) {
       if (countdownRef.current !== null) return;
       taps.current.add(code);
     }
@@ -531,8 +553,10 @@ export default function ToyBoxing() {
           eng.hitStop -= rawDt;
           // Freeze sim during hit-stop; still allow shake decay visually.
           if (eng.screenShake > 0) eng.screenShake -= rawDt * 8;
-          // Update particles even during hitStop using unscaled dt (rawDt) (Sakurai fx-005)
+          if (eng.koFlash > 0) eng.koFlash = Math.max(0, eng.koFlash - rawDt * 2.4);
+          // Update particles & shockwaves even during hitStop using unscaled dt (rawDt) (Sakurai fx-005)
           eng.particles = updateParticlePhysics(eng.particles, rawDt);
+          eng.impactRings = updateImpactRings(eng.impactRings, rawDt);
           eng.floatTexts = updateFloatTexts(eng.floatTexts, rawDt);
           render(rawDt);
           animationFrameId = requestAnimationFrame(update);
@@ -550,6 +574,14 @@ export default function ToyBoxing() {
         }
 
         if (eng.screenShake > 0) eng.screenShake -= deltaTime * 5;
+        if (eng.koFlash > 0) eng.koFlash = Math.max(0, eng.koFlash - rawDt * 2.2);
+        if (eng.combo.timer > 0) {
+          eng.combo.timer = Math.max(0, eng.combo.timer - deltaTime);
+          if (eng.combo.timer === 0) {
+            eng.combo.side = null;
+            eng.combo.count = 0;
+          }
+        }
         if (telemetryRef.current.currentGForce > 0) {
           telemetryRef.current.currentGForce = Math.max(
             0,
@@ -573,10 +605,22 @@ export default function ToyBoxing() {
               : null,
           );
 
+          // Prevent fighters from walking through / overlapping each other while staying in strike range.
+          const [sepPlayerX, sepCpuX] = resolveBoxerSeparation(
+            eng.player.x,
+            eng.cpu.x,
+            CANVAS_WIDTH - BOXER_WIDTH,
+          );
+          eng.player.x = sepPlayerX;
+          eng.cpu.x = sepCpuX;
+          eng.player.facing = eng.player.x < eng.cpu.x ? 1 : -1;
+          eng.cpu.facing = eng.cpu.x < eng.player.x ? 1 : -1;
+
           checkCollisions();
         }
 
         eng.particles = updateParticlePhysics(eng.particles, rawDt);
+        eng.impactRings = updateImpactRings(eng.impactRings, rawDt);
         eng.floatTexts = updateFloatTexts(eng.floatTexts, rawDt);
 
         syncUi();
@@ -724,13 +768,16 @@ export default function ToyBoxing() {
       timeLeft: ROUND_TIME,
       round: 1,
       particles: [],
+      impactRings: [],
       screenShake: 0,
       timeScale: 1.0,
       hitStop: 0,
       isKO: false,
+      koFlash: 0,
       parryEffect: null,
       habit: emptyHabit(),
       floatTexts: [],
+      combo: { side: null, count: 0, timer: 0 },
       koReason: null,
     };
     // Sync HUD immediately — otherwise countdown still shows the previous bout's names/bars.
@@ -796,10 +843,13 @@ export default function ToyBoxing() {
     engineRef.current.floatTexts = [];
     engineRef.current.parryEffect = null;
     engineRef.current.particles = [];
+    engineRef.current.impactRings = [];
+    engineRef.current.combo = { side: null, count: 0, timer: 0 };
     engineRef.current.screenShake = 0;
     engineRef.current.timeScale = 1.0;
     engineRef.current.hitStop = 0;
     engineRef.current.isKO = false;
+    engineRef.current.koFlash = 0;
     engineRef.current.koReason = null;
     const { player, cpu, round, timeLeft } = engineRef.current;
     setUiState((prev) => ({
@@ -828,6 +878,7 @@ export default function ToyBoxing() {
   useEffect(() => {
     if (paused || showLore || gameState !== 'playing' || countdown === null) return;
     if (countdown <= 0) {
+      playRingBell(1);
       const timer = setTimeout(() => setCountdown(null), 1000);
       return () => clearTimeout(timer);
     }
@@ -909,10 +960,10 @@ export default function ToyBoxing() {
 
     if (inHitstun || inAttackRecovery || inActionRecovery) {
       // Guard is held, so never consume or replay it as a buffered tap.
-      const actionKeys = ['KeyJ', 'KeyK', 'KeyL', 'KeyW', 'KeyI'];
+      const actionKeys = ['KeyJ', 'KeyK', 'KeyL', 'KeyW', 'ArrowUp', 'KeyI'];
       for (const k of actionKeys) {
         if (keys.has(k)) {
-          next.bufferedKey = k;
+          next.bufferedKey = k === 'ArrowUp' ? 'KeyW' : k;
           next.bufferTimer = INPUT_BUFFER_WINDOW;
           keys.delete(k);
           break;
@@ -954,14 +1005,15 @@ export default function ToyBoxing() {
     }
 
     if (next.action === Action.IDLE || next.action === Action.BLOCK) {
-      if (keys.has('KeyA')) next.x -= move;
-      if (keys.has('KeyD')) next.x += move;
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) next.x -= move;
+      if (keys.has('KeyD') || keys.has('ArrowRight')) next.x += move;
       next.x = Math.max(0, Math.min(CANVAS_WIDTH - BOXER_WIDTH, next.x));
       next.facing = next.x < opponent.x ? 1 : -1;
     }
 
     const buffered = next.bufferedKey;
     const wantsKey = (k: string) => keys.has(k) || buffered === k;
+    const wantsDodge = () => wantsKey('KeyW') || keys.has('ArrowUp');
 
     // Resolve guard release before consuming a punch tapped in the same frame.
     if (next.action === Action.BLOCK && !keys.has('KeyS')) {
@@ -995,8 +1047,9 @@ export default function ToyBoxing() {
         next.action = Action.BLOCK;
         next.guardHeight = height;
         next.height = height;
-      } else if (wantsKey('KeyW') && next.stamina >= NEUTRAL_DODGE_STAMINA) {
+      } else if (wantsDodge() && next.stamina >= NEUTRAL_DODGE_STAMINA) {
         keys.delete('KeyW');
+        keys.delete('ArrowUp');
         next.bufferedKey = null;
         next.bufferTimer = 0;
         next.action = Action.DODGE;
@@ -1014,9 +1067,10 @@ export default function ToyBoxing() {
         next.height = height;
       }
     } else if (next.action === Action.BLOCK) {
-      if (wantsKey('KeyW') && next.stamina >= GUARD_CANCEL_DODGE_STAMINA) {
+      if (wantsDodge() && next.stamina >= GUARD_CANCEL_DODGE_STAMINA) {
         // Guard-to-Dodge cancel cleanly with small stamina/startup tradeoff
         keys.delete('KeyW');
+        keys.delete('ArrowUp');
         next.bufferedKey = null;
         next.bufferTimer = 0;
         next.action = Action.DODGE;
@@ -1326,9 +1380,17 @@ export default function ToyBoxing() {
       }
 
       if (outcome.type === 'parry') {
-        playImpact(0.35);
+        playParry();
         haptic('success', 0.85);
         spawnParticles(attackerHandX, hitY, '#60a5fa', true);
+        engineRef.current.impactRings.push({
+          x: defender.x + BOXER_WIDTH / 2,
+          y: hitY,
+          life: 1,
+          maxRadius: 72,
+          color: '#60a5fa',
+          lineWidth: 4.5,
+        });
         engineRef.current.screenShake = 0.85;
         engineRef.current.hitStop = HIT_STOP_LIGHT;
         engineRef.current.parryEffect = {
@@ -1337,7 +1399,7 @@ export default function ToyBoxing() {
           life: 1.0,
           text: '撥招！',
         };
-        pushFloat(defender.x + BOXER_WIDTH / 2, hitY - 10, '撥招', '#93c5fd');
+        pushFloat(defender.x + BOXER_WIDTH / 2, hitY - 12, '撥招！', '#93c5fd');
         if (defender.id === 'player') {
           setRecentStrikes((prev) => [
             {
@@ -1425,16 +1487,49 @@ export default function ToyBoxing() {
 
         if (newStun >= 70 && defender.stunMeter < 70) playStunWarn();
 
+        // Update combo streak on unblocked hits
+        if (!outcome.blocked) {
+          const c = engineRef.current.combo;
+          if (c.side === attacker.id && c.timer > 0) {
+            c.count += 1;
+          } else {
+            c.side = attacker.id;
+            c.count = 1;
+          }
+          c.timer = 2.4;
+        }
+
+        const hitX = (attackerHandX + (defender.x + BOXER_WIDTH / 2)) / 2;
         if (outcome.isCounter) {
-          spawnCounterSparks(attackerHandX, hitY);
+          spawnCounterSparks(hitX, hitY);
+          engineRef.current.impactRings.push({
+            x: hitX,
+            y: hitY,
+            life: 1,
+            maxRadius: 84,
+            color: '#fbbf24',
+            lineWidth: 5,
+          });
           engineRef.current.screenShake = 1.4;
         } else {
           spawnParticles(
-            attackerHandX,
+            hitX,
             hitY,
-            outcome.blocked ? '#94a3b8' : '#ffffff',
+            outcome.blocked ? '#94a3b8' : outcome.isSuper ? '#f0abfc' : '#ffffff',
             outcome.isSuper,
           );
+          engineRef.current.impactRings.push({
+            x: hitX,
+            y: hitY,
+            life: 1,
+            maxRadius: outcome.isSuper ? 78 : outcome.blocked ? 34 : 52,
+            color: outcome.isSuper
+              ? '#e879f9'
+              : outcome.blocked
+                ? (outcome.guardCorrect === false ? '#fb923c' : '#94a3b8')
+                : '#fef08a',
+            lineWidth: outcome.isSuper ? 4.5 : outcome.blocked ? 2.5 : 3.5,
+          });
           engineRef.current.screenShake = outcome.isSuper ? 1.15 : outcome.blocked ? 0.25 : 0.55;
         }
 
@@ -1448,15 +1543,32 @@ export default function ToyBoxing() {
         }
         engineRef.current.hitStop = hitStopDuration;
 
+        const dmgInt = Math.max(1, Math.round(outcome.damage));
+        const defCx = defender.x + BOXER_WIDTH / 2;
         if (outcome.isCounter) {
-          pushFloat(defender.x + BOXER_WIDTH / 2, hitY - 28, '💥 COUNTER!', '#f59e0b', -2.4);
+          pushFloat(defCx, hitY - 30, `💥 COUNTER -${dmgInt}`, '#fbbf24', -2.2);
         } else if (outcome.blocked && outcome.guardCorrect === false) {
-          pushFloat(defender.x + BOXER_WIDTH / 2, hitY, '擋錯！', '#fb923c');
+          pushFloat(defCx, hitY - 12, `擋錯 -${dmgInt}`, '#fb923c', -1.2);
+        } else if (outcome.blocked && outcome.guardCorrect) {
+          pushFloat(defCx, hitY - 8, `擋 -${dmgInt}`, '#cbd5e1', -0.9);
         } else if (!outcome.blocked && attacker.attack.height === 'high') {
-          pushFloat(defender.x + BOXER_WIDTH / 2, hitY - 8, '暈+', '#fde047');
+          pushFloat(defCx, hitY - 14, `-${dmgInt} 暈+`, '#fde047', -1.3);
         } else if (!outcome.blocked && attacker.attack.height === 'low') {
-          pushFloat(defender.x + BOXER_WIDTH / 2, hitY, '耗氣', '#fdba74');
+          pushFloat(defCx, hitY - 10, `-${dmgInt} 耗氣`, '#fdba74', -1.2);
         }
+
+        // Tactile hit knockback (modest so fighters stay in crisp strike range)
+        const knockback = outcome.blocked
+          ? (outcome.guardCorrect ? 2 : 4)
+          : outcome.isCounter || outcome.isSuper
+            ? 14
+            : attacker.attack.kind === 'hook'
+              ? 8
+              : 4;
+        const pushedX = Math.max(
+          0,
+          Math.min(CANVAS_WIDTH - BOXER_WIDTH, defender.x + attacker.facing * knockback),
+        );
 
         return {
           attackerUpdate: {
@@ -1465,6 +1577,7 @@ export default function ToyBoxing() {
             superMeter: Math.min(100, attacker.superMeter + (outcome.blocked ? 2 : 10)),
           },
           defenderUpdate: {
+            x: pushedX,
             health: newHealth,
             stunMeter: newStun,
             bodyFatigue: newFatigue,
@@ -1513,6 +1626,7 @@ export default function ToyBoxing() {
 
   const triggerKO = () => {
     engineRef.current.isKO = true;
+    engineRef.current.koFlash = 1.0;
     keysPressed.current.clear();
     taps.current.clear();
     setActiveKeySet(new Set());
@@ -1520,11 +1634,20 @@ export default function ToyBoxing() {
     engineRef.current.screenShake = 2.0;
     engineRef.current.hitStop = HIT_STOP_KO;
     playImpact(1);
+    playRingBell(2);
     haptic('impact', 1.25);
 
     const { player, cpu } = engineRef.current;
     const koVictim =
       player.health <= 0 || isStunKo(player.stunMeter) ? player : cpu;
+    engineRef.current.impactRings.push({
+      x: koVictim.x + BOXER_WIDTH / 2,
+      y: koVictim.y + BOXER_HEIGHT * 0.4,
+      life: 1,
+      maxRadius: 150,
+      color: '#ef4444',
+      lineWidth: 6,
+    });
     for (let i = 0; i < 50; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = Math.random() * 20 + 5;
@@ -1534,7 +1657,7 @@ export default function ToyBoxing() {
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
         life: 2.0,
-        color: '#ef4444',
+        color: i % 3 === 0 ? '#fde047' : '#ef4444',
       });
     }
 
@@ -1547,46 +1670,104 @@ export default function ToyBoxing() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const fx = fxMultiplier();
     ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     ctx.save();
-    if (engineRef.current.screenShake > 0) {
-      const amt = engineRef.current.screenShake * 12;
+    if (engineRef.current.screenShake > 0 && fx > 0) {
+      const amt = engineRef.current.screenShake * 12 * fx;
       ctx.translate(Math.random() * amt - amt / 2, Math.random() * amt - amt / 2);
     }
 
+    const RING_HORIZON_Y = 268;
     const skyImg = ringSkyImage();
     if (skyImg.complete && skyImg.naturalWidth > 0) {
-      ctx.drawImage(skyImg, 0, 0, CANVAS_WIDTH, GROUND_Y);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
-      ctx.fillRect(0, 0, CANVAS_WIDTH, GROUND_Y);
+      ctx.drawImage(skyImg, 0, 0, CANVAS_WIDTH, RING_HORIZON_Y + 4);
+      const skyTint = ctx.createLinearGradient(0, 0, 0, RING_HORIZON_Y);
+      skyTint.addColorStop(0, 'rgba(8, 13, 28, 0.16)');
+      skyTint.addColorStop(0.65, 'rgba(10, 18, 36, 0.28)');
+      skyTint.addColorStop(1, 'rgba(8, 14, 28, 0.42)');
+      ctx.fillStyle = skyTint;
+      ctx.fillRect(0, 0, CANVAS_WIDTH, RING_HORIZON_Y + 4);
     } else {
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.06)';
-      ctx.fillRect(0, 0, CANVAS_WIDTH, GROUND_Y);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, CANVAS_WIDTH, RING_HORIZON_Y + 4);
     }
 
     const floorImg = ringFloorImage();
     if (floorImg.complete && floorImg.naturalWidth > 0) {
-      ctx.drawImage(floorImg, 0, GROUND_Y, CANVAS_WIDTH, CANVAS_HEIGHT - GROUND_Y);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
-      ctx.fillRect(0, GROUND_Y, CANVAS_WIDTH, CANVAS_HEIGHT - GROUND_Y);
+      ctx.drawImage(floorImg, 0, RING_HORIZON_Y, CANVAS_WIDTH, CANVAS_HEIGHT - RING_HORIZON_Y);
+      const matGlow = ctx.createLinearGradient(0, RING_HORIZON_Y, 0, CANVAS_HEIGHT);
+      matGlow.addColorStop(0, 'rgba(15, 23, 42, 0.25)');
+      matGlow.addColorStop(0.4, 'rgba(15, 23, 42, 0.04)');
+      matGlow.addColorStop(1, 'rgba(2, 6, 23, 0.32)');
+      ctx.fillStyle = matGlow;
+      ctx.fillRect(0, RING_HORIZON_Y, CANVAS_WIDTH, CANVAS_HEIGHT - RING_HORIZON_Y);
     } else {
-      const floor = ctx.createLinearGradient(0, GROUND_Y, 0, CANVAS_HEIGHT);
+      const floor = ctx.createLinearGradient(0, RING_HORIZON_Y, 0, CANVAS_HEIGHT);
       floor.addColorStop(0, '#334155');
       floor.addColorStop(1, '#1e293b');
       ctx.fillStyle = floor;
-      ctx.fillRect(0, GROUND_Y, CANVAS_WIDTH, CANVAS_HEIGHT - GROUND_Y);
+      ctx.fillRect(0, RING_HORIZON_Y, CANVAS_WIDTH, CANVAS_HEIGHT - RING_HORIZON_Y);
     }
 
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 4;
-    for (let i = 0; i < 3; i++) {
+    // Back ring ropes with underside shadow & crisp highlight
+    const ropeYs = [174, 212, 250];
+    for (const ry of ropeYs) {
+      ctx.strokeStyle = 'rgba(2, 6, 23, 0.65)';
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.moveTo(0, GROUND_Y - 40 - i * 40);
-      ctx.lineTo(CANVAS_WIDTH, GROUND_Y - 40 - i * 40);
+      ctx.moveTo(0, ry + 2);
+      ctx.lineTo(CANVAS_WIDTH, ry + 2);
+      ctx.stroke();
+
+      const ropeGrad = ctx.createLinearGradient(0, ry - 2, 0, ry + 2);
+      ropeGrad.addColorStop(0, '#f8fafc');
+      ropeGrad.addColorStop(0.55, '#cbd5e1');
+      ropeGrad.addColorStop(1, '#64748b');
+      ctx.strokeStyle = ropeGrad;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(0, ry);
+      ctx.lineTo(CANVAS_WIDTH, ry);
       ctx.stroke();
     }
 
-    const paint = (b: Boxer, opponentId?: string) => {
+    // Left red corner post & right blue corner post turnbuckles
+    const drawCornerPost = (px: number, primary: string, highlight: string) => {
+      ctx.save();
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
+      ctx.fillRect(px - 2, 152, 22, 128);
+      const postGrad = ctx.createLinearGradient(px, 152, px + 18, 152);
+      postGrad.addColorStop(0, highlight);
+      postGrad.addColorStop(0.45, primary);
+      postGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = postGrad;
+      ctx.fillRect(px, 152, 18, 126);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(px - 2, 148, 22, 6);
+      ctx.restore();
+    };
+    drawCornerPost(8, '#e11d48', '#fb7185');
+    drawCornerPost(CANVAS_WIDTH - 26, '#2563eb', '#60a5fa');
+
+    // Subtle strike-range engagement bracket on the mat when fighters are within punch reach
+    const pCenterX = engineRef.current.player.x + BOXER_WIDTH / 2;
+    const cCenterX = engineRef.current.cpu.x + BOXER_WIDTH / 2;
+    const boxerDist = Math.abs(engineRef.current.player.x - engineRef.current.cpu.x);
+    if (!engineRef.current.isKO && boxerDist <= 136) {
+      const intensity = Math.max(0.25, 1 - boxerDist / 160);
+      ctx.save();
+      ctx.strokeStyle = `rgba(251, 191, 36, ${0.42 * intensity})`;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(pCenterX, GROUND_Y + 3);
+      ctx.lineTo(cCenterX, GROUND_Y + 3);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const paint = (b: Boxer, corner: 'red' | 'blue', opponentId?: string) => {
       drawToyBoxer(ctx, {
         x: b.x,
         y: b.y,
@@ -1598,11 +1779,39 @@ export default function ToyBoxing() {
         attack: b.attack,
         stunRatio: b.stunMeter / 100,
         opponentId,
+        corner,
       });
     };
 
-    paint(engineRef.current.player);
-    paint(engineRef.current.cpu, playMode === 'league' ? activeOpponent.id : undefined);
+    const liveOpponentId =
+      settingsRef.current.playMode === 'league'
+        ? OPPONENTS[settingsRef.current.leagueIndex]?.id
+        : undefined;
+    paint(engineRef.current.player, 'red');
+    paint(engineRef.current.cpu, 'blue', liveOpponentId);
+
+    // Expanding radial impact shockwave rings at exact punch collision points
+    for (const ring of engineRef.current.impactRings) {
+      const prog = 1 - Math.max(0, Math.min(1, ring.life));
+      const r = 10 + prog * ring.maxRadius;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, ring.life));
+      ctx.strokeStyle = ring.color;
+      ctx.lineWidth = Math.max(1, ring.lineWidth * ring.life);
+      ctx.shadowColor = ring.color;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      if (ring.life > 0.65) {
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = (ring.life - 0.65) * 1.8;
+        ctx.beginPath();
+        ctx.arc(ring.x, ring.y, 8 + prog * 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     if (engineRef.current.parryEffect) {
       const p = engineRef.current.parryEffect;
@@ -1612,13 +1821,16 @@ export default function ToyBoxing() {
       ctx.beginPath();
       ctx.arc(p.x, p.y + 50, (1 - p.life) * 120, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.font = 'black 40px "Anton", sans-serif';
-      ctx.fillStyle = `rgba(255, 255, 255, ${p.life})`;
+      ctx.font = '900 38px "Anton", sans-serif';
       ctx.textAlign = 'center';
       ctx.shadowBlur = 20;
       ctx.shadowColor = '#60a5fa';
-      const s = 1 + (1 - p.life) * 0.5;
+      const s = 1 + (1 - p.life) * 0.45;
       ctx.scale(s, s);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = `rgba(15, 23, 42, ${p.life * 0.9})`;
+      ctx.strokeText(p.text, p.x / s, (p.y - (1.0 - p.life) * 80) / s);
+      ctx.fillStyle = `rgba(255, 255, 255, ${p.life})`;
       ctx.fillText(p.text, p.x / s, (p.y - (1.0 - p.life) * 80) / s);
       ctx.restore();
       p.life -= 0.03 * (dt * 60);
@@ -1632,41 +1844,106 @@ export default function ToyBoxing() {
         ctx.fillStyle = p.color;
         ctx.globalAlpha = Math.min(1, Math.max(0, p.life));
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
     });
 
+    // High-contrast dark-outlined floating damage & combat callouts
     engineRef.current.floatTexts.forEach((t) => {
       ctx.save();
       ctx.globalAlpha = Math.min(1, Math.max(0, t.life));
-      ctx.fillStyle = t.color;
       if (t.text.includes('COUNTER')) {
-        ctx.font = 'black 22px "Anton", sans-serif';
+        ctx.font = '900 22px "Anton", sans-serif';
         ctx.shadowColor = '#f59e0b';
-        ctx.shadowBlur = 10;
+        ctx.shadowBlur = 12;
       } else {
-        ctx.font = 'bold 18px sans-serif';
+        ctx.font = '900 18px sans-serif';
       }
       ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
+      ctx.strokeText(t.text, t.x, t.y);
+      ctx.fillStyle = t.color;
       ctx.fillText(t.text, t.x, t.y);
       ctx.restore();
     });
 
+    // Arcade combo counter banner when 2+ consecutive clean strikes connect
+    const combo = engineRef.current.combo;
+    if (combo.side && combo.count >= 2 && combo.timer > 0) {
+      const isPlayerCombo = combo.side === 'player';
+      const cx = isPlayerCombo ? 94 : CANVAS_WIDTH - 94;
+      const cy = 62;
+      const alpha = Math.min(1, combo.timer * 1.4);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = 'italic 900 26px "Anton", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(2, 6, 23, 0.92)';
+      const comboText = `${combo.count} HIT!`;
+      ctx.strokeText(comboText, cx, cy);
+      ctx.fillStyle = isPlayerCombo ? '#fbbf24' : '#fb7185';
+      ctx.fillText(comboText, cx, cy);
+      ctx.font = 'bold 11px sans-serif';
+      ctx.lineWidth = 3;
+      ctx.strokeText(isPlayerCombo ? '連擊壓制' : '對手連擊', cx, cy + 16);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(isPlayerCombo ? '連擊壓制' : '對手連擊', cx, cy + 16);
+      ctx.restore();
+    }
+
     ctx.restore();
+
+    // Subtle critical-stun / low-HP pulsing danger vignette around canvas edges
+    const playerHpRatio = engineRef.current.player.health / Math.max(1, engineRef.current.player.maxHealth);
+    const danger =
+      !engineRef.current.isKO
+      && gameStateRef.current === 'playing'
+      && (engineRef.current.player.stunMeter >= 70 || playerHpRatio <= 0.25);
+    if (danger && fx > 0) {
+      const pulse = 0.16 + 0.1 * Math.sin(performance.now() / 160);
+      const vig = ctx.createRadialGradient(
+        CANVAS_WIDTH / 2,
+        CANVAS_HEIGHT / 2,
+        CANVAS_WIDTH * 0.28,
+        CANVAS_WIDTH / 2,
+        CANVAS_HEIGHT / 2,
+        CANVAS_WIDTH * 0.62,
+      );
+      vig.addColorStop(0, 'rgba(225, 29, 72, 0)');
+      vig.addColorStop(1, `rgba(225, 29, 72, ${pulse * fx})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    }
+
+    // Crisp white/gold KO impact flash
+    if (engineRef.current.koFlash > 0 && fx > 0) {
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 250, 235, ${engineRef.current.koFlash * 0.45 * fx})`;
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      ctx.restore();
+    }
 
     if (engineRef.current.isKO) {
       ctx.save();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-      ctx.fillStyle = '#ef4444';
-      ctx.font = 'bold 100px "Anton", sans-serif';
+      ctx.font = 'bold 96px "Anton", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.shadowBlur = 20;
-      ctx.shadowColor = '#000000';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
+      ctx.shadowBlur = 24;
+      ctx.shadowColor = '#ef4444';
       const label = engineRef.current.koReason === 'stun' ? '頭擊ＫＯ！' : 'K.O.!';
+      ctx.strokeText(label, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+      ctx.fillStyle = '#ef4444';
       ctx.fillText(label, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
       ctx.restore();
     }
