@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>魔法氣泡 Puyo Puyo｜Clubhouse Games</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='34%25' cy='28%25' r='68%25'%3E%3Cstop offset='0%25' stop-color='%23ffb3bc'/%3E%3Cstop offset='52%25' stop-color='%23ff4d5e'/%3E%3Cstop offset='100%25' stop-color='%23a60d24'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='34' r='26' fill='url(%23g)' stroke='%23ffe39e' stroke-width='2.5'/%3E%3Cellipse cx='22' cy='22' rx='8' ry='5' transform='rotate(-26 22 22)' fill='rgba(255,255,255,0.62)'/%3E%3Ccircle cx='23' cy='35' r='6.2' fill='%23fff'/%3E%3Ccircle cx='41' cy='35' r='6.2' fill='%23fff'/%3E%3Ccircle cx='24' cy='36.4' r='3.1' fill='%231d102a'/%3E%3Ccircle cx='40' cy='36.4' r='3.1' fill='%231d102a'/%3E%3Ccircle cx='22.5' cy='34' r='1.3' fill='%23fff'/%3E%3Ccircle cx='38.5' cy='34' r='1.3' fill='%23fff'/%3E%3C/svg%3E"
+    />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="spirit.css" />
   </head>
@@ -28,6 +33,8 @@
             <span>模式</span>
             <select id="match-mode">
               <option value="cpu" selected>1P vs CPU</option>
+              <option value="arcade">魔導錦標賽 (4連戰)</option>
+              <option value="timeattack">Fever 2分衝榜</option>
               <option value="versus">1P vs 2P</option>
               <option value="daily">每日謎題</option>
               <option value="mission">任務模式</option>
@@ -91,6 +98,53 @@
       <p class="career-stats" id="career-stats" aria-live="polite">對 CPU：0 勝 · 0 敗 · 連勝 0 · 最高連鎖 0</p>
       <p class="match-status" id="match-status">你使用方向鍵移動、Z/X 旋轉、Space 落下；CPU 會自動思考並反擊。</p>
 
+      <section class="character-roster-bar" id="character-roster-bar" aria-label="魔導角色選擇">
+        <button type="button" class="char-pill is-selected" data-char="amit" aria-pressed="true">
+          <img class="char-pill-avatar" src="./art/characters/player-amit.jpg" alt="阿米特" />
+          <span class="char-pill-meta">
+            <span class="char-pill-name">阿米特</span>
+            <span class="char-pill-role">平衡速攻</span>
+          </span>
+        </button>
+        <button type="button" class="char-pill" data-char="witch" aria-pressed="false">
+          <img class="char-pill-avatar" src="./art/characters/cpu-witch.jpg" alt="星詠魔女" />
+          <span class="char-pill-meta">
+            <span class="char-pill-name">星詠魔女</span>
+            <span class="char-pill-role">連鎖爆發</span>
+          </span>
+        </button>
+        <button type="button" class="char-pill" data-char="alchemist" aria-pressed="false">
+          <img class="char-pill-avatar" src="./art/characters/player-alchemist.jpg" alt="煉金技師" />
+          <span class="char-pill-meta">
+            <span class="char-pill-name">煉金技師</span>
+            <span class="char-pill-role">控場防禦</span>
+          </span>
+        </button>
+        <button type="button" class="char-pill" data-char="darklord" aria-pressed="false">
+          <img class="char-pill-avatar" src="./art/characters/cpu-dark-lord.jpg" alt="深淵魔王" />
+          <span class="char-pill-meta">
+            <span class="char-pill-name">深淵魔王</span>
+            <span class="char-pill-role">高壓強攻</span>
+          </span>
+        </button>
+        <div class="char-passive-strip" id="char-passive-strip" aria-live="polite">
+          <strong>熾焰反擊：</strong>相殺對手垃圾時 Fever 充能加倍（每次 +2 珠），均衡攻守。
+        </div>
+      </section>
+
+      <section class="arcade-tower-strip" id="arcade-tower-strip" aria-label="魔導錦標賽四連戰進度" hidden>
+        <span class="tower-stage-chip is-current" data-stage="1">1. 阿米特 (普通)</span>
+        <span class="tower-stage-chip" data-stage="2">2. 煉金技師 (困難)</span>
+        <span class="tower-stage-chip" data-stage="3">3. 星詠魔女 (達人)</span>
+        <span class="tower-stage-chip" data-stage="4">4. 深淵魔王 (惡夢)</span>
+      </section>
+
+      <section class="timeattack-banner" id="timeattack-banner" aria-label="Fever 2分衝榜計時" hidden>
+        <span class="ta-label">🔥 FEVER 2分衝榜</span>
+        <span class="ta-clock mono" id="ta-clock">02:00</span>
+        <span class="ta-best mono" id="ta-best">最佳：0 分 · 0 連鎖</span>
+      </section>
+
       <!-- Mobile Tactical Strip: Swift real-time telemetry on smaller displays -->
       <section class="tactical-quick-strip" id="tactical-quick-strip" aria-label="即時戰術速報">
         <div class="quick-strip-card">
@@ -145,7 +199,12 @@
               <span class="wing-icon">📡</span>
               <h2>連鎖預測雷達</h2>
             </div>
+            <button type="button" id="btn-radar-clean" class="radar-clean-toggle" aria-pressed="false" title="切換純淨競技模式（隱藏 AI 推薦落點）">純淨競技</button>
             <span class="wing-badge live-indicator">LIVE</span>
+          </div>
+          <div class="radar-card radar-clean-notice" id="radar-clean-notice" hidden>
+            <strong>⚔️ 競技純淨模式</strong>
+            <p class="radar-tip">已隱藏 AI 最優落點與劇透建議，僅保留盤面熱圖與垃圾警報。</p>
           </div>
 
           <!-- Active Pair Chain Simulation -->
@@ -231,19 +290,39 @@
         <section class="player-card player-card-p1" id="player-card-p1">
           <div class="player-card-header">
             <div class="player-profile">
-              <img class="character-avatar" id="p1-avatar" src="./art/characters/player-amit.jpg" alt="1P 魔導士" />
+              <img class="character-avatar" id="p1-avatar" src="./art/characters/player-amit.jpg" alt="1P 阿米特" />
               <div>
-                <h2 id="p1-title">1P 魔導士</h2>
+                <h2 id="p1-title">1P 阿米特</h2>
                 <p id="p1-status" class="status-text">等待開局</p>
               </div>
             </div>
             <div class="player-badge">玩家 1</div>
           </div>
+          <button type="button" id="p1-skill-btn" class="skill-trigger-btn" hidden>
+            ⚗️ 淨化光柱 (C) <span class="skill-charge-bar" id="p1-skill-charge">0/3</span>
+          </button>
+          <div class="fever-meter-wrap" id="p1-fever-bar" aria-label="1P Fever 量表">
+            <span class="fever-label" id="p1-fever-label">FEVER 0/7</span>
+            <div class="fever-orbs" id="p1-fever-orbs" aria-hidden="true">
+              <span class="fever-orb" data-orb="1"></span>
+              <span class="fever-orb" data-orb="2"></span>
+              <span class="fever-orb" data-orb="3"></span>
+              <span class="fever-orb" data-orb="4"></span>
+              <span class="fever-orb" data-orb="5"></span>
+              <span class="fever-orb" data-orb="6"></span>
+              <span class="fever-orb" data-orb="7"></span>
+            </div>
+            <div class="fever-timer-track">
+              <div class="fever-timer-fill" id="p1-fever-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="all-clear-crest" id="p1-all-clear-crest" hidden>✨ 全消蓄能 +30垃圾</div>
           <div class="ojama-tray" id="p1-ojama" aria-label="1P 垃圾預告"></div>
           <div class="field-wrap">
             <div class="field-frame">
               <canvas id="p1-field" tabindex="-1" aria-label="1P 場地" role="img"></canvas>
               <div id="p1-chain-popup" class="chain-popup" aria-live="polite"></div>
+              <div id="p1-cutin" class="chain-cutin" aria-hidden="true"></div>
             </div>
           </div>
           <div class="touch-controls" aria-label="觸控操作">
@@ -278,22 +357,44 @@
           </div>
         </section>
 
+        <div id="offset-clash-stage" class="offset-clash-stage" aria-hidden="true">
+          <div class="offset-bolt"></div>
+          <div id="offset-callout" class="offset-callout"></div>
+        </div>
+
         <section class="player-card player-card-p2" id="player-card-p2">
           <div class="player-card-header">
             <div class="player-profile">
-              <img class="character-avatar" id="p2-avatar" src="./art/characters/cpu-witch.jpg" alt="CPU 見習魔女" />
+              <img class="character-avatar" id="p2-avatar" src="./art/characters/cpu-witch.jpg" alt="CPU 星詠魔女" />
               <div>
-                <h2 id="p2-title">見習魔女</h2>
+                <h2 id="p2-title">星詠魔女</h2>
                 <p id="p2-status" class="status-text">等待開局</p>
               </div>
             </div>
             <div class="player-badge cpu-badge" id="p2-badge">CPU (普通)</div>
           </div>
+          <div class="fever-meter-wrap" id="p2-fever-bar" aria-label="2P Fever 量表">
+            <span class="fever-label" id="p2-fever-label">FEVER 0/7</span>
+            <div class="fever-orbs" id="p2-fever-orbs" aria-hidden="true">
+              <span class="fever-orb" data-orb="1"></span>
+              <span class="fever-orb" data-orb="2"></span>
+              <span class="fever-orb" data-orb="3"></span>
+              <span class="fever-orb" data-orb="4"></span>
+              <span class="fever-orb" data-orb="5"></span>
+              <span class="fever-orb" data-orb="6"></span>
+              <span class="fever-orb" data-orb="7"></span>
+            </div>
+            <div class="fever-timer-track">
+              <div class="fever-timer-fill" id="p2-fever-fill" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="all-clear-crest" id="p2-all-clear-crest" hidden>✨ 全消蓄能 +30垃圾</div>
           <div class="ojama-tray" id="p2-ojama" aria-label="2P 垃圾預告"></div>
           <div class="field-wrap">
             <div class="field-frame">
               <canvas id="p2-field" aria-label="2P 場地" role="img"></canvas>
               <div id="p2-chain-popup" class="chain-popup" aria-live="polite"></div>
+              <div id="p2-cutin" class="chain-cutin" aria-hidden="true"></div>
             </div>
           </div>
           <div class="player-info-grid">
@@ -394,6 +495,7 @@
               <li><kbd>↓</kbd> 加速落下</li>
               <li><kbd>Z</kbd> 逆時針 · <kbd>X</kbd>/<kbd>↑</kbd> 順時針</li>
               <li><kbd>Space</kbd> 瞬間落下</li>
+              <li><kbd>C</kbd> 施放角色技（煉金技師）</li>
             </ul>
           </div>
           <div id="p2-controls">
@@ -519,6 +621,7 @@
     <script src="js/clubhouse-juice.js"></script>
     <script src="js/clubhouse-origin-lore.js"></script>
     <script src="js/logic.js"></script>
+    <script src="js/fever-roster.js"></script>
     <script src="js/tactics.js"></script>
     <script src="js/missions.js"></script>
     <script src="js/daily.js"></script>

@@ -27,6 +27,7 @@
   var MARGIN_TIME_MIN_RATE = 45;
   var MARGIN_TIME_RAMP_SEC = 90;
   var QUEUE_LOOKAHEAD_SIZE = 3;
+  var LOCK_RESET_CAP = 10;
 
   // Vs-CPU career stats (replay hook). 2P local matches are not counted.
   var STATS_KEY = 'clubhouse-puyo-stats';
@@ -49,7 +50,18 @@
     dailyBest: null,
     dailyClears: null,
     boardTheme: 'classic',
+    selectedCharacter: 'amit',
+    competitiveClean: false,
+    arcadeBest: { clearedStages: 0, wins: 0, bestRank: '' },
+    timeAttackBest: { bestScore: 0, bestChain: 0 },
   };
+  var VALID_CHARACTERS = {
+    amit: true,
+    witch: true,
+    alchemist: true,
+    darklord: true,
+  };
+  var RANK_ORDER = { '': 0, B: 1, A: 2, S: 3 };
   var VALID_DIFFICULTIES = {
     easy: true,
     normal: true,
@@ -60,6 +72,8 @@
   var VALID_MODES = {
     cpu: true,
     versus: true,
+    arcade: true,
+    timeattack: true,
     mission: true,
     tutorial: true,
     practice: true,
@@ -226,6 +240,37 @@
     return id;
   }
 
+  function normalizeCharacterId(raw) {
+    return typeof raw === 'string' && VALID_CHARACTERS[raw] ? raw : 'amit';
+  }
+
+  function normalizeRank(raw) {
+    if (typeof raw !== 'string') return '';
+    var r = raw.toUpperCase();
+    return RANK_ORDER[r] ? r : '';
+  }
+
+  function normalizeArcadeBest(raw) {
+    if (!raw || typeof raw !== 'object') {
+      return { clearedStages: 0, wins: 0, bestRank: '' };
+    }
+    return {
+      clearedStages: Math.min(4, asNonNegInt(raw.clearedStages)),
+      wins: asNonNegInt(raw.wins),
+      bestRank: normalizeRank(raw.bestRank),
+    };
+  }
+
+  function normalizeTimeAttackBest(raw) {
+    if (!raw || typeof raw !== 'object') {
+      return { bestScore: 0, bestChain: 0 };
+    }
+    return {
+      bestScore: asNonNegInt(raw.bestScore),
+      bestChain: asNonNegInt(raw.bestChain),
+    };
+  }
+
   /** Merge partial / corrupt storage into a valid career-stats object. */
   function mergeStats(raw) {
     var byDifficulty = emptyByDifficulty();
@@ -242,6 +287,10 @@
         dailyBest: null,
         dailyClears: [],
         boardTheme: 'classic',
+        selectedCharacter: 'amit',
+        competitiveClean: false,
+        arcadeBest: { clearedStages: 0, wins: 0, bestRank: '' },
+        timeAttackBest: { bestScore: 0, bestChain: 0 },
       };
     }
     var lastDifficulty = typeof raw.lastDifficulty === 'string' && VALID_DIFFICULTIES[raw.lastDifficulty]
@@ -269,11 +318,22 @@
       starTotal += asNonNegInt(missionStars[key]);
     });
     var boardTheme = normalizeBoardTheme(raw.boardTheme, starTotal);
+    var selectedCharacter = normalizeCharacterId(raw.selectedCharacter);
+    var competitiveClean = !!raw.competitiveClean;
+    var arcadeBest = normalizeArcadeBest(raw.arcadeBest);
+    var timeAttackBest = normalizeTimeAttackBest(raw.timeAttackBest);
+    if (timeAttackBest.bestChain > bestChainOverall) {
+      bestChainOverall = timeAttackBest.bestChain;
+    }
 
     function finish(payload) {
       payload.dailyBest = dailyBest;
       payload.dailyClears = dailyClears;
       payload.boardTheme = boardTheme;
+      payload.selectedCharacter = selectedCharacter;
+      payload.competitiveClean = competitiveClean;
+      payload.arcadeBest = arcadeBest;
+      payload.timeAttackBest = timeAttackBest;
       return payload;
     }
 
@@ -440,6 +500,48 @@
     var stars = totalMissionStars(next);
     next.boardTheme = normalizeBoardTheme(themeId, stars);
     return next;
+  }
+
+  function withCharacter(stats, charId) {
+    var next = mergeStats(stats);
+    next.selectedCharacter = normalizeCharacterId(charId);
+    return next;
+  }
+
+  function withCompetitiveClean(stats, enabled) {
+    var next = mergeStats(stats);
+    next.competitiveClean = !!enabled;
+    return next;
+  }
+
+  function recordArcadeProgress(stats, stagesCleared, won, rank) {
+    var next = mergeStats(stats);
+    var prev = next.arcadeBest;
+    var cleared = Math.min(4, asNonNegInt(stagesCleared));
+    var nextCleared = Math.max(prev.clearedStages, cleared);
+    var nextWins = prev.wins + (won ? 1 : 0);
+    var candRank = normalizeRank(rank);
+    var nextRank = (RANK_ORDER[candRank] || 0) > (RANK_ORDER[prev.bestRank] || 0)
+      ? candRank
+      : prev.bestRank;
+    next.arcadeBest = {
+      clearedStages: nextCleared,
+      wins: nextWins,
+      bestRank: nextRank,
+    };
+    return next;
+  }
+
+  function recordTimeAttackResult(stats, score, chain) {
+    var next = mergeStats(stats);
+    var prev = next.timeAttackBest;
+    var sc = asNonNegInt(score);
+    var ch = asNonNegInt(chain);
+    next.timeAttackBest = {
+      bestScore: Math.max(prev.bestScore, sc),
+      bestChain: Math.max(prev.bestChain, ch),
+    };
+    return noteMaxChain(next, ch, null);
   }
 
   /** Column-height variance — flatter boards are safer for deep AI. */
@@ -1129,15 +1231,20 @@
   };
 
   function isUndoAllowedForMode(mode) {
-    return typeof mode === 'string' && !!VALID_MODES[mode] && mode !== 'versus' && mode !== 'cpu';
+    return typeof mode === 'string'
+      && !!VALID_MODES[mode]
+      && mode !== 'versus'
+      && mode !== 'cpu'
+      && mode !== 'arcade'
+      && mode !== 'timeattack';
   }
 
   /**
-   * Margin Time garbage escalation for versus/cpu:
+   * Margin Time garbage escalation for versus/cpu/arcade:
    * After 90s, gradually tighten garbage conversion rate from 70 toward 45 pts/garbage.
    */
   function effectiveGarbageRate(elapsedSec, mode) {
-    if (mode !== 'versus' && mode !== 'cpu') return GARBAGE_RATE;
+    if (mode !== 'versus' && mode !== 'cpu' && mode !== 'arcade') return GARBAGE_RATE;
     var sec = Number(elapsedSec);
     if (!isFinite(sec) || sec < MARGIN_TIME_START_SEC) return GARBAGE_RATE;
     var progress = Math.min(1, (sec - MARGIN_TIME_START_SEC) / MARGIN_TIME_RAMP_SEC);
@@ -1149,7 +1256,7 @@
 
   function marginTimeState(elapsedMs, mode) {
     var elapsedSec = Math.max(0, (Number(elapsedMs) || 0) / 1000);
-    var isCompetitive = mode === 'versus' || mode === 'cpu';
+    var isCompetitive = mode === 'versus' || mode === 'cpu' || mode === 'arcade';
     var active = isCompetitive && elapsedSec >= MARGIN_TIME_START_SEC;
     var garbageRate = effectiveGarbageRate(elapsedSec, mode);
     var intensityPct = active
@@ -1307,6 +1414,7 @@
     MARGIN_TIME_MIN_RATE: MARGIN_TIME_MIN_RATE,
     MARGIN_TIME_RAMP_SEC: MARGIN_TIME_RAMP_SEC,
     QUEUE_LOOKAHEAD_SIZE: QUEUE_LOOKAHEAD_SIZE,
+    LOCK_RESET_CAP: LOCK_RESET_CAP,
     ALL_CLEAR_BONUS: ALL_CLEAR_BONUS,
     isUndoAllowedForMode: isUndoAllowedForMode,
     effectiveGarbageRate: effectiveGarbageRate,
@@ -1361,6 +1469,10 @@
     withPrefs: withPrefs,
     recordDailyResult: recordDailyResult,
     withBoardTheme: withBoardTheme,
+    withCharacter: withCharacter,
+    withCompetitiveClean: withCompetitiveClean,
+    recordArcadeProgress: recordArcadeProgress,
+    recordTimeAttackResult: recordTimeAttackResult,
     totalMissionStars: totalMissionStars,
     themeById: themeById,
     isThemeUnlocked: isThemeUnlocked,

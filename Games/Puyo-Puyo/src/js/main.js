@@ -7,6 +7,8 @@
   'use strict';
 
   var L = global.PuyoLogic;
+  var R_ROSTER = global.PuyoRoster || null;
+  var F = global.PuyoFever || null;
   var T = global.PuyoTactics;
   var M = global.PuyoMissions;
   var D = global.PuyoDaily;
@@ -20,6 +22,13 @@
   var CELL = 40;
   var PREVIEW_CELL = 26;
   var LOCK_DELAY = 480;
+  var LOCK_RESET_CAP = (R_ROSTER && R_ROSTER.LOCK_RESET_CAP) || (L && L.LOCK_RESET_CAP) || 10;
+  var TIME_ATTACK_SEC = (R_ROSTER && R_ROSTER.TIME_ATTACK_SEC) || 120;
+  var FEVER_MAX_ORBS = (F && F.FEVER_MAX_ORBS) || 7;
+  var FEVER_BASE_SEC = (F && F.FEVER_BASE_SEC) || 15;
+  var FEVER_EXTEND_SEC = (F && F.FEVER_EXTEND_SEC) || 2.0;
+  var FEVER_DAMAGE_MULT = (F && F.FEVER_DAMAGE_MULT) || 1.35;
+  var LAND_BOUNCE_MS = 220;
   var POP_DURATION = 430;
   var SETTLE_BASE = 70;
   var SETTLE_PER_ROW = 24;
@@ -34,6 +43,139 @@
   var QUEUE_SIZE = L.QUEUE_LOOKAHEAD_SIZE || 3;
   var PREVIEW_VISIBLE_COUNT = 2;
   var ASYNC_FRAME_BUDGET_MS = 5;
+
+  var FALLBACK_CHARACTERS = [
+    {
+      id: 'amit',
+      name: '阿米特',
+      title: '見習魔導士',
+      role: '平衡速攻',
+      portrait: './art/characters/player-amit.jpg',
+      accent: '#ff6b4a',
+      glow: 'rgba(255, 107, 74, 0.55)',
+      passiveLabel: '熾焰反擊',
+      passiveDesc: '相殺對手垃圾時 Fever 充能加倍（每次 +2 珠），均衡攻守。',
+      feverChargeBonus: 1,
+      feverTimeBonusSec: 0,
+      feverStartChain: 3,
+      chainBonusMult: 1.0,
+      garbageCapDelta: 0,
+      allClearBonusGarbage: 30,
+      hasPurifySkill: false,
+      purifyChargeGoal: 0,
+      feverDoubleRate: 0.45,
+      spells: ['火花！', '星焰衝擊！', '烈日旋風！', '炎龍爆裂！', '赤紅星辰雨！', '大赤焰神諭！', '創世烈陽・終焉爆炎！'],
+    },
+    {
+      id: 'witch',
+      name: '星詠魔女',
+      title: '星穹觀測者',
+      role: '連鎖爆發',
+      portrait: './art/characters/cpu-witch.jpg',
+      accent: '#b47aff',
+      glow: 'rgba(180, 122, 255, 0.55)',
+      passiveLabel: '星軌增幅',
+      passiveDesc: '4 連鎖以上火力與分數 +15%，Fever 初始時間額外 +2 秒（17秒）。',
+      feverChargeBonus: 0,
+      feverTimeBonusSec: 2,
+      feverStartChain: 3,
+      chainBonusMult: 1.15,
+      garbageCapDelta: 0,
+      allClearBonusGarbage: 30,
+      hasPurifySkill: false,
+      purifyChargeGoal: 0,
+      feverDoubleRate: 0.52,
+      spells: ['星塵！', '月光折射！', '星軌共鳴！', '彗星流星陣！', '銀河詠嘆調！', '星穹審判！', '十二星座・終極星爆！'],
+    },
+    {
+      id: 'alchemist',
+      name: '煉金技師',
+      title: '以太工坊長',
+      role: '控場防禦',
+      portrait: './art/characters/player-alchemist.jpg',
+      accent: '#39d99c',
+      glow: 'rgba(57, 217, 156, 0.55)',
+      passiveLabel: '淨化光柱',
+      passiveDesc: '單回合受垃圾上限 -4；每 3 次消除/相殺充能「淨化光柱」(按 C 清頂排垃圾或轉色)。',
+      feverChargeBonus: 0,
+      feverTimeBonusSec: 1,
+      feverStartChain: 3,
+      chainBonusMult: 1.0,
+      garbageCapDelta: -4,
+      allClearBonusGarbage: 30,
+      hasPurifySkill: true,
+      purifyChargeGoal: 3,
+      feverDoubleRate: 0.42,
+      spells: ['調和！', '鍊成震波！', '賢者結晶！', '以太共鳴！', '黃金律動！', '真理之門！', '賢者之石・萬象重構！'],
+    },
+    {
+      id: 'darklord',
+      name: '深淵魔王',
+      title: '冥穹支配者',
+      role: '高壓強攻',
+      portrait: './art/characters/cpu-dark-lord.jpg',
+      accent: '#ff3b7c',
+      glow: 'rgba(255, 59, 124, 0.58)',
+      passiveLabel: '深淵威壓',
+      passiveDesc: 'Fever 直接從 4 連鎖殘局起跳且同色雙珠率極高；全消蓄能額外 +6 顆垃圾。',
+      feverChargeBonus: 0,
+      feverTimeBonusSec: 0,
+      feverStartChain: 4,
+      chainBonusMult: 1.05,
+      garbageCapDelta: 0,
+      allClearBonusGarbage: 36,
+      hasPurifySkill: false,
+      purifyChargeGoal: 0,
+      feverDoubleRate: 0.72,
+      spells: ['影蝕！', '暗黑波動！', '深淵裂隙！', '冥界雷鳴！', '虛空吞噬！', '黑洞審判！', '深淵終焉・滅世魔導！'],
+    },
+  ];
+
+  var FALLBACK_ARCADE_STAGES = [
+    { stage: 1, opponentId: 'amit', difficulty: 'normal', title: '第 1 戰 · 學院切磋', quote: '先來一場爽快的連鎖熱身吧！' },
+    { stage: 2, opponentId: 'alchemist', difficulty: 'hard', title: '第 2 戰 · 工坊攻防', quote: '我的煉金護壁可沒那麼容易突破。' },
+    { stage: 3, opponentId: 'witch', difficulty: 'master', title: '第 3 戰 · 星穹試煉', quote: '你能接住星軌編織的大連鎖嗎？' },
+    { stage: 4, opponentId: 'darklord', difficulty: 'nightmare', title: '最終戰 · 深淵王座', quote: '讓我見識足以震撼深淵的魔導連鎖！' },
+  ];
+
+  function getCharacter(id) {
+    if (R_ROSTER && typeof R_ROSTER.byId === 'function') return R_ROSTER.byId(id);
+    for (var i = 0; i < FALLBACK_CHARACTERS.length; i += 1) {
+      if (FALLBACK_CHARACTERS[i].id === id) return FALLBACK_CHARACTERS[i];
+    }
+    return FALLBACK_CHARACTERS[0];
+  }
+
+  function getSpell(charId, chain) {
+    if (R_ROSTER && typeof R_ROSTER.spellFor === 'function') return R_ROSTER.spellFor(charId, chain);
+    var c = getCharacter(charId);
+    var list = (c && c.spells) || [];
+    if (!list.length) return (chain || 1) + ' 連鎖！';
+    var idx = Math.max(0, Math.min(list.length - 1, (chain | 0) - 1));
+    return list[idx];
+  }
+
+  function getArcadeStages() {
+    if (R_ROSTER && Array.isArray(R_ROSTER.ARCADE_STAGES) && R_ROSTER.ARCADE_STAGES.length) {
+      return R_ROSTER.ARCADE_STAGES;
+    }
+    return FALLBACK_ARCADE_STAGES;
+  }
+
+  function rateArcade(totalSec, bestChain) {
+    if (R_ROSTER && typeof R_ROSTER.rateArcadeRank === 'function') {
+      return R_ROSTER.rateArcadeRank(totalSec, bestChain);
+    }
+    if (bestChain >= 5 || totalSec <= 240) return 'S';
+    if (bestChain >= 3 || totalSec <= 420) return 'A';
+    return 'B';
+  }
+
+  function safeAudio(methodName, arg) {
+    if (A && typeof A[methodName] === 'function') {
+      A[methodName](arg);
+    }
+  }
 
   // Hard+ deepen lookahead; Master/Nightmare chunk search so the UI stays responsive.
   var DIFFICULTY_PRESETS = {
@@ -178,11 +320,24 @@
     p1Card: document.getElementById('player-card-p1'),
     p1Avatar: document.getElementById('p1-avatar'),
     p1Title: document.getElementById('p1-title'),
+    p1SkillBtn: document.getElementById('p1-skill-btn'),
+    p1SkillCharge: document.getElementById('p1-skill-charge'),
     p2Card: document.getElementById('player-card-p2'),
     p2Avatar: document.getElementById('p2-avatar'),
     p2Title: document.getElementById('p2-title'),
     p2Badge: document.getElementById('p2-badge'),
     p2ControlsList: document.getElementById('p2-controls-list'),
+    rosterBar: document.getElementById('character-roster-bar'),
+    charPassiveStrip: document.getElementById('char-passive-strip'),
+    arcadeTowerStrip: document.getElementById('arcade-tower-strip'),
+    timeattackBanner: document.getElementById('timeattack-banner'),
+    taClock: document.getElementById('ta-clock'),
+    taBest: document.getElementById('ta-best'),
+    radarWing: document.getElementById('arcade-radar-wing'),
+    radarCleanBtn: document.getElementById('btn-radar-clean'),
+    radarCleanNotice: document.getElementById('radar-clean-notice'),
+    offsetClashStage: document.getElementById('offset-clash-stage'),
+    offsetCallout: document.getElementById('offset-callout'),
   };
 
   var UNDO_LIMIT = 40;
@@ -191,6 +346,9 @@
   var turnStart = null;
   var hintCells = null;
   var hintUntil = 0;
+  var selectedCharId = 'amit';
+  var competitiveClean = false;
+  var offsetCalloutTimer = null;
 
   var career = L.mergeStats(null);
 
@@ -215,6 +373,13 @@
     lastMarginRate: GARBAGE_RATE,
     lastMarginActive: false,
     lastChainPulse: 0,
+    seed: 0,
+    sharedQueue: [],
+    sharedRng: null,
+    sharedColorCount: 4,
+    arcadeStageIndex: 0,
+    arcadeTotalElapsedMs: 0,
+    arcadeBestMaxChain: 0,
   };
 
   var keysDown = {};
@@ -229,13 +394,21 @@
       prefix: prefix,
       label: label,
       isCpu: isCpu,
+      charId: prefix === 'p1' ? 'amit' : 'witch',
+      card: document.getElementById('player-card-' + prefix),
       field: document.getElementById(prefix + '-field'),
       fieldCtx: document.getElementById(prefix + '-field').getContext('2d'),
       next: document.getElementById(prefix + '-next'),
       nextCtx: document.getElementById(prefix + '-next').getContext('2d'),
       status: document.getElementById(prefix + '-status'),
       popup: document.getElementById(prefix + '-chain-popup'),
+      cutin: document.getElementById(prefix + '-cutin'),
       ojama: document.getElementById(prefix + '-ojama'),
+      feverBar: document.getElementById(prefix + '-fever-bar'),
+      feverLabel: document.getElementById(prefix + '-fever-label'),
+      feverOrbsEl: document.getElementById(prefix + '-fever-orbs'),
+      feverFill: document.getElementById(prefix + '-fever-fill'),
+      allClearCrest: document.getElementById(prefix + '-all-clear-crest'),
       statScore: document.getElementById(prefix + '-score'),
       statChain: document.getElementById(prefix + '-chain'),
       statMaxChain: document.getElementById(prefix + '-max-chain'),
@@ -243,6 +416,7 @@
       statLevel: document.getElementById(prefix + '-level'),
       statGarbage: document.getElementById(prefix + '-garbage'),
       popupTimer: null,
+      cutinTimer: null,
       state: null,
     };
   }
@@ -260,6 +434,7 @@
       board: L.createBoard(),
       pair: null,
       queue: [L.createPair(colorCount), L.createPair(colorCount), L.createPair(colorCount)],
+      queueCursor: 0,
       colorCount: colorCount,
       score: 0,
       chain: 0,
@@ -270,6 +445,7 @@
       over: false,
       fallProgress: 0,
       lockTimer: 0,
+      lockResets: 0,
       softDrop: false,
       settle: null,
       pop: null,
@@ -279,6 +455,21 @@
       cpuPlan: null,
       cpuSearch: null,
       cpuTimer: 0,
+      feverOrbs: 0,
+      inFever: false,
+      feverTimerMs: 0,
+      feverMaxMs: FEVER_BASE_SEC * 1000,
+      feverChainLevel: 3,
+      feverBoardHint: null,
+      feverRng: null,
+      feverLastTickSec: 0,
+      savedBoard: null,
+      savedQueue: null,
+      savedCursor: 0,
+      allClearAura: false,
+      skillCharge: 0,
+      landBounce: null,
+      vfx: [],
     };
   }
 
@@ -320,6 +511,7 @@
       board: L.cloneBoard(state.board),
       pair: L.clonePair(state.pair),
       queue: state.queue.map(L.clonePair),
+      queueCursor: state.queueCursor || 0,
       colorCount: state.colorCount,
       score: state.score,
       chain: state.chain,
@@ -330,6 +522,7 @@
       over: state.over,
       fallProgress: state.fallProgress,
       lockTimer: state.lockTimer,
+      lockResets: state.lockResets || 0,
       softDrop: false,
       settle: cloneSettle(state.settle),
       pop: clonePop(state.pop),
@@ -339,7 +532,23 @@
       cpuPlan: state.cpuPlan
         ? { targetCol: state.cpuPlan.targetCol, targetRot: state.cpuPlan.targetRot }
         : null,
+      cpuSearch: null,
       cpuTimer: state.cpuTimer,
+      feverOrbs: state.feverOrbs || 0,
+      inFever: !!state.inFever,
+      feverTimerMs: state.feverTimerMs || 0,
+      feverMaxMs: state.feverMaxMs || FEVER_BASE_SEC * 1000,
+      feverChainLevel: state.feverChainLevel || 3,
+      feverBoardHint: state.feverBoardHint ? Object.assign({}, state.feverBoardHint) : null,
+      feverRng: state.feverRng || null,
+      feverLastTickSec: state.feverLastTickSec || 0,
+      savedBoard: state.savedBoard ? L.cloneBoard(state.savedBoard) : null,
+      savedQueue: state.savedQueue ? state.savedQueue.map(L.clonePair) : null,
+      savedCursor: state.savedCursor || 0,
+      allClearAura: !!state.allClearAura,
+      skillCharge: state.skillCharge || 0,
+      landBounce: null,
+      vfx: [],
     };
   }
 
@@ -352,12 +561,16 @@
     return L.isUndoAllowedForMode(match.mode);
   }
 
+  function competitiveMarginMode() {
+    return match.mode === 'arcade' ? 'cpu' : match.mode;
+  }
+
   function currentGarbageRate() {
-    return L.effectiveGarbageRate(match.elapsedMs / 1000, match.mode);
+    return L.effectiveGarbageRate(match.elapsedMs / 1000, competitiveMarginMode());
   }
 
   function updateMarginHud(force) {
-    var info = L.marginTimeState(match.elapsedMs, match.mode);
+    var info = L.marginTimeState(match.elapsedMs, competitiveMarginMode());
     if (!force && info.active === match.lastMarginActive && info.garbageRate === match.lastMarginRate) {
       return;
     }
@@ -385,7 +598,7 @@
     var undoAllowed = isUndoAllowed();
     if (ui.undoButton) {
       ui.undoButton.disabled = !undoAllowed || match.over || undoStack.length === 0;
-      ui.undoButton.title = undoAllowed ? '復原上一步 (U)' : '對戰與 CPU 模式不開放復原';
+      ui.undoButton.title = undoAllowed ? '復原上一步 (U)' : '對戰與競技模式不開放復原';
     }
     if (ui.touchUndoButton) {
       ui.touchUndoButton.disabled = !undoAllowed || match.over || undoStack.length === 0;
@@ -394,6 +607,7 @@
     if (ui.hintButton) {
       ui.hintButton.disabled = match.over || match.paused || !canControl(players[0]);
     }
+    updateSkillButtonUi();
   }
 
   function pushUndoSnapshot() {
@@ -414,6 +628,7 @@
     players.forEach(function (player) {
       hidePopup(player);
       updateStats(player);
+      updateFeverHud(player);
     });
     updateMatchStatus();
     if (match.quest) updateQuestHud();
@@ -492,6 +707,11 @@
   }
 
   function currentDifficulty() {
+    if (match.mode === 'arcade') {
+      var stages = getArcadeStages();
+      var stage = stages[Math.min(match.arcadeStageIndex, stages.length - 1)] || stages[0];
+      return DIFFICULTY_PRESETS[stage.difficulty] || DIFFICULTY_PRESETS.normal;
+    }
     return DIFFICULTY_PRESETS[ui.difficultySelect.value] || DIFFICULTY_PRESETS.normal;
   }
 
@@ -499,17 +719,206 @@
     return match.mode === 'versus';
   }
 
+  function isArcadeMode() {
+    return match.mode === 'arcade';
+  }
+
+  function isTimeAttackMode() {
+    return match.mode === 'timeattack';
+  }
+
+  function isCompetitiveMode() {
+    return match.mode === 'cpu' || match.mode === 'versus' || match.mode === 'arcade';
+  }
+
+  function isFeverEnabledMode() {
+    return isCompetitiveMode() || match.mode === 'timeattack';
+  }
+
   function isSoloMode() {
     return (
       match.mode === 'mission' ||
       match.mode === 'tutorial' ||
       match.mode === 'practice' ||
-      match.mode === 'daily'
+      match.mode === 'daily' ||
+      match.mode === 'timeattack'
     );
   }
 
   function isQuestMode() {
     return match.mode === 'mission' || match.mode === 'tutorial' || match.mode === 'daily';
+  }
+
+  function pickRivalCharId(mode, diffKey, p1CharId, stageIdx) {
+    if (mode === 'arcade') {
+      var stages = getArcadeStages();
+      var st = stages[Math.min(stageIdx || 0, stages.length - 1)] || stages[0];
+      return st.opponentId || 'witch';
+    }
+    if (mode === 'versus') {
+      return p1CharId === 'amit' ? 'witch' : 'amit';
+    }
+    var desired = 'witch';
+    if (diffKey === 'hard') desired = 'alchemist';
+    else if (diffKey === 'master' || diffKey === 'nightmare') desired = 'darklord';
+    if (desired === p1CharId) {
+      var order = ['witch', 'alchemist', 'darklord', 'amit'];
+      for (var i = 0; i < order.length; i += 1) {
+        if (order[i] !== p1CharId) return order[i];
+      }
+    }
+    return desired;
+  }
+
+  function syncCharacterUi() {
+    var p1Char = getCharacter(selectedCharId);
+    selectedCharId = p1Char.id;
+    players[0].charId = p1Char.id;
+    players[0].label = '1P ' + p1Char.name;
+
+    if (ui.rosterBar) {
+      ui.rosterBar.querySelectorAll('.char-pill[data-char]').forEach(function (btn) {
+        var active = btn.getAttribute('data-char') === p1Char.id;
+        btn.classList.toggle('is-selected', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+    if (ui.charPassiveStrip) {
+      ui.charPassiveStrip.innerHTML =
+        '<strong>' + p1Char.passiveLabel + '：</strong>' + p1Char.passiveDesc;
+    }
+    if (ui.p1Avatar) {
+      ui.p1Avatar.src = p1Char.portrait;
+      ui.p1Avatar.alt = '1P ' + p1Char.name;
+    }
+    if (ui.p1Title) {
+      ui.p1Title.textContent = '1P ' + p1Char.name;
+    }
+    if (ui.p1Card) {
+      ui.p1Card.style.setProperty('--char-accent', p1Char.accent);
+      ui.p1Card.style.setProperty('--char-glow', p1Char.glow);
+    }
+    if (players[0].allClearCrest) {
+      players[0].allClearCrest.textContent = '✨ 全消蓄能 +' + (p1Char.allClearBonusGarbage || 30) + '垃圾';
+    }
+    updateSkillButtonUi();
+  }
+
+  function updateArcadeTowerHud() {
+    if (!ui.arcadeTowerStrip) return;
+    if (!isArcadeMode()) {
+      ui.arcadeTowerStrip.hidden = true;
+      return;
+    }
+    ui.arcadeTowerStrip.hidden = false;
+    var stages = getArcadeStages();
+    var chips = ui.arcadeTowerStrip.querySelectorAll('.tower-stage-chip');
+    chips.forEach(function (chip, idx) {
+      var st = stages[idx];
+      if (st) {
+        var opp = getCharacter(st.opponentId);
+        var diffLabel = (DIFFICULTY_PRESETS[st.difficulty] && DIFFICULTY_PRESETS[st.difficulty].label) || st.difficulty;
+        chip.textContent = (idx + 1) + '. ' + opp.name + ' (' + diffLabel + ')';
+      }
+      chip.classList.toggle('is-cleared', idx < match.arcadeStageIndex);
+      chip.classList.toggle('is-current', idx === match.arcadeStageIndex);
+    });
+  }
+
+  function formatClockMMSS(ms) {
+    var totalSec = Math.max(0, Math.ceil((ms || 0) / 1000));
+    var min = Math.floor(totalSec / 60);
+    var sec = totalSec % 60;
+    return (min < 10 ? '0' : '') + min + ':' + (sec < 10 ? '0' : '') + sec;
+  }
+
+  function updateTimeAttackHud() {
+    if (!ui.timeattackBanner) return;
+    if (!isTimeAttackMode()) {
+      ui.timeattackBanner.hidden = true;
+      return;
+    }
+    ui.timeattackBanner.hidden = false;
+    if (ui.taClock) {
+      ui.taClock.textContent = formatClockMMSS(match.timeLeftMs);
+      ui.taClock.classList.toggle('is-urgent', match.timeLeftMs <= 15000 && !match.over);
+    }
+    if (ui.taBest) {
+      var best = (career && career.timeAttackBest) || { bestScore: 0, bestChain: 0 };
+      ui.taBest.textContent =
+        '最佳：' + (best.bestScore || 0).toLocaleString() + ' 分 · ' + (best.bestChain || 0) + ' 連鎖';
+    }
+  }
+
+  function applyCompetitiveCleanUi() {
+    if (ui.radarWing) {
+      ui.radarWing.classList.toggle('is-clean-mode', competitiveClean);
+    }
+    if (ui.radarCleanBtn) {
+      ui.radarCleanBtn.setAttribute('aria-pressed', competitiveClean ? 'true' : 'false');
+      ui.radarCleanBtn.classList.toggle('is-active', competitiveClean);
+      ui.radarCleanBtn.textContent = competitiveClean ? '⚔️ 純淨中' : '純淨競技';
+    }
+    if (ui.radarCleanNotice) {
+      ui.radarCleanNotice.hidden = !competitiveClean;
+    }
+  }
+
+  function updateSkillButtonUi() {
+    if (!ui.p1SkillBtn) return;
+    var p1Char = getCharacter(players[0].charId);
+    if (!p1Char.hasPurifySkill) {
+      ui.p1SkillBtn.hidden = true;
+      return;
+    }
+    ui.p1SkillBtn.hidden = false;
+    var state = players[0].state;
+    var charge = state ? state.skillCharge || 0 : 0;
+    var goal = p1Char.purifyChargeGoal || 3;
+    var ready = charge >= goal && canControl(players[0]);
+    ui.p1SkillBtn.disabled = !ready;
+    ui.p1SkillBtn.classList.toggle('is-ready', ready);
+    if (ui.p1SkillCharge) {
+      ui.p1SkillCharge.textContent = ready ? '就緒!' : (charge + '/' + goal);
+    }
+  }
+
+  function updateFeverHud(player) {
+    if (!player || !player.state) return;
+    var state = player.state;
+    var enabled = isFeverEnabledMode() && !(isSoloMode() && player !== players[0]);
+    if (player.feverBar) {
+      player.feverBar.hidden = !enabled;
+      player.feverBar.style.display = enabled ? '' : 'none';
+      player.feverBar.classList.toggle('is-fever', !!state.inFever);
+    }
+    if (player.card) {
+      player.card.classList.toggle('is-fever', !!state.inFever);
+    }
+    if (player.allClearCrest) {
+      player.allClearCrest.hidden = !state.allClearAura;
+    }
+    if (!enabled) return;
+    if (player.feverOrbsEl) {
+      var orbs = player.feverOrbsEl.querySelectorAll('.fever-orb');
+      orbs.forEach(function (orbEl, idx) {
+        orbEl.classList.toggle('is-lit', state.inFever || idx < state.feverOrbs);
+      });
+    }
+    if (player.feverLabel) {
+      if (state.inFever) {
+        player.feverLabel.textContent =
+          '🔥 FEVER ' + (Math.max(0, state.feverTimerMs) / 1000).toFixed(1) + 's · ' + state.feverChainLevel + 'L台';
+      } else {
+        player.feverLabel.textContent = 'FEVER ' + state.feverOrbs + '/' + FEVER_MAX_ORBS;
+      }
+    }
+    if (player.feverFill) {
+      var pct = state.inFever
+        ? Math.max(0, Math.min(100, (state.feverTimerMs / Math.max(1, state.feverMaxMs)) * 100))
+        : Math.max(0, Math.min(100, (state.feverOrbs / FEVER_MAX_ORBS) * 100));
+      player.feverFill.style.width = pct.toFixed(1) + '%';
+    }
   }
 
   function totalMissionStars(stats) {
@@ -526,6 +935,18 @@
     var preset = DIFFICULTY_PRESETS[diffId] || DIFFICULTY_PRESETS.normal;
     var mode = L.modeOf(stats, diffId);
     var streak = dailyStreakFor(stats);
+    var arcadePart = '';
+    if (stats.arcadeBest && (stats.arcadeBest.wins > 0 || stats.arcadeBest.clearedStages > 0)) {
+      arcadePart =
+        ' · 錦標賽 ' +
+        (stats.arcadeBest.wins > 0
+          ? (stats.arcadeBest.wins + '冠' + (stats.arcadeBest.bestRank ? '(' + stats.arcadeBest.bestRank + ')' : ''))
+          : ('最高第' + stats.arcadeBest.clearedStages + '關'));
+    }
+    var taPart = '';
+    if (stats.timeAttackBest && stats.timeAttackBest.bestScore > 0) {
+      taPart = ' · 2分衝榜 ' + stats.timeAttackBest.bestScore.toLocaleString() + '分';
+    }
     return (
       '對 CPU（' +
       preset.label +
@@ -546,7 +967,9 @@
       '） · 每日連勝 ' +
       streak +
       ' · 生涯最大連鎖 ' +
-      stats.bestChainOverall
+      stats.bestChainOverall +
+      arcadePart +
+      taPart
     );
   }
 
@@ -623,6 +1046,10 @@
     if (career.lastDifficulty && L.VALID_DIFFICULTIES[career.lastDifficulty]) {
       ui.difficultySelect.value = career.lastDifficulty;
     }
+    if (career.selectedCharacter) {
+      selectedCharId = getCharacter(career.selectedCharacter).id;
+    }
+    competitiveClean = !!career.competitiveClean;
   }
 
   function selectedMode() {
@@ -693,60 +1120,80 @@
   function syncModeUi() {
     match.mode = selectedMode();
     var solo = isSoloMode();
-    players[1].isCpu = match.mode === 'cpu';
-    var diffKey = ui.difficultySelect ? ui.difficultySelect.value : 'normal';
+    players[1].isCpu = match.mode === 'cpu' || match.mode === 'arcade';
+    var diffKey = match.mode === 'arcade'
+      ? (getArcadeStages()[Math.min(match.arcadeStageIndex, getArcadeStages().length - 1)] || getArcadeStages()[0]).difficulty
+      : (ui.difficultySelect ? ui.difficultySelect.value : 'normal');
+    var diffPreset = DIFFICULTY_PRESETS[diffKey] || DIFFICULTY_PRESETS.normal;
+
+    syncCharacterUi();
+    var rivalId = pickRivalCharId(match.mode, diffKey, players[0].charId, match.arcadeStageIndex);
+    var rivalChar = getCharacter(rivalId);
+    players[1].charId = rivalChar.id;
 
     if (isVersusMode()) {
-      players[1].label = '2P 玩家';
-      if (ui.p2Title) ui.p2Title.textContent = '2P 玩家';
+      players[1].label = '2P ' + rivalChar.name;
+      if (ui.p2Title) ui.p2Title.textContent = '2P ' + rivalChar.name;
       if (ui.p2Badge) ui.p2Badge.textContent = '玩家 2';
       if (ui.p2Avatar) {
-        ui.p2Avatar.src = './art/characters/player-amit.jpg';
-        ui.p2Avatar.alt = '2P 玩家';
+        ui.p2Avatar.src = rivalChar.portrait;
+        ui.p2Avatar.alt = '2P ' + rivalChar.name;
       }
     } else {
-      if (diffKey === 'master' || diffKey === 'nightmare') {
-        var bossName = diffKey === 'nightmare' ? '深淵魔王' : '暗黑大魔導';
-        players[1].label = bossName;
-        if (ui.p2Title) ui.p2Title.textContent = bossName;
-        if (ui.p2Badge) ui.p2Badge.textContent = diffKey === 'nightmare' ? 'CPU (惡夢)' : 'CPU (達人)';
-        if (ui.p2Avatar) {
-          ui.p2Avatar.src = './art/characters/cpu-dark-lord.jpg';
-          ui.p2Avatar.alt = bossName;
-        }
-      } else {
-        var diffName = diffKey === 'easy' ? '簡單' : diffKey === 'hard' ? '困難' : '普通';
-        players[1].label = '見習魔女';
-        if (ui.p2Title) ui.p2Title.textContent = '見習魔女';
-        if (ui.p2Badge) ui.p2Badge.textContent = 'CPU (' + diffName + ')';
-        if (ui.p2Avatar) {
-          ui.p2Avatar.src = './art/characters/cpu-witch.jpg';
-          ui.p2Avatar.alt = '見習魔女';
-        }
+      players[1].label = rivalChar.name;
+      if (ui.p2Title) ui.p2Title.textContent = rivalChar.name;
+      if (ui.p2Badge) {
+        ui.p2Badge.textContent = match.mode === 'arcade'
+          ? ('第 ' + (match.arcadeStageIndex + 1) + ' 戰 · ' + diffPreset.label)
+          : ('CPU (' + diffPreset.label + ')');
+      }
+      if (ui.p2Avatar) {
+        ui.p2Avatar.src = rivalChar.portrait;
+        ui.p2Avatar.alt = rivalChar.name;
       }
     }
+    if (ui.p2Card) {
+      ui.p2Card.style.setProperty('--char-accent', rivalChar.accent);
+      ui.p2Card.style.setProperty('--char-glow', rivalChar.glow);
+    }
+    if (players[1].allClearCrest) {
+      players[1].allClearCrest.textContent = '✨ 全消蓄能 +' + (rivalChar.allClearBonusGarbage || 30) + '垃圾';
+    }
     if (ui.p2Badge) ui.p2Badge.classList.toggle('cpu-badge', !isVersusMode());
+
     if (match.mode === 'mission') ui.modeBadge.textContent = '任務模式 · 限手連鎖';
     else if (match.mode === 'daily') ui.modeBadge.textContent = '每日謎題 · 台北日種子';
     else if (match.mode === 'tutorial') ui.modeBadge.textContent = '連鎖教室 · 互動教學';
     else if (match.mode === 'practice') ui.modeBadge.textContent = '自由練習 · 單人無對手';
-    else if (isVersusMode()) ui.modeBadge.textContent = '1P vs 2P · 6×12 · 連鎖送垃圾';
-    else ui.modeBadge.textContent = '1P vs CPU · 6×12 · 連鎖送垃圾';
+    else if (match.mode === 'timeattack') ui.modeBadge.textContent = 'Fever 2分衝榜 · 極限連擊';
+    else if (match.mode === 'arcade') ui.modeBadge.textContent = '魔導錦標賽 · 第 ' + (match.arcadeStageIndex + 1) + '/4 戰';
+    else if (isVersusMode()) ui.modeBadge.textContent = '1P vs 2P · 6×12 · 公平同序';
+    else ui.modeBadge.textContent = '1P vs CPU · 6×12 · Fever 對戰';
 
     ui.difficultyField.hidden = match.mode !== 'cpu';
     ui.missionField.hidden = match.mode !== 'mission';
     ui.questPanel.hidden = !isQuestMode();
     ui.colorSelect.disabled = isQuestMode();
     if (ui.playerCardP2) ui.playerCardP2.hidden = solo;
+    if (ui.offsetClashStage) {
+      ui.offsetClashStage.hidden = solo;
+      ui.offsetClashStage.style.display = solo ? 'none' : '';
+    }
     if (ui.versusLayout) ui.versusLayout.classList.toggle('solo-layout', solo);
     document.body.classList.toggle('solo-mode', solo);
 
-    ui.resultP2Label.textContent = solo ? '模式' : players[1].label + ' 分數';
-    ui.resultP2ChainLabel.textContent = solo
-      ? match.timeLimitSec
-        ? '剩餘時間／手數'
-        : '剩餘手數'
-      : players[1].label + ' 最大連鎖';
+    ui.resultP2Label.textContent = match.mode === 'timeattack'
+      ? '衝榜最佳紀錄'
+      : solo
+        ? '模式'
+        : players[1].label + ' 分數';
+    ui.resultP2ChainLabel.textContent = match.mode === 'timeattack'
+      ? '剩餘時間'
+      : solo
+        ? match.timeLimitSec
+          ? '剩餘時間／手數'
+          : '剩餘手數'
+        : players[1].label + ' 最大連鎖';
     ui.p2ControlsList.innerHTML = isVersusMode()
       ? '<li><kbd>A</kbd> <kbd>D</kbd> 左右移動</li>'
         + '<li><kbd>S</kbd> 加速落下</li>'
@@ -754,13 +1201,15 @@
         + '<li><kbd>Shift</kbd> 瞬間落下</li>'
       : solo
         ? '<li>單人模式：無對手、無垃圾對攻</li>'
-        : '<li>CPU 依難度自動思考與落子</li>';
+        : '<li>CPU 依難度與角色特性思考作戰</li>';
     if (ui.questSkipBtn) {
       ui.questSkipBtn.hidden = match.mode !== 'tutorial';
     }
     if (ui.dailyShareBtn) {
       ui.dailyShareBtn.hidden = match.mode !== 'daily';
     }
+    updateArcadeTowerHud();
+    updateTimeAttackHud();
     refreshDailyMeta();
   }
 
@@ -806,6 +1255,339 @@
     return null;
   }
 
+  function initSharedQueue(colorCount) {
+    match.seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+    match.sharedColorCount = colorCount;
+    if (F && typeof F.createSharedQueue === 'function') {
+      match.sharedQueue = F.createSharedQueue(match.seed, colorCount, 256);
+      match.sharedRng = typeof F.createSeededRng === 'function'
+        ? F.createSeededRng((match.seed + 1013904223) >>> 0)
+        : Math.random;
+    } else {
+      match.sharedQueue = [];
+      match.sharedRng = Math.random;
+      for (var i = 0; i < 256; i += 1) {
+        match.sharedQueue.push(L.createPair(colorCount));
+      }
+    }
+  }
+
+  function nextSharedPair(player) {
+    var state = player.state;
+    if (!match.sharedQueue || match.sharedQueue.length === 0) {
+      return L.createPair(state.colorCount);
+    }
+    if (state.queueCursor >= match.sharedQueue.length) {
+      var rng = match.sharedRng || Math.random;
+      var colors = L.ALL_COLORS.slice(0, match.sharedColorCount || state.colorCount);
+      for (var i = 0; i < 128; i += 1) {
+        match.sharedQueue.push({
+          row: L.HIDDEN_ROWS,
+          col: L.SPAWN_COL,
+          rot: 0,
+          axis: colors[Math.floor(rng() * colors.length)],
+          child: colors[Math.floor(rng() * colors.length)],
+        });
+      }
+    }
+    var pair = match.sharedQueue[state.queueCursor];
+    state.queueCursor += 1;
+    return L.clonePair(pair);
+  }
+
+  function countNonEmpty(board) {
+    var n = 0;
+    for (var r = 0; r < L.ROWS; r += 1) {
+      for (var c = 0; c < L.COLS; c += 1) {
+        if (board[r][c] !== null) n += 1;
+      }
+    }
+    return n;
+  }
+
+  function hasGarbageOnBoard(board) {
+    for (var r = 0; r < L.ROWS; r += 1) {
+      for (var c = 0; c < L.COLS; c += 1) {
+        if (board[r][c] === L.GARBAGE) return true;
+      }
+    }
+    return false;
+  }
+
+  function addFeverOrbs(player, amount) {
+    if (!isFeverEnabledMode() || !player || !player.state) return;
+    var state = player.state;
+    if (state.inFever || state.over || amount <= 0) return;
+    state.feverOrbs = Math.min(FEVER_MAX_ORBS, state.feverOrbs + amount);
+    updateFeverHud(player);
+  }
+
+  function createNextFeverPairFor(player) {
+    var state = player.state;
+    var triggerColor = (state.feverBoardHint && state.feverBoardHint.color) || L.ALL_COLORS[0];
+    if (F && typeof F.createFeverPair === 'function') {
+      return F.createFeverPair(triggerColor, state.colorCount, player.charId, state.feverRng || Math.random);
+    }
+    return L.createPair(state.colorCount);
+  }
+
+  function loadNextFeverBoard(player) {
+    var state = player.state;
+    if (!F || typeof F.generateFeverBoard !== 'function') return;
+    if (!state.feverRng) {
+      var feverSeed = ((match.seed || Date.now()) + (player === players[0] ? 17 : 79)) >>> 0;
+      state.feverRng = typeof F.createSeededRng === 'function' ? F.createSeededRng(feverSeed) : Math.random;
+    }
+    var generated = F.generateFeverBoard(state.feverChainLevel, state.colorCount, state.feverRng);
+    state.board = L.cloneBoard(generated.board);
+    state.feverBoardHint = {
+      col: generated.triggerCol,
+      row: generated.triggerRow,
+      color: generated.triggerColor,
+    };
+    state.queue = [];
+    for (var i = 0; i < QUEUE_SIZE; i += 1) {
+      state.queue.push(createNextFeverPairFor(player));
+    }
+    state.cpuPlan = null;
+    state.cpuSearch = null;
+  }
+
+  function enterFever(player) {
+    var state = player.state;
+    if (!isFeverEnabledMode() || state.inFever || state.over) return;
+    var char = getCharacter(player.charId);
+    state.savedBoard = L.cloneBoard(state.board);
+    state.savedQueue = state.queue.map(L.clonePair);
+    state.savedCursor = state.queueCursor;
+    state.feverOrbs = 0;
+    state.inFever = true;
+    state.feverMaxMs = Math.round((FEVER_BASE_SEC + (char.feverTimeBonusSec || 0)) * 1000);
+    state.feverTimerMs = state.feverMaxMs;
+    state.feverLastTickSec = Math.ceil(state.feverTimerMs / 1000);
+    state.feverChainLevel = char.feverStartChain || 3;
+    loadNextFeverBoard(player);
+    safeAudio('playFeverStart');
+    updateFeverHud(player);
+    showPopup(
+      player,
+      '🔥 FEVER TIME!',
+      Math.round(state.feverMaxMs / 1000) + ' 秒 · ' + state.feverChainLevel + ' 連鎖殘局！',
+      6
+    );
+    triggerCutin(player, state.feverChainLevel, 'FEVER TIME!!');
+  }
+
+  function exitFever(player) {
+    var state = player.state;
+    if (!state.inFever) return;
+    state.inFever = false;
+    state.feverTimerMs = 0;
+    state.feverBoardHint = null;
+    if (state.savedBoard) {
+      state.board = state.savedBoard;
+      state.savedBoard = null;
+    }
+    if (state.savedQueue) {
+      state.queue = state.savedQueue;
+      state.savedQueue = null;
+    }
+    state.queueCursor = state.savedCursor || state.queueCursor;
+    state.pair = null;
+    state.cpuPlan = null;
+    state.cpuSearch = null;
+    updateFeverHud(player);
+  }
+
+  function chargePurifySkill(player, amount) {
+    if (!player || !player.state) return;
+    var char = getCharacter(player.charId);
+    if (!char.hasPurifySkill) return;
+    var goal = char.purifyChargeGoal || 3;
+    player.state.skillCharge = Math.min(goal, (player.state.skillCharge || 0) + (amount || 1));
+    if (player === players[0]) updateSkillButtonUi();
+  }
+
+  function triggerPurifySkill(player) {
+    if (!player || !player.state || !canControl(player)) return false;
+    var char = getCharacter(player.charId);
+    if (!char.hasPurifySkill) return false;
+    var goal = char.purifyChargeGoal || 3;
+    if ((player.state.skillCharge || 0) < goal) return false;
+    if (!F || typeof F.applyPurifySkill !== 'function') return false;
+    var res = F.applyPurifySkill(player.state.board);
+    if (!res || res.kind === 'none' || res.clearedCount <= 0) {
+      if (player === players[0]) player.status.textContent = '盤面尚無可淨化的垃圾或氣泡';
+      return false;
+    }
+    player.state.board = res.board;
+    player.state.skillCharge = 0;
+    player.state.vfx.push({
+      type: 'purify',
+      y: L.ROWS * CELL,
+      life: 540,
+      maxLife: 540,
+    });
+    safeAudio('playSkill');
+    var desc = res.kind === 'garbage'
+      ? ('淨化清除 ' + res.clearedCount + ' 顆垃圾！')
+      : ('鍊成轉換 ' + res.clearedCount + ' 顆同色氣泡！');
+    showPopup(player, '⚗️ 淨化光柱！', desc, 4);
+    triggerCutin(player, 4, '淨化光柱・以太重構！');
+    updateStats(player);
+    updateSkillButtonUi();
+    return true;
+  }
+
+  function triggerCutin(player, chain, customSpell) {
+    if (!player || !player.cutin) return;
+    var char = getCharacter(player.charId);
+    var spell = customSpell || getSpell(player.charId, chain);
+    var isDramatic = chain >= 3 || !!customSpell;
+    var chainLabel = customSpell ? (char.name + ' · ' + char.passiveLabel) : (chain + ' CHAIN · ' + char.name);
+    player.cutin.style.setProperty('--char-accent', char.accent);
+    player.cutin.style.setProperty('--char-glow', char.glow);
+    player.cutin.innerHTML =
+      '<img class="cutin-portrait" src="' + char.portrait + '" alt="' + char.name + '" />' +
+      '<div class="cutin-body">' +
+      '<span class="cutin-chain">' + chainLabel + '</span>' +
+      '<strong class="cutin-spell">' + spell + '</strong>' +
+      '</div>';
+    player.cutin.classList.toggle('is-dramatic', isDramatic);
+    player.cutin.classList.remove('is-active');
+    void player.cutin.offsetWidth;
+    player.cutin.classList.add('is-active');
+    if (player.cutinTimer) global.clearTimeout(player.cutinTimer);
+    player.cutinTimer = global.setTimeout(function () {
+      if (player.cutin) player.cutin.classList.remove('is-active');
+    }, prefersReducedMotion ? 500 : (isDramatic ? 1350 : 950));
+  }
+
+  function hideCutin(player) {
+    if (!player || !player.cutin) return;
+    if (player.cutinTimer) global.clearTimeout(player.cutinTimer);
+    player.cutin.classList.remove('is-active', 'is-dramatic');
+  }
+
+  function triggerOffsetCallout(canceledCount) {
+    if (!ui.offsetCallout) return;
+    ui.offsetCallout.textContent = '⚡ 相殺 OFFSET! -' + canceledCount + ' 顆';
+    ui.offsetCallout.classList.remove('is-active');
+    if (ui.offsetClashStage) ui.offsetClashStage.classList.remove('is-active');
+    void ui.offsetCallout.offsetWidth;
+    ui.offsetCallout.classList.add('is-active');
+    if (ui.offsetClashStage) ui.offsetClashStage.classList.add('is-active');
+    if (offsetCalloutTimer) global.clearTimeout(offsetCalloutTimer);
+    offsetCalloutTimer = global.setTimeout(function () {
+      if (ui.offsetCallout) ui.offsetCallout.classList.remove('is-active');
+      if (ui.offsetClashStage) ui.offsetClashStage.classList.remove('is-active');
+    }, prefersReducedMotion ? 500 : 1150);
+  }
+
+  function spawnPopVfx(player, groups, chain) {
+    if (!player || !player.state || prefersReducedMotion) return;
+    var vfx = player.state.vfx;
+    var sumX = 0;
+    var sumY = 0;
+    var count = 0;
+    groups.forEach(function (group) {
+      group.cells.forEach(function (cell) {
+        var cx = (cell.c + 0.5) * CELL;
+        var cy = (cell.r + 0.5) * CELL;
+        sumX += cx;
+        sumY += cy;
+        count += 1;
+        var droplets = chain >= 4 ? 4 : 3;
+        for (var i = 0; i < droplets; i += 1) {
+          var angle = (Math.PI * 2 * i) / droplets + Math.random() * 0.8;
+          var speed = 75 + Math.random() * 140;
+          var pMaxLife = 380 + Math.random() * 200;
+          vfx.push({
+            type: 'pop',
+            x: cx,
+            y: cy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 60,
+            color: group.color,
+            r: 3.5 + Math.random() * 3.5,
+            life: pMaxLife,
+            maxLife: pMaxLife,
+          });
+        }
+      });
+    });
+    if (count > 0 && chain >= 2) {
+      vfx.push({
+        type: 'ring',
+        x: sumX / count,
+        y: sumY / count,
+        color: groups[0].color,
+        radius: CELL * 0.4,
+        maxRadius: CELL * (2.0 + Math.min(chain, 7) * 0.55),
+        life: 480,
+        maxLife: 480,
+      });
+    }
+    if (vfx.length > 96) {
+      player.state.vfx = vfx.slice(-96);
+    }
+  }
+
+  function spawnGarbageVfx(player, beforeBoard, afterBoard, droppedCount) {
+    if (!player || !player.state || prefersReducedMotion) return;
+    var added = [];
+    for (var c = 0; c < L.COLS; c += 1) {
+      for (var r = 0; r < L.ROWS; r += 1) {
+        if (beforeBoard[r][c] !== L.GARBAGE && afterBoard[r][c] === L.GARBAGE) {
+          added.push({ col: c, toRow: r });
+          break;
+        }
+      }
+    }
+    var limit = Math.min(added.length, 12);
+    for (var i = 0; i < limit; i += 1) {
+      player.state.vfx.push({
+        type: 'garbageFall',
+        col: added[i].col,
+        fromRow: -1.4,
+        toRow: added[i].toRow,
+        progress: 0,
+        duration: 320 + (added[i].col % 3) * 45,
+        count: droppedCount,
+      });
+    }
+  }
+
+  function updateVfx(player, dt) {
+    if (!player || !player.state || !player.state.vfx || !player.state.vfx.length) return;
+    var dtSec = dt / 1000;
+    var next = [];
+    var list = player.state.vfx;
+    for (var i = 0; i < list.length; i += 1) {
+      var fx = list[i];
+      if (fx.type === 'pop') {
+        fx.life -= dt;
+        fx.x += fx.vx * dtSec;
+        fx.y += fx.vy * dtSec;
+        fx.vy += 420 * dtSec;
+        if (fx.life > 0) next.push(fx);
+      } else if (fx.type === 'ring') {
+        fx.life -= dt;
+        var elapsedRatio = 1 - Math.max(0, fx.life / fx.maxLife);
+        fx.radius = CELL * 0.4 + (fx.maxRadius - CELL * 0.4) * (1 - (1 - elapsedRatio) * (1 - elapsedRatio));
+        if (fx.life > 0) next.push(fx);
+      } else if (fx.type === 'garbageFall') {
+        fx.progress += dt / (fx.duration || 340);
+        if (fx.progress < 1) next.push(fx);
+      } else if (fx.type === 'purify') {
+        fx.life -= dt;
+        fx.y = Math.max(0, fx.life / fx.maxLife) * (L.ROWS * CELL);
+        if (fx.life > 0) next.push(fx);
+      }
+    }
+    player.state.vfx = next;
+  }
+
   function flashGarbage(player) {
     if (!player.field || !player.state.garbageJustDropped) return;
     var frame = player.field.closest('.field-frame');
@@ -835,11 +1617,18 @@
     }).join('');
   }
 
-  function resetMatch() {
+  function resetMatch(options) {
+    var opts = options || {};
     match.paused = false;
     match.over = false;
     match.winner = null;
     match.loser = null;
+    match.mode = selectedMode();
+    if (!opts.keepArcadeRun) {
+      match.arcadeStageIndex = 0;
+      match.arcadeTotalElapsedMs = 0;
+      match.arcadeBestMaxChain = 0;
+    }
     match.difficulty = currentDifficulty();
     match.elapsedMs = 0;
     match.lastChainPulse = 0;
@@ -849,22 +1638,34 @@
     clearHint();
     ui.pauseLabel.textContent = '暫停';
     ui.overlay.hidden = true;
-    if (ui.p1Card) ui.p1Card.classList.remove('is-victorious', 'is-defeated');
-    if (ui.playerCardP2) ui.playerCardP2.classList.remove('is-victorious', 'is-defeated');
-    match.mode = selectedMode();
+    if (ui.p1Card) ui.p1Card.classList.remove('is-victorious', 'is-defeated', 'is-fever');
+    if (ui.playerCardP2) ui.playerCardP2.classList.remove('is-victorious', 'is-defeated', 'is-fever');
+    if (ui.offsetCallout) ui.offsetCallout.classList.remove('is-active');
+    if (ui.offsetClashStage) ui.offsetClashStage.classList.remove('is-active');
     ui.resultNext.hidden = true;
+    ui.resultNext.textContent = '下一關';
     var quest = currentQuestDef();
     match.quest = quest;
     match.movesLeft = quest ? quest.moveLimit : 0;
-    match.timeLimitSec = quest && quest.timeLimitSec ? quest.timeLimitSec | 0 : 0;
-    match.timeLeftMs = match.timeLimitSec > 0 ? match.timeLimitSec * 1000 : 0;
+    if (match.mode === 'timeattack') {
+      match.timeLimitSec = TIME_ATTACK_SEC;
+      match.timeLeftMs = TIME_ATTACK_SEC * 1000;
+    } else {
+      match.timeLimitSec = quest && quest.timeLimitSec ? quest.timeLimitSec | 0 : 0;
+      match.timeLeftMs = match.timeLimitSec > 0 ? match.timeLimitSec * 1000 : 0;
+    }
     syncModeUi();
 
     var colorCount = quest ? quest.colorCount : Number(ui.colorSelect.value) || 4;
     if (quest) ui.colorSelect.value = String(colorCount);
 
+    if (!quest) {
+      initSharedQueue(colorCount);
+    }
+
     players[0].state = newPlayerState(colorCount);
     hidePopup(players[0]);
+    hideCutin(players[0]);
     if (quest) {
       players[0].state.board = M.boardFromLines(quest.lines);
       players[0].state.queue = quest.queue.map(L.clonePair);
@@ -875,9 +1676,14 @@
       spawnNext(players[0]);
       updateQuestHud();
     } else {
+      players[0].state.queue = [];
+      for (var q0 = 0; q0 < QUEUE_SIZE; q0 += 1) {
+        players[0].state.queue.push(nextSharedPair(players[0]));
+      }
       spawnNext(players[0]);
     }
     updateStats(players[0]);
+    updateFeverHud(players[0]);
 
     if (isSoloMode()) {
       players[1].state = newPlayerState(colorCount);
@@ -885,16 +1691,25 @@
       players[1].state.phase = 'over';
       players[1].isCpu = false;
       hidePopup(players[1]);
+      hideCutin(players[1]);
       updateStats(players[1]);
+      updateFeverHud(players[1]);
     } else {
       players[1].state = newPlayerState(colorCount);
+      players[1].state.queue = [];
+      for (var q1 = 0; q1 < QUEUE_SIZE; q1 += 1) {
+        players[1].state.queue.push(nextSharedPair(players[1]));
+      }
       hidePopup(players[1]);
+      hideCutin(players[1]);
       spawnNext(players[1]);
       updateStats(players[1]);
+      updateFeverHud(players[1]);
     }
 
     updateMatchStatus();
     updateMarginHud(true);
+    updateTimeAttackHud();
     refreshAssistButtons();
     maybeAutoQuestHint();
     if (players[0] && players[0].state) updateTacticalTelemetry(players[0].state);
@@ -903,14 +1718,35 @@
   function spawnNext(player) {
     var state = player.state;
     state.garbageJustDropped = 0;
-    if (!isSoloMode() && state.incomingGarbage > 0) {
-      state.garbageJustDropped = Math.min(state.incomingGarbage, match.difficulty.garbageDropCap);
+
+    if (!state.inFever && state.feverOrbs >= FEVER_MAX_ORBS && isFeverEnabledMode()) {
+      enterFever(player);
+    }
+
+    if (
+      !isSoloMode() &&
+      !state.inFever &&
+      state.incomingGarbage > 0 &&
+      state.phase !== 'pop' &&
+      state.phase !== 'settle'
+    ) {
+      var char = getCharacter(player.charId);
+      var dropCap = Math.max(4, (match.difficulty.garbageDropCap || 18) + (char.garbageCapDelta || 0));
+      state.garbageJustDropped = Math.min(state.incomingGarbage, dropCap);
+      var beforeBoard = state.board;
       state.board = L.withGarbage(state.board, state.garbageJustDropped);
       state.incomingGarbage -= state.garbageJustDropped;
+      spawnGarbageVfx(player, beforeBoard, state.board, state.garbageJustDropped);
+      safeAudio('playGarbageDrop', state.garbageJustDropped);
       flashGarbage(player);
     }
 
     if (L.isDead(state.board)) {
+      if (state.inFever) {
+        exitFever(player);
+        spawnNext(player);
+        return;
+      }
       if (isSoloMode()) finishSolo(false, player.label + ' 場地頂端被堵住了。');
       else finishMatch(opponentOf(player), player, player.label + ' 被垃圾壓垮了。');
       return;
@@ -932,11 +1768,15 @@
         );
         return;
       }
-      pair = L.createPair(state.colorCount);
+      pair = state.inFever ? createNextFeverPairFor(player) : nextSharedPair(player);
     }
-    if (!(isSoloMode() && match.quest)) {
+    if (state.inFever) {
       while (state.queue.length < QUEUE_SIZE) {
-        state.queue.push(L.createPair(state.colorCount));
+        state.queue.push(createNextFeverPairFor(player));
+      }
+    } else if (!(isSoloMode() && match.quest)) {
+      while (state.queue.length < QUEUE_SIZE) {
+        state.queue.push(nextSharedPair(player));
       }
     } else if (state.queue.length < 1) {
       // Keep a preview slot filled with a neutral upcoming pair for UI.
@@ -945,11 +1785,17 @@
     state.pair = pair;
     state.fallProgress = 0;
     state.lockTimer = 0;
+    state.lockResets = 0;
     state.softDrop = false;
     state.phase = 'control';
     state.cpuPlan = null;
 
     if (!L.fits(state.board, pair)) {
+      if (state.inFever) {
+        exitFever(player);
+        spawnNext(player);
+        return;
+      }
       state.pair = null;
       if (isSoloMode()) finishSolo(false, player.label + ' 無法再出塊。');
       else finishMatch(opponentOf(player), player, player.label + ' 無法再出塊。');
@@ -962,6 +1808,7 @@
     }
     if (player.isCpu) planCpu(player);
     if (player === players[0]) maybeAutoQuestHint();
+    updateFeverHud(player);
   }
 
   function questSuccessSummary(chain, stars) {
@@ -986,6 +1833,7 @@
     players[0].state.phase = 'over';
     players[0].state.softDrop = false;
     updateStats(players[0]);
+    updateFeverHud(players[0]);
 
     var chain = players[0].state.maxChain;
     var stars = 0;
@@ -993,6 +1841,12 @@
       ? Math.max(1, match.quest.moveLimit - match.movesLeft)
       : 0;
     career = L.noteMaxChain(career, chain, null);
+    if (match.mode === 'timeattack') {
+      if (typeof L.recordTimeAttackResult === 'function') {
+        career = L.recordTimeAttackResult(career, players[0].state.score, chain);
+      }
+      updateTimeAttackHud();
+    }
     if (match.mode === 'mission' && won && match.quest) {
       stars = M.rateStars(match.quest, movesUsed);
       career = L.recordMissionClear(career, match.quest.id, chain, stars);
@@ -1001,6 +1855,7 @@
       const index = M.MISSION_LADDER.findIndex(function (mission) { return mission.id === match.quest.id; });
       const next = M.MISSION_LADDER[index + 1];
       if (next && M.isMissionUnlocked(next.id, career.missionClears)) {
+        ui.resultNext.textContent = '下一關';
         ui.resultNext.value = next.id;
         ui.resultNext.hidden = false;
       }
@@ -1034,30 +1889,41 @@
     } else {
       A.playLose();
     }
-    ui.resultTitle.textContent = won
-      ? match.mode === 'tutorial'
-        ? '教室過關'
-        : match.mode === 'daily'
-          ? '每日通關'
-          : '任務成功'
-      : '再試一次';
-    ui.resultSummary.textContent =
-      won && match.quest ? questSuccessSummary(chain, stars) : summary;
-    ui.resultP1Score.textContent = String(players[0].state.score);
-    ui.resultP1Chain.textContent = String(chain);
-    ui.resultP2Score.textContent =
-      match.mode === 'tutorial'
-        ? '教室 ' + (match.tutorialIndex + 1) + '/' + M.TUTORIAL_STAGES.length
-        : match.mode === 'mission'
-          ? match.quest
-            ? match.quest.title + (stars ? ' ' + starGlyph(stars) : '')
-            : '任務'
+    if (match.mode === 'timeattack') {
+      var bestTa = (career && career.timeAttackBest) || { bestScore: players[0].state.score, bestChain: chain };
+      ui.resultTitle.textContent = won ? '🔥 Fever 2分衝榜結算' : '衝榜提前結束';
+      ui.resultSummary.textContent =
+        '最終得分 ' + players[0].state.score.toLocaleString() + ' 分 · 最大連鎖 ' + chain + ' 連鎖！';
+      ui.resultP1Score.textContent = String(players[0].state.score);
+      ui.resultP1Chain.textContent = String(chain);
+      ui.resultP2Score.textContent = (bestTa.bestScore || players[0].state.score).toLocaleString() + ' 分';
+      ui.resultP2Chain.textContent = Math.max(0, Math.ceil(match.timeLeftMs / 1000)) + ' 秒';
+    } else {
+      ui.resultTitle.textContent = won
+        ? match.mode === 'tutorial'
+          ? '教室過關'
           : match.mode === 'daily'
-            ? '每日 ' + (match.quest && match.quest.dateKey ? match.quest.dateKey : '')
-            : '自由練習';
-    ui.resultP2Chain.textContent = match.timeLimitSec
-      ? match.movesLeft + ' 手 / ' + Math.max(0, Math.ceil(match.timeLeftMs / 1000)) + ' 秒'
-      : String(match.movesLeft);
+            ? '每日通關'
+            : '任務成功'
+        : '再試一次';
+      ui.resultSummary.textContent =
+        won && match.quest ? questSuccessSummary(chain, stars) : summary;
+      ui.resultP1Score.textContent = String(players[0].state.score);
+      ui.resultP1Chain.textContent = String(chain);
+      ui.resultP2Score.textContent =
+        match.mode === 'tutorial'
+          ? '教室 ' + (match.tutorialIndex + 1) + '/' + M.TUTORIAL_STAGES.length
+          : match.mode === 'mission'
+            ? match.quest
+              ? match.quest.title + (stars ? ' ' + starGlyph(stars) : '')
+              : '任務'
+            : match.mode === 'daily'
+              ? '每日 ' + (match.quest && match.quest.dateKey ? match.quest.dateKey : '')
+              : '自由練習';
+      ui.resultP2Chain.textContent = match.timeLimitSec
+        ? match.movesLeft + ' 手 / ' + Math.max(0, Math.ceil(match.timeLeftMs / 1000)) + ' 秒'
+        : String(match.movesLeft);
+    }
     ui.overlay.hidden = false;
     document.getElementById('result-restart').focus();
     updateMatchStatus();
@@ -1088,10 +1954,51 @@
       player.state.phase = 'over';
       player.state.softDrop = false;
       updateStats(player);
+      updateFeverHud(player);
     });
 
-    // Replay hook: only vs-CPU career counts (skip local 2P).
-    if (!isVersusMode()) {
+    var customTitle = null;
+    var customSummary = null;
+    if (match.mode === 'arcade') {
+      var stages = getArcadeStages();
+      match.arcadeTotalElapsedMs += match.elapsedMs;
+      match.arcadeBestMaxChain = Math.max(match.arcadeBestMaxChain, players[0].state.maxChain);
+      career = L.noteMaxChain(career, players[0].state.maxChain, null);
+      if (winner === players[0]) {
+        var clearedNow = match.arcadeStageIndex + 1;
+        if (match.arcadeStageIndex < stages.length - 1) {
+          if (typeof L.recordArcadeProgress === 'function') {
+            career = L.recordArcadeProgress(career, clearedNow, false, '');
+          }
+          ui.resultNext.textContent = '前往第 ' + (match.arcadeStageIndex + 2) + ' 戰 →';
+          ui.resultNext.value = 'arcade-next';
+          ui.resultNext.hidden = false;
+          customTitle = '第 ' + clearedNow + ' 戰突破！';
+          customSummary = summary + ' 準備迎戰下一位魔導對手！';
+        } else {
+          var rank = rateArcade(match.arcadeTotalElapsedMs / 1000, match.arcadeBestMaxChain);
+          if (typeof L.recordArcadeProgress === 'function') {
+            career = L.recordArcadeProgress(career, stages.length, true, rank);
+          }
+          customTitle = '🏆 魔導錦標賽制霸 · 評價 ' + rank;
+          customSummary =
+            '四連戰全勝！總耗時 ' +
+            Math.max(1, Math.round(match.arcadeTotalElapsedMs / 1000)) +
+            ' 秒 · 最高 ' +
+            match.arcadeBestMaxChain +
+            ' 連鎖 · 獲得 ' +
+            rank +
+            ' 級稱號！';
+        }
+      } else if (typeof L.recordArcadeProgress === 'function') {
+        career = L.recordArcadeProgress(career, match.arcadeStageIndex, false, '');
+      }
+      career = L.withPrefs(career, ui.difficultySelect.value, 'arcade');
+      saveCareer();
+      refreshCareerUi();
+      ui.resultCareer.hidden = false;
+    } else if (!isVersusMode()) {
+      // Replay hook: only vs-CPU career counts (skip local 2P).
       career = L.recordCpuResult(career, winner === players[0], ui.difficultySelect.value);
       career = L.noteMaxChain(career, players[0].state.maxChain, ui.difficultySelect.value);
       career = L.withPrefs(career, ui.difficultySelect.value, 'cpu');
@@ -1119,14 +2026,15 @@
       ui.playerCardP2.classList.toggle('is-victorious', winner === players[1]);
       ui.playerCardP2.classList.toggle('is-defeated', winner !== players[1]);
     }
-    ui.resultTitle.textContent = winner.label + ' 勝利';
-    ui.resultSummary.textContent = summary;
+    ui.resultTitle.textContent = customTitle || (winner.label + ' 勝利');
+    ui.resultSummary.textContent = customSummary || summary;
     ui.resultP1Score.textContent = String(players[0].state.score);
     ui.resultP1Chain.textContent = String(players[0].state.maxChain);
     ui.resultP2Score.textContent = String(players[1].state.score);
     ui.resultP2Chain.textContent = String(players[1].state.maxChain);
     ui.overlay.hidden = false;
-    document.getElementById('result-restart').focus();
+    if (!ui.resultNext.hidden) ui.resultNext.focus();
+    else document.getElementById('result-restart').focus();
     updateMatchStatus();
     refreshAssistButtons();
     if (players[0] && players[0].state) updateTacticalTelemetry(players[0].state);
@@ -1136,12 +2044,26 @@
     return !match.over && !match.paused && player.state && !player.state.over && player.state.phase === 'control' && player.state.pair;
   }
 
+  function maybeResetLockTimer(state, wasGrounded) {
+    var nowGrounded = L.movePair(state.board, state.pair, 1, 0) === null;
+    if (!wasGrounded && !nowGrounded) {
+      state.lockTimer = 0;
+      return;
+    }
+    if (state.lockResets < LOCK_RESET_CAP) {
+      state.lockTimer = 0;
+      state.lockResets += 1;
+    }
+  }
+
   function moveSideways(player, dCol) {
     if (!canControl(player)) return false;
-    var moved = L.movePair(player.state.board, player.state.pair, 0, dCol);
+    var state = player.state;
+    var wasGrounded = L.movePair(state.board, state.pair, 1, 0) === null;
+    var moved = L.movePair(state.board, state.pair, 0, dCol);
     if (!moved) return false;
-    player.state.pair = moved;
-    player.state.lockTimer = 0;
+    state.pair = moved;
+    maybeResetLockTimer(state, wasGrounded);
     A.playMove();
     if (J) J.onMove();
     return true;
@@ -1149,10 +2071,12 @@
 
   function rotate(player, dir) {
     if (!canControl(player)) return false;
-    var rotated = L.rotatePair(player.state.board, player.state.pair, dir);
-    if (rotated === player.state.pair) return false;
-    player.state.pair = rotated;
-    player.state.lockTimer = 0;
+    var state = player.state;
+    var wasGrounded = L.movePair(state.board, state.pair, 1, 0) === null;
+    var rotated = L.rotatePair(state.board, state.pair, dir);
+    if (rotated === state.pair) return false;
+    state.pair = rotated;
+    maybeResetLockTimer(state, wasGrounded);
     A.playRotate();
     if (J) J.onRotate();
     return true;
@@ -1174,7 +2098,18 @@
     if (!player.isCpu && isUndoAllowed()) pushUndoSnapshot();
     clearHint();
     var state = player.state;
-    state.board = L.lockPair(state.board, state.pair);
+    var lockedPair = state.pair;
+    var lockedChild = L.childPos(lockedPair);
+    state.board = L.lockPair(state.board, lockedPair);
+    state.landBounce = prefersReducedMotion
+      ? null
+      : {
+          cells: [
+            { r: lockedPair.row, c: lockedPair.col },
+            { r: lockedChild.row, c: lockedChild.col },
+          ],
+          startMs: global.performance.now(),
+        };
     state.pair = null;
     state.chain = 0;
     if (isSoloMode() && match.quest && player === players[0]) {
@@ -1208,20 +2143,48 @@
 
   function afterSettle(player) {
     var state = player.state;
+    var char = getCharacter(player.charId);
     state.settle = null;
     var groups = L.findGroups(state.board);
     if (groups.length > 0) {
       state.chain += 1;
       if (state.chain > state.maxChain) state.maxChain = state.chain;
       var step = L.stepScore(groups, state.chain);
-      state.score += step.score;
+      var stepScoreVal = step.score;
+      if (state.chain >= 4 && (char.chainBonusMult || 1) > 1) {
+        stepScoreVal = Math.round(stepScoreVal * char.chainBonusMult);
+      }
+      if (state.inFever) {
+        stepScoreVal = Math.round(stepScoreVal * FEVER_DAMAGE_MULT);
+      }
+      state.score += stepScoreVal;
       state.totalCleared += step.cleared;
       state.level = 1 + Math.floor(state.totalCleared / PUYOS_PER_LEVEL);
-      if (!isSoloMode()) {
-        state.outgoingGarbage += Math.floor(step.score / currentGarbageRate());
+
+      var outgoing = !isSoloMode() ? Math.floor(stepScoreVal / currentGarbageRate()) : 0;
+      var allClearBurst = false;
+      var allClearBonusGarbage = char.allClearBonusGarbage || 30;
+      if (state.allClearAura) {
+        state.allClearAura = false;
+        allClearBurst = true;
+        if (!isSoloMode()) {
+          outgoing += allClearBonusGarbage;
+        } else {
+          state.score += L.ALL_CLEAR_BONUS;
+        }
       }
+      if (!isSoloMode()) {
+        state.outgoingGarbage += outgoing;
+      }
+
+      chargePurifySkill(player, 1);
+      spawnPopVfx(player, groups, state.chain);
+
       A.playPop(state.chain);
       if (J) J.onPop(state.chain, player.field);
+      if (state.chain >= 2) {
+        triggerCutin(player, state.chain);
+      }
       if (state.chain >= 7 && J) {
         if (typeof J.onMegaBurst === 'function') {
           J.onMegaBurst(state.chain, player.field);
@@ -1242,32 +2205,76 @@
           J.shake(arena, Math.min(2.0, 1.25 + extraArena * 0.2));
         }
       }
+      var popupTitle = allClearBurst
+        ? '✨ 全消爆發！'
+        : (state.chain > 1 ? state.chain + ' 連鎖！' : '消除！');
+      var popupDetail = allClearBurst
+        ? (!isSoloMode()
+            ? ('+' + stepScoreVal + ' · 全消 +' + allClearBonusGarbage + ' 垃圾！')
+            : ('+' + (stepScoreVal + L.ALL_CLEAR_BONUS) + ' 全消加分！'))
+        : ('+' + stepScoreVal + (state.inFever ? ' (FEVER)' : ''));
       showPopup(
         player,
-        state.chain > 1 ? state.chain + ' 連鎖！' : '消除！',
-        '+' + step.score,
-        state.chain
+        popupTitle,
+        popupDetail,
+        allClearBurst ? Math.max(state.chain, 5) : state.chain
       );
       state.pop = { groups: groups, elapsed: 0 };
       state.phase = 'pop';
       updateStats(player);
+      updateFeverHud(player);
       return;
     }
 
     if (state.chain > 0 && L.isBoardEmpty(state.board)) {
       state.score += L.ALL_CLEAR_BONUS;
-      if (!isSoloMode()) {
-        state.outgoingGarbage += Math.floor(L.ALL_CLEAR_BONUS / currentGarbageRate());
-      }
+      state.allClearAura = true;
       A.playAllClear();
       flashAllClear();
       if (J) J.onAllClear(player.field);
-      showPopup(player, '全消！', '+' + L.ALL_CLEAR_BONUS, 5);
+      showPopup(
+        player,
+        '✨ 全消蓄能！',
+        !isSoloMode()
+          ? ('+' + L.ALL_CLEAR_BONUS + ' · 下波消除 +' + (char.allClearBonusGarbage || 30) + '垃圾')
+          : ('+' + L.ALL_CLEAR_BONUS + ' · 下波消除 +2100分'),
+        5
+      );
     }
 
     var finishedChain = state.chain;
     state.chain = 0;
+
+    if (!state.inFever && isFeverEnabledMode()) {
+      if (match.mode === 'timeattack') {
+        if (finishedChain >= 4) addFeverOrbs(player, 3);
+        else if (finishedChain >= 2) addFeverOrbs(player, 2);
+      } else if (isCompetitiveMode() && finishedChain >= 4) {
+        addFeverOrbs(player, 1);
+      }
+    }
+
+    if (state.inFever) {
+      if (finishedChain >= 2) {
+        state.feverTimerMs = Math.min(
+          state.feverMaxMs,
+          state.feverTimerMs + Math.round(FEVER_EXTEND_SEC * 1000)
+        );
+        state.feverChainLevel = Math.min(8, state.feverChainLevel + 1);
+        if (state.feverTimerMs > 0) {
+          loadNextFeverBoard(player);
+        } else {
+          exitFever(player);
+        }
+      } else if (state.feverTimerMs <= 0 || L.isDead(state.board)) {
+        exitFever(player);
+      } else if (countNonEmpty(state.board) < 4) {
+        loadNextFeverBoard(player);
+      }
+    }
+
     updateStats(player);
+    updateFeverHud(player);
     if (match.quest) updateQuestHud();
 
     if (isSoloMode() && match.quest && questGoalReached(player, finishedChain)) {
@@ -1302,16 +2309,21 @@
       player.status.textContent = '暫停中';
       return;
     }
+    if (state.inFever) {
+      player.status.textContent =
+        '🔥 FEVER ' + (Math.max(0, state.feverTimerMs) / 1000).toFixed(1) + 's · 瞄準發光點火位！';
+      return;
+    }
     if (player.isCpu) {
       player.status.textContent = state.garbageJustDropped > 0
-        ? 'CPU 本回合先吃 ' + state.garbageJustDropped + ' 顆垃圾'
+        ? player.label + ' 本回合先吃 ' + state.garbageJustDropped + ' 顆垃圾'
         : state.incomingGarbage > 0
-          ? 'CPU 後面還有 ' + state.incomingGarbage + ' 顆垃圾排隊'
+          ? player.label + ' 後面還有 ' + state.incomingGarbage + ' 顆垃圾排隊'
           : state.cpuSearch
-            ? 'CPU ' + match.difficulty.label + ' 深度思考中…'
+            ? player.label + ' (' + match.difficulty.label + ') 深度思考中…'
             : state.cpuPlan
-              ? 'CPU ' + match.difficulty.label + ' 思考完成，準備落子'
-              : 'CPU 正在思考';
+              ? player.label + ' 準備落子'
+              : player.label + ' 正在思考';
       return;
     }
 
@@ -1331,7 +2343,9 @@
 
   function updateMatchStatus() {
     if (match.over) {
-      if (isSoloMode()) {
+      if (match.mode === 'timeattack') {
+        ui.matchStatus.textContent = 'Fever 2分衝榜結束！按再玩一局挑戰更高分數。';
+      } else if (isSoloMode()) {
         ui.matchStatus.textContent = match.winner
           ? '過關！可再開下一任務或進入自由練習。'
           : '尚未達標，按重新開始再挑戰。';
@@ -1340,6 +2354,14 @@
       }
     } else if (match.paused) {
       ui.matchStatus.textContent = '對戰已暫停。';
+    } else if (match.mode === 'arcade') {
+      var stages = getArcadeStages();
+      var st = stages[Math.min(match.arcadeStageIndex, stages.length - 1)] || stages[0];
+      ui.matchStatus.textContent = st.title + ' — 「' + st.quote + '」（相殺可充能 Fever 進入 3–8 連鎖殘局！）';
+    } else if (match.mode === 'timeattack') {
+      ui.matchStatus.textContent =
+        'Fever 2分衝榜：每次 2+ 連鎖快速充能 Fever 珠，衝進 Fever 殘局連爆高分！剩餘 ' +
+        formatClockMMSS(match.timeLeftMs);
     } else if (match.mode === 'mission' && match.quest) {
       ui.matchStatus.textContent =
         match.quest.title +
@@ -1373,27 +2395,29 @@
     } else if (match.mode === 'practice') {
       ui.matchStatus.textContent = '自由練習：沒有對手與垃圾，專心練連鎖。生涯最大連鎖會寫入統計。';
     } else if (isVersusMode()) {
-      ui.matchStatus.textContent = '雙人同機：1P 用方向鍵/Z/X/Space，2P 用 A/D/S/Q/E/W/Shift。垃圾預告先顯示再分批落下。';
+      ui.matchStatus.textContent = '雙人同機（公平同序）：1P 方向鍵/Z/X/Space，2P A/D/S/Q/E/W/Shift。相殺充能 Fever！';
     } else {
-      ui.matchStatus.textContent = '難度 ' + match.difficulty.label + '：CPU 會做 '
-        + match.difficulty.lookahead + ' 手前瞻'
-        + (match.difficulty.asyncPlan ? '（分幀思考，不卡住畫面）' : '')
-        + (match.difficulty.buildBias > 0.5 ? '並主動蓄連鎖／伺機反擊' : '')
-        + '，垃圾每回合最多落下 '
-        + match.difficulty.garbageDropCap + ' 顆。';
+      ui.matchStatus.textContent = '難度 ' + match.difficulty.label + '（公平同序 · 3色開局保護）：相殺垃圾充能 Fever，全消蓄能下波爆發！';
     }
   }
 
   function showPopup(player, title, detail, intensity) {
     var chainNum = intensity > 1 ? intensity : 0;
-    var isFever = chainNum >= 4 || (title && (title.indexOf('全清') >= 0 || title.indexOf('All Clear') >= 0 || title.indexOf('全消') >= 0));
+    var isSpecialTitle = title && (
+      title.indexOf('全清') >= 0 ||
+      title.indexOf('All Clear') >= 0 ||
+      title.indexOf('全消') >= 0 ||
+      title.indexOf('FEVER') >= 0 ||
+      title.indexOf('淨化') >= 0
+    );
+    var isFever = chainNum >= 4 || isSpecialTitle;
     var isMega = chainNum >= 7;
     var feverBannerHtml = isMega
       ? '<div class="fever-banner-badge is-mega-burst"><img class="fever-banner-img" src="./art/banner-fever.jpg" alt="FEVER MEGA BURST!!" /></div>'
       : (isFever
         ? '<div class="fever-banner-badge"><img class="fever-banner-img" src="./art/banner-fever.jpg" alt="FEVER!!" /></div>'
         : '');
-    if (chainNum > 1 && !prefersReducedMotion) {
+    if (chainNum > 1 && !isSpecialTitle && !prefersReducedMotion) {
       player.popup.innerHTML =
         feverBannerHtml +
         '<strong><span class="chain-count" data-target="' +
@@ -1470,6 +2494,7 @@
         break;
       }
       state.pair = moved;
+      state.lockResets = 0;
       state.fallProgress -= 1;
       if (state.softDrop && !player.isCpu) {
         state.score += 1;
@@ -1500,6 +2525,25 @@
     players[0].state.incomingGarbage = res.playerA.incomingGarbage;
     players[1].state.outgoingGarbage = res.playerB.outgoingGarbage;
     players[1].state.incomingGarbage = res.playerB.incomingGarbage;
+
+    var mutual = res.mutualClash || 0;
+    var cancelA = res.selfCancelA || 0;
+    var cancelB = res.selfCancelB || 0;
+    var totalCanceled = mutual + cancelA + cancelB;
+    if (totalCanceled > 0) {
+      safeAudio('playOffset', totalCanceled);
+      triggerOffsetCallout(totalCanceled);
+      if (cancelA > 0 || mutual > 0) {
+        var charA = getCharacter(players[0].charId);
+        addFeverOrbs(players[0], 1 + (charA.feverChargeBonus || 0));
+        chargePurifySkill(players[0], 1);
+      }
+      if (cancelB > 0 || mutual > 0) {
+        var charB = getCharacter(players[1].charId);
+        addFeverOrbs(players[1], 1 + (charB.feverChargeBonus || 0));
+        chargePurifySkill(players[1], 1);
+      }
+    }
   }
 
   function cpuDelay() {
@@ -1612,6 +2656,17 @@
   function updateCpu(player, dt) {
     var state = player.state;
     if (!player.isCpu || !canControl(player)) return;
+    var cpuChar = getCharacter(player.charId);
+    if (
+      cpuChar.hasPurifySkill &&
+      (state.skillCharge || 0) >= (cpuChar.purifyChargeGoal || 3) &&
+      hasGarbageOnBoard(state.board)
+    ) {
+      if (triggerPurifySkill(player)) {
+        state.cpuPlan = null;
+        state.cpuSearch = null;
+      }
+    }
     if (state.cpuSearch) {
       continueCpuSearch(player);
       return;
@@ -1678,12 +2733,23 @@
       return;
     }
 
-    if (isVersusMode() || match.mode === 'cpu') {
+    if (isVersusMode() || match.mode === 'cpu' || match.mode === 'arcade') {
       match.elapsedMs += dt;
       updateMarginHud(false);
     }
 
-    if (isQuestMode() && match.timeLimitSec > 0 && match.quest) {
+    if (match.mode === 'timeattack' && match.timeLimitSec > 0) {
+      var prevTaSec = Math.ceil(match.timeLeftMs / 1000);
+      match.timeLeftMs = Math.max(0, match.timeLeftMs - dt);
+      if (Math.ceil(match.timeLeftMs / 1000) !== prevTaSec) {
+        updateTimeAttackHud();
+      }
+      if (match.timeLeftMs <= 0) {
+        updateTimeAttackHud();
+        finishSolo(true, '2 分鐘 Fever 衝榜結束！');
+        return;
+      }
+    } else if (isQuestMode() && match.timeLimitSec > 0 && match.quest) {
       var prevSec = Math.ceil(match.timeLeftMs / 1000);
       match.timeLeftMs = Math.max(0, match.timeLeftMs - dt);
       if (match.timeLeftMs <= 0) {
@@ -1700,7 +2766,21 @@
       if (isSoloMode() && player !== players[0]) return;
       var state = player.state;
       if (state.over) return;
+      updateVfx(player, dt);
       if (state.phase === 'control') {
+        if (state.inFever) {
+          state.feverTimerMs = Math.max(0, state.feverTimerMs - dt);
+          var remSec = Math.ceil(state.feverTimerMs / 1000);
+          if (remSec <= 5 && remSec > 0 && remSec !== state.feverLastTickSec) {
+            state.feverLastTickSec = remSec;
+            safeAudio('playFeverTick');
+          }
+          if (state.feverTimerMs <= 0) {
+            exitFever(player);
+            spawnNext(player);
+            return;
+          }
+        }
         updateCpu(player, dt);
         updateControl(player, dt);
       } else if (state.phase === 'settle') {
@@ -1721,6 +2801,7 @@
     players.forEach(function (player) {
       if (isSoloMode() && player !== players[0]) return;
       updateStats(player);
+      updateFeverHud(player);
     });
     updateMatchStatus();
     refreshAssistButtons();
@@ -1732,9 +2813,9 @@
   }
 
   function popAppearance(t) {
-    if (t < 0.5) return { scale: 1, alpha: Math.floor(t * 14) % 2 === 0 ? 1 : 0.3 };
+    if (t < 0.5) return { scale: 1, alpha: Math.floor(t * 14) % 2 === 0 ? 1 : 0.3, popFlash: t * 2 };
     var u = (t - 0.5) / 0.5;
-    return { scale: 1 + 0.45 * u, alpha: 1 - u };
+    return { scale: 1 + 0.45 * u, alpha: 1 - u, popFlash: 1 - u * 0.5 };
   }
 
   function buildSprites(player) {
@@ -1742,6 +2823,22 @@
     var sprites = [];
     var hidden = {};
     var popping = {};
+    var bounceMap = {};
+
+    if (state.landBounce && !prefersReducedMotion) {
+      var bElapsed = global.performance.now() - state.landBounce.startMs;
+      if (bElapsed >= 0 && bElapsed < LAND_BOUNCE_MS) {
+        var bt = bElapsed / LAND_BOUNCE_MS;
+        var bAmp = Math.sin(bt * Math.PI * 2) * (1 - bt) * 0.22;
+        var bScaleX = 1 + bAmp;
+        var bScaleY = 1 - bAmp * 0.85;
+        state.landBounce.cells.forEach(function (cell) {
+          bounceMap[cell.r + ',' + cell.c] = { scaleX: bScaleX, scaleY: bScaleY };
+        });
+      } else {
+        state.landBounce = null;
+      }
+    }
 
     if (state.phase === 'settle') {
       state.settle.moves.forEach(function (move) {
@@ -1764,12 +2861,16 @@
         var key = row + ',' + col;
         if (hidden[key]) continue;
         var look2 = popping[key];
+        var bounce = bounceMap[key];
         sprites.push({
           row: row,
           col: col,
           color: color,
           scale: look2 ? look2.scale : 1,
+          scaleX: bounce ? bounce.scaleX : 1,
+          scaleY: bounce ? bounce.scaleY : 1,
           alpha: look2 ? look2.alpha : 1,
+          popFlash: look2 ? look2.popFlash : 0,
           eyes: color !== L.GARBAGE,
         });
       }
@@ -1791,25 +2892,50 @@
     if (state.pair) {
       var offset = state.fallProgress;
       var child = L.childPos(state.pair);
-      sprites.push({ row: state.pair.row + offset, col: state.pair.col, color: state.pair.axis, connect: false });
-      sprites.push({ row: child.row + offset, col: child.col, color: state.pair.child, connect: false });
+      var isDouble = !!(state.inFever && state.pair.axis === state.pair.child);
+      sprites.push({
+        row: state.pair.row + offset,
+        col: state.pair.col,
+        color: state.pair.axis,
+        connect: false,
+        isPowerDouble: isDouble,
+      });
+      sprites.push({
+        row: child.row + offset,
+        col: child.col,
+        color: state.pair.child,
+        connect: false,
+        isPowerDouble: isDouble,
+      });
     }
 
     return sprites;
   }
 
   function drawPlayer(player) {
-    R.drawFieldBackground(player.fieldCtx, L.COLS, L.ROWS, CELL);
-    R.drawFieldMarkers(player.fieldCtx, L.COLS, L.HIDDEN_ROWS, L.SPAWN_COL, CELL);
+    var ctx = player.fieldCtx;
+    var state = player.state;
+    var timeSec = global.performance.now() / 1000;
 
-    if (player.state.pair && player.state.phase === 'control' && !match.over) {
-      var landing = L.dropPair(player.state.board, player.state.pair);
+    R.drawFieldBackground(ctx, L.COLS, L.ROWS, CELL);
+    R.drawFieldMarkers(ctx, L.COLS, L.HIDDEN_ROWS, L.SPAWN_COL, CELL);
+
+    if (state.inFever && typeof R.drawFeverOverlay === 'function') {
+      R.drawFeverOverlay(ctx, L.COLS, L.ROWS, CELL, timeSec, Math.max(0, state.feverTimerMs / 1000));
+    }
+
+    if (state.allClearAura && typeof R.drawAllClearAura === 'function') {
+      R.drawAllClearAura(ctx, L.COLS, L.ROWS, CELL, timeSec);
+    }
+
+    if (state.pair && state.phase === 'control' && !match.over) {
+      var landing = L.dropPair(state.board, state.pair);
       var landingChild = L.childPos(landing);
       R.drawGhost(
-        player.fieldCtx,
+        ctx,
         [
-          { row: landing.row, col: landing.col },
-          { row: landingChild.row, col: landingChild.col },
+          { row: landing.row, col: landing.col, color: state.pair.axis },
+          { row: landingChild.row, col: landingChild.col, color: state.pair.child },
         ],
         CELL,
         0
@@ -1817,12 +2943,29 @@
     }
 
     if (player === players[0] && hintCells && hintUntil > global.performance.now()) {
-      R.drawHint(player.fieldCtx, hintCells, CELL, 0);
+      R.drawHint(ctx, hintCells, CELL, 0);
     } else if (player === players[0] && hintCells) {
       clearHint();
     }
 
-    R.drawSprites(player.fieldCtx, buildSprites(player), CELL, 0);
+    R.drawSprites(ctx, buildSprites(player), CELL, 0);
+
+    if (state.inFever && state.feverBoardHint && typeof R.drawTriggerBeacon === 'function') {
+      R.drawTriggerBeacon(
+        ctx,
+        state.feverBoardHint.col,
+        state.feverBoardHint.row,
+        state.feverBoardHint.color,
+        CELL,
+        0,
+        timeSec
+      );
+    }
+
+    if (state.vfx && state.vfx.length > 0 && typeof R.drawVfx === 'function') {
+      R.drawVfx(ctx, state.vfx, CELL, 0);
+    }
+
     drawNext(player);
   }
 
@@ -1857,7 +3000,7 @@
 
   var HANDLED_KEYS = {
     ArrowLeft: true, ArrowRight: true, ArrowDown: true, ArrowUp: true, ' ': true,
-    z: true, Z: true, x: true, X: true, p: true, P: true, r: true, R: true,
+    z: true, Z: true, x: true, X: true, c: true, C: true, p: true, P: true, r: true, R: true,
     u: true, U: true, h: true, H: true,
     a: true, A: true, d: true, D: true, s: true, S: true,
     q: true, Q: true, e: true, E: true, w: true, W: true,
@@ -1896,6 +3039,7 @@
     else if (key === 'ArrowUp' || key === 'x' || key === 'X') rotate(players[0], 1);
     else if (key === 'z' || key === 'Z') rotate(players[0], -1);
     else if (key === ' ') hardDrop(players[0]);
+    else if (key === 'c' || key === 'C') triggerPurifySkill(players[0]);
     else if (isVersusMode() && (key === 'a' || key === 'A')) startDas(1, -1);
     else if (isVersusMode() && (key === 'd' || key === 'D')) startDas(1, 1);
     else if (isVersusMode() && (key === 's' || key === 'S')) players[1].state.softDrop = true;
@@ -2166,7 +3310,13 @@
     }
 
     if (tactical.radarProbeChain && tactical.radarProbeCol) {
-      if (state.pair && !match.over) {
+      if (competitiveClean) {
+        tactical.radarProbeChain.textContent = '純淨模式已隱藏';
+        tactical.radarProbeCol.textContent = '-';
+        if (tactical.mobileProbeVal) {
+          tactical.mobileProbeVal.textContent = '純淨模式';
+        }
+      } else if (state.pair && !match.over) {
         var probe = T.findOptimalPlacement(state.board, state.pair);
         if (probe && probe.maxChain >= 2) {
           tactical.radarProbeChain.textContent = probe.maxChain + ' 連鎖 (' + probe.bestChainScore + '分)';
@@ -2366,7 +3516,51 @@
         persistPrefs();
       }
     }
+    if (match.mode === 'arcade' && match.winner !== players[0]) {
+      resetMatch({ keepArcadeRun: true });
+      return;
+    }
     resetMatch();
+  }
+
+  if (ui.rosterBar) {
+    ui.rosterBar.addEventListener('click', function (event) {
+      var btn = event.target && event.target.closest ? event.target.closest('.char-pill[data-char]') : null;
+      if (!btn) return;
+      var nextChar = btn.getAttribute('data-char');
+      if (!nextChar || nextChar === selectedCharId) return;
+      selectedCharId = getCharacter(nextChar).id;
+      if (typeof L.withCharacter === 'function') {
+        career = L.withCharacter(career, selectedCharId);
+        saveCareer();
+      }
+      syncCharacterUi();
+      safeAudio('playMove');
+      resetMatch();
+    });
+  }
+
+  if (ui.radarCleanBtn) {
+    ui.radarCleanBtn.addEventListener('click', function () {
+      competitiveClean = !competitiveClean;
+      if (typeof L.withCompetitiveClean === 'function') {
+        career = L.withCompetitiveClean(career, competitiveClean);
+        saveCareer();
+      }
+      applyCompetitiveCleanUi();
+      if (players[0] && players[0].state) {
+        lastTacticalTelemetryTime = 0;
+        updateTacticalTelemetry(players[0].state);
+      }
+    });
+  }
+
+  if (ui.p1SkillBtn) {
+    ui.p1SkillBtn.addEventListener('click', function () {
+      if (triggerPurifySkill(players[0]) && players[0].field) {
+        players[0].field.focus({ preventScroll: true });
+      }
+    });
   }
 
   ui.pauseButton.addEventListener('click', closeSettings);
@@ -2393,9 +3587,14 @@
     });
   }
   document.getElementById('btn-restart').addEventListener('click', closeSettings);
-  document.getElementById('btn-restart').addEventListener('click', resetMatch);
+  document.getElementById('btn-restart').addEventListener('click', function () { resetMatch(); });
   document.getElementById('result-restart').addEventListener('click', advanceTutorialOrReset);
   ui.resultNext.addEventListener('click', function () {
+    if (match.mode === 'arcade' && ui.resultNext.value === 'arcade-next') {
+      match.arcadeStageIndex = Math.min(getArcadeStages().length - 1, match.arcadeStageIndex + 1);
+      resetMatch({ keepArcadeRun: true });
+      return;
+    }
     ui.missionSelect.value = ui.resultNext.value;
     resetMatch();
   });
@@ -2406,7 +3605,7 @@
     ui.modeSelect.focus();
     ui.modeSelect.scrollIntoView({ block: 'center' });
   });
-  ui.colorSelect.addEventListener('change', resetMatch);
+  ui.colorSelect.addEventListener('change', function () { resetMatch(); });
   ui.difficultySelect.addEventListener('change', function () {
     persistPrefs();
     refreshCareerUi();
@@ -2414,6 +3613,7 @@
   });
   ui.modeSelect.addEventListener('change', function () {
     if (ui.modeSelect.value === 'tutorial') match.tutorialIndex = 0;
+    if (ui.modeSelect.value === 'arcade') match.arcadeStageIndex = 0;
     persistPrefs();
     resetMatch();
   });
@@ -2465,6 +3665,8 @@
   });
   career = loadCareer();
   applySavedPrefs();
+  syncCharacterUi();
+  applyCompetitiveCleanUi();
   refreshMissionSelect();
   refreshThemeSelect();
   applyBoardTheme();

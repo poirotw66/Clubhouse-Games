@@ -174,6 +174,52 @@
     }
   }
 
+  function playOffset(clashedCount) {
+    if (muted) return;
+    var c = Math.max(1, Number(clashedCount) || 1);
+    var lift = Math.min(1.45, 1 + Math.min(c, 30) * 0.015);
+    playTone(660 * lift, 'triangle', 0.09, 0, 0.09, 988 * lift);
+    playTone(880 * lift, 'sine', 0.12, 0.03, 0.075, 1318.5 * lift);
+    if (c >= 6) {
+      playTone(1318.5 * lift, 'sine', 0.14, 0.06, 0.06);
+    }
+  }
+
+  function playFeverStart() {
+    if (muted) return;
+    playTone(523.25, 'triangle', 0.12, 0, 0.10);
+    playTone(659.25, 'triangle', 0.12, 0.06, 0.10);
+    playTone(783.99, 'triangle', 0.14, 0.12, 0.11);
+    playTone(1046.5, 'sine', 0.24, 0.18, 0.12, 1174.66);
+    playTone(1318.5, 'sine', 0.28, 0.22, 0.09);
+    playTone(130.81, 'sine', 0.26, 0.18, 0.12);
+  }
+
+  function playFeverTick() {
+    if (muted) return;
+    playTone(987.77, 'square', 0.045, 0, 0.045, 880);
+    playTone(1318.5, 'sine', 0.04, 0.015, 0.03);
+  }
+
+  function playSkill() {
+    if (muted) return;
+    playTone(440, 'sine', 0.18, 0, 0.09, 880);
+    playTone(659.25, 'triangle', 0.20, 0.04, 0.08, 1318.5);
+    playTone(1046.5, 'sine', 0.24, 0.09, 0.075, 1567.98);
+  }
+
+  function playGarbageDrop(count) {
+    if (muted) return;
+    var c = Math.max(1, Number(count) || 1);
+    var heavy = c >= 6;
+    var vol = heavy ? 0.13 : 0.085;
+    playTone(heavy ? 145 : 190, 'sawtooth', heavy ? 0.16 : 0.10, 0, vol, heavy ? 68 : 95);
+    playTone(heavy ? 95 : 130, 'triangle', heavy ? 0.20 : 0.12, 0.02, vol * 0.9, 52);
+    if (c >= 18) {
+      playTone(65.41, 'sine', 0.24, 0.04, 0.14);
+    }
+  }
+
   function playAllClear() {
     callShared('playWin');
   }
@@ -204,6 +250,11 @@
     playRotate: playRotate,
     playLand: playLand,
     playPop: playPop,
+    playOffset: playOffset,
+    playFeverStart: playFeverStart,
+    playFeverTick: playFeverTick,
+    playSkill: playSkill,
+    playGarbageDrop: playGarbageDrop,
     playAllClear: playAllClear,
     playWin: playWin,
     playLose: playLose,

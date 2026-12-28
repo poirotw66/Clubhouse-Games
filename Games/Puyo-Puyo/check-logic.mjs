@@ -12,6 +12,7 @@ function loadScript(relPath, context) {
 
 const context = { window: {}, console };
 loadScript('src/js/logic.js', context);
+loadScript('src/js/fever-roster.js', context);
 loadScript('src/js/tactics.js', context);
 loadScript('src/js/missions.js', context);
 loadScript('src/js/daily.js', context);
@@ -19,6 +20,8 @@ loadScript('src/js/audio.js', context);
 loadScript('src/js/juice.js', context);
 
 const L = context.window.PuyoLogic;
+const R = context.window.PuyoRoster;
+const F = context.window.PuyoFever;
 const T = context.window.PuyoTactics;
 const M = context.window.PuyoMissions;
 const D = context.window.PuyoDaily;
@@ -1186,6 +1189,292 @@ function runTests() {
     // 6. PuyoJuice onMegaBurst integration
     assert.equal(typeof J.onMegaBurst, 'function', 'PuyoJuice exports onMegaBurst function');
     assert.equal(typeof J.onPop, 'function', 'PuyoJuice exports onPop function');
+  }
+
+  // =========================================================================
+  // Deepened Test Suite 7: PuyoRoster, PuyoFever, Arcade/TimeAttack & SFX
+  // =========================================================================
+  {
+    assert.ok(R, 'PuyoRoster module loaded');
+    assert.ok(F, 'PuyoFever module loaded');
+
+    function assertSameJson(actual, expected, msg) {
+      assert.equal(JSON.stringify(actual), JSON.stringify(expected), msg);
+    }
+
+    // 1. PuyoRoster constants, 4 characters, spells, arcade stages, ranking
+    assert.equal(R.LOCK_RESET_CAP, 10);
+    assert.equal(R.TIME_ATTACK_SEC, 120);
+    assert.equal(R.CHARACTERS.length, 4);
+    assertSameJson(
+      R.CHARACTERS.map(c => c.id),
+      ['amit', 'witch', 'alchemist', 'darklord']
+    );
+
+    R.CHARACTERS.forEach(function (ch) {
+      assert.ok(ch.name && ch.title && ch.role, `${ch.id} has metadata`);
+      assert.ok(ch.portrait && ch.accent && ch.glow, `${ch.id} has art/theme`);
+      assert.ok(ch.passiveLabel && ch.passiveDesc, `${ch.id} has passive copy`);
+      assert.equal(ch.spells.length, 7, `${ch.id} has 7 chain spells`);
+    });
+
+    assert.equal(R.byId('witch').name, '星詠魔女');
+    assert.equal(R.byId('alchemist').hasPurifySkill, true);
+    assert.equal(R.byId('alchemist').purifyChargeGoal, 3);
+    assert.equal(R.byId('alchemist').garbageCapDelta, -4);
+    assert.equal(R.byId('darklord').feverStartChain, 4);
+    assert.equal(R.byId('darklord').allClearBonusGarbage, 36);
+    assert.equal(R.byId('darklord').feverDoubleRate, 0.72);
+    assert.equal(R.byId('amit').feverChargeBonus, 1);
+    assert.equal(R.byId('witch').feverTimeBonusSec, 2);
+    assert.equal(R.byId('witch').chainBonusMult, 1.15);
+    assert.equal(R.byId('nonexistent').id, 'amit', 'unknown id falls back to amit');
+
+    assert.equal(R.spellFor('amit', 1), '火花！');
+    assert.equal(R.spellFor('amit', 0), '火花！', 'chain 0 clamps to index 0');
+    assert.equal(R.spellFor('amit', 7), '創世烈陽・終焉爆炎！');
+    assert.equal(R.spellFor('amit', 12), '創世烈陽・終焉爆炎！', 'chain > 7 clamps to last spell');
+    assert.equal(R.spellFor('darklord', 4), '冥界雷鳴！');
+
+    assert.equal(R.ARCADE_STAGES.length, 4);
+    assertSameJson(
+      R.ARCADE_STAGES.map(s => s.opponentId),
+      ['amit', 'alchemist', 'witch', 'darklord']
+    );
+    assertSameJson(
+      R.ARCADE_STAGES.map(s => s.difficulty),
+      ['normal', 'hard', 'master', 'nightmare']
+    );
+    assert.equal(R.rateArcadeRank(200, 2), 'S', 'fast clear earns S');
+    assert.equal(R.rateArcadeRank(500, 5), 'S', '5+ chain earns S');
+    assert.equal(R.rateArcadeRank(350, 2), 'A', '<= 420s earns A');
+    assert.equal(R.rateArcadeRank(600, 3), 'A', '3+ chain earns A');
+    assert.equal(R.rateArcadeRank(600, 2), 'B', 'slow low-chain clear earns B');
+
+    // 2. PuyoFever constants, PRNG, and deterministic shared queue with 3-color opening
+    assert.equal(F.FEVER_MAX_ORBS, 7);
+    assert.equal(F.FEVER_BASE_SEC, 15);
+    assert.equal(F.FEVER_EXTEND_SEC, 2.0);
+    assert.equal(F.FEVER_DAMAGE_MULT, 1.35);
+
+    const rngA = F.createSeededRng(424242);
+    const rngB = F.createSeededRng(424242);
+    for (let i = 0; i < 30; i += 1) {
+      const va = rngA();
+      const vb = rngB();
+      assert.equal(va, vb, 'seeded PRNG is strictly deterministic');
+      assert.ok(va >= 0 && va < 1, 'PRNG outputs in [0, 1)');
+    }
+
+    const q1 = F.createSharedQueue(1337, 4);
+    const q2 = F.createSharedQueue(1337, 4);
+    assert.equal(q1.length, 128, 'shared queue defaults to 128 pairs');
+    assert.equal(JSON.stringify(q1), JSON.stringify(q2), 'same seed produces identical queue');
+    const qShort = F.createSharedQueue(1337, 5, 24);
+    assert.equal(qShort.length, 24);
+
+    // Opening 3 pairs MUST strictly use only the first 3 colors across many seeds
+    const openingAllowed = new Set(L.ALL_COLORS.slice(0, 3));
+    let sawFourthOrFifthLater = false;
+    for (let seed = 1; seed <= 50; seed += 1) {
+      const q = F.createSharedQueue(seed * 997, 5, 32);
+      for (let idx = 0; idx < 3; idx += 1) {
+        assert.ok(openingAllowed.has(q[idx].axis), `seed ${seed} pair ${idx} axis uses 3-color opening`);
+        assert.ok(openingAllowed.has(q[idx].child), `seed ${seed} pair ${idx} child uses 3-color opening`);
+        assert.equal(q[idx].row, L.HIDDEN_ROWS);
+        assert.equal(q[idx].col, L.SPAWN_COL);
+        assert.equal(q[idx].rot, 0);
+      }
+      for (let idx = 3; idx < q.length; idx += 1) {
+        if (!openingAllowed.has(q[idx].axis) || !openingAllowed.has(q[idx].child)) {
+          sawFourthOrFifthLater = true;
+        }
+      }
+    }
+    assert.ok(sawFourthOrFifthLater, 'pairs 3+ draw from full colorCount palette');
+
+    // 3. Verified generateFeverBoard across chain levels 3..8 in both 4-color and 5-color
+    for (const colorCount of [4, 5]) {
+      const allowedColors = new Set(L.ALL_COLORS.slice(0, colorCount));
+      for (let level = 3; level <= 8; level += 1) {
+        for (let s = 1; s <= 15; s += 1) {
+          const rng = F.createSeededRng(colorCount * 10000 + level * 100 + s);
+          const fb = F.generateFeverBoard(level, colorCount, rng);
+          assert.equal(fb.chainLevel, level, `level ${level} (${colorCount}c) reports target chainLevel`);
+          assert.equal(L.findGroups(fb.board).length, 0, `level ${level} (${colorCount}c) board stable before drop`);
+          assert.ok(fb.triggerCol >= 0 && fb.triggerCol < L.COLS, 'triggerCol in bounds');
+          assert.ok(fb.triggerRow >= L.HIDDEN_ROWS && fb.triggerRow < L.ROWS, 'triggerRow in bounds');
+          assert.equal(fb.board[fb.triggerRow][fb.triggerCol], null, 'trigger cell is empty');
+          assert.ok(allowedColors.has(fb.triggerColor), 'triggerColor in palette');
+
+          // Every cell on board uses valid colors from the palette
+          for (let r = 0; r < L.ROWS; r += 1) {
+            for (let c = 0; c < L.COLS; c += 1) {
+              if (fb.board[r][c] !== null) {
+                assert.ok(allowedColors.has(fb.board[r][c]), `board cell color valid for ${colorCount}c`);
+              }
+            }
+          }
+
+          // Single-puyo trigger verification
+          const simSingle = L.simulateLock(fb.board, {
+            row: fb.triggerRow,
+            col: fb.triggerCol,
+            rot: 0,
+            axis: fb.triggerColor,
+            child: null,
+          }, L.GARBAGE_RATE);
+          assert.ok(
+            simSingle.chain >= level,
+            `level ${level} (${colorCount}c, seed ${s}) single trigger chain ${simSingle.chain} >= ${level}`
+          );
+
+          // Power-double trigger verification (dropping double triggerColor vertically on triggerCol)
+          if (fb.triggerRow >= L.HIDDEN_ROWS + 1) {
+            const simDouble = L.simulateLock(fb.board, {
+              row: fb.triggerRow,
+              col: fb.triggerCol,
+              rot: 0,
+              axis: fb.triggerColor,
+              child: fb.triggerColor,
+            }, L.GARBAGE_RATE);
+            assert.ok(
+              simDouble.chain >= level,
+              `level ${level} (${colorCount}c, seed ${s}) double trigger chain ${simDouble.chain} >= ${level}`
+            );
+          }
+        }
+      }
+    }
+    assert.equal(F.generateFeverBoard(1, 4, F.createSeededRng(7)).chainLevel, 3, 'chainLevel clamps min 3');
+    assert.equal(F.generateFeverBoard(12, 4, F.createSeededRng(7)).chainLevel, 8, 'chainLevel clamps max 8');
+
+    // 4. createFeverPair distribution check across characters
+    R.CHARACTERS.forEach(function (ch) {
+      const rng = F.createSeededRng(9001 + ch.id.length * 37);
+      let hasTrigger = 0;
+      let doubles = 0;
+      const N = 1000;
+      for (let i = 0; i < N; i += 1) {
+        const pair = F.createFeverPair('red', 4, ch.id, rng);
+        assert.equal(pair.row, L.HIDDEN_ROWS);
+        assert.equal(pair.col, L.SPAWN_COL);
+        assert.equal(pair.rot, 0);
+        if (pair.axis === 'red' || pair.child === 'red') hasTrigger += 1;
+        if (pair.axis === 'red' && pair.child === 'red') doubles += 1;
+      }
+      assert.ok(hasTrigger / N >= 0.65, `${ch.id} fever pair trigger rate >= 65% (got ${hasTrigger / N})`);
+      assert.ok(
+        Math.abs(doubles / N - ch.feverDoubleRate) < 0.06,
+        `${ch.id} double rate ~${ch.feverDoubleRate} (got ${doubles / N})`
+      );
+    });
+
+    // 5. applyPurifySkill: garbage removal, color conversion, and empty no-op
+    {
+      // Garbage removal (9 garbage cells -> removes 6 highest, applies gravity)
+      const gBoard = L.createBoard();
+      gBoard[12][0] = 'red';
+      gBoard[11][0] = L.GARBAGE;
+      gBoard[10][0] = L.GARBAGE;
+      gBoard[9][0] = L.GARBAGE;
+      gBoard[12][1] = L.GARBAGE;
+      gBoard[11][1] = L.GARBAGE;
+      gBoard[10][1] = L.GARBAGE;
+      gBoard[8][2] = 'blue';
+      gBoard[9][2] = L.GARBAGE;
+      gBoard[10][2] = L.GARBAGE;
+      gBoard[11][2] = L.GARBAGE;
+      gBoard[12][2] = 'green';
+      const origGarbage = gBoard.flat().filter(c => c === L.GARBAGE).length;
+      const res = F.applyPurifySkill(gBoard);
+      assert.equal(res.kind, 'garbage');
+      assert.equal(res.clearedCount, 6);
+      assert.equal(gBoard.flat().filter(c => c === L.GARBAGE).length, origGarbage, 'input board not mutated');
+      assert.equal(res.board.flat().filter(c => c === L.GARBAGE).length, 3, '3 garbage cells remain');
+      // Gravity settled the floating blue puyo in col 2
+      assert.equal(res.board[12][2], 'green');
+      assert.equal(res.board[10][2], 'blue', 'gravity dropped blue onto remaining garbage in col 2');
+
+      // Convert mode (no garbage): converts up to 2 highest isolated puyos to most abundant color
+      const cBoard = L.createBoard();
+      cBoard[12][0] = 'red';
+      cBoard[12][1] = 'red';
+      cBoard[12][2] = 'red';
+      cBoard[11][0] = 'blue';   // isolated (row 11)
+      cBoard[10][5] = 'green';  // isolated (row 10 - highest!)
+      cBoard[12][5] = 'yellow'; // isolated (row 12 - 3rd isolated, should remain yellow)
+      cBoard[11][3] = 'green';  // pair with (11,4) - NOT isolated!
+      cBoard[11][4] = 'green';
+      const cRes = F.applyPurifySkill(cBoard);
+      assert.equal(cRes.kind, 'convert');
+      assert.equal(cRes.clearedCount, 2);
+      assert.equal(cRes.board[10][5], 'red', 'highest isolated converted to most abundant (red)');
+      assert.equal(cRes.board[11][0], 'red', 'second highest isolated converted to red');
+      assert.equal(cRes.board[12][5], 'yellow', '3rd isolated untouched (max 2 converted)');
+      assert.equal(cRes.board[11][3], 'green', 'non-isolated pair untouched');
+      assert.equal(cRes.board[11][4], 'green', 'non-isolated pair untouched');
+
+      // Empty board -> none
+      const emptyRes = F.applyPurifySkill(L.createBoard());
+      assert.equal(emptyRes.kind, 'none');
+      assert.equal(emptyRes.clearedCount, 0);
+    }
+
+    // 6. New PuyoLogic modes, LOCK_RESET_CAP, and career stats helpers
+    assert.equal(L.LOCK_RESET_CAP, 10);
+    assert.equal(L.VALID_MODES.arcade, true);
+    assert.equal(L.VALID_MODES.timeattack, true);
+    assert.equal(L.isUndoAllowedForMode('arcade'), false, 'undo disabled in arcade');
+    assert.equal(L.isUndoAllowedForMode('timeattack'), false, 'undo disabled in timeattack');
+    {
+      let s = L.mergeStats(null);
+      assert.equal(s.selectedCharacter, 'amit');
+      assert.equal(s.competitiveClean, false);
+      assertSameJson(s.arcadeBest, { clearedStages: 0, wins: 0, bestRank: '' });
+      assertSameJson(s.timeAttackBest, { bestScore: 0, bestChain: 0 });
+
+      s = L.withCharacter(s, 'darklord');
+      assert.equal(s.selectedCharacter, 'darklord');
+      assert.equal(L.withCharacter(s, 'bogus').selectedCharacter, 'amit');
+
+      s = L.withCompetitiveClean(s, true);
+      assert.equal(s.competitiveClean, true);
+
+      s = L.recordArcadeProgress(s, 2, false, '');
+      assertSameJson(s.arcadeBest, { clearedStages: 2, wins: 0, bestRank: '' });
+      s = L.recordArcadeProgress(s, 4, true, 'A');
+      assertSameJson(s.arcadeBest, { clearedStages: 4, wins: 1, bestRank: 'A' });
+      s = L.recordArcadeProgress(s, 3, true, 'B');
+      assertSameJson(s.arcadeBest, { clearedStages: 4, wins: 2, bestRank: 'A' }, 'rank and stages only climb');
+      s = L.recordArcadeProgress(s, 4, true, 'S');
+      assertSameJson(s.arcadeBest, { clearedStages: 4, wins: 3, bestRank: 'S' });
+
+      s = L.recordTimeAttackResult(s, 18500, 6);
+      assertSameJson(s.timeAttackBest, { bestScore: 18500, bestChain: 6 });
+      assert.equal(s.bestChainOverall, 6);
+      s = L.recordTimeAttackResult(s, 9200, 4);
+      assertSameJson(s.timeAttackBest, { bestScore: 18500, bestChain: 6 }, 'best score/chain preserved');
+    }
+
+    // 7. New PuyoAudio methods (safe muted & headless unmuted)
+    ['playOffset', 'playFeverStart', 'playFeverTick', 'playSkill', 'playGarbageDrop'].forEach(function (fn) {
+      assert.equal(typeof A[fn], 'function', `PuyoAudio exports ${fn}`);
+    });
+    A.setMuted(true);
+    A.playOffset(12);
+    A.playFeverStart();
+    A.playFeverTick();
+    A.playSkill();
+    A.playGarbageDrop(18);
+    A.setMuted(false);
+    A.playOffset(4);
+    A.playOffset(20);
+    A.playFeverStart();
+    A.playFeverTick();
+    A.playSkill();
+    A.playGarbageDrop(3);
+    A.playGarbageDrop(24);
   }
 }
 
