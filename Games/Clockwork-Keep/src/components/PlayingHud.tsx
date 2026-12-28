@@ -1,4 +1,4 @@
-import { type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { ResultOverlay } from '@clubhouse/shared/ResultOverlay';
 import { TouchButton } from '@clubhouse/shared/TouchButton';
@@ -122,6 +122,52 @@ export function PlayingHud({
   const missionGoalMet =
     activeMission && state.phase === 'won' ? evaluateMissionGoal(activeMission, state) : false;
   const isDailyRun = Boolean(state.dailyDate);
+
+  // Non-blocking Boss Incoming Cut-in Warning Banner (~3.8s once per wave when a boss spawns)
+  const hasAliveBoss = state.enemies.some(
+    (e) => e.type === 'boss' && !e.dead && !e.reachedExit && e.hp > 0,
+  );
+  const lastBossCutinWaveRef = useRef<number | null>(null);
+  const bossFadeTimerRef = useRef<number | null>(null);
+  const bossHideTimerRef = useRef<number | null>(null);
+  const [bossCutinPhase, setBossCutinPhase] = useState<'hidden' | 'visible' | 'fading'>('hidden');
+
+  useEffect(() => {
+    if (lastBossCutinWaveRef.current !== null && state.wave < lastBossCutinWaveRef.current) {
+      lastBossCutinWaveRef.current = null;
+    }
+
+    if (isOver) {
+      if (bossFadeTimerRef.current !== null) window.clearTimeout(bossFadeTimerRef.current);
+      if (bossHideTimerRef.current !== null) window.clearTimeout(bossHideTimerRef.current);
+      bossFadeTimerRef.current = null;
+      bossHideTimerRef.current = null;
+      setBossCutinPhase('hidden');
+      return;
+    }
+
+    if (hasAliveBoss && lastBossCutinWaveRef.current !== state.wave) {
+      lastBossCutinWaveRef.current = state.wave;
+      if (bossFadeTimerRef.current !== null) window.clearTimeout(bossFadeTimerRef.current);
+      if (bossHideTimerRef.current !== null) window.clearTimeout(bossHideTimerRef.current);
+      setBossCutinPhase('visible');
+      bossFadeTimerRef.current = window.setTimeout(() => {
+        setBossCutinPhase('fading');
+      }, 3300);
+      bossHideTimerRef.current = window.setTimeout(() => {
+        setBossCutinPhase('hidden');
+        bossFadeTimerRef.current = null;
+        bossHideTimerRef.current = null;
+      }, 3800);
+    }
+  }, [hasAliveBoss, state.wave, isOver]);
+
+  useEffect(() => {
+    return () => {
+      if (bossFadeTimerRef.current !== null) window.clearTimeout(bossFadeTimerRef.current);
+      if (bossHideTimerRef.current !== null) window.clearTimeout(bossHideTimerRef.current);
+    };
+  }, []);
 
   // Maze Path Telemetry
   const occupancy = buildOccupancy(state);
@@ -321,14 +367,51 @@ export function PlayingHud({
           isSealed={isSealed}
         />
 
-        {bossAlertActive && (
+        {(bossAlertActive || bossCutinPhase !== 'hidden') && (
           <div
-            className="absolute inset-0 pointer-events-none rounded-xl border-4 border-red-600/90 shadow-[inset_0_0_50px_rgba(220,38,38,0.7)] animate-pulse z-20"
+            className={`absolute inset-0 pointer-events-none rounded-xl border-4 border-red-600/90 shadow-[inset_0_0_50px_rgba(220,38,38,0.7)] z-20 transition-opacity duration-500 ${
+              bossCutinPhase === 'fading' && !bossAlertActive ? 'opacity-0' : 'opacity-100 animate-pulse'
+            }`}
             aria-hidden="true"
           />
         )}
 
-        {bossAlertActive && (
+        {bossCutinPhase !== 'hidden' && (
+          <div
+            className={`absolute inset-x-2 sm:inset-x-8 top-3 z-30 pointer-events-none flex justify-center transition-all duration-500 ease-out ${
+              bossCutinPhase === 'fading'
+                ? 'opacity-0 -translate-y-2 scale-[0.98]'
+                : 'opacity-100 translate-y-0 scale-100'
+            }`}
+            role="alert"
+            aria-live="assertive"
+            data-testid="boss-cutin-banner"
+          >
+            <div className="w-full max-w-xl rounded-xl border-2 border-amber-400/85 bg-gradient-to-r from-[#2c0909]/95 via-[#1e0d06]/95 to-[#2c0909]/95 px-3 py-2 sm:px-4 sm:py-2.5 shadow-[0_12px_36px_rgba(220,38,38,0.58),inset_0_1px_0_rgba(251,191,36,0.38)] backdrop-blur-sm flex items-center gap-3 overflow-hidden">
+              <div className="p-[2px] rounded-lg bg-gradient-to-br from-amber-300 via-rose-500 to-amber-700 shadow-[0_0_18px_rgba(239,68,68,0.65)] shrink-0">
+                <img
+                  src={`${import.meta.env.BASE_URL}enemies/boss.jpg`}
+                  alt="發條泰坦"
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-[6px] object-cover bg-[#180707] block"
+                  draggable={false}
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs sm:text-sm font-black tracking-wider text-amber-200 drop-shadow truncate">
+                  ⚠ 首領來襲 // 發條泰坦
+                </p>
+                <p className="text-[11px] sm:text-xs font-mono font-bold text-rose-200 mt-0.5 truncate">
+                  護甲 10 · 突破扣除 5 城池生命
+                </p>
+                <p className="text-[11px] font-semibold text-amber-300/95 mt-0.5 truncate">
+                  按 F 啟動全城超頻集中火力！
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {bossAlertActive && bossCutinPhase === 'hidden' && (
           <div
             className="absolute top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none flex items-center gap-2 px-5 py-2.5 rounded-full bg-red-950/95 border-2 border-red-500 shadow-[0_0_30px_rgba(239,68,68,0.85)] text-red-100 animate-bounce"
             role="alert"
