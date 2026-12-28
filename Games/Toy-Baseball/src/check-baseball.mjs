@@ -30,8 +30,10 @@ import {
   applyPitchFlight,
   chooseCpuPitch,
   cpuReadsPitch,
+  evaluatePitchMeter,
   initialPitchVelocity,
   isPlateStrike,
+  staminaModifier,
 } from './pitching.ts';
 import {
   PRACTICE_TIMELINE_MS,
@@ -48,7 +50,7 @@ import {
   isFoulTerritory,
   resolveFairBall,
 } from './fielding.ts';
-import { computeHitLaunch } from './hitting.ts';
+import { computeHitLaunch, contactRadiusForMode } from './hitting.ts';
 import { createRng } from './rng.ts';
 import {
   PLAYER_TEAM_ID,
@@ -68,7 +70,21 @@ import {
   nextUnplayedPlayerGame,
   saveSeason,
 } from './season.ts';
-import { createHitFeelBurst, updateHitParticles } from './hitFeel.ts';
+import {
+  SLOW_MO_PERFECT_SEC,
+  createHitFeelBurst,
+  createHomeRunFireworks,
+  slowMoTimeScale,
+  updateHitParticles,
+} from './hitFeel.ts';
+import {
+  MAX_MOJO,
+  applyMojoEvent,
+  computeLiveFielders,
+  computeLiveRunners,
+  createMojoState,
+  formatAnnouncerCall,
+} from './arcadeDepth.ts';
 import {
   calculateHitTelemetry,
   calculatePitchTelemetry,
@@ -743,5 +759,312 @@ for (let mask = 0; mask < 8; mask++) {
     if (previous) Object.defineProperty(globalThis,'localStorage', previous);
     else delete globalThis.localStorage;
   }
+}
+
+// --- Swing modes (power / contact / onFire) & contact radius ---
+{
+  assert(Math.abs(contactRadiusForMode(100) - 100) < 1e-9, 'normal contact radius unchanged');
+  assert(Math.abs(contactRadiusForMode(100, 'power') - 86) < 1e-9, 'power shrinks radius by 0.86');
+  assert(Math.abs(contactRadiusForMode(100, 'contact') - 124) < 1e-9, 'contact expands radius by 1.24');
+  assert(
+    Math.abs(contactRadiusForMode(100, 'normal', true) - 112) < 1e-9,
+    'onFire expands radius by 1.12',
+  );
+  assert(
+    Math.abs(contactRadiusForMode(100, 'power', true) - 86 * 1.12) < 1e-9,
+    'power + onFire multiplies cleanly',
+  );
+
+  // Normal + !onFire must match legacy default bit-for-bit.
+  const base = computeHitLaunch({
+    swingTime: 0.04,
+    swingDir: 'center',
+    pitchLoc: 'center',
+    rng: createRng(123),
+  });
+  const explicitNormal = computeHitLaunch({
+    swingTime: 0.04,
+    swingDir: 'center',
+    pitchLoc: 'center',
+    rng: createRng(123),
+    swingMode: 'normal',
+    onFire: false,
+  });
+  assert(
+    base.contactQuality === explicitNormal.contactQuality
+      && base.vel.x === explicitNormal.vel.x
+      && base.vel.y === explicitNormal.vel.y
+      && base.vel.z === explicitNormal.vel.z,
+    'explicit normal must match legacy computeHitLaunch',
+  );
+
+  // Power on sweet spot beats normal in exit velocity & loft; contact is softer.
+  const powerSweet = computeHitLaunch({
+    swingTime: 0,
+    swingDir: 'center',
+    pitchLoc: 'center',
+    rng: createRng(123),
+    swingMode: 'power',
+  });
+  const contactSweet = computeHitLaunch({
+    swingTime: 0,
+    swingDir: 'center',
+    pitchLoc: 'center',
+    rng: createRng(123),
+    swingMode: 'contact',
+  });
+  const normalSweet = computeHitLaunch({
+    swingTime: 0,
+    swingDir: 'center',
+    pitchLoc: 'center',
+    rng: createRng(123),
+    swingMode: 'normal',
+  });
+  const speedOf = (h) => Math.hypot(h.vel.x, h.vel.y);
+  assert(speedOf(powerSweet) > speedOf(normalSweet), 'power sweet spot launches faster than normal');
+  assert(powerSweet.vel.z > normalSweet.vel.z, 'power sweet spot lifts higher than normal');
+  assert(speedOf(contactSweet) < speedOf(normalSweet), 'contact swing trades peak exit speed');
+  assert(contactSweet.vel.z < normalSweet.vel.z, 'contact swing has lower launch vz');
+
+  // Off-timing: contact preserves higher contactQuality than power.
+  const powerLate = computeHitLaunch({
+    swingTime: 0.24,
+    swingDir: 'center',
+    pitchLoc: 'right',
+    rng: createRng(55),
+    swingMode: 'power',
+  });
+  const contactLate = computeHitLaunch({
+    swingTime: 0.24,
+    swingDir: 'center',
+    pitchLoc: 'right',
+    rng: createRng(55),
+    swingMode: 'contact',
+  });
+  assert(contactLate.contactQuality > powerLate.contactQuality, 'contact forgives late timing');
+
+  // onFire lifts contactQuality, speed, and vz.
+  const fired = computeHitLaunch({
+    swingTime: 0.08,
+    swingDir: 'center',
+    pitchLoc: 'left',
+    rng: createRng(77),
+    swingMode: 'normal',
+    onFire: true,
+  });
+  const calm = computeHitLaunch({
+    swingTime: 0.08,
+    swingDir: 'center',
+    pitchLoc: 'left',
+    rng: createRng(77),
+    swingMode: 'normal',
+    onFire: false,
+  });
+  assert(fired.contactQuality > calm.contactQuality, 'onFire raises hitScore');
+  assert(speedOf(fired) > speedOf(calm) && fired.vel.z > calm.vel.z, 'onFire boosts speed & vz');
+}
+
+// --- Pitch release meter & pitcher stamina ---
+{
+  const perf = evaluatePitchMeter(0.5);
+  assert(
+    perf.grade === 'perfect' && perf.speedMul === 1.08 && perf.breakMul === 1.2 && perf.xDrift === 0,
+    'center meter is perfect',
+  );
+  assert(perf.label === '極限壓角！', 'perfect pitch label');
+
+  const good = evaluatePitchMeter(0.68);
+  assert(
+    good.grade === 'good' && good.speedMul === 1.0 && good.breakMul === 1.0 && good.xDrift === 0,
+    'mid-err meter is good',
+  );
+  assert(good.label === '精準投球', 'good pitch label');
+
+  const missLeft = evaluatePitchMeter(0.1);
+  assert(
+    missLeft.grade === 'miss' && missLeft.speedMul === 0.93 && missLeft.breakMul === 0.78,
+    'far-err meter is miss',
+  );
+  assert(missLeft.xDrift < 0 && missLeft.label === '失投偏中！', 'left miss drifts negative');
+
+  const missRightClamped = evaluatePitchMeter(1.5);
+  assert(missRightClamped.grade === 'miss' && missRightClamped.xDrift === 21, 'meter clamps >1');
+
+  const fresh = staminaModifier(0);
+  assert(fresh.staminaPct === 100 && !fresh.tired && fresh.speedMul === 1 && fresh.breakMul === 1, 'fresh stamina');
+
+  const tired = staminaModifier(30);
+  assert(tired.tired && tired.staminaPct <= 45 && tired.speedMul < 1 && tired.breakMul < 1, 'tired pitcher drops stuff');
+
+  const floored = staminaModifier(90);
+  assert(floored.staminaPct === 25 && floored.speedMul >= 0.86 && floored.breakMul >= 0.8, 'stamina floors cleanly');
+
+  const hot = staminaModifier(5, true);
+  assert(Math.abs(hot.speedMul - 1.06) < 1e-9 && Math.abs(hot.breakMul - 1.12) < 1e-9, 'onFire boosts pitcher stuff');
+}
+
+// --- Slow-mo & home run fireworks ---
+{
+  assert(SLOW_MO_PERFECT_SEC === 0.26, 'SLOW_MO_PERFECT_SEC is 0.26');
+  assert(slowMoTimeScale(0.2, false) === 0.28, 'active slow-mo scales to 0.28');
+  assert(slowMoTimeScale(0, false) === 1, 'expired slow-mo returns 1');
+  assert(slowMoTimeScale(0.2, true) === 1, 'reduced motion disables slow-mo');
+
+  const quietFw = createHomeRunFireworks(createRng(9), true);
+  assert(quietFw.length === 0, 'reduced motion disables HR fireworks');
+
+  const fw = createHomeRunFireworks(createRng(9), false);
+  assert(fw.length >= 54 && fw.length <= 66, `expected 3x(18..22) firework sparks, got ${fw.length}`);
+  assert(
+    fw.every((p) => p.kind === 'spark' && p.life >= 0.75 && p.life <= 1.35 && p.size >= 2.5 && p.size <= 5.2),
+    'firework particles stay within spec life/size/kind',
+  );
+}
+
+// --- Arcade depth: Mojo / On-Fire ---
+{
+  let mojo = createMojoState();
+  assert(mojo.value === 0 && !mojo.onFire && mojo.streak === 0, 'initial mojo state');
+
+  mojo = applyMojoEvent(mojo, 'homerun');
+  assert(mojo.value === 45 && mojo.streak === 1 && !mojo.onFire, 'homerun adds +45 & streak');
+
+  mojo = applyMojoEvent(mojo, 'perfect');
+  assert(mojo.value === 73 && mojo.streak === 2 && !mojo.onFire, 'perfect adds +28 & streak');
+
+  mojo = applyMojoEvent(mojo, 'run_scored');
+  assert(mojo.value === 91 && mojo.streak === 2 && !mojo.onFire, 'run_scored adds +18 and keeps streak');
+
+  mojo = applyMojoEvent(mojo, 'hit');
+  assert(mojo.value === MAX_MOJO && mojo.onFire && mojo.streak === 3, 'hitting MAX_MOJO ignites onFire');
+
+  mojo = applyMojoEvent(mojo, 'out');
+  assert(mojo.value === 90 && !mojo.onFire && mojo.streak === 0, 'out extinguishes onFire & resets streak');
+
+  mojo = applyMojoEvent(mojo, 'strikeout_pitched');
+  assert(mojo.value === 100 && mojo.onFire && mojo.streak === 1, 'strikeout_pitched adds +24 & reignites');
+
+  mojo = applyMojoEvent(mojo, 'strikeout_batted');
+  assert(mojo.value === 78 && !mojo.onFire && mojo.streak === 0, 'strikeout_batted drops -22 & clears onFire');
+
+  let zeroed = createMojoState();
+  zeroed = applyMojoEvent(zeroed, 'strikeout_batted');
+  assert(zeroed.value === 0 && !zeroed.onFire, 'mojo clamps at 0');
+}
+
+// --- Arcade depth: Traditional Chinese announcer commentary ---
+{
+  const events = [
+    'homerun',
+    'perfect_hit',
+    'triple',
+    'double',
+    'single',
+    'catch',
+    'groundout',
+    'strikeout',
+    'walk',
+    'steal_ok',
+    'steal_out',
+    'bunt',
+    'on_fire',
+    'pitch_perfect',
+    'pitch_miss',
+  ];
+  for (const ev of events) {
+    const call = formatAnnouncerCall(ev, {
+      teamName: '猛虎隊',
+      exitVeloKmh: 168,
+      distanceM: 132,
+      runs: 2,
+      pitchLabel: '滑球',
+    });
+    assert(typeof call === 'string' && call.length >= 6, `announcer call missing for ${ev}`);
+  }
+  const hrCall = formatAnnouncerCall('homerun', {
+    teamName: '猛虎隊',
+    exitVeloKmh: 168,
+    distanceM: 132,
+    runs: 3,
+  });
+  assert(
+    hrCall.includes('猛虎隊') && hrCall.includes('132') && hrCall.includes('168') && hrCall.includes('3'),
+    `HR call should include context: ${hrCall}`,
+  );
+}
+
+// --- Arcade depth: Live chasing fielders ---
+{
+  const idle = computeLiveFielders('normal', null, 'idle', null, null, 0);
+  const base = getFielders('normal');
+  assert(idle.length === 9, '9 live fielders');
+  assert(
+    idle.every((f, idx) => f.x === base[idx].x && f.y === base[idx].y && !f.isChasing && !f.isDiving),
+    'idle fielders hold base alignment',
+  );
+
+  // During hit in left-center, LF chases and adjacent CF backs up.
+  const chasing = computeLiveFielders(
+    'normal',
+    { x: 250, y: 100, z: 40 },
+    'hit',
+    null,
+    null,
+    0.5,
+  );
+  const lfBase = base.find((f) => f.id === 'LF');
+  const cfBase = base.find((f) => f.id === 'CF');
+  const lfChase = chasing.find((f) => f.id === 'LF');
+  const cfChase = chasing.find((f) => f.id === 'CF');
+  assert(lfChase.isChasing && lfChase.x > lfBase.x, 'LF moves toward left-center ball');
+  assert(cfChase.isChasing && cfChase.x < cfBase.x, 'adjacent CF drifts to back up LF');
+
+  // During result with highlight fielder arriving within 34px -> isDiving true.
+  const diving = computeLiveFielders(
+    'normal',
+    null,
+    'result',
+    { x: 350, y: 205 },
+    'SS',
+    1,
+  );
+  const ss = diving.find((f) => f.id === 'SS');
+  assert(ss.isChasing && ss.isDiving, 'highlight fielder dives upon reaching catch/groundout spot');
+  assert(Math.hypot(ss.x - 350, ss.y - 205) <= 34, 'highlight fielder arrives within 34px');
+}
+
+// --- Arcade depth: Live diamond base-running ---
+{
+  // Single with runner on 1B: batter 0->1, runner 1->2.
+  const midSingle = computeLiveRunners([true, false, false], 1, 0.5);
+  assert(midSingle.length === 2, 'batter + 1B runner');
+  const batter = midSingle.find((r) => r.fromBase === 0);
+  const r1 = midSingle.find((r) => r.fromBase === 1);
+  assert(batter.toBase === 1 && Math.abs(batter.x - 475) < 1e-6 && Math.abs(batter.y - 375) < 1e-6, 'batter halfway Home->1B');
+  assert(r1.toBase === 2 && Math.abs(r1.x - 475) < 1e-6 && Math.abs(r1.y - 225) < 1e-6, '1B runner halfway 1B->2B');
+
+  // Double follows basepath through 1B (550, 300) at progress 0.5, reaches 2B (400, 150) at 1.0.
+  const midDouble = computeLiveRunners([false, false, false], 2, 0.5);
+  assert(
+    midDouble.length === 1 && Math.abs(midDouble[0].x - 550) < 1e-6 && Math.abs(midDouble[0].y - 300) < 1e-6,
+    'double rounds 1B at 0.5 progress',
+  );
+  const endDouble = computeLiveRunners([false, false, false], 2, 1);
+  assert(
+    Math.abs(endDouble[0].x - 400) < 1e-6 && Math.abs(endDouble[0].y - 150) < 1e-6,
+    'double finishes at 2B',
+  );
+
+  // Home run touches 1B -> 2B -> 3B -> Home along diamond.
+  const hr3B = computeLiveRunners([false, false, false], 4, 0.75);
+  assert(
+    Math.abs(hr3B[0].x - 250) < 1e-6 && Math.abs(hr3B[0].y - 300) < 1e-6,
+    'HR touches 3B at 0.75 progress',
+  );
+  const hrHome = computeLiveRunners([false, false, false], 4, 1);
+  assert(
+    Math.abs(hrHome[0].x - 400) < 1e-6 && Math.abs(hrHome[0].y - 450) < 1e-6,
+    'HR crosses Home at 1.0 progress',
+  );
 }
 console.log('check-baseball: ok');

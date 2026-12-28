@@ -4,7 +4,11 @@
  */
 
 import {beginSeries, family, nextRound, READS, ROUNDS, readSeries, saveSeries, tieBreak, timingCorrection, trackCall, type Series, type Read} from './postseason';
-import {drawGrandstand, drawTurf} from './stadium';
+import {
+  drawPitchMeterOverlay,
+  drawPitchPreviewAndZone,
+  drawToyBallpark,
+} from './stadium';
 import React, { useEffect, useRef, useState } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { JuiceSettingsPanel } from '@clubhouse/shared/JuiceSettings';
@@ -25,7 +29,7 @@ import {
   playWin,
 } from '@clubhouse/shared/synthAudio';
 import { TouchButton } from '@clubhouse/shared/TouchButton';
-import { Trophy, Play, Target, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Trophy, Play, Target, ChevronLeft, ChevronRight, Flame } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   CONTACT_LABELS,
@@ -56,15 +60,17 @@ import {
 import {
   fieldDirtImage,
   fieldGrassImage,
-  fieldSkyImage,
   drawBatterSprite,
   drawPitcherSprite,
+  drawToyFielder,
+  drawToyRunner,
+  preloadAllFieldArt,
+  teamPortraitUrl,
 } from './fieldArt';
 import { FirstRunGuide } from './components/FirstRunGuide';
 import { BattingPractice } from './components/BattingPractice';
 import {
   MOUND,
-  MIN_STRIKE_Z,
   PITCH_DEFS,
   swingCue,
   PITCH_TYPES,
@@ -74,25 +80,33 @@ import {
   applyPitchFlight,
   chooseCpuPitch,
   cpuReadsPitch,
+  evaluatePitchMeter,
   initialPitchVelocity,
   isPlateStrike,
   moveBall,
+  staminaModifier,
   type PitchLoc,
   type PitchType,
 } from './pitching';
 import {
   estimateFlightTime,
   FENCE_DIST,
-  getFielders,
   isFoulTerritory,
   resolveFairBall,
   type DefenseAlignment,
   type FielderId,
 } from './fielding';
-import { canBatContact, computeHitLaunch, type SwingDir } from './hitting';
+import {
+  canBatContact,
+  computeHitLaunch,
+  contactRadiusForMode,
+  type SwingDir,
+  type SwingMode,
+} from './hitting';
 import { createRng, freshSeed, type Rng } from './rng';
 import {
   PLAYER_TEAM_ID,
+  TEAMS,
   fenceDistanceForPark,
   getTeam,
   type TeamId,
@@ -111,12 +125,25 @@ import {
   type SeasonState,
 } from './season';
 import {
+  SLOW_MO_PERFECT_SEC,
   createHitFeelBurst,
+  createHomeRunFireworks,
   drawHitParticles,
   prefersReducedMotion,
+  slowMoTimeScale,
   updateHitParticles,
   type HitParticle,
 } from './hitFeel';
+import {
+  MAX_MOJO,
+  applyMojoEvent,
+  computeLiveFielders,
+  computeLiveRunners,
+  createMojoState,
+  formatAnnouncerCall,
+  type MojoEvent,
+  type MojoState,
+} from './arcadeDepth';
 import {
   calculateHitTelemetry,
   calculatePitchTelemetry,
@@ -349,7 +376,27 @@ interface GameState {
   currentStrikeZonePitch: StrikeZonePitch | null;
   isBunting: boolean;
   stealAttempt: boolean;
+  swingMode: SwingMode;
+  mojo: MojoState;
+  pitchCount: number;
+  pitchMeterActive: boolean;
+  pitchMeterPos: number;
+  pitchMeterDir: 1 | -1;
+  lastPitchMeterLabel: string | null;
+  slowMoTimer: number;
+  cameraZoom: number;
+  scoreboardFlash: string | null;
+  scoreboardSub: string | null;
+  scoreboardFlashTimer: number;
+  announcerText: string;
+  runnerAnimProgress: number;
+  runnerAnimBases: number;
+  runnerAnimStartBases: [boolean, boolean, boolean];
+  fielderChaseProgress: number;
+  windupTimer: number;
 }
+
+const DEFAULT_ANNOUNCER = '歡迎來到玩具夜間大球場！準備投出第一球！';
 
 // --- Game Engine ---
 
@@ -359,6 +406,8 @@ class GameEngine {
   private rng: Rng;
   private pitchIndex = 0;
   private hitIndex = 0;
+  private elapsedTime = 0;
+  private activePitchBreakMul = 1;
 
   constructor(onStateChange: (state: GameState) => void) {
     this.onStateChange = onStateChange;
@@ -434,7 +483,47 @@ class GameEngine {
       currentStrikeZonePitch: null,
       isBunting: false,
       stealAttempt: false,
+      swingMode: 'normal',
+      mojo: createMojoState(),
+      pitchCount: 0,
+      pitchMeterActive: false,
+      pitchMeterPos: 0.5,
+      pitchMeterDir: 1,
+      lastPitchMeterLabel: null,
+      slowMoTimer: 0,
+      cameraZoom: 1,
+      scoreboardFlash: null,
+      scoreboardSub: null,
+      scoreboardFlashTimer: 0,
+      announcerText: DEFAULT_ANNOUNCER,
+      runnerAnimProgress: 0,
+      runnerAnimBases: 0,
+      runnerAnimStartBases: [false, false, false],
+      fielderChaseProgress: 0,
+      windupTimer: 0,
     };
+  }
+
+  private resetArcadeDepthFields() {
+    this.state.swingMode = 'normal';
+    this.state.mojo = createMojoState();
+    this.state.pitchCount = 0;
+    this.state.pitchMeterActive = false;
+    this.state.pitchMeterPos = 0.5;
+    this.state.pitchMeterDir = 1;
+    this.state.lastPitchMeterLabel = null;
+    this.state.slowMoTimer = 0;
+    this.state.cameraZoom = 1;
+    this.state.scoreboardFlash = null;
+    this.state.scoreboardSub = null;
+    this.state.scoreboardFlashTimer = 0;
+    this.state.announcerText = DEFAULT_ANNOUNCER;
+    this.state.runnerAnimProgress = 0;
+    this.state.runnerAnimBases = 0;
+    this.state.runnerAnimStartBases = [false, false, false];
+    this.state.fielderChaseProgress = 0;
+    this.state.windupTimer = 0;
+    this.activePitchBreakMul = 1;
   }
 
   get cfg() {
@@ -445,6 +534,19 @@ class GameEngine {
     // Advance shared stream; label kept for readability in checks / debugging.
     void label;
     return this.rng();
+  }
+
+  private applyPlayerMojo(event: MojoEvent): boolean {
+    const wasOnFire = this.state.mojo.onFire;
+    this.state.mojo = applyMojoEvent(this.state.mojo, event);
+    return !wasOnFire && this.state.mojo.onFire;
+  }
+
+  private triggerRunnerAnim(startBases: [boolean, boolean, boolean], advanceBases: number) {
+    if (advanceBases <= 0) return;
+    this.state.runnerAnimStartBases = [...startBases] as [boolean, boolean, boolean];
+    this.state.runnerAnimBases = advanceBases;
+    this.state.runnerAnimProgress = 0.01;
   }
 
   reset() {
@@ -466,6 +568,7 @@ class GameEngine {
     this.rng = createRng(this.state.seed);
     this.pitchIndex = 0;
     this.hitIndex = 0;
+    this.activePitchBreakMul = 1;
     this.onStateChange(this.state);
   }
 
@@ -502,7 +605,11 @@ class GameEngine {
     this.state.hitStop = 0;
     this.state.hitParticles = [];
     this.state.reducedMotion = prefersReducedMotion();
-    if (this.state.playMode === 'derby') this.state.halfInning = 0;
+    this.resetArcadeDepthFields();
+    if (this.state.playMode === 'derby') {
+      this.state.halfInning = 0;
+      this.state.announcerText = '全壘打大賽開打！切換強力豪打把球送出夜空吧！';
+    }
     this.refreshDefense();
     this.nextBatter();
     this.onStateChange(this.state);
@@ -520,6 +627,7 @@ class GameEngine {
     state.bases = [false,true,false];
     state.outs = 1;
     state.swingDir = 'center';
+    state.announcerText = `季後賽 ${ROUNDS[round].name}！猛虎隊迎戰 ${team.name}（${team.parkName}）！`;
     this.onStateChange(state);
   }
 
@@ -570,6 +678,9 @@ class GameEngine {
     this.state.hitStop = 0;
     this.state.hitParticles = [];
     this.state.reducedMotion = prefersReducedMotion();
+    this.resetArcadeDepthFields();
+    const oppTeam = getTeam(this.state.opponentTeamId);
+    this.state.announcerText = `球季戰開打！玩具猛虎作客 ${oppTeam.parkName} 對決 ${oppTeam.name}！`;
     this.refreshDefense();
     this.nextBatter();
     this.onStateChange(this.state);
@@ -604,6 +715,7 @@ class GameEngine {
     };
     this.state.outs = 0;
     this.state.bases = [false, false, false];
+    this.resetArcadeDepthFields();
     this.refreshDefense();
     this.nextBatter();
     this.onStateChange(this.state);
@@ -629,6 +741,7 @@ class GameEngine {
     this.state.stealAttempt = false;
     this.state.strikeZonePitches = [];
     this.state.currentStrikeZonePitch = null;
+    this.state.fielderChaseProgress = 0;
     this.refreshDefense();
     this.readyNextPitch();
   }
@@ -653,6 +766,8 @@ class GameEngine {
     this.state.peakZ = 0;
     this.state.isBunting = false;
     this.state.stealAttempt = false;
+    this.state.fielderChaseProgress = 0;
+    this.activePitchBreakMul = 1;
   }
 
   get isPlayerBatting() {
@@ -662,6 +777,17 @@ class GameEngine {
 
   setSelectedPitchType(type: PitchType) {
     this.state.selectedPitchType = type;
+    this.onStateChange(this.state);
+  }
+
+  setSwingMode(mode: SwingMode) {
+    if (this.state.swingMode === mode) return;
+    this.state.swingMode = mode;
+    this.onStateChange(this.state);
+  }
+
+  toggleSwingMode(mode: Exclude<SwingMode, 'normal'>) {
+    this.state.swingMode = this.state.swingMode === mode ? 'normal' : mode;
     this.onStateChange(this.state);
   }
 
@@ -708,7 +834,35 @@ class GameEngine {
     this.state.steerDir = 0;
     this.state.swingFeedback = null;
     this.state.ballPos = { ...MOUND };
-    this.state.ballVel = initialPitchVelocity(type, loc);
+    const initVel = initialPitchVelocity(type, loc);
+    this.state.windupTimer = 0.34;
+    this.activePitchBreakMul = 1;
+
+    if (!this.isPlayerBatting) {
+      const meter = evaluatePitchMeter(this.state.pitchMeterPos);
+      const stam = staminaModifier(this.state.pitchCount, this.state.mojo.onFire);
+      this.state.pitchCount += 1;
+      const totalSpeedMul = meter.speedMul * stam.speedMul;
+      initVel.x = initVel.x * totalSpeedMul + meter.xDrift;
+      initVel.y = initVel.y * totalSpeedMul;
+      this.activePitchBreakMul = meter.breakMul * stam.breakMul;
+      this.state.lastPitchMeterLabel = meter.label;
+      this.state.pitchMeterActive = false;
+
+      if (meter.grade === 'perfect') {
+        this.state.announcerText = formatAnnouncerCall('pitch_perfect', {
+          pitchLabel: PITCH_DEFS[type].label,
+        });
+      } else if (meter.grade === 'miss') {
+        this.state.announcerText = formatAnnouncerCall('pitch_miss', {
+          pitchLabel: PITCH_DEFS[type].label,
+        });
+      }
+    } else {
+      this.state.lastPitchMeterLabel = null;
+    }
+
+    this.state.ballVel = initVel;
     this.state.cpuPitchTimer = null;
     this.state.cpuSwingLocked = false;
     this.state.cpuSwingTargetY = null;
@@ -737,6 +891,8 @@ class GameEngine {
   update(dt: number) {
     if (this.state.mode !== 'playing') return;
 
+    this.elapsedTime += dt;
+
     if (this.state.crowdPulse > 0) {
       this.state.crowdPulse = Math.max(0, this.state.crowdPulse - dt);
     }
@@ -746,8 +902,53 @@ class GameEngine {
     if (this.state.screenShake > 0) {
       this.state.screenShake = Math.max(0, this.state.screenShake - dt * 5);
     }
+    if (this.state.slowMoTimer > 0) {
+      this.state.slowMoTimer = Math.max(0, this.state.slowMoTimer - dt);
+    }
+    if (this.state.cameraZoom > 1) {
+      const nextZoom = 1 + (this.state.cameraZoom - 1) * Math.max(0, 1 - dt * 4.5);
+      this.state.cameraZoom = nextZoom < 1.001 ? 1 : nextZoom;
+    }
+    if (this.state.scoreboardFlashTimer > 0) {
+      this.state.scoreboardFlashTimer = Math.max(0, this.state.scoreboardFlashTimer - dt);
+      if (this.state.scoreboardFlashTimer <= 0) {
+        this.state.scoreboardFlash = null;
+        this.state.scoreboardSub = null;
+      }
+    }
+    if (this.state.windupTimer > 0) {
+      this.state.windupTimer = Math.max(0, this.state.windupTimer - dt);
+    }
+    if (this.state.runnerAnimProgress > 0) {
+      this.state.runnerAnimProgress += dt * 0.85;
+      if (this.state.runnerAnimProgress >= 1) {
+        this.state.runnerAnimProgress = 0;
+        this.state.runnerAnimBases = 0;
+      }
+    }
+    if (this.state.ballState === 'flying' || this.state.resultTimer > 0) {
+      this.state.fielderChaseProgress = Math.min(1, this.state.fielderChaseProgress + dt * 1.45);
+    } else {
+      this.state.fielderChaseProgress = 0;
+    }
     if (this.state.hitParticles.length > 0) {
       this.state.hitParticles = updateHitParticles(this.state.hitParticles, dt);
+    }
+
+    // Oscillate pitch meter smoothly while player is ready to pitch
+    if (!this.isPlayerBatting && this.state.ballState === 'idle' && this.state.resultTimer <= 0) {
+      this.state.pitchMeterActive = true;
+      let nextPos = this.state.pitchMeterPos + this.state.pitchMeterDir * dt * 1.65;
+      if (nextPos >= 1) {
+        nextPos = 1 - (nextPos - 1);
+        this.state.pitchMeterDir = -1;
+      } else if (nextPos <= 0) {
+        nextPos = -nextPos;
+        this.state.pitchMeterDir = 1;
+      }
+      this.state.pitchMeterPos = Math.max(0, Math.min(1, nextPos));
+    } else {
+      this.state.pitchMeterActive = false;
     }
 
     // Brief freeze on contact — still tick juice timers above.
@@ -772,6 +973,8 @@ class GameEngine {
       this.onStateChange(this.state);
       return;
     }
+
+    const simDt = dt * slowMoTimeScale(this.state.slowMoTimer, this.state.reducedMotion);
 
     // CPU Pitching — sequenced arsenal.
     if (this.isPlayerBatting && this.state.ballState === 'idle' && this.state.resultTimer <= 0) {
@@ -854,25 +1057,34 @@ class GameEngine {
         t.alpha *= 0.9;
       });
 
-      applyBallDrag(this.state.ballVel, dt);
+      applyBallDrag(this.state.ballVel, simDt);
 
       if (this.state.ballState === 'pitching' && this.state.pitchType) {
-        this.state.pitchAge += dt;
+        this.state.pitchAge += simDt;
         const steer = this.isPlayerBatting ? 0 : this.state.steerDir;
+        const prevVx = this.state.ballVel.x;
+        const prevVz = this.state.ballVel.z;
         applyPitchFlight(
           this.state.ballVel,
           this.state.pitchType,
           this.state.pitchAge,
-          dt,
+          simDt,
           steer,
         );
+        if (this.activePitchBreakMul !== 1) {
+          this.state.ballVel.x = prevVx + (this.state.ballVel.x - prevVx) * this.activePitchBreakMul;
+          this.state.ballVel.z = prevVz + (this.state.ballVel.z - prevVz) * this.activePitchBreakMul;
+        }
       }
 
-      moveBall(this.state.ballPos, this.state.ballVel, dt);
+      moveBall(this.state.ballPos, this.state.ballVel, simDt);
 
       if (this.state.ballState === 'pitching') {
         if (this.state.swingTime !== null && this.state.swingTime > -0.14) {
-          if (canBatContact(this.state.ballPos, this.cfg.hitRadius)) {
+          const activeSwingMode: SwingMode = this.isPlayerBatting ? this.state.swingMode : 'normal';
+          const activeOnFire = this.isPlayerBatting && this.state.mojo.onFire;
+          const contactRad = contactRadiusForMode(this.cfg.hitRadius, activeSwingMode, activeOnFire);
+          if (canBatContact(this.state.ballPos, contactRad)) {
             this.processHitPhysics();
             return;
           }
@@ -881,7 +1093,7 @@ class GameEngine {
           this.processMiss();
         }
       } else if (this.state.ballState === 'flying') {
-        this.state.ballVel.z -= GRAVITY * dt;
+        this.state.ballVel.z -= GRAVITY * simDt;
         this.state.peakZ = Math.max(this.state.peakZ, this.state.ballPos.z);
         if (this.state.ballPos.y < 50) {
           this.determineResult('HR');
@@ -894,7 +1106,7 @@ class GameEngine {
     }
 
     if (this.state.swingTime !== null) {
-      this.state.swingTime -= dt;
+      this.state.swingTime -= simDt;
       if (this.state.swingTime < -0.2) this.state.swingTime = null;
     }
 
@@ -910,6 +1122,7 @@ class GameEngine {
     // Keep the count until landing. A foul continues this plate appearance.
     this.state.ballState = 'flying';
     this.state.hitEffect = 1.0;
+    this.state.fielderChaseProgress = 0;
 
     // Plate-relative timing: 0 at the plate, early < 0, late > 0.
     const ballY = this.state.ballPos?.y ?? 450;
@@ -951,11 +1164,15 @@ class GameEngine {
       this.state.strikeZonePitches.push(newPitch);
       this.state.currentStrikeZonePitch = newPitch;
     } else {
+      const activeSwingMode: SwingMode = this.isPlayerBatting ? this.state.swingMode : 'normal';
+      const activeOnFire = this.isPlayerBatting && this.state.mojo.onFire;
       const launch = computeHitLaunch({
         swingTime: timingError,
         swingDir: this.state.swingDir,
         pitchLoc: this.state.pitchLoc,
         rng: () => this.nextRoll(`hit:${this.hitIndex++}`),
+        swingMode: activeSwingMode,
+        onFire: activeOnFire,
       });
 
       this.state.ballVel = launch.vel;
@@ -993,9 +1210,18 @@ class GameEngine {
     this.state.hitStop = feel.hitStop;
     this.state.hitParticles = feel.particles;
 
-    // Shared haptics: impact by quality; perfect contact uses win cue.
+    // Shared haptics + Slow-Mo & Camera Zoom on perfect contact
     if (this.state.contactGrade === 'perfect') {
       haptic('win');
+      this.state.slowMoTimer = SLOW_MO_PERFECT_SEC;
+      this.state.cameraZoom = 1.07;
+      if (this.isPlayerBatting) {
+        const ignited = this.applyPlayerMojo('perfect');
+        this.state.announcerText = formatAnnouncerCall(ignited ? 'on_fire' : 'perfect_hit', {
+          teamName: getTeam(PLAYER_TEAM_ID).name,
+          exitVeloKmh: this.state.hitTelemetry?.exitVeloKmh,
+        });
+      }
     } else {
       haptic('impact', 0.35 + (this.state.contactQuality ?? 0.5) * 0.85);
     }
@@ -1007,6 +1233,7 @@ class GameEngine {
     let result = 'OUT';
     let bases = 0;
     let hitType: 'foul' | 'fair' | null = null;
+    const wasBunting = this.state.isBunting;
 
     const x = this.state.ballPos?.x || 400;
     const y = this.state.ballPos?.y || 450;
@@ -1037,7 +1264,9 @@ class GameEngine {
         this.state.lastLanding = { x, y };
         this.state.lastFielderId = '1B';
         this.state.outs++;
+        const prevBases = [...this.state.bases] as [boolean, boolean, boolean];
         this.applyRunnerResult(sacrificeRunners(this.state.bases, this.state.outs));
+        if (prevBases.some(Boolean)) this.triggerRunnerAnim(prevBases, 1);
         haptic('impact', 0.5);
       }
     } else {
@@ -1143,6 +1372,69 @@ class GameEngine {
       this.state.balls = 0;
       this.state.strikes = 0;
     }
+
+    // Mojo, Home Run Fireworks, Scoreboard Flash, & Live Announcer Call
+    const battingTeamName = this.isPlayerBatting
+      ? getTeam(PLAYER_TEAM_ID).name
+      : getTeam(this.state.opponentTeamId ?? 'bears').name;
+    const exitVelo = this.state.hitTelemetry?.exitVeloKmh ?? 145;
+    const distM = Math.max(96, Math.round(dist * 0.23));
+
+    if (bases === 4 || result.includes('全壘打')) {
+      this.state.slowMoTimer = Math.max(this.state.slowMoTimer, SLOW_MO_PERFECT_SEC);
+      this.state.cameraZoom = Math.max(this.state.cameraZoom, 1.07);
+      const fireworks = createHomeRunFireworks(
+        () => this.nextRoll(`hrFw:${this.hitIndex}`),
+        this.state.reducedMotion,
+      );
+      if (fireworks.length > 0) {
+        this.state.hitParticles = [...this.state.hitParticles, ...fireworks];
+      }
+      this.state.scoreboardFlash = 'HOME RUN!!';
+      this.state.scoreboardSub = `${distM}m · ${exitVelo} km/h`;
+      this.state.scoreboardFlashTimer = 3.2;
+      this.state.crowdPulse = 2.0;
+      const hrRuns = this.state.bases.filter(Boolean).length + 1;
+      if (this.isPlayerBatting) this.applyPlayerMojo('homerun');
+      this.state.announcerText = formatAnnouncerCall('homerun', {
+        teamName: battingTeamName,
+        exitVeloKmh: exitVelo,
+        distanceM: distM,
+        runs: hrRuns,
+      });
+    } else if (hitType === 'fair') {
+      if (wasBunting) {
+        if (this.isPlayerBatting && bases > 0) this.applyPlayerMojo('hit');
+        this.state.announcerText = formatAnnouncerCall('bunt', {
+          teamName: battingTeamName,
+        });
+      } else if (bases === 3) {
+        const ignited = this.isPlayerBatting ? this.applyPlayerMojo('hit') : false;
+        this.state.announcerText = formatAnnouncerCall(ignited ? 'on_fire' : 'triple', {
+          teamName: battingTeamName,
+          exitVeloKmh: exitVelo,
+        });
+      } else if (bases === 2) {
+        const ignited = this.isPlayerBatting ? this.applyPlayerMojo('hit') : false;
+        this.state.announcerText = formatAnnouncerCall(ignited ? 'on_fire' : 'double', {
+          teamName: battingTeamName,
+          exitVeloKmh: exitVelo,
+        });
+      } else if (bases === 1) {
+        const ignited = this.isPlayerBatting ? this.applyPlayerMojo('hit') : false;
+        this.state.announcerText = formatAnnouncerCall(ignited ? 'on_fire' : 'single', {
+          teamName: battingTeamName,
+          exitVeloKmh: exitVelo,
+        });
+      } else {
+        if (this.isPlayerBatting) this.applyPlayerMojo('out');
+        this.state.announcerText = formatAnnouncerCall(
+          result.includes('接殺') ? 'catch' : 'groundout',
+          { teamName: battingTeamName },
+        );
+      }
+    }
+
     if (bases > 0) this.advanceRunners(bases, hnr.runnerBonus);
 
     this.state.ballPos = null;
@@ -1209,12 +1501,17 @@ class GameEngine {
         rng: () => this.nextRoll('stealRes'),
       });
       if (stealRes) {
+        const startBases = [...this.state.bases] as [boolean, boolean, boolean];
         if (stealRes.success) {
           const nextBases = [...this.state.bases] as [boolean, boolean, boolean];
           nextBases[stealRes.leadBaseIndex] = false;
           nextBases[stealRes.targetBaseIndex] = true;
           this.state.bases = nextBases;
+          this.triggerRunnerAnim(startBases, 1);
           this.state.resultText = `${this.state.resultText} · ${stealRes.blurb}`;
+          this.state.announcerText = formatAnnouncerCall('steal_ok', {
+            teamName: getTeam(PLAYER_TEAM_ID).name,
+          });
           haptic('win');
           playScore();
         } else {
@@ -1223,6 +1520,9 @@ class GameEngine {
           this.state.bases = nextBases;
           this.state.outs++;
           this.state.resultText = `${this.state.resultText} · ${stealRes.blurb}`;
+          this.state.announcerText = formatAnnouncerCall('steal_out', {
+            teamName: getTeam(PLAYER_TEAM_ID).name,
+          });
           haptic('error', 0.5);
           playCapture();
         }
@@ -1253,10 +1553,30 @@ class GameEngine {
       this.state.balls = 0;
       this.state.atBatOver = true;
       this.state.isBunting = false;
+      if (this.isPlayerBatting) {
+        this.applyPlayerMojo('strikeout_batted');
+        this.state.announcerText = formatAnnouncerCall('strikeout', {
+          teamName: getTeam(PLAYER_TEAM_ID).name,
+          pitchLabel: this.state.pitchType ? PITCH_DEFS[this.state.pitchType].label : undefined,
+        });
+      } else {
+        const ignited = this.applyPlayerMojo('strikeout_pitched');
+        this.state.announcerText = formatAnnouncerCall(ignited ? 'on_fire' : 'strikeout', {
+          teamName: getTeam(this.state.opponentTeamId ?? 'bears').name,
+          pitchLabel: this.state.pitchType ? PITCH_DEFS[this.state.pitchType].label : undefined,
+        });
+      }
     } else if (this.state.balls >= 4) {
       this.state.stealAttempt = false;
+      const startBases = [...this.state.bases] as [boolean, boolean, boolean];
       this.applyRunnerResult(walkRunners(this.state.bases));
+      this.triggerRunnerAnim(startBases, 1);
       this.state.resultText = '四壞保送 (WALK)';
+      this.state.announcerText = formatAnnouncerCall('walk', {
+        teamName: this.isPlayerBatting
+          ? getTeam(PLAYER_TEAM_ID).name
+          : getTeam(this.state.opponentTeamId ?? 'bears').name,
+      });
       this.state.strikes = 0;
       this.state.balls = 0;
       this.state.atBatOver = true;
@@ -1278,6 +1598,7 @@ class GameEngine {
       if (this.state.halfInning === 0) {
         this.state.score.away += runs;
         this.state.lineScore.away[idx] = (this.state.lineScore.away[idx] ?? 0) + runs;
+        this.applyPlayerMojo('run_scored');
       } else {
         this.state.score.home += runs;
         this.state.lineScore.home[idx] = (this.state.lineScore.home[idx] ?? 0) + runs;
@@ -1290,7 +1611,9 @@ class GameEngine {
   advanceRunners(num: number, runnerBonus: number = 0) {
     const newBases: [boolean, boolean, boolean] = [false, false, false];
     let runs = 0;
-    const currentRunners = [...this.state.bases];
+    const currentRunners = [...this.state.bases] as [boolean, boolean, boolean];
+
+    this.triggerRunnerAnim(currentRunners, num);
 
     if (num === 4) {
       runs = currentRunners.filter((b) => b).length + 1;
@@ -1363,42 +1686,44 @@ class GameEngine {
   draw(ctx: CanvasRenderingContext2D) {
     ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
+    const cpuTeamId: TeamId = this.state.opponentTeamId ?? 'bears';
+    const homeTeam = getTeam(cpuTeamId);
+    const battingTeamId: TeamId = this.isPlayerBatting ? PLAYER_TEAM_ID : cpuTeamId;
+    const fieldingTeamId: TeamId = this.isPlayerBatting ? cpuTeamId : PLAYER_TEAM_ID;
+    const battingTeam = getTeam(battingTeamId);
+    const fieldingTeam = getTeam(fieldingTeamId);
+
     ctx.save();
+    if (this.state.cameraZoom > 1.001 && !this.state.reducedMotion) {
+      const z = this.state.cameraZoom;
+      ctx.translate(400, 410);
+      ctx.scale(z, z);
+      ctx.translate(-400, -410);
+    }
     if (this.state.screenShake > 0 && !this.state.reducedMotion) {
       const amt = this.state.screenShake * 10;
       ctx.translate((Math.random() - 0.5) * amt, (Math.random() - 0.5) * amt);
     }
 
-    const sky = fieldSkyImage();
-    if (sky.complete && sky.naturalWidth > 0) {
-      ctx.drawImage(sky, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
-      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-    }
+    // Full Pixar/Nintendo Toy Night Stadium rendered in EVERY mode
+    drawToyBallpark(ctx, {
+      homeTeamId: cpuTeamId,
+      parkName: homeTeam.parkName,
+      fenceDist: this.state.parkFenceDist,
+      accent: homeTeam.accent,
+      series: this.state.series ?? null,
+      crowdPulse: this.state.crowdPulse,
+      reducedMotion: this.state.reducedMotion,
+      scoreboardFlash: this.state.scoreboardFlash,
+      scoreboardSub: this.state.scoreboardSub,
+      scoreP1: this.state.score.away,
+      scoreCpu: this.state.score.home,
+      inning: this.state.inning,
+      isTop: this.state.halfInning === 0,
+      onFire: this.state.mojo.onFire,
+    });
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(400, 550);
-    ctx.lineTo(-400, 100);
-    ctx.lineTo(400, -600);
-    ctx.lineTo(1200, 100);
-    ctx.closePath();
-    ctx.clip();
     const grass = fieldGrassImage();
-    if (grass.complete && grass.naturalWidth > 0) {
-      const pattern = ctx.createPattern(grass, 'repeat');
-      if (pattern) {
-        ctx.fillStyle = pattern;
-        ctx.fillRect(-400, -600, 1600, 1200);
-      }
-      ctx.fillStyle = 'rgba(46, 125, 50, 0.28)';
-      ctx.fillRect(-400, -600, 1600, 1200);
-    } else {
-      ctx.fillStyle = '#2e7d32';
-      ctx.fillRect(-400, -600, 1600, 1200);
-    }
-    ctx.restore();
-
     const dirt = fieldDirtImage();
     const fillDirt = () => {
       if (dirt.complete && dirt.naturalWidth > 0) {
@@ -1410,23 +1735,7 @@ class GameEngine {
       }
     };
 
-    fillDirt();
-    ctx.beginPath();
-    ctx.arc(400, 450, 650, Math.PI * 1.25, Math.PI * 1.75);
-    ctx.lineTo(400, 450);
-    ctx.fill();
-
-    ctx.strokeStyle = '#0277bd';
-    ctx.lineWidth = 15;
-    ctx.beginPath();
-    ctx.arc(400, 450, 655, Math.PI * 1.25, Math.PI * 1.75);
-    ctx.stroke();
-
-    if (this.state.series) {
-      drawTurf(ctx);
-      drawGrandstand(ctx, this.state.series, this.state.crowdPulse, this.state.reducedMotion);
-    }
-
+    // Crisp infield dirt diamond & home-plate dirt circle
     fillDirt();
     ctx.beginPath();
     ctx.moveTo(400, 490);
@@ -1440,6 +1749,7 @@ class GameEngine {
     ctx.arc(400, 450, 45, 0, Math.PI * 2);
     ctx.fill();
 
+    // Inner infield grass diamond
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(400, 420);
@@ -1460,6 +1770,7 @@ class GameEngine {
     }
     ctx.restore();
 
+    // Pitcher's mound & rubber
     fillDirt();
     ctx.beginPath();
     ctx.arc(400, 250, 25, 0, Math.PI * 2);
@@ -1467,6 +1778,7 @@ class GameEngine {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(385, 248, 30, 4);
 
+    // Home plate box & strike zone cues
     ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
     ctx.lineWidth = 1;
@@ -1475,14 +1787,14 @@ class GameEngine {
     ctx.fillRect(360, 420, 80, 60);
     ctx.setLineDash([]);
 
-    // Subtle home-plate strike zone boundary cues
     ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
     ctx.lineWidth = 1.5;
     ctx.setLineDash([3, 3]);
     ctx.strokeRect(400 - STRIKE_HALF_WIDTH, 422, STRIKE_HALF_WIDTH * 2, 56);
     ctx.setLineDash([]);
 
-    ctx.strokeStyle = '#ffffff';
+    // Foul lines
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(400, 450);
@@ -1495,54 +1807,19 @@ class GameEngine {
     ctx.lineTo(rightFoulX, rightFoulY);
     ctx.stroke();
 
-    ctx.fillStyle = '#fdd835';
-    ctx.fillRect(leftFoulX - 2, leftFoulY - 100, 4, 100);
-    ctx.fillRect(rightFoulX - 2, rightFoulY - 100, 4, 100);
-
-    ctx.strokeStyle = '#0277bd';
-    ctx.lineWidth = 10;
+    // Backstop arc & batter's boxes
+    ctx.strokeStyle = 'rgba(14, 165, 233, 0.75)';
+    ctx.lineWidth = 8;
     ctx.beginPath();
     ctx.arc(400, 450, 80, Math.PI * 0.2, Math.PI * 0.8);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1.2;
     ctx.strokeRect(365, 435, 25, 40);
     ctx.strokeRect(410, 435, 25, 40);
 
-    // Fielders (9)
-    const fielders = getFielders(this.state.defenseAlignment);
-    for (const f of fielders) {
-      const isHighlight = this.state.lastFielderId === f.id;
-      ctx.beginPath();
-      ctx.fillStyle = isHighlight ? '#fbbf24' : '#1e293b';
-      ctx.strokeStyle = isHighlight ? '#fde68a' : '#94a3b8';
-      ctx.lineWidth = 2;
-      ctx.arc(f.x, f.y, isHighlight ? 9 : 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#e2e8f0';
-      ctx.font = 'bold 9px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(f.id, f.x, f.y - 12);
-    }
-
-    // Landing marker / heat hint
-    if (this.state.lastLanding && this.state.resultTimer > 0) {
-      const { x, y } = this.state.lastLanding;
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(x, y, 14, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x - 18, y);
-      ctx.lineTo(x + 18, y);
-      ctx.moveTo(x, y - 18);
-      ctx.lineTo(x, y + 18);
-      ctx.stroke();
-    }
-
+    // Bases
     const drawBase = (bx: number, by: number, active: boolean, isStealing: boolean = false) => {
       ctx.save();
       ctx.translate(bx, by);
@@ -1564,8 +1841,69 @@ class GameEngine {
     drawBase(400, 150, this.state.bases[1], this.state.stealAttempt && this.state.bases[1]);
     drawBase(250, 300, this.state.bases[2], false);
 
-    if (!drawPitcherSprite(ctx, 400, 250, 32)) {
-      ctx.fillStyle = '#ef4444';
+    // Live animated toy fielders (9)
+    const liveBallState =
+      this.state.ballState === 'flying'
+        ? 'hit'
+        : this.state.resultTimer > 0
+          ? 'result'
+          : this.state.ballState;
+    const liveFielders = computeLiveFielders(
+      this.state.defenseAlignment,
+      this.state.ballPos,
+      liveBallState,
+      this.state.lastLanding,
+      this.state.lastFielderId,
+      this.state.fielderChaseProgress,
+    );
+    for (const f of liveFielders) {
+      drawToyFielder(
+        ctx,
+        f.x,
+        f.y,
+        f.id,
+        fieldingTeamId,
+        fieldingTeam.accent,
+        this.state.lastFielderId === f.id,
+        f.isChasing,
+        f.isDiving,
+        this.elapsedTime,
+      );
+    }
+
+    // Live running toy base runners
+    if (this.state.runnerAnimProgress > 0 && this.state.runnerAnimProgress < 1) {
+      const runners = computeLiveRunners(
+        this.state.runnerAnimStartBases,
+        this.state.runnerAnimBases,
+        this.state.runnerAnimProgress,
+      );
+      for (const r of runners) {
+        drawToyRunner(ctx, r.x, r.y, battingTeamId, battingTeam.accent, this.elapsedTime);
+      }
+    }
+
+    // Landing marker / heat hint
+    if (this.state.lastLanding && this.state.resultTimer > 0) {
+      const { x, y } = this.state.lastLanding;
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x - 18, y);
+      ctx.lineTo(x + 18, y);
+      ctx.moveTo(x, y - 18);
+      ctx.lineTo(x, y + 18);
+      ctx.stroke();
+    }
+
+    // Upgraded pitcher & batter 3D mascot sprites
+    const windupPhase = this.state.windupTimer > 0 ? 1 - this.state.windupTimer / 0.34 : 0;
+    const pitcherOnFire = !this.isPlayerBatting && this.state.mojo.onFire;
+    if (!drawPitcherSprite(ctx, 400, 250, 42, fieldingTeamId, windupPhase, pitcherOnFire)) {
+      ctx.fillStyle = fieldingTeam.accent;
       ctx.beginPath();
       ctx.arc(400, 250, 15, 0, Math.PI * 2);
       ctx.fill();
@@ -1573,14 +1911,31 @@ class GameEngine {
 
     const batterX = this.state.handedness === 'right' ? 365 : 435;
     const batterY = 485;
+    const swingProgress =
+      this.state.swingTime !== null
+        ? Math.max(0, Math.min(1, (0.18 - this.state.swingTime) / 0.36))
+        : 0;
+    const batterOnFire = this.isPlayerBatting && this.state.mojo.onFire;
 
-    if (!drawBatterSprite(ctx, batterX, batterY - 2, 38)) {
-      ctx.fillStyle = '#3b82f6';
+    if (
+      !drawBatterSprite(
+        ctx,
+        batterX,
+        batterY - 2,
+        46,
+        battingTeamId,
+        swingProgress,
+        this.state.handedness,
+        batterOnFire,
+      )
+    ) {
+      ctx.fillStyle = battingTeam.accent;
       ctx.beginPath();
       ctx.arc(batterX, batterY, 15, 0, Math.PI * 2);
       ctx.fill();
     }
 
+    // Bat visual
     const batPivotX = this.state.handedness === 'right' ? batterX + 12 : batterX - 12;
     const batPivotY = batterY - 5;
     const batLen = 65;
@@ -1610,11 +1965,38 @@ class GameEngine {
     ctx.fill();
     ctx.restore();
 
+    // Pitch release tell, home-plate sweet-spot timing ring, & bat swing crescent arc
+    const pitchTrailRgb: [number, number, number] = this.state.pitchType
+      ? PITCH_DEFS[this.state.pitchType].trailRgb
+      : [255, 255, 255];
+    drawPitchPreviewAndZone(ctx, {
+      ballPos: this.state.ballPos,
+      ballState: this.state.ballState,
+      pitchType: this.state.pitchType,
+      pitchAge: this.state.pitchAge,
+      trailRgb: pitchTrailRgb,
+      isPlayerBatting: this.isPlayerBatting,
+      swingMode: this.isPlayerBatting ? this.state.swingMode : 'normal',
+      swingTime: this.state.swingTime,
+      handedness: this.state.handedness,
+      reducedMotion: this.state.reducedMotion,
+    });
+
+    // Pitch accuracy meter & stamina micro-bar when player is pitching
+    if (!this.isPlayerBatting) {
+      const stam = staminaModifier(this.state.pitchCount, this.state.mojo.onFire);
+      drawPitchMeterOverlay(
+        ctx,
+        this.state.pitchMeterPos,
+        this.state.pitchMeterActive,
+        stam.staminaPct,
+        this.state.mojo.onFire,
+      );
+    }
+
     // Colored pitch trail — brighter while batting so pitch reads are learnable without a name label.
     if (this.state.ballTrail.length > 1) {
-      const rgb = this.state.pitchType
-        ? PITCH_DEFS[this.state.pitchType].trailRgb
-        : ([255, 255, 255] as [number, number, number]);
+      const rgb = pitchTrailRgb;
       const battingRead = this.isPlayerBatting && this.state.ballState === 'pitching';
       const alphaMul = battingRead ? 0.85 : 0.55;
       const widthMul = battingRead ? 1.35 : 1;
@@ -1718,6 +2100,20 @@ function playBatCrack(grade: ContactGrade | null): void {
   }
 }
 
+/** Festive synthesized Stadium Brass Horn + Crowd Cheer for Home Runs. */
+function playHomeRunFanfare(): void {
+  // Stadium brass fanfare: C5 -> E5 -> G5 -> C6!
+  playTone(523.25, 'sawtooth', 0.14, 0, 0.18);
+  playTone(659.25, 'sawtooth', 0.14, 0.12, 0.19);
+  playTone(783.99, 'sawtooth', 0.16, 0.24, 0.2);
+  playTone(1046.5, 'sawtooth', 0.42, 0.38, 0.22);
+  playTone(523.25, 'triangle', 0.42, 0.38, 0.15);
+  // Warm crowd cheer chord swell
+  playTone(261.63, 'sine', 0.55, 0.18, 0.12);
+  playTone(329.63, 'sine', 0.55, 0.22, 0.1);
+  playTone(392.0, 'sine', 0.55, 0.26, 0.1);
+}
+
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
@@ -1746,6 +2142,7 @@ export default function App() {
   const [menuView, setMenuView] = useState<MenuView>('home');
   const [season, setSeason] = useState<SeasonState | null>(() => loadSeason());
   const bests: BaseballBests = bestsMap[gameState.difficulty] ?? bestsMap.normal;
+  const effectiveOpponentId: TeamId = gameState.opponentTeamId ?? 'bears';
   const opponentTeam = gameState.opponentTeamId
     ? getTeam(gameState.opponentTeamId)
     : null;
@@ -1774,7 +2171,12 @@ export default function App() {
     && gameState.resultTimer <= 0
     && gameState.cpuPitchTimer !== null;
 
+  const pitchStamina = staminaModifier(gameState.pitchCount, gameState.mojo.onFire);
+  const mojoPct = Math.round((Math.max(0, Math.min(MAX_MOJO, gameState.mojo.value)) / MAX_MOJO) * 100);
+
   useEffect(() => {
+    preloadAllFieldArt();
+
     const engine = new GameEngine((state) => {
       if (state.score.away > prevScoreRef.current.away) playScore();
       if (state.score.home > prevScoreRef.current.home) playError();
@@ -1798,7 +2200,7 @@ export default function App() {
           key: flashKeyRef.current,
         });
         if (state.resultText.includes('全壘打')) {
-          playGoal();
+          playHomeRunFanfare();
           if (canvasRef.current) {
             particles('confetti', { el: canvasRef.current, count: 60, strength: 1.5 });
             shake(canvasRef.current, 1.5);
@@ -1916,11 +2318,23 @@ export default function App() {
         return;
       }
       if (engine.state.mode === 'playing' && e.code.startsWith('Arrow')) e.preventDefault();
-      if (e.repeat && ['Space', 'KeyB', 'KeyS'].includes(e.code)) return;
+      if (e.repeat && ['Space', 'KeyB', 'KeyS', 'KeyC', 'ShiftLeft', 'ShiftRight'].includes(e.code)) return;
       if (e.code === 'Space') {
         e.preventDefault();
+        if (engine.state.mode === 'playing') {
+          if (engine.isPlayerBatting) {
+            engine.handleSwing();
+          } else if (engine.state.ballState === 'idle' && engine.state.resultTimer <= 0) {
+            engine.handlePitch(engine.state.selectedPitchType, 'center');
+          }
+        }
+      } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         if (engine.state.mode === 'playing' && engine.isPlayerBatting) {
-          engine.handleSwing();
+          engine.toggleSwingMode('power');
+        }
+      } else if (e.code === 'KeyC') {
+        if (engine.state.mode === 'playing' && engine.isPlayerBatting) {
+          engine.toggleSwingMode('contact');
         }
       } else if (e.code === 'KeyB') {
         if (engine.state.mode === 'playing' && engine.isPlayerBatting && engine.state.ballState === 'idle') {
@@ -2098,6 +2512,10 @@ export default function App() {
     engine.onStateChange(engine.state);
   };
 
+  const handleSetSwingMode = (mode: SwingMode) => {
+    engineRef.current?.setSwingMode(mode);
+  };
+
   const handleBattingSwing = () => {
     const engine = engineRef.current;
     if (engine?.state.mode === 'playing' && engine.isPlayerBatting) {
@@ -2202,10 +2620,13 @@ export default function App() {
                 <div className="flex items-start gap-3">
                   <div className="flex items-center gap-2">
                     <img
-                      src={`${import.meta.env.BASE_URL}portraits/batter.jpg`}
-                      alt=""
-                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover border border-blue-400/40"
+                      src={teamPortraitUrl(PLAYER_TEAM_ID)}
+                      alt={getTeam(PLAYER_TEAM_ID).name}
+                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover border border-amber-400/50 bg-zinc-900"
                       draggable={false}
+                      onError={(e) => {
+                        e.currentTarget.src = `${import.meta.env.BASE_URL}portraits/batter.jpg`;
+                      }}
                     />
                     <div className="flex flex-col">
                       <span className="text-[10px] tracking-widest text-zinc-500 font-bold">
@@ -2227,10 +2648,13 @@ export default function App() {
                       </span>
                     </div>
                     <img
-                      src={`${import.meta.env.BASE_URL}portraits/pitcher.jpg`}
-                      alt=""
-                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover border border-red-400/40"
+                      src={teamPortraitUrl(effectiveOpponentId)}
+                      alt={getTeam(effectiveOpponentId).name}
+                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover border border-red-400/50 bg-zinc-900"
                       draggable={false}
+                      onError={(e) => {
+                        e.currentTarget.src = `${import.meta.env.BASE_URL}portraits/pitcher.jpg`;
+                      }}
                     />
                   </div>
                 </div>
@@ -2340,20 +2764,48 @@ export default function App() {
                   ].join(', '),
                 }}
               >
-                <div className="flex items-center gap-3 mb-3 sm:mb-6">
-                  <img
-                    src={`${import.meta.env.BASE_URL}portraits/batter.jpg`}
-                    alt=""
-                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border border-white/15 shadow-lg"
-                    draggable={false}
-                  />
-                  <Trophy className="w-10 h-10 sm:w-14 sm:h-14 text-yellow-500" />
-                  <img
-                    src={`${import.meta.env.BASE_URL}portraits/pitcher.jpg`}
-                    alt=""
-                    className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border border-white/15 shadow-lg"
-                    draggable={false}
-                  />
+                {/* 4-Team 3D Mascot Matchup Hero Badge */}
+                <div className="flex items-center justify-center gap-2 sm:gap-3 mb-3 sm:mb-5 px-3 py-2 rounded-2xl bg-zinc-950/65 border border-white/10 shadow-xl">
+                  {TEAMS.slice(0, 2).map((team) => (
+                    <div key={team.id} className="flex flex-col items-center gap-1">
+                      <img
+                        src={teamPortraitUrl(team.id)}
+                        alt={team.name}
+                        className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border-2 shadow-lg bg-zinc-900"
+                        style={{ borderColor: team.accent }}
+                        draggable={false}
+                        onError={(e) => {
+                          e.currentTarget.src = `${import.meta.env.BASE_URL}portraits/${team.id === PLAYER_TEAM_ID ? 'batter' : 'pitcher'}.jpg`;
+                        }}
+                      />
+                      <span className="text-[10px] font-bold" style={{ color: team.accent }}>
+                        {team.shortName}
+                      </span>
+                    </div>
+                  ))}
+                  <div className="flex flex-col items-center px-1">
+                    <Trophy className="w-8 h-8 sm:w-10 sm:h-10 text-yellow-400 drop-shadow-[0_0_12px_rgba(250,204,21,0.5)]" />
+                    <span className="text-[9px] font-mono font-bold text-amber-300/90 tracking-widest mt-0.5">
+                      ALL-STAR
+                    </span>
+                  </div>
+                  {TEAMS.slice(2).map((team) => (
+                    <div key={team.id} className="flex flex-col items-center gap-1">
+                      <img
+                        src={teamPortraitUrl(team.id)}
+                        alt={team.name}
+                        className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border-2 shadow-lg bg-zinc-900"
+                        style={{ borderColor: team.accent }}
+                        draggable={false}
+                        onError={(e) => {
+                          e.currentTarget.src = `${import.meta.env.BASE_URL}portraits/pitcher.jpg`;
+                        }}
+                      />
+                      <span className="text-[10px] font-bold" style={{ color: team.accent }}>
+                        {team.shortName}
+                      </span>
+                    </div>
+                  ))}
                 </div>
                 <h1 className="text-4xl sm:text-6xl font-bold tracking-tighter mb-1 italic text-center">
                   玩具棒球
@@ -2366,11 +2818,30 @@ export default function App() {
                   <small>POSTSEASON　／　{DIFFICULTY_LABELS[gameState.difficulty]}</small>
                   <h2>季後賽</h2>
                   <p>決勝局從一出局、二壘有人開始。先攻再守，平手從兩出局、二壘有人延長再戰。每場勝利都會保存晉級進度。</p>
-                  {ROUNDS.map((r,i) => <section key={r.team} style={{borderLeftColor:r.color}}>
-                    <b>{r.name}　{getTeam(r.team).name}</b>
-                    <span>{savedStage > i ? '已勝出' : i === savedStage ? '下一戰' : '待晉級'}</span>
-                    <p>{r.hint}</p>
-                  </section>)}
+                  {ROUNDS.map((r,i) => {
+                    const roundTeam = getTeam(r.team);
+                    return (
+                      <section key={r.team} style={{borderLeftColor:r.color}}>
+                        <div className="flex items-center gap-2.5">
+                          <img
+                            src={teamPortraitUrl(roundTeam.id)}
+                            alt={roundTeam.name}
+                            className="w-10 h-10 rounded-xl object-cover border-2 shrink-0 bg-zinc-900"
+                            style={{ borderColor: roundTeam.accent }}
+                            draggable={false}
+                            onError={(e) => {
+                              e.currentTarget.src = `${import.meta.env.BASE_URL}portraits/pitcher.jpg`;
+                            }}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <b>{r.name}　{roundTeam.name}</b>
+                            <span className="ml-2">{savedStage > i ? '已勝出' : i === savedStage ? '下一戰' : '待晉級'}</span>
+                            <p>{r.hint}</p>
+                          </div>
+                        </div>
+                      </section>
+                    );
+                  })}
                   <p>每球出手前預判球系。猜中放寬擊球時機，猜錯縮小甜蜜點。投球時連投同系會被看穿。</p>
                   <button type="button" onClick={() => engineRef.current?.startSeries(savedStage % 3)}>
                     {savedStage === 3 ? '再拚冠軍' : savedStage ? '繼續挑戰' : '挑戰首戰'}
@@ -2583,8 +3054,22 @@ export default function App() {
                                   >
                                     <td className="px-3 py-2 tabular-nums text-zinc-400">{i + 1}</td>
                                     <td className="px-2 py-2 font-bold" style={{ color: team.accent }}>
-                                      {team.shortName}
-                                      {isYou ? '（你）' : ''}
+                                      <div className="flex items-center gap-2">
+                                        <img
+                                          src={teamPortraitUrl(team.id)}
+                                          alt={team.name}
+                                          className="w-6 h-6 rounded-lg object-cover border shrink-0 bg-zinc-900"
+                                          style={{ borderColor: team.accent }}
+                                          draggable={false}
+                                          onError={(e) => {
+                                            e.currentTarget.src = `${import.meta.env.BASE_URL}portraits/${isYou ? 'batter' : 'pitcher'}.jpg`;
+                                          }}
+                                        />
+                                        <span>
+                                          {team.shortName}
+                                          {isYou ? '（你）' : ''}
+                                        </span>
+                                      </div>
                                     </td>
                                     <td className="px-2 py-2 text-right tabular-nums text-zinc-200">
                                       {recordLabel(row)}
@@ -2606,37 +3091,45 @@ export default function App() {
                               : `冠軍：${getTeam(season.championId ?? PLAYER_TEAM_ID).name}`}
                           </p>
                         ) : nextSeasonGame ? (
-                          <div className="rounded-2xl border border-white/10 bg-zinc-900/80 p-3 sm:p-4">
-                            <p className="text-[10px] tracking-widest text-zinc-500 font-bold mb-1">
-                              {nextSeasonGame.slot === 'finals' ? '冠軍賽' : '下一場'}
-                            </p>
-                            <p className="font-bold text-zinc-100 text-sm sm:text-base">
-                              vs {getTeam(
-                                nextSeasonGame.homeId === PLAYER_TEAM_ID
-                                  ? nextSeasonGame.awayId
-                                  : nextSeasonGame.homeId,
-                              ).name}
-                            </p>
-                            {(() => {
-                              const opp = getTeam(
-                                nextSeasonGame.homeId === PLAYER_TEAM_ID
-                                  ? nextSeasonGame.awayId
-                                  : nextSeasonGame.homeId,
-                              );
-                              return (
-                                <div className="mt-2 space-y-1 text-xs text-zinc-400 leading-relaxed">
-                                  <p>
-                                    投手 <span className="text-amber-200 font-bold">{opp.pitcher.name}</span>
-                                    ：{opp.pitcher.habit}
+                          (() => {
+                            const opp = getTeam(
+                              nextSeasonGame.homeId === PLAYER_TEAM_ID
+                                ? nextSeasonGame.awayId
+                                : nextSeasonGame.homeId,
+                            );
+                            return (
+                              <div className="rounded-2xl border border-white/10 bg-zinc-900/80 p-3 sm:p-4 flex items-center gap-3.5">
+                                <img
+                                  src={teamPortraitUrl(opp.id)}
+                                  alt={opp.name}
+                                  className="w-16 h-16 rounded-2xl object-cover border-2 shrink-0 shadow-lg bg-zinc-950"
+                                  style={{ borderColor: opp.accent }}
+                                  draggable={false}
+                                  onError={(e) => {
+                                    e.currentTarget.src = `${import.meta.env.BASE_URL}portraits/pitcher.jpg`;
+                                  }}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-[10px] tracking-widest text-zinc-500 font-bold mb-0.5">
+                                    {nextSeasonGame.slot === 'finals' ? '冠軍賽' : '下一場'}
                                   </p>
-                                  <p>
-                                    球場 <span className="text-emerald-200 font-bold">{opp.parkName}</span>
-                                    ：{opp.park.blurb}
+                                  <p className="font-bold text-zinc-100 text-sm sm:text-base">
+                                    vs <span style={{ color: opp.accent }}>{opp.name}</span>
                                   </p>
+                                  <div className="mt-1.5 space-y-1 text-xs text-zinc-400 leading-relaxed">
+                                    <p>
+                                      投手 <span className="text-amber-200 font-bold">{opp.pitcher.name}</span>
+                                      ：{opp.pitcher.habit}
+                                    </p>
+                                    <p>
+                                      球場 <span className="text-emerald-200 font-bold">{opp.parkName}</span>
+                                      ：{opp.park.blurb}
+                                    </p>
+                                  </div>
                                 </div>
-                              );
-                            })()}
-                          </div>
+                              </div>
+                            );
+                          })()
                         ) : (
                           <p className="text-center text-zinc-400 text-sm">等待戰績結算…</p>
                         )}
@@ -2827,6 +3320,66 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* Swing Mode Toggle Strip + Compact Mojo Gauge */}
+                <div className="flex flex-wrap items-center justify-center gap-2 w-full max-w-xl mx-auto">
+                  <div className="flex items-center gap-1.5 flex-1 min-w-[240px]">
+                    {(
+                      [
+                        {
+                          id: 'normal' as SwingMode,
+                          label: '標準',
+                          activeClass: 'bg-zinc-700/80 border-zinc-300/60 text-white shadow-sm',
+                        },
+                        {
+                          id: 'power' as SwingMode,
+                          label: '🔥 強力豪打 Shift',
+                          activeClass:
+                            'bg-orange-500/25 border-orange-400 text-orange-100 shadow-[0_0_12px_rgba(249,115,22,0.35)]',
+                        },
+                        {
+                          id: 'contact' as SwingMode,
+                          label: '🎯 巧打護球 C',
+                          activeClass:
+                            'bg-cyan-500/25 border-cyan-400 text-cyan-100 shadow-[0_0_12px_rgba(34,211,238,0.3)]',
+                        },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={gameState.swingMode === opt.id}
+                        onClick={() => handleSetSwingMode(opt.id)}
+                        className={`flex-1 min-h-[40px] px-2.5 py-1.5 rounded-xl font-bold text-xs border transition-all touch-manipulation ${
+                          gameState.swingMode === opt.id
+                            ? opt.activeClass
+                            : 'bg-zinc-900/80 border-white/10 text-zinc-400 hover:border-white/25 hover:text-zinc-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-mono ${
+                      gameState.mojo.onFire
+                        ? 'bg-amber-500/20 border-amber-400/70 text-amber-200 on-fire-glow'
+                        : 'bg-zinc-900/80 border-white/10 text-zinc-300'
+                    }`}
+                  >
+                    <Flame className={`w-3.5 h-3.5 ${gameState.mojo.onFire ? 'text-amber-400 animate-bounce' : 'text-orange-400'}`} />
+                    <span className="font-bold text-[11px]">
+                      {gameState.mojo.onFire ? '🔥 ON FIRE!' : '氣勢'}
+                    </span>
+                    <div className="w-16 h-2 rounded-full bg-zinc-800 overflow-hidden border border-white/10">
+                      <div
+                        className="mojo-meter-fill h-full rounded-full bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 transition-all duration-300"
+                        style={{ width: `${mojoPct}%` }}
+                      />
+                    </div>
+                    <span className="tabular-nums text-[11px]">{mojoPct}%</span>
+                  </div>
+                </div>
+
                 {/* Direction + Bunt + Swing on one row */}
                 <div className="flex justify-center items-stretch gap-1.5 sm:gap-2 w-full max-w-md mx-auto">
                   {(['left', 'center', 'right'] as const).map((dir) => (
@@ -2864,6 +3417,48 @@ export default function App() {
               </>
             ) : (
               <>
+                {/* Pitcher Stamina + Mojo + Accuracy Meter Readout */}
+                <div className="flex flex-wrap items-center justify-center gap-2.5 w-full max-w-md mx-auto bg-zinc-900/85 border border-white/10 rounded-2xl px-3.5 py-2 text-xs">
+                  <div className="flex items-center gap-2 flex-1 min-w-[140px]">
+                    <span className={`font-bold text-[11px] shrink-0 ${pitchStamina.tired ? 'text-rose-300' : 'text-emerald-300'}`}>
+                      體力 {pitchStamina.staminaPct}%
+                    </span>
+                    <div className="flex-1 h-2 rounded-full bg-zinc-800 overflow-hidden border border-white/10">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          pitchStamina.tired
+                            ? 'bg-gradient-to-r from-rose-500 to-amber-500'
+                            : 'bg-gradient-to-r from-emerald-400 to-teal-400'
+                        }`}
+                        style={{ width: `${pitchStamina.staminaPct}%` }}
+                      />
+                    </div>
+                    <span className="font-mono text-[10px] text-zinc-400 shrink-0">
+                      {gameState.pitchCount}球
+                    </span>
+                  </div>
+                  <div className="w-px h-4 bg-white/10 hidden sm:block" />
+                  <div className="flex items-center gap-1.5">
+                    <Flame className={`w-3.5 h-3.5 ${gameState.mojo.onFire ? 'text-amber-400 animate-bounce' : 'text-orange-400'}`} />
+                    <span className="font-bold text-[11px] text-amber-200">
+                      {gameState.mojo.onFire ? 'ON FIRE' : `氣勢 ${mojoPct}%`}
+                    </span>
+                  </div>
+                  {gameState.lastPitchMeterLabel && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        gameState.lastPitchMeterLabel.includes('極限')
+                          ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                          : gameState.lastPitchMeterLabel.includes('失投')
+                            ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                            : 'bg-sky-500/20 border-sky-400/40 text-sky-200'
+                      }`}
+                    >
+                      {gameState.lastPitchMeterLabel}
+                    </span>
+                  )}
+                </div>
+
                 {canSteer ? (
                   <div className="flex justify-center gap-3">
                     <button
@@ -2889,9 +3484,9 @@ export default function App() {
                   </div>
                 ) : (
                   <>
-                    <p className="text-center text-xs text-zinc-500">
+                    <p className="text-center text-xs text-zinc-400">
                       {canPitch
-                        ? '選球種，再選進壘點出手；出手後可左右微調'
+                        ? '瞄準投手丘旁綠區節奏條，按 Space 或點進壘點出手！出手後可左右微調'
                         : '球進行中…'}
                     </p>
                     <div className="grid grid-cols-3 gap-2 w-full max-w-md mx-auto">
@@ -2971,6 +3566,12 @@ export default function App() {
             stealAttempt={gameState.stealAttempt}
             onTriggerSteal={handleTriggerSteal}
             canSteal={canSteal}
+            swingMode={gameState.swingMode}
+            onSetSwingMode={handleSetSwingMode}
+            announcerText={gameState.announcerText}
+            mojoValue={gameState.mojo.value}
+            isOnFire={gameState.mojo.onFire}
+            opponentTeamId={effectiveOpponentId}
           />
         )}
 
@@ -3007,6 +3608,7 @@ export default function App() {
           onTriggerSteal={handleTriggerSteal}
           canSteal={canSteal}
           isPlayerBatting={isPlayerBatting}
+          opponentTeamId={effectiveOpponentId}
         />
       </div>
     </div>

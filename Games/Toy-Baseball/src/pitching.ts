@@ -382,3 +382,65 @@ export function cpuReadsPitch(
   const chance = base * (0.55 + tell * 0.45);
   return rng() < chance;
 }
+
+export type PitchAccuracyGrade = 'perfect' | 'good' | 'miss';
+
+export interface PitchMeterResult {
+  grade: PitchAccuracyGrade;
+  speedMul: number;
+  breakMul: number;
+  xDrift: number;
+  label: string;
+}
+
+/**
+ * Evaluate the timing-bar pitch release meter (0..1, sweet spot centered at 0.5).
+ */
+export function evaluatePitchMeter(pos: number): PitchMeterResult {
+  const clamped = Math.max(0, Math.min(1, pos));
+  const err = Math.abs(clamped - 0.5);
+  if (err <= 0.09) {
+    return {
+      grade: 'perfect',
+      speedMul: 1.08,
+      breakMul: 1.2,
+      xDrift: 0,
+      label: '極限壓角！',
+    };
+  }
+  if (err <= 0.24) {
+    return {
+      grade: 'good',
+      speedMul: 1.0,
+      breakMul: 1.0,
+      xDrift: 0,
+      label: '精準投球',
+    };
+  }
+  return {
+    grade: 'miss',
+    speedMul: 0.93,
+    breakMul: 0.78,
+    xDrift: Math.round((clamped - 0.5) * 42),
+    label: '失投偏中！',
+  };
+}
+
+export interface StaminaState {
+  staminaPct: number;
+  speedMul: number;
+  breakMul: number;
+  tired: boolean;
+}
+
+/**
+ * Compute pitcher stamina percentage and velocity/break modifiers from pitch count.
+ */
+export function staminaModifier(pitchCount: number, onFire = false): StaminaState {
+  const staminaPct = Math.max(25, Math.round(100 - Math.max(0, pitchCount) * 2.1));
+  const tired = staminaPct <= 45;
+  const fatigueDrop = tired ? (45 - staminaPct) / 200 : 0;
+  const speedMul = Math.max(0.86, 1 - fatigueDrop) * (onFire ? 1.06 : 1);
+  const breakMul = Math.max(0.8, 1 - fatigueDrop * 1.4) * (onFire ? 1.12 : 1);
+  return { staminaPct, speedMul, breakMul, tired };
+}

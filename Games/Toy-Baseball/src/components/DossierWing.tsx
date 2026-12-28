@@ -6,7 +6,9 @@ import React from 'react';
 import { Shield, Users, Crosshair, MapPin, Zap, Flame, Footprints } from 'lucide-react';
 import type { DefenseAlignment } from '../fielding.ts';
 import type { PitcherProfile } from '../pitching.ts';
-import type { ParkFactors } from '../teams.ts';
+import type { TeamId } from '../teams.ts';
+import { getTeam } from '../teams.ts';
+import { teamPortraitUrl } from '../fieldArt.ts';
 
 interface DossierWingProps {
   pitcherProfile: PitcherProfile | null;
@@ -25,6 +27,7 @@ interface DossierWingProps {
   onTriggerSteal: () => void;
   canSteal: boolean;
   isPlayerBatting: boolean;
+  opponentTeamId?: TeamId;
 }
 
 export function DossierWing({
@@ -44,9 +47,14 @@ export function DossierWing({
   onTriggerSteal,
   canSteal,
   isPlayerBatting,
+  opponentTeamId = 'bears',
 }: DossierWingProps): React.ReactElement {
+  void outs;
+  void strikes;
+  void balls;
+  void isPlayerBatting;
   const hasRisp = bases[1] || bases[2]; // Runners in Scoring Position (2nd or 3rd base)
-  const anyRunner = bases[0] || bases[1] || bases[2];
+  const opponentTeam = getTeam(opponentTeamId);
 
   const alignmentLabel: Record<DefenseAlignment, string> = {
     normal: '常規防守佈陣',
@@ -92,15 +100,34 @@ export function DossierWing({
         </div>
 
         <div className="flex items-center gap-2.5 mt-1">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-red-600 to-amber-700 flex items-center justify-center font-bold text-sm text-white shadow-md border border-white/10">
-            {pitcherProfile ? pitcherProfile.name[0] : '投'}
+          <div
+            className="relative w-12 h-12 rounded-2xl overflow-hidden shrink-0 border-2 shadow-lg bg-zinc-900"
+            style={{ borderColor: opponentTeam.accent }}
+          >
+            <img
+              src={teamPortraitUrl(opponentTeamId)}
+              alt={opponentTeam.name}
+              className="w-full h-full object-cover"
+              draggable={false}
+              onError={(e) => {
+                e.currentTarget.src = `${import.meta.env.BASE_URL}portraits/pitcher.jpg`;
+              }}
+            />
           </div>
           <div className="flex flex-col min-w-0">
-            <span className="text-sm font-bold text-zinc-100 truncate">
-              {pitcherProfile ? pitcherProfile.name : '客場王牌投手'}
-            </span>
-            <span className="text-[10px] text-amber-300/90 font-medium leading-tight">
-              {pitcherProfile?.habit ?? '配球重視好球帶邊角，兩好球後擅長引誘揮棒。'}
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-sm font-bold text-zinc-100 truncate">
+                {pitcherProfile ? pitcherProfile.name : opponentTeam.pitcher.name}
+              </span>
+              <span
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-zinc-900 border border-white/10 shrink-0"
+                style={{ color: opponentTeam.accent }}
+              >
+                {opponentTeam.shortName}
+              </span>
+            </div>
+            <span className="text-[10px] text-amber-300/90 font-medium leading-tight mt-0.5">
+              {pitcherProfile?.habit ?? opponentTeam.pitcher.habit}
             </span>
           </div>
         </div>
