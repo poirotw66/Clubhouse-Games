@@ -1,8 +1,16 @@
 import React, { useEffect, useRef } from 'react';
+import {
+  bossPortraitImage,
+  bossSpriteImage,
+  craftSpriteImage,
+  preloadGameAssets,
+  starfieldImage,
+} from '../game/assets';
+import { bossFor } from '../game/cards';
 import { FIELD_H, FIELD_W, FRAGMENT_ARM_SEC } from '../game/constants';
 import { craftById, DEFAULT_CRAFT_ID } from '../game/crafts';
 import { grazeRadius, hitboxRadius, parryRadius, rangeDamageMult } from '../game/engine';
-import type { JuiceState } from '../game/juice';
+import type { JuiceState, SpellCutIn } from '../game/juice';
 import type { Bullet, CaptureBanner, Enemy, FxBeam, PowerFragment, RunState } from '../game/types';
 
 interface Props {
@@ -39,9 +47,9 @@ function buildStars(count: number): Star[] {
     stars.push({
       x: next() * FIELD_W,
       y: next() * FIELD_H,
-      r: 0.4 + next() * 1.6,
-      a: 0.25 + next() * 0.65,
-      speed: 12 + next() * 48,
+      r: 0.4 + next() * 1.5,
+      a: 0.22 + next() * 0.62,
+      speed: 14 + next() * 48,
     });
   }
   return stars;
@@ -49,10 +57,13 @@ function buildStars(count: number): Star[] {
 
 function drawAbyss(
   ctx: CanvasRenderingContext2D,
+  stage: number,
   elapsed: number,
   stars: Star[],
   overdriveLeft: number,
+  reduceMotion: boolean,
 ): void {
+  const boss = bossFor(stage);
   const bg = ctx.createLinearGradient(0, 0, 0, FIELD_H);
   if (overdriveLeft > 0) {
     bg.addColorStop(0, '#070c1e');
@@ -60,20 +71,38 @@ function drawAbyss(
     bg.addColorStop(0.78, '#1a1e38');
     bg.addColorStop(1, '#261b12');
   } else {
-    bg.addColorStop(0, '#040510');
-    bg.addColorStop(0.35, '#0c0a24');
-    bg.addColorStop(0.7, '#141036');
-    bg.addColorStop(1, '#1c1248');
+    bg.addColorStop(0, boss.stageBg[0]);
+    bg.addColorStop(0.36, boss.stageBg[1]);
+    bg.addColorStop(0.72, boss.stageBg[2]);
+    bg.addColorStop(1, boss.stageBg[3]);
   }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, FIELD_W, FIELD_H);
 
+  // Seamless vertically scrolling deep-abyss starfield texture (kept dark for bullet contrast).
+  const starTex = starfieldImage();
+  if (starTex) {
+    const texH = FIELD_W * (starTex.naturalHeight / Math.max(1, starTex.naturalWidth));
+    const scrollRate = overdriveLeft > 0 ? 12 : 28;
+    const scrollY = reduceMotion ? 0 : (elapsed * scrollRate) % texH;
+    ctx.save();
+    ctx.globalAlpha = overdriveLeft > 0 ? 0.34 : 0.48;
+    ctx.drawImage(starTex, 0, scrollY - texH, FIELD_W, texH);
+    ctx.drawImage(starTex, 0, scrollY, FIELD_W, texH);
+    if (scrollY + texH < FIELD_H) {
+      ctx.drawImage(starTex, 0, scrollY + texH, FIELD_W, texH);
+    }
+    ctx.restore();
+  }
+
   const pulse = 0.5 + 0.5 * Math.sin(elapsed * (overdriveLeft > 0 ? 4.2 : 0.7));
+  const hue = boss.accentHue;
+
   const nebula = ctx.createRadialGradient(
-    FIELD_W * 0.28,
+    FIELD_W * 0.26,
     FIELD_H * 0.18,
     8,
-    FIELD_W * 0.28,
+    FIELD_W * 0.26,
     FIELD_H * 0.18,
     240,
   );
@@ -81,50 +110,35 @@ function drawAbyss(
     0,
     overdriveLeft > 0
       ? `rgba(251, 191, 36, ${0.22 + pulse * 0.1})`
-      : `rgba(232, 121, 249, ${0.2 + pulse * 0.08})`,
+      : `hsla(${hue}, 82%, 58%, ${0.15 + pulse * 0.06})`,
   );
-  nebula.addColorStop(1, 'rgba(232, 121, 249, 0)');
+  nebula.addColorStop(1, `hsla(${hue}, 82%, 58%, 0)`);
   ctx.fillStyle = nebula;
   ctx.fillRect(0, 0, FIELD_W, FIELD_H);
 
   const nebula2 = ctx.createRadialGradient(
     FIELD_W * 0.78,
-    FIELD_H * 0.58,
+    FIELD_H * 0.62,
     6,
     FIELD_W * 0.78,
-    FIELD_H * 0.58,
+    FIELD_H * 0.62,
     230,
   );
+  const secondaryHue = (hue + 145) % 360;
   nebula2.addColorStop(
     0,
     overdriveLeft > 0
       ? `rgba(34, 211, 238, ${0.24 + (1 - pulse) * 0.08})`
-      : `rgba(45, 212, 191, ${0.14 + (1 - pulse) * 0.06})`,
+      : `hsla(${secondaryHue}, 75%, 54%, ${0.11 + (1 - pulse) * 0.05})`,
   );
-  nebula2.addColorStop(1, 'rgba(45, 212, 191, 0)');
+  nebula2.addColorStop(1, `hsla(${secondaryHue}, 75%, 54%, 0)`);
   ctx.fillStyle = nebula2;
   ctx.fillRect(0, 0, FIELD_W, FIELD_H);
 
-  const veil = ctx.createRadialGradient(
-    FIELD_W * 0.5,
-    FIELD_H * 0.92,
-    20,
-    FIELD_W * 0.5,
-    FIELD_H * 0.92,
-    280,
-  );
-  veil.addColorStop(
-    0,
-    overdriveLeft > 0 ? 'rgba(251, 191, 36, 0.18)' : 'rgba(251, 113, 133, 0.12)',
-  );
-  veil.addColorStop(1, 'rgba(251, 113, 133, 0)');
-  ctx.fillStyle = veil;
-  ctx.fillRect(0, 0, FIELD_W, FIELD_H);
-
-  const starTime = overdriveLeft > 0 ? elapsed * 0.45 : elapsed;
+  const starTime = reduceMotion ? 0 : overdriveLeft > 0 ? elapsed * 0.42 : elapsed;
   for (const star of stars) {
     const y = (star.y + starTime * star.speed) % FIELD_H;
-    const twinkle = 0.75 + 0.25 * Math.sin(elapsed * 3 + star.x);
+    const twinkle = reduceMotion ? 0.85 : 0.72 + 0.28 * Math.sin(elapsed * 3.1 + star.x);
     ctx.beginPath();
     ctx.arc(star.x, y, star.r, 0, Math.PI * 2);
     ctx.fillStyle =
@@ -134,22 +148,22 @@ function drawAbyss(
     ctx.fill();
   }
 
-  const left = ctx.createLinearGradient(0, 0, 32, 0);
-  left.addColorStop(0, 'rgba(2, 4, 16, 0.72)');
+  // Side depth vignette so the battlefield reads like a framed arcade tube.
+  const left = ctx.createLinearGradient(0, 0, 34, 0);
+  left.addColorStop(0, 'rgba(2, 4, 16, 0.76)');
   left.addColorStop(1, 'rgba(2, 4, 16, 0)');
   ctx.fillStyle = left;
-  ctx.fillRect(0, 0, 32, FIELD_H);
-  const right = ctx.createLinearGradient(FIELD_W, 0, FIELD_W - 32, 0);
-  right.addColorStop(0, 'rgba(2, 4, 16, 0.72)');
+  ctx.fillRect(0, 0, 34, FIELD_H);
+  const right = ctx.createLinearGradient(FIELD_W, 0, FIELD_W - 34, 0);
+  right.addColorStop(0, 'rgba(2, 4, 16, 0.76)');
   right.addColorStop(1, 'rgba(2, 4, 16, 0)');
   ctx.fillStyle = right;
-  ctx.fillRect(FIELD_W - 32, 0, 32, FIELD_H);
+  ctx.fillRect(FIELD_W - 34, 0, 34, FIELD_H);
 
-  // Soft field rim so the canvas reads as a framed abyss against HUD chrome.
   ctx.strokeStyle =
     overdriveLeft > 0
-      ? `rgba(251, 191, 36, ${0.48 + pulse * 0.3})`
-      : 'rgba(125, 211, 252, 0.18)';
+      ? `rgba(251, 191, 36, ${0.5 + pulse * 0.3})`
+      : `hsla(${hue}, 80%, 66%, 0.22)`;
   ctx.lineWidth = overdriveLeft > 0 ? 3.5 : 2;
   ctx.strokeRect(1, 1, FIELD_W - 2, FIELD_H - 2);
 }
@@ -185,11 +199,10 @@ function drawOverdriveVignette(ctx: CanvasRenderingContext2D, s: RunState): void
   ctx.fillStyle = rightGrad;
   ctx.fillRect(FIELD_W - 44, 0, 44, FIELD_H);
 
-  // Compact active indicator at bottom-left of battlefield.
   ctx.save();
   ctx.font = '800 10px Orbitron, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillStyle = `rgba(254, 240, 138, ${0.82 * fade})`;
+  ctx.fillStyle = `rgba(254, 240, 138, ${0.86 * fade})`;
   ctx.fillText(`✦ 深淵爆發 ${s.overdriveLeft.toFixed(1)}s`, 12, FIELD_H - 12);
   ctx.restore();
 }
@@ -202,7 +215,6 @@ function drawFragment(ctx: CanvasRenderingContext2D, f: PowerFragment): void {
   ctx.translate(f.x, f.y);
 
   if (isStar) {
-    // Shimmering 4-point golden-cyan Star Crystal from bullet alchemy.
     const outer = 7.5 * pulse;
     const inner = 2.6 * pulse;
     ctx.rotate(f.age * 4.5);
@@ -246,7 +258,6 @@ function drawFxBeams(ctx: CanvasRenderingContext2D, beams: readonly FxBeam[]): v
     const t = Math.max(0, Math.min(1, beam.life / Math.max(0.01, beam.maxLife)));
     ctx.save();
     if (beam.kind === 'parry') {
-      // Radiant golden-cyan Mirror Parry counter-beam.
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(beam.x1, beam.y1);
@@ -262,7 +273,6 @@ function drawFxBeams(ctx: CanvasRenderingContext2D, beams: readonly FxBeam[]): v
       ctx.lineWidth = 2.6 * t + 1;
       ctx.stroke();
     } else {
-      // Crackling jagged cyan-violet lightning arc from Graze Storm / Arc Graze.
       const segments = 6;
       const dx = beam.x2 - beam.x1;
       const dy = beam.y2 - beam.y1;
@@ -293,6 +303,25 @@ function drawFxBeams(ctx: CanvasRenderingContext2D, beams: readonly FxBeam[]): v
       ctx.lineWidth = 2 * t + 0.8;
       ctx.stroke();
     }
+    ctx.restore();
+  }
+}
+
+function drawShockwaves(ctx: CanvasRenderingContext2D, juice: JuiceState): void {
+  for (const w of juice.shockwaves) {
+    const t = Math.max(0, Math.min(1, w.life / Math.max(0.01, w.maxLife)));
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
+    ctx.strokeStyle = `hsla(${w.hue}, 95%, 72%, ${0.28 * t})`;
+    ctx.lineWidth = w.lineWidth * 2.4 * t + 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
+    ctx.strokeStyle = `hsla(${w.hue}, 100%, 88%, ${0.82 * t})`;
+    ctx.lineWidth = Math.max(1, w.lineWidth * t);
+    ctx.stroke();
     ctx.restore();
   }
 }
@@ -341,115 +370,365 @@ function drawCaptureBanner(ctx: CanvasRenderingContext2D, banner: CaptureBanner 
   ctx.restore();
 }
 
-function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, t: number): void {
-  ctx.save();
-  ctx.translate(e.x, e.y);
+/**
+ * Non-blocking arcade Spell-Card Declaration cut-in strip (uses zero ctx.arc calls).
+ * Appears cleanly near the upper-middle field whenever a boss opens or changes spell cards.
+ */
+function drawSpellCutIn(ctx: CanvasRenderingContext2D, cutIn: SpellCutIn | null): void {
+  if (!cutIn || cutIn.timer <= 0) return;
+  const elapsed = cutIn.maxTimer - cutIn.timer;
+  const enter = Math.min(1, elapsed / 0.24);
+  const exit = Math.min(1, cutIn.timer / 0.42);
+  const easeEnter = 1 - (1 - enter) * (1 - enter);
+  const alpha = enter * exit * 0.92;
+  const slideX = (1 - easeEnter) * 44;
 
-  if (e.isBoss) {
-    const spin = t * 0.6;
-    ctx.rotate(spin * 0.08);
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(0, -e.r * 0.2);
-      ctx.quadraticCurveTo(side * e.r * 1.55, -e.r * 0.4, side * e.r * 1.2, e.r * 0.55);
-      ctx.quadraticCurveTo(side * e.r * 0.55, e.r * 0.15, 0, e.r * 0.35);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(244, 114, 182, 0.55)';
-      ctx.fill();
-    }
-    const core = ctx.createRadialGradient(0, 0, 2, 0, 0, e.r);
-    core.addColorStop(0, '#fce7f3');
-    core.addColorStop(0.45, '#f472b6');
-    core.addColorStop(1, 'rgba(190, 24, 93, 0.9)');
-    ctx.beginPath();
-    ctx.arc(0, 0, e.r * 0.85, 0, Math.PI * 2);
-    ctx.fillStyle = core;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const x0 = 18 + slideX;
+  const y0 = 196;
+  const w = FIELD_W - 36;
+  const h = 58;
+
+  const grad = ctx.createLinearGradient(x0, y0, x0 + w, y0);
+  grad.addColorStop(0, 'rgba(6, 9, 24, 0.88)');
+  grad.addColorStop(0.55, 'rgba(15, 14, 38, 0.82)');
+  grad.addColorStop(1, 'rgba(6, 9, 24, 0.35)');
+
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x0, y0, w, h, 10);
   } else {
-    const sides = e.r > 18 ? 6 : 4;
-    ctx.rotate(t * 0.9 + e.id);
+    ctx.rect(x0, y0, w, h);
+  }
+  ctx.fill();
+
+  ctx.strokeStyle = cutIn.accentHex;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // Left accent edge bar
+  ctx.fillStyle = cutIn.accentHex;
+  ctx.fillRect(x0 + 3, y0 + 8, 3, h - 16);
+
+  // Boss portrait thumbnail
+  const portrait = bossPortraitImage(cutIn.bossId);
+  const thumbX = x0 + 11;
+  const thumbY = y0 + 7;
+  const thumbSize = 44;
+  if (portrait) {
+    ctx.save();
     ctx.beginPath();
-    for (let i = 0; i < sides; i++) {
-      const a = (Math.PI * 2 * i) / sides - Math.PI / 2;
-      const r = e.r * (i % 2 === 0 ? 1 : 0.72);
-      const x = Math.cos(a) * r;
-      const y = Math.sin(a) * r;
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(thumbX, thumbY, thumbSize, thumbSize, 7);
+    } else {
+      ctx.rect(thumbX, thumbY, thumbSize, thumbSize);
+    }
+    ctx.clip();
+    ctx.drawImage(portrait, thumbX, thumbY, thumbSize, thumbSize);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(thumbX, thumbY, thumbSize, thumbSize);
+  }
+
+  const textX = thumbX + thumbSize + 10;
+  ctx.textAlign = 'left';
+  ctx.font = '800 9px Orbitron, "Noto Sans TC", sans-serif';
+  ctx.fillStyle = cutIn.accentHex;
+  ctx.fillText(`SPELL CARD // ${cutIn.bossName}・${cutIn.bossTitle}`, textX, y0 + 17);
+
+  ctx.font = '900 15px "Noto Sans TC", sans-serif';
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText(cutIn.cardName, textX, y0 + 35);
+
+  ctx.font = '500 9px "Noto Sans TC", sans-serif';
+  ctx.fillStyle = 'rgba(203, 213, 225, 0.88)';
+  const shortQuote = cutIn.quote.length > 27 ? `${cutIn.quote.slice(0, 26)}…` : cutIn.quote;
+  ctx.fillText(shortQuote, textX, y0 + 49);
+
+  ctx.restore();
+}
+
+/** Rotating sacred Touhou-style Spell-Card Magic Circle rendered behind active bosses. */
+function drawBossMagicCircle(
+  ctx: CanvasRenderingContext2D,
+  e: Enemy,
+  accentHue: number,
+  t: number,
+  reduceMotion: boolean,
+): void {
+  const hpFrac = e.maxHp > 0 ? Math.max(0, Math.min(1, e.hp / e.maxHp)) : 1;
+  const inPhase2 = Boolean(e.card?.phases?.some((p) => hpFrac <= p.belowHpFrac));
+  const circleHue = inPhase2 ? 345 : accentHue;
+  const timeFrac =
+    e.card && e.card.timeLimit > 0
+      ? Math.max(0, Math.min(1, 1 - e.cardElapsed / e.card.timeLimit))
+      : 1;
+
+  const spin = reduceMotion ? 0 : t * (inPhase2 ? 0.95 : 0.45);
+  const pulse = reduceMotion ? 1 : 0.94 + 0.06 * Math.sin(t * (inPhase2 ? 7 : 3));
+  const outerR = (inPhase2 ? 64 : 58) * pulse;
+  const innerR = outerR * 0.72;
+
+  ctx.save();
+
+  // Soft cosmic halo behind boss sprite
+  const halo = ctx.createRadialGradient(0, 0, 8, 0, 0, outerR * 1.15);
+  halo.addColorStop(0, `hsla(${circleHue}, 92%, 68%, ${inPhase2 ? 0.34 : 0.24})`);
+  halo.addColorStop(0.65, `hsla(${circleHue}, 85%, 54%, ${inPhase2 ? 0.14 : 0.08})`);
+  halo.addColorStop(1, `hsla(${circleHue}, 85%, 50%, 0)`);
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 0, outerR * 1.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer dashed celestial ring
+  ctx.save();
+  ctx.rotate(spin);
+  ctx.beginPath();
+  ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+  ctx.strokeStyle = `hsla(${circleHue}, 90%, 74%, ${inPhase2 ? 0.56 : 0.38})`;
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([8, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Rotating hexagram (two overlaid triangles)
+  for (let tri = 0; tri < 2; tri++) {
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const a = (Math.PI * 2 * i) / 3 + (tri * Math.PI) / 3;
+      const x = Math.cos(a) * innerR;
+      const y = Math.sin(a) * innerR;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.closePath();
-    const fill = ctx.createRadialGradient(0, 0, 1, 0, 0, e.r);
-    fill.addColorStop(0, '#e2e8f0');
-    fill.addColorStop(0.55, '#94a3b8');
-    fill.addColorStop(1, '#475569');
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = `hsla(${circleHue}, 95%, 78%, ${inPhase2 ? 0.45 : 0.28})`;
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Counter-rotating inner runic ring
+  ctx.save();
+  ctx.rotate(-spin * 1.35);
+  ctx.beginPath();
+  ctx.arc(0, 0, innerR * 0.72, 0, Math.PI * 2);
+  ctx.strokeStyle = `hsla(${(circleHue + 40) % 360}, 90%, 82%, 0.34)`;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 5]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Live spell-card countdown arc around the outer rim
+  if (e.card) {
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * timeFrac);
+    ctx.strokeStyle =
+      timeFrac < 0.22
+        ? 'rgba(248, 113, 113, 0.85)'
+        : `hsla(${circleHue}, 95%, 76%, ${inPhase2 ? 0.78 : 0.58})`;
+    ctx.lineWidth = 2.2;
     ctx.stroke();
   }
 
   ctx.restore();
 }
 
-function drawBossHud(ctx: CanvasRenderingContext2D, e: Enemy): void {
-  const w = 240;
+function drawEnemy(
+  ctx: CanvasRenderingContext2D,
+  e: Enemy,
+  stage: number,
+  t: number,
+  bossHitFlash: number,
+  reduceMotion: boolean,
+): void {
+  const boss = bossFor(stage);
+  ctx.save();
+  ctx.translate(e.x, e.y);
+
+  if (e.isBoss) {
+    drawBossMagicCircle(ctx, e, boss.accentHue, t, reduceMotion);
+
+    const sprite = bossSpriteImage(boss.id);
+    const bobY = reduceMotion ? 0 : Math.sin(t * 2.2) * 3.5;
+    const sway = reduceMotion ? 0 : Math.sin(t * 1.15) * 0.04;
+    ctx.translate(0, bobY);
+    ctx.rotate(sway);
+
+    if (sprite) {
+      const drawSize = boss.id === 'abyss' ? 124 : boss.id === 'frost' ? 116 : 108;
+      ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+
+      // Crisp additive impact shimmer on hit
+      if (!reduceMotion && bossHitFlash > 0.05) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.min(0.45, bossHitFlash * 0.45);
+        ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+        ctx.restore();
+      }
+    } else {
+      // Fallback silhouette while sprite decodes
+      const core = ctx.createRadialGradient(0, 0, 2, 0, 0, e.r);
+      core.addColorStop(0, '#fce7f3');
+      core.addColorStop(0.5, boss.accentHex);
+      core.addColorStop(1, 'rgba(30, 12, 58, 0.9)');
+      ctx.beginPath();
+      ctx.arc(0, 0, e.r * 0.9, 0, Math.PI * 2);
+      ctx.fillStyle = core;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+  } else {
+    // Faceted stage-tinted celestial crystal drone for midway waves
+    const hue = boss.accentHue;
+    const r = e.r;
+    const pulse = 0.85 + 0.15 * Math.sin(t * 6 + e.id);
+
+    // Subtle energy halo
+    const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 1.65);
+    aura.addColorStop(0, `hsla(${hue}, 95%, 72%, 0.36)`);
+    aura.addColorStop(1, `hsla(${hue}, 95%, 60%, 0)`);
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Swept crystalline drone wings pointing down
+    ctx.beginPath();
+    ctx.moveTo(0, r * 1.25);
+    ctx.lineTo(-r * 1.25, -r * 0.35);
+    ctx.lineTo(-r * 0.45, -r * 0.95);
+    ctx.lineTo(0, -r * 0.5);
+    ctx.lineTo(r * 0.45, -r * 0.95);
+    ctx.lineTo(r * 1.25, -r * 0.35);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(0, -r, 0, r * 1.2);
+    grad.addColorStop(0, `hsl(${hue}, 55%, 30%)`);
+    grad.addColorStop(0.55, `hsl(${hue}, 78%, 62%)`);
+    grad.addColorStop(1, '#f8fafc');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Glowing drone core jewel
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.36 * pulse, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${(hue + 25) % 360}, 100%, 92%, 0.95)`;
+    ctx.fill();
+
+    // Radial HP ring when damaged
+    const hpFrac = e.maxHp > 0 ? Math.max(0, e.hp / e.maxHp) : 1;
+    if (hpFrac < 0.98) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.45, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * hpFrac);
+      ctx.strokeStyle = `hsla(${hue}, 95%, 74%, 0.8)`;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawBossHud(
+  ctx: CanvasRenderingContext2D,
+  e: Enemy,
+  stage: number,
+  singleCard: boolean,
+): void {
+  const boss = bossFor(stage);
+  const w = 252;
   const x0 = FIELD_W / 2 - w / 2;
   const frac = Math.max(0, e.hp / e.maxHp);
   const timeLeft = e.card ? Math.max(0, Math.ceil(e.card.timeLimit - e.cardElapsed)) : null;
   const perfectIntact = !e.cardDamaged && !e.cardBombed;
+  const totalCards = singleCard ? 1 : boss.cards.length;
+  const remainingCards = singleCard ? 1 : Math.max(1, boss.cards.length - e.cardIndex);
 
-  // Background frame with subtle purple glow
-  ctx.fillStyle = 'rgba(10, 6, 24, 0.88)';
-  ctx.strokeStyle = perfectIntact ? 'rgba(251, 191, 36, 0.55)' : 'rgba(244, 114, 182, 0.45)';
-  ctx.lineWidth = 1;
+  // Sleek dark obsidian HUD plate
+  ctx.fillStyle = 'rgba(8, 7, 22, 0.9)';
+  ctx.strokeStyle = perfectIntact ? 'rgba(251, 191, 36, 0.65)' : `${boss.accentHex}88`;
+  ctx.lineWidth = 1.1;
   ctx.beginPath();
   if (typeof ctx.roundRect === 'function') {
-    ctx.roundRect(x0 - 6, 6, w + 12, 34, 6);
+    ctx.roundRect(x0 - 8, 6, w + 16, 42, 7);
   } else {
-    ctx.rect(x0 - 6, 6, w + 12, 34);
+    ctx.rect(x0 - 8, 6, w + 16, 42);
   }
   ctx.fill();
   ctx.stroke();
 
-  // Boss & Spell card title
-  ctx.font = 'bold 10px monospace, sans-serif';
+  // Boss name & Spell card title
+  ctx.font = 'bold 10px "Noto Sans TC", monospace, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#fce7f3';
+  ctx.fillStyle = '#f8fafc';
   const badge = perfectIntact ? '★ ' : '';
-  ctx.fillText(e.card?.name ? `${badge}BOSS: ${e.card.name}` : 'BOSS ENCOUNTER', x0, 18);
+  ctx.fillText(e.card?.name ? `${badge}${boss.name} · ${e.card.name}` : `${boss.name}`, x0, 19);
 
   ctx.textAlign = 'right';
   if (timeLeft !== null) {
     ctx.fillStyle = timeLeft <= 5 ? '#f87171' : '#fbbf24';
-    ctx.fillText(`${timeLeft}s · ${Math.round(frac * 100)}%`, x0 + w, 18);
+    ctx.fillText(`${timeLeft}s · ${Math.round(frac * 100)}%`, x0 + w, 19);
   } else {
-    ctx.fillStyle = '#f472b6';
-    ctx.fillText(`${Math.round(frac * 100)}%`, x0 + w, 18);
+    ctx.fillStyle = boss.accentHex;
+    ctx.fillText(`${Math.round(frac * 100)}%`, x0 + w, 19);
   }
 
   // HP track
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
-  ctx.fillRect(x0, 22, w, 6);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.fillRect(x0, 24, w, 6);
 
-  // HP gradient bar
+  // HP gradient bar matching stage boss identity
   const bar = ctx.createLinearGradient(x0, 0, x0 + w, 0);
   bar.addColorStop(0, '#f43f5e');
-  bar.addColorStop(0.5, '#f472b6');
-  bar.addColorStop(1, '#c084fc');
+  bar.addColorStop(0.55, boss.accentHex);
+  bar.addColorStop(1, '#fef08a');
   ctx.fillStyle = bar;
-  ctx.fillRect(x0, 22, w * frac, 6);
+  ctx.fillRect(x0, 24, w * frac, 6);
 
   // Phase markers
   for (const phase of e.card?.phases ?? []) {
     const px = x0 + w * phase.belowHpFrac;
     const passed = frac <= phase.belowHpFrac;
-    ctx.fillStyle = passed ? 'rgba(255,255,255,0.95)' : 'rgba(251,191,36,0.85)';
-    ctx.fillRect(px - 1, 20, 2, 10);
+    ctx.fillStyle = passed ? 'rgba(255,255,255,0.95)' : 'rgba(251,191,36,0.9)';
+    ctx.fillRect(px - 1, 22, 2, 10);
   }
+
+  // Remaining spell-card diamond pips (no ctx.arc calls!)
+  const pipY = 39;
+  for (let i = 0; i < totalCards; i++) {
+    const px = x0 + 5 + i * 13;
+    const active = i < remainingCards;
+    ctx.save();
+    ctx.translate(px, pipY);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = active ? boss.accentHex : 'rgba(148, 163, 184, 0.25)';
+    ctx.fillRect(-3.2, -3.2, 6.4, 6.4);
+    if (active) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(-3.2, -3.2, 6.4, 6.4);
+    }
+    ctx.restore();
+  }
+
+  // Phase badge on right side of bottom row
+  const inPhase2 = Boolean(e.card?.phases?.some((p) => frac <= p.belowHpFrac));
+  ctx.textAlign = 'right';
+  ctx.font = '700 8.5px Orbitron, "Noto Sans TC", sans-serif';
+  ctx.fillStyle = inPhase2 ? '#fb7185' : 'rgba(203, 213, 225, 0.72)';
+  ctx.fillText(inPhase2 ? 'PHASE II · 狂化彈幕' : `STAGE ${stage} · 符卡 ${e.cardIndex + 1}/${totalCards}`, x0 + w, 42);
 }
 
 function drawBullets(ctx: CanvasRenderingContext2D, bullets: Bullet[]): void {
@@ -466,7 +745,6 @@ function drawBullets(ctx: CanvasRenderingContext2D, bullets: Bullet[]): void {
     const hue = key - (isWall ? 1000 : 0);
 
     if (!isWall) {
-      // Soft bloom halo — premium field density without changing hit sizes.
       ctx.beginPath();
       for (const b of list) {
         const r = b.r * 2.15;
@@ -498,12 +776,11 @@ function drawBullets(ctx: CanvasRenderingContext2D, bullets: Bullet[]): void {
     ctx.fillStyle = isWall ? `hsla(${hue}, 95%, 82%, 0.98)` : `hsla(${hue}, 92%, 74%, 0.96)`;
     ctx.fill();
 
-    // Sakurai Readability Rule: Dark outer contrast contour so bullets never disappear over light flashes/explosions
+    // Sakurai Readability Rule: Dark outer contrast contour so bullets never disappear over flashes
     ctx.lineWidth = isWall ? 3.4 : 2.6;
     ctx.strokeStyle = 'rgba(5, 5, 15, 0.88)';
     ctx.stroke();
 
-    // Inner bright stroke
     ctx.lineWidth = isWall ? 2.0 : 1.2;
     ctx.strokeStyle = `hsla(${hue}, 100%, ${isWall ? 97 : 94}%, ${isWall ? 1 : 0.9})`;
     ctx.stroke();
@@ -540,6 +817,8 @@ function drawShip(
   ctx: CanvasRenderingContext2D,
   s: RunState,
   trail: TrailPoint[],
+  bankAngle: number,
+  reduceMotion: boolean,
 ): void {
   const { px, py, focus, powerTier, craftId } = s;
   const craft = craftById(craftId || DEFAULT_CRAFT_ID);
@@ -550,8 +829,8 @@ function drawShip(
     const p = trail[i];
     const t = p.life;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 2 + (1 - t) * 4, 0, Math.PI * 2);
-    ctx.fillStyle = `hsla(${beamHue}, 85%, 70%, ${0.35 * t})`;
+    ctx.arc(p.x, p.y, 1.8 + (1 - t) * 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${beamHue}, 88%, 72%, ${0.32 * t})`;
     ctx.fill();
   }
 
@@ -560,8 +839,8 @@ function drawShip(
     const pulse = 0.65 + 0.35 * Math.sin(s.elapsed * 14);
     ctx.save();
     ctx.beginPath();
-    ctx.arc(px, py, 20 + pulse * 4, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(253, 224, 71, ${0.45 + pulse * 0.3})`;
+    ctx.arc(px, py, 24 + pulse * 4, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(253, 224, 71, ${0.48 + pulse * 0.32})`;
     ctx.lineWidth = 2.4;
     ctx.stroke();
     ctx.restore();
@@ -573,39 +852,30 @@ function drawShip(
     craft.id === 'cannon' ? 10 : craft.id === 'stitch' ? 5 : craft.id === 'aegis' ? 9 : 7;
   for (let i = 0; i < beams; i++) {
     const spread = (i - (beams - 1) / 2) * spreadStep;
-    const grad = ctx.createLinearGradient(px + spread, py - 12, px + spread * 0.3, 0);
-    grad.addColorStop(0, `hsla(${beamHue}, 90%, 80%, 0.55)`);
-    grad.addColorStop(1, `hsla(${beamHue}, 90%, 80%, 0)`);
+    const grad = ctx.createLinearGradient(px + spread, py - 16, px + spread * 0.3, 0);
+    grad.addColorStop(0, `hsla(${beamHue}, 94%, 82%, 0.58)`);
+    grad.addColorStop(1, `hsla(${beamHue}, 94%, 82%, 0)`);
     ctx.strokeStyle = grad;
     ctx.lineWidth = focus
       ? craft.id === 'cannon'
-        ? 2.2
-        : 1.2
+        ? 2.4
+        : 1.3
       : craft.id === 'cannon'
-        ? 2.8
-        : 1.8;
+        ? 3.0
+        : 1.9;
     ctx.beginPath();
-    ctx.moveTo(px + spread, py - 12);
+    ctx.moveTo(px + spread, py - 16);
     ctx.lineTo(px + spread * 0.25, 8);
     ctx.stroke();
   }
-
-  const flicker = 0.7 + Math.sin(performance.now() / 40) * 0.3;
-  ctx.beginPath();
-  ctx.moveTo(px - 4, py + 8);
-  ctx.lineTo(px, py + 8 + 10 * flicker);
-  ctx.lineTo(px + 4, py + 8);
-  ctx.closePath();
-  ctx.fillStyle = `hsla(${beamHue}, 90%, 60%, ${0.55 * flicker})`;
-  ctx.fill();
 
   // Distinct crystalline shield-ring around 星盾・鏡反 (aegis).
   if (craft.id === 'aegis') {
     ctx.save();
     ctx.translate(px, py);
-    ctx.rotate(s.elapsed * 1.4);
+    ctx.rotate(reduceMotion ? 0 : s.elapsed * 1.4);
     ctx.beginPath();
-    const hexR = 17;
+    const hexR = 23;
     for (let i = 0; i < 6; i++) {
       const a = (Math.PI * 2 * i) / 6;
       const hx = Math.cos(a) * hexR;
@@ -620,72 +890,54 @@ function drawShip(
     ctx.restore();
   }
 
-  // Hull silhouette varies by craft.
-  ctx.beginPath();
-  if (craft.id === 'cannon') {
-    ctx.moveTo(px, py - 12);
-    ctx.lineTo(px - 14, py + 11);
-    ctx.lineTo(px - 4, py + 4);
-    ctx.lineTo(px, py + 10);
-    ctx.lineTo(px + 4, py + 4);
-    ctx.lineTo(px + 14, py + 11);
-  } else if (craft.id === 'stitch') {
-    ctx.moveTo(px, py - 16);
-    ctx.lineTo(px - 8, py + 9);
-    ctx.lineTo(px - 2, py + 4);
-    ctx.lineTo(px, py + 8);
-    ctx.lineTo(px + 2, py + 4);
-    ctx.lineTo(px + 8, py + 9);
-  } else if (craft.id === 'aegis') {
-    // Crystalline twin-lance shield-wing hull.
-    ctx.moveTo(px, py - 15);
-    ctx.lineTo(px - 7, py - 4);
-    ctx.lineTo(px - 13, py + 6);
-    ctx.lineTo(px - 6, py + 11);
-    ctx.lineTo(px, py + 7);
-    ctx.lineTo(px + 6, py + 11);
-    ctx.lineTo(px + 13, py + 6);
-    ctx.lineTo(px + 7, py - 4);
-  } else {
-    ctx.moveTo(px, py - 14);
-    ctx.lineTo(px - 11, py + 10);
-    ctx.lineTo(px - 3, py + 5);
-    ctx.lineTo(px, py + 9);
-    ctx.lineTo(px + 3, py + 5);
-    ctx.lineTo(px + 11, py + 10);
-  }
-  ctx.closePath();
-  const hull = ctx.createLinearGradient(px, py - 15, px, py + 11);
-  if (craft.id === 'aegis') {
-    hull.addColorStop(0, '#fef9c3');
-    hull.addColorStop(0.48, '#fbbf24');
-    hull.addColorStop(1, '#0891b2');
-  } else {
-    hull.addColorStop(0, `hsl(${hullHue}, 80%, 92%)`);
-    hull.addColorStop(0.45, `hsl(${hullHue}, 75%, 65%)`);
-    hull.addColorStop(1, `hsl(${hullHue}, 70%, 40%)`);
-  }
-  ctx.fillStyle = hull;
-  ctx.fill();
-  ctx.strokeStyle = craft.id === 'aegis' ? 'rgba(207, 250, 254, 0.9)' : 'rgba(255,255,255,0.7)';
-  ctx.lineWidth = craft.id === 'aegis' ? 1.3 : 1;
-  ctx.stroke();
+  // Ship transform with smooth horizontal arcade banking
+  ctx.save();
+  ctx.translate(px, py);
+  const bank = reduceMotion ? 0 : bankAngle;
+  ctx.rotate(bank);
+  ctx.scale(1 - Math.abs(bank) * 0.16, 1);
 
-  ctx.beginPath();
-  ctx.ellipse(
-    px,
-    py - 2,
-    craft.id === 'cannon' ? 3.8 : 3.2,
-    craft.id === 'stitch' ? 5.2 : 4.5,
-    0,
-    0,
-    Math.PI * 2,
-  );
-  ctx.fillStyle =
-    craft.id === 'aegis'
-      ? 'rgba(103, 232, 249, 0.92)'
-      : `hsla(${(hullHue + 80) % 360}, 70%, 70%, 0.85)`;
-  ctx.fill();
+  // Dual animated plasma thruster exhaust plumes behind the nozzles
+  const flicker = reduceMotion ? 0.85 : 0.72 + Math.sin(performance.now() / 36) * 0.28;
+  const nozzleOffset = craft.id === 'cannon' ? 8 : craft.id === 'stitch' ? 4.5 : 6;
+  const flameLen = (s.specialLeft > 0 ? 18 : 12) * flicker;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(side * nozzleOffset - 3.2, 15);
+    ctx.lineTo(side * nozzleOffset, 15 + flameLen);
+    ctx.lineTo(side * nozzleOffset + 3.2, 15);
+    ctx.closePath();
+    ctx.fillStyle = `hsla(${beamHue}, 95%, 68%, ${0.7 * flicker})`;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(side * nozzleOffset - 1.5, 15);
+    ctx.lineTo(side * nozzleOffset, 15 + flameLen * 0.65);
+    ctx.lineTo(side * nozzleOffset + 1.5, 15);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.88 * flicker})`;
+    ctx.fill();
+  }
+
+  // Render transparent top-down starfighter sprite (or crisp fallback while loading)
+  const sprite = craftSpriteImage(craft.id);
+  if (sprite) {
+    const drawSize = craft.id === 'cannon' || craft.id === 'aegis' ? 48 : 45;
+    ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(0, -15);
+    ctx.lineTo(-12, 10);
+    ctx.lineTo(0, 6);
+    ctx.lineTo(12, 10);
+    ctx.closePath();
+    ctx.fillStyle = `hsl(${hullHue}, 75%, 68%)`;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** Active Mirror Parry golden-cyan hexagonal prism shield around aegis. */
@@ -698,7 +950,6 @@ function drawParryShield(ctx: CanvasRenderingContext2D, s: RunState): void {
   ctx.save();
   ctx.translate(s.px, s.py);
 
-  // Soft golden-cyan energy field.
   const grad = ctx.createRadialGradient(0, 0, 8, 0, 0, r);
   grad.addColorStop(0, 'rgba(103, 232, 249, 0.06)');
   grad.addColorStop(0.75, `rgba(251, 191, 36, ${0.18 * pulse})`);
@@ -711,7 +962,6 @@ function drawParryShield(ctx: CanvasRenderingContext2D, s: RunState): void {
   ctx.lineWidth = 2.6;
   ctx.stroke();
 
-  // Rotating crystalline prism ring.
   ctx.rotate(s.elapsed * 4.5);
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
@@ -732,7 +982,6 @@ function drawParryShield(ctx: CanvasRenderingContext2D, s: RunState): void {
 function drawProximityArc(ctx: CanvasRenderingContext2D, s: RunState): void {
   if (s.enemies.length === 0) return;
 
-  // Find nearest enemy or boss
   let nearestDist = 9999;
   for (const e of s.enemies) {
     const d = Math.hypot(e.x - s.px, e.y - s.py);
@@ -749,7 +998,7 @@ function drawProximityArc(ctx: CanvasRenderingContext2D, s: RunState): void {
   const isPointBlank = nearestDist <= 135 || mult >= 1.8;
   const isMid = nearestDist <= 260 && !isPointBlank;
 
-  const arcRadius = 24;
+  const arcRadius = 29;
   const startAngle = -Math.PI * 0.78;
   const endAngle = -Math.PI * 0.22;
 
@@ -792,13 +1041,14 @@ function drawProximityArc(ctx: CanvasRenderingContext2D, s: RunState): void {
 
 /**
  * Draws the field every animation frame straight from the simulation snapshot.
- * Juice (shake / particles) is presentation-only and never feeds back into step().
+ * Juice (shake / particles / shockwaves / cut-ins) is presentation-only and never feeds back into step().
  */
 export function GameCanvas({ stateRef, juiceRef, paused, reduceMotion }: Props): React.ReactElement {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef(0);
 
   useEffect(() => {
+    preloadGameAssets();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -807,6 +1057,8 @@ export function GameCanvas({ stateRef, juiceRef, paused, reduceMotion }: Props):
     const stars = buildStars(72);
     const trail: TrailPoint[] = [];
     let trailClock = 0;
+    let prevShipX = FIELD_W / 2;
+    let bankAngle = 0;
 
     const draw = (): void => {
       rafRef.current = requestAnimationFrame(draw);
@@ -827,20 +1079,22 @@ export function GameCanvas({ stateRef, juiceRef, paused, reduceMotion }: Props):
 
       ctx.save();
       const shakeAmt = reduceMotion ? 0 : juice.shake * 10;
-      const ox = shakeAmt ? (Math.sin(performance.now() / 18) * shakeAmt) : 0;
-      const oy = shakeAmt ? (Math.cos(performance.now() / 14) * shakeAmt * 0.7) : 0;
+      const ox = shakeAmt ? Math.sin(performance.now() / 18) * shakeAmt : 0;
+      const oy = shakeAmt ? Math.cos(performance.now() / 14) * shakeAmt * 0.7 : 0;
       ctx.translate((cssW - FIELD_W * scale) / 2 + ox, (cssH - FIELD_H * scale) / 2 + oy);
       ctx.scale(scale, scale);
 
-      drawAbyss(ctx, s.elapsed, stars, s.overdriveLeft);
+      drawAbyss(ctx, s.stage, s.elapsed, stars, s.overdriveLeft, reduceMotion);
+
+      if (!reduceMotion) drawShockwaves(ctx, juice);
 
       for (const f of s.fragments) {
         drawFragment(ctx, f);
       }
 
       for (const e of s.enemies) {
-        drawEnemy(ctx, e, s.elapsed);
-        if (e.isBoss) drawBossHud(ctx, e);
+        drawEnemy(ctx, e, s.stage, s.elapsed, juice.bossHitFlash, reduceMotion);
+        if (e.isBoss) drawBossHud(ctx, e, s.stage, s.config.singleCard);
       }
 
       drawBullets(ctx, s.bullets);
@@ -848,22 +1102,29 @@ export function GameCanvas({ stateRef, juiceRef, paused, reduceMotion }: Props):
 
       if (!reduceMotion) drawParticles(ctx, juice);
 
+      // Compute smooth horizontal arcade banking angle from delta-X
+      const vx = s.px - prevShipX;
+      prevShipX = s.px;
+      const targetBank = Math.max(-0.24, Math.min(0.24, vx * 0.085));
+      bankAngle += (targetBank - bankAngle) * 0.22;
+
       trailClock += 1;
       if (trailClock % 2 === 0) {
-        trail.push({ x: s.px, y: s.py + 10, life: 1 });
+        trail.push({ x: s.px, y: s.py + 14, life: 1 });
       }
-      for (const p of trail) p.life -= 0.045;
+      for (const p of trail) p.life -= 0.048;
       while (trail.length > 0 && trail[0].life <= 0) trail.shift();
 
       drawParryShield(ctx, s);
 
       const blinking = s.invuln > 0 && Math.floor(s.invuln * 12) % 2 === 0;
       if (!blinking) {
-        drawShip(ctx, s, trail);
+        drawShip(ctx, s, trail, bankAngle, reduceMotion);
         drawProximityArc(ctx, s);
       }
 
       drawOverdriveVignette(ctx, s);
+      if (!reduceMotion) drawSpellCutIn(ctx, juice.spellCutIn);
       drawCaptureBanner(ctx, s.captureBanner);
 
       if (s.focus) {
@@ -882,10 +1143,10 @@ export function GameCanvas({ stateRef, juiceRef, paused, reduceMotion }: Props):
       // Player hitbox MUST stay the very last ctx.arc() call on the battlefield canvas.
       ctx.beginPath();
       ctx.arc(s.px, s.py, hitboxRadius(s), 0, Math.PI * 2);
-      ctx.fillStyle = s.focus ? '#f472b6' : 'rgba(244,114,182,0.6)';
+      ctx.fillStyle = s.focus ? '#f472b6' : 'rgba(244,114,182,0.72)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
-      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+      ctx.lineWidth = 1.1;
       ctx.stroke();
 
       ctx.restore();

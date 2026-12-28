@@ -1,4 +1,6 @@
 import React, { useMemo } from 'react';
+import { bossPortraitUrl } from '../game/assets';
+import { bossFor } from '../game/cards';
 import { hitboxRadius, grazeRadius, specialCooldown } from '../game/engine';
 import { craftById, DEFAULT_CRAFT_ID } from '../game/crafts';
 import { PERFECT_CAPTURE_STAGE_BONUS } from '../game/constants';
@@ -259,7 +261,15 @@ export function CabinetRightWing({
   const grazeCount = hud?.grazeCount ?? 0;
   const grazeRatio = Math.max(0, Math.min(1, (grazeMult - 1) / 3));
 
+  const stageBoss = bossFor(hud?.stage ?? 1);
   const bossFrac = boss ? Math.max(0, boss.hp / boss.maxHp) : 0;
+  const inPhase2 = Boolean(boss?.card?.phases?.some((p) => bossFrac <= p.belowHpFrac));
+  const totalBossCards = hud?.config.singleCard ? 1 : stageBoss.cards.length;
+  const remainingBossCards = boss
+    ? hud?.config.singleCard
+      ? 1
+      : Math.max(1, stageBoss.cards.length - boss.cardIndex)
+    : totalBossCards;
   const cardTimeRemaining = boss?.card
     ? Math.max(0, boss.card.timeLimit - boss.cardElapsed)
     : 0;
@@ -277,24 +287,64 @@ export function CabinetRightWing({
         <span className="text-[10px] px-1.5 py-0.5 rounded bg-fuchsia-950 text-fuchsia-300 font-mono">LIVE_FEED</span>
       </div>
 
-      {/* Boss Spell Card Monitor */}
+      {/* Boss Spell Card & Guardian Dossier Monitor */}
       <div className="rounded-xl border border-fuchsia-500/30 bg-[#160c28]/90 p-3 shadow-[0_0_20px_rgba(232,121,249,0.12)]">
         <div className="flex items-center justify-between">
           <span className="font-display text-xs text-fuchsia-300">
-            {boss ? 'BOSS ENGAGED // 首領戰' : 'SECTOR CLEARANCE // 道中推進'}
+            {boss ? 'BOSS ENGAGED // 首領戰' : 'SECTOR APPROACH // 道中警戒'}
           </span>
           <span className="font-mono text-[10px] text-slate-400">
             STAGE {hud?.stage ?? 1}/5
           </span>
         </div>
 
+        {/* Guardian Portrait & Identity */}
+        <div className="mt-2.5 flex items-center gap-2.5">
+          <img
+            src={bossPortraitUrl(stageBoss.id)}
+            alt={`${stageBoss.name}・${stageBoss.title}`}
+            width={48}
+            height={48}
+            className="h-12 w-12 shrink-0 rounded-lg object-cover border border-white/15 bg-slate-950"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-1">
+              <span className="font-black text-sm text-slate-100 truncate">{stageBoss.name}</span>
+              {inPhase2 && (
+                <span className="rounded px-1.5 py-0.5 text-[9px] font-bold bg-rose-500/25 text-rose-200 border border-rose-400/50 animate-pulse">
+                  狂化
+                </span>
+              )}
+            </div>
+            <span className="block text-[11px] truncate" style={{ color: stageBoss.accentHex }}>
+              {stageBoss.title}
+            </span>
+          </div>
+        </div>
+
         {boss?.card ? (
           <div className="mt-2.5">
-            <span className="font-bold text-sm text-fuchsia-100 block">{boss.card.name}</span>
+            <div className="flex items-center justify-between gap-1">
+              <span className="font-bold text-sm text-fuchsia-100 truncate">{boss.card.name}</span>
+              {/* Spell Card Remaining Pips */}
+              <div className="flex items-center gap-1 shrink-0" aria-label={`剩餘符卡 ${remainingBossCards}/${totalBossCards}`}>
+                {Array.from({ length: totalBossCards }, (_, i) => (
+                  <span
+                    key={i}
+                    className="inline-block h-2 w-2 rotate-45 border"
+                    style={{
+                      backgroundColor: i < remainingBossCards ? stageBoss.accentHex : 'rgba(148,163,184,0.18)',
+                      borderColor: i < remainingBossCards ? 'rgba(255,255,255,0.75)' : 'rgba(148,163,184,0.3)',
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
             {/* Boss HP Bar */}
             <div className="mt-1.5 w-full h-2 rounded-full bg-slate-900 overflow-hidden border border-fuchsia-500/30">
               <div
-                className="h-full bg-gradient-to-r from-rose-500 via-fuchsia-500 to-pink-300 transition-all duration-75"
+                className="h-full bg-gradient-to-r from-rose-500 via-fuchsia-500 to-amber-300 transition-all duration-75"
                 style={{ width: `${bossFrac * 100}%` }}
               />
             </div>
@@ -318,11 +368,26 @@ export function CabinetRightWing({
                 +{perfectBonus.toLocaleString('en-US')}
               </span>
             </div>
+            <p className="mt-2 pt-2 border-t border-white/10 text-[10px] leading-relaxed text-slate-400">
+              {stageBoss.quote}
+            </p>
           </div>
         ) : (
-          <div className="mt-2 text-xs text-slate-400 flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-teal-400 animate-ping" />
-            <span>消滅迎面敵機，準備迎戰守護者。</span>
+          <div className="mt-2.5 space-y-1.5">
+            <div className="text-xs text-slate-300 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-teal-400 animate-ping" />
+                即將遭遇守護者
+              </span>
+              {typeof hud?.midwayLeft === 'number' && hud.midwayLeft > 0 && (
+                <span className="font-mono text-[11px] text-cyan-300">
+                  ETA {Math.ceil(hud.midwayLeft)}s
+                </span>
+              )}
+            </div>
+            <p className="text-[10px] leading-relaxed text-slate-400">
+              {stageBoss.quote}
+            </p>
           </div>
         )}
       </div>

@@ -79,8 +79,17 @@ export function midwayCardFor(stage: number, salt: number): SpellCard {
 
 // ── Bosses ───────────────────────────────────────────────────────────────────
 
+export type BossId = 'lantern' | 'tide' | 'frost' | 'ash' | 'abyss';
+
 export interface Boss {
+  id: BossId;
+  stage: number;
   name: string;
+  title: string;
+  quote: string;
+  accentHue: number;
+  accentHex: string;
+  stageBg: readonly [string, string, string, string];
   cards: SpellCard[];
 }
 
@@ -90,7 +99,14 @@ function card(id: string, name: string, hp: number, timeLimit: number, emitters:
 
 const BOSSES: Boss[] = [
   {
+    id: 'lantern',
+    stage: 1,
     name: '燈守',
+    title: '深海司燈・巡夜構造體',
+    quote: '「無光之海不容迷途者——在殘照熄滅前，證明你的航跡。」',
+    accentHue: 38,
+    accentHex: '#fbbf24',
+    stageBg: ['#040510', '#0c0b22', '#171230', '#24172b'],
     cards: [
       card('lamp-1', '燈符「環巡」', 900, 30, [
         em({ count: 10, spread: Math.PI * 2, speed: 82, angularVel: 1.4, aim: 'rotating', interval: 0.55, hue: 195 }),
@@ -126,7 +142,14 @@ const BOSSES: Boss[] = [
     ],
   },
   {
+    id: 'tide',
+    stage: 2,
     name: '潮鳴',
+    title: '深淵潮汐・蒼穹巨鱝',
+    quote: '「聽見暗流的低吟了嗎？每一次退潮，都只為將你拉入更深之處。」',
+    accentHue: 202,
+    accentHex: '#38bdf8',
+    stageBg: ['#030816', '#06132b', '#0a1c3d', '#102448'],
     cards: [
       card('tide-1', '潮符「引汐」', 1100, 30, [
         em({ count: 9, spread: 2.4, speed: 100, waveform: 'reverse', interval: 1.1, hue: 200, lifetime: 8 }),
@@ -162,7 +185,14 @@ const BOSSES: Boss[] = [
     ],
   },
   {
+    id: 'frost',
+    stage: 3,
     name: '刃霜',
+    title: '六翼晶霜・零度熾天使',
+    quote: '「時間與彈雨一同凝固——能在雙弦之間起舞者，方有資格前進。」',
+    accentHue: 215,
+    accentHex: '#bae6fd',
+    stageBg: ['#050816', '#0c112a', '#15193d', '#221b4a'],
     cards: [
       card('frost-1', '霜符「銀線」', 1500, 32, [
         em({ count: 7, spread: 0.9, speed: 155, aim: 'aimed', interval: 1.0, hue: 185, bulletR: 3.4 }),
@@ -198,7 +228,14 @@ const BOSSES: Boss[] = [
     ],
   },
   {
+    id: 'ash',
+    stage: 4,
     name: '燼裔',
+    title: '熔核燼凰・焦土要塞',
+    quote: '「灰燼永不冷卻！在烈焰綻放的瞬間，退縮即是焚滅！」',
+    accentHue: 18,
+    accentHex: '#f97316',
+    stageBg: ['#0b0408', '#1a0910', '#290d16', '#381415'],
     cards: [
       card('ember-1', '燼符「餘火」', 1900, 32, [
         em({ count: 13, spread: Math.PI * 2, speed: 96, waveform: 'accel', interval: 0.75, hue: 20 }),
@@ -240,7 +277,14 @@ const BOSSES: Boss[] = [
     ],
   },
   {
+    id: 'abyss',
+    stage: 5,
     name: '深淵',
+    title: '星蝕奇點・終末司空',
+    quote: '「當你凝視星蝕奇點——深淵亦在凝視你的核心。」',
+    accentHue: 288,
+    accentHex: '#e879f9',
+    stageBg: ['#05020e', '#110626', '#1e0a3c', '#2c0d48'],
     cards: [
       card('abyss-1', '淵符「無底」', 2400, 34, [
         em({ count: 13, spread: Math.PI * 2, speed: 82, waveform: 'spiral', angularVel: 1.5, interval: 0.5, hue: 250 }),

@@ -172,10 +172,46 @@ body {
   color: #e2e8f0;
 }
 
-.ec-moth {
-  position:absolute; right:-2%; top:2%; width:62%; height:96%; pointer-events:none;
-  filter:drop-shadow(0 0 22px #dd52ff61);
+.da-title-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.62;
+  pointer-events: none;
+  z-index: 0;
+  filter: saturate(1.12) contrast(1.06);
 }
+
+.ec-moth {
+  position: absolute;
+  right: 1%;
+  top: 3%;
+  width: 56%;
+  height: 92%;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 1;
+  filter: drop-shadow(0 0 28px rgba(232, 121, 249, 0.52)) drop-shadow(0 0 12px rgba(251, 191, 36, 0.32));
+  animation: da-hero-hover 5.5s ease-in-out infinite alternate;
+}
+
+@keyframes da-hero-hover {
+  from {
+    transform: translateY(-4px) scale(1);
+  }
+  to {
+    transform: translateY(6px) scale(1.02);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-moth {
+    animation: none;
+  }
+}
+
 @media(max-width:950px) {
   .ec-moth {top:auto;bottom:0;height:60%;width:78%}
 }

@@ -15,11 +15,14 @@ import {
 import { GameCanvas } from './components/GameCanvas';
 import { CabinetLeftWing, CabinetRightWing } from './components/CabinetWings';
 import { CraftHangarModal } from './components/CraftHangarModal';
+import { CraftPortrait } from './components/CraftPortrait';
+import { SpellCompendiumModal } from './components/SpellCompendiumModal';
 import {
   FirstRunGuide,
   hasSeenFirstRunGuide,
 } from './components/FirstRunGuide';
-import { allCards } from './game/cards';
+import { bossSpriteUrl, preloadGameAssets, titleBgUrl } from './game/assets';
+import { bossFor } from './game/cards';
 import { FIELD_H, FIELD_W, FIXED_DT, STAGE_COUNT } from './game/constants';
 import {
   CRAFTS,
@@ -171,7 +174,10 @@ export default function App(): React.ReactElement {
   const lastRef = useRef(0);
   const selectedCraftRef = useRef(progress.selectedCraftId);
 
+  const practiceSpellRef = useRef<{ stage: number; cardIndex: number } | null>(null);
+
   useEffect(() => {
+    preloadGameAssets();
     const raw = localStorage.getItem(BEST_KEY);
     if (raw) setBest(Number(raw) || 0);
   }, []);
@@ -212,6 +218,7 @@ export default function App(): React.ReactElement {
   }, []);
 
   const startRun = useCallback(() => {
+    practiceSpellRef.current = null;
     beginRun(
       createRun(randomSeedCode(), { craftId: selectedCraftRef.current }),
       null,
@@ -220,6 +227,7 @@ export default function App(): React.ReactElement {
   }, [beginRun]);
 
   const startDaily = useCallback(() => {
+    practiceSpellRef.current = null;
     const date = todayKey();
     dailyDateRef.current = date;
     beginRun(
@@ -231,6 +239,7 @@ export default function App(): React.ReactElement {
 
   const startMode = useCallback(
     (modeId: string) => {
+      practiceSpellRef.current = null;
       const mode = modeById(modeId);
       if (!mode) return;
       beginRun(
@@ -242,6 +251,33 @@ export default function App(): React.ReactElement {
         mode.id,
         'mode',
       );
+    },
+    [beginRun],
+  );
+
+  const startSpellPractice = useCallback(
+    (stage: number, cardIndex: number) => {
+      practiceSpellRef.current = { stage, cardIndex };
+      const b = bossFor(stage);
+      const card = b.cards[cardIndex];
+      const seedCode = `SP${stage}${cardIndex + 1}${b.id.slice(0, 2).toUpperCase()}`;
+      setShowCaptures(false);
+      beginRun(
+        createRun(seedCode, {
+          startStage: stage,
+          endStage: stage,
+          skipMidway: true,
+          startCardIndex: cardIndex,
+          singleCard: true,
+          craftId: selectedCraftRef.current,
+        }),
+        null,
+        'free',
+      );
+      if (card) {
+        // Keep practice focus immediate with full visibility
+        setPaused(false);
+      }
     },
     [beginRun],
   );
@@ -268,21 +304,20 @@ export default function App(): React.ReactElement {
 
   const selectedCraft = craftById(progress.selectedCraftId);
   const captureCount = Object.keys(progress.capturedSpells).length;
-  const cardNameById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const c of allCards()) map.set(c.id, c.name);
-    return map;
-  }, []);
 
   const retryCurrent = useCallback(() => {
     if (runKindRef.current === 'daily') {
       startDaily();
       return;
     }
+    if (practiceSpellRef.current) {
+      startSpellPractice(practiceSpellRef.current.stage, practiceSpellRef.current.cardIndex);
+      return;
+    }
     const modeId = activeModeIdRef.current;
     if (modeId) startMode(modeId);
     else startRun();
-  }, [startMode, startRun, startDaily]);
+  }, [startMode, startRun, startDaily, startSpellPractice]);
 
   const pick = useCallback((id: string) => {
     const s = stateRef.current;
@@ -737,35 +772,23 @@ export default function App(): React.ReactElement {
         )}
         <div className="da-title-stage">
           <div className="da-title-field">
+            <img
+              src={titleBgUrl()}
+              alt=""
+              aria-hidden="true"
+              className="da-title-bg-img"
+            />
             <div className="da-title-copy">
               <h1 className="da-title-shout da-glow-title">彈幕深淵</h1>
               <p className="da-title-sub">Danmaku Abyss</p>
               <p className="da-title-lead">靠得越近，打得越痛，也死得越快。</p>
             </div>
-            <svg className="ec-moth" aria-hidden="true" viewBox="-210 -150 420 300">
-              <defs>
-                <linearGradient id="wingTint" x1="0" y1="0" x2=".7" y2="1">
-                  <stop stopColor="#ffcff3"/><stop offset=".6" stopColor="#cf64e9"/><stop offset="1" stopColor="#7739a3"/>
-                </linearGradient>
-              </defs>
-              {[52,68,98,119,166,201].map(r=><circle key={r} r={r} fill="none" stroke="#f396ff47" strokeWidth=".7"/>)}
-              {Array.from({length:48},(_,i)=><g key={i} transform={`rotate(${i*7.5})`}>
-                <path d="M0 72V78 M0 165V170" stroke="#ffd9fd55"/>
-                <circle r="2" cy={112+22*Math.sin(i*Math.PI/4)} fill={i%2?'#ffcd83':'#ff98bc'}/>
-                <circle r="1.5" cy={160+24*Math.cos(i*Math.PI/3)} fill="#ba95f9"/>
-              </g>)}
-              {[-1,1].map(side=><g key={side} transform={`scale(${side} 1)`}>
-                <path d="M11 8L83 -67L156 -90L123 -5L78 17Z" fill="url(#wingTint)" stroke="#ffc8fc"/>
-                <path d="M32 0L117 -67L146 -82L98 -13Z" fill="#411565"/>
-                <path d="M37 12L111 23L66 66L38 45Z" fill="#ffd08a"/>
-                <path d="M44 16L93 25L68 46Z" fill="#ae47ab"/>
-                <circle cx="94" cy="-35" r="15" fill="#fd83ed"/><circle cx="94" cy="-35" r="9" fill="#fffce6"/>
-              </g>)}
-              <circle r="47" fill="#160c35" stroke="#f07dfa" strokeWidth="4"/>
-              <circle r="31" fill="url(#wingTint)"/>
-              <path d="M0 -40L22 0L0 40L-22 0Z" fill="#fff4ce"/>
-              <path d="M0 -17L10 0L0 17L-10 0Z" fill="#c146ec"/>
-            </svg>
+            <img
+              src={bossSpriteUrl('abyss')}
+              alt=""
+              aria-hidden="true"
+              className="ec-moth"
+            />
           </div>
           <div className="da-title-band">
             <p className="da-title-band__text">
@@ -820,9 +843,10 @@ export default function App(): React.ReactElement {
               type="button"
               onClick={() => setShowCrafts(true)}
               aria-label={`選擇機體。目前 ${selectedCraft.name}`}
-              className="da-btn da-btn--craft"
+              className="da-btn da-btn--craft flex items-center justify-center gap-2.5"
             >
-              選擇機體・{selectedCraft.name}
+              <CraftPortrait craftId={selectedCraft.id} name={selectedCraft.name} size={26} />
+              <span>選擇機體・{selectedCraft.name}</span>
             </button>
             <button
               type="button"
@@ -975,51 +999,11 @@ export default function App(): React.ReactElement {
         )}
 
         {showCaptures && (
-          <div
-            className="da-dialog-scrim fixed inset-0 z-40 flex items-end justify-center p-4 sm:items-center"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="da-captures-title"
-            onClick={() => setShowCaptures(false)}
-          >
-            <div
-              className="da-dialog flex max-h-[85vh] w-full max-w-lg flex-col rounded-[16px] p-4 text-left"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 id="da-captures-title" className="text-xl font-black text-fuchsia-100">
-                    符卡圖鑑
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-400">
-                    已 Capture {captureCount} 張・時限內擊破才計入
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="關閉符卡圖鑑"
-                  onClick={() => setShowCaptures(false)}
-                  className="da-close"
-                >
-                  關閉
-                </button>
-              </div>
-              <ul className="mt-3 max-h-[50vh] space-y-1.5 overflow-y-auto pr-1 text-sm">
-                {captureCount === 0 ? (
-                  <li className="text-slate-500">尚未 Capture 任何符卡。</li>
-                ) : (
-                  Object.keys(progress.capturedSpells).map((id) => (
-                    <li
-                      key={id}
-                      className="rounded-xl bg-slate-900 px-3 py-2 text-slate-200 shadow-[inset_0_0_0_2px_rgba(232,121,249,0.28)]"
-                    >
-                      {cardNameById.get(id) ?? id}
-                    </li>
-                  ))
-                )}
-              </ul>
-            </div>
-          </div>
+          <SpellCompendiumModal
+            capturedSpells={progress.capturedSpells}
+            onPracticeSpell={startSpellPractice}
+            onClose={() => setShowCaptures(false)}
+          />
         )}
       </div>
     );
