@@ -1,7 +1,31 @@
 /**
  * Block-the-smash depth checks: smash types, timing, 8-opponent ladder, counter, daily.
  */
-import { DIAGNOSIS, sampleShot, finishShot, weakestShot, focusLesson, shotAdvice } from './game/lesson.js';
+import {
+  DIAGNOSIS,
+  sampleShot,
+  finishShot,
+  weakestShot,
+  focusLesson,
+  shotAdvice,
+  summarizeFocusProgress,
+} from './game/lesson.js';
+import {
+  RACKET_STORAGE_KEY,
+  RACKETS,
+  getRacket,
+  isRacketUnlocked,
+  racketProgressText,
+  loadSelectedRacket,
+  saveSelectedRacket,
+} from './game/rackets.js';
+import {
+  playStringSnap,
+  playOpponentSmashCrack,
+  playFakeReadChime,
+  playCrowdCheer,
+  playMatchPointPulse,
+} from './game/arenaAudio.js';
 import {
   PHASE_MIX,
   SMASH_DEFS,
@@ -959,6 +983,128 @@ for (const mix of PHASE_MIX) {
   assert(pick === shot, 'review prioritizes missed shuttles');
   const repeats = focusLesson(pick);
   assert(repeats.length === 6 && repeats.every(r => r.flight === shot.launch.flight), 'repeat actual origin and velocity');
+}
+
+// ============================================================================
+// 11. Pro Rackets Progression, Unlock Thresholds, and Storage Fallback
+// ============================================================================
+{
+  assert(RACKET_STORAGE_KEY === 'clubhouse:block-the-smash-racket-v1', 'racket storage key');
+  assert(Object.isFrozen(RACKETS), 'RACKETS array is frozen');
+  assert(RACKETS.length === 4, 'four pro rackets');
+  assert(
+    RACKETS.map((r) => r.id).join(',') === 'zephyr,aegis,thunder,eclipse',
+    'expected racket roster order',
+  );
+
+  // getRacket lookup & fallback
+  assert(getRacket('zephyr').name === '疾風・碳纖', 'zephyr lookup');
+  assert(getRacket('aegis').sweetSpotVisScale === 1.15, 'aegis sweetSpotVisScale +15%');
+  assert(getRacket('thunder').counterSpeedMul === 1.18, 'thunder counterSpeedMul +18%');
+  assert(getRacket('eclipse').scoreBonusMul === 1.08, 'eclipse scoreBonusMul +8%');
+  assert(getRacket('unknown-id').id === 'zephyr', 'unknown racket falls back to zephyr');
+  assert(getRacket(null).id === 'zephyr', 'null racket falls back to zephyr');
+
+  // Unlock thresholds
+  const fresh = emptyStats();
+  assert(isRacketUnlocked(fresh, RACKETS[0]) === true, 'zephyr always unlocked');
+  assert(isRacketUnlocked(fresh, RACKETS[1]) === false, 'aegis locked initially');
+  assert(isRacketUnlocked(fresh, RACKETS[2]) === false, 'thunder locked initially');
+  assert(isRacketUnlocked(fresh, RACKETS[3]) === false, 'eclipse locked initially');
+
+  // Aegis threshold: careerPerfects >= 20
+  assert(isRacketUnlocked({ careerPerfects: 19 }, 'aegis') === false, 'aegis locked at 19 perfects');
+  assert(isRacketUnlocked({ careerPerfects: 20 }, 'aegis') === true, 'aegis unlocked at 20 perfects');
+  assert(racketProgressText({ careerPerfects: 12 }, 'aegis') === '12/20 完美', 'aegis progress label');
+  assert(racketProgressText({ careerPerfects: 20 }, 'aegis') === '已裝備可用', 'aegis unlocked label');
+
+  // Thunder threshold: careerCounters >= 15
+  assert(isRacketUnlocked({ careerCounters: 14 }, 'thunder') === false, 'thunder locked at 14 counters');
+  assert(isRacketUnlocked({ careerCounters: 15 }, 'thunder') === true, 'thunder unlocked at 15 counters');
+  assert(racketProgressText({ careerCounters: 7 }, 'thunder') === '7/15 回殺', 'thunder progress label');
+  assert(racketProgressText({ careerCounters: 15 }, 'thunder') === '已裝備可用', 'thunder unlocked label');
+
+  // Eclipse threshold: versusWins.king >= 1
+  assert(isRacketUnlocked({ versusWins: { hao: 5, min: 2 } }, 'eclipse') === false, 'eclipse requires king win');
+  assert(isRacketUnlocked({ versusWins: { king: 1 } }, 'eclipse') === true, 'eclipse unlocked after king win');
+  assert(racketProgressText(fresh, 'eclipse') === '未擊敗羽球魔王', 'eclipse locked label');
+  assert(racketProgressText({ versusWins: { king: 1 } }, 'eclipse') === '已裝備可用', 'eclipse unlocked label');
+  assert(racketProgressText(fresh, 'zephyr') === '已裝備可用', 'zephyr always ready label');
+
+  // Storage roundtrip & locked-racket fallback
+  const mem = new Map();
+  const storage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, v),
+  };
+
+  assert(loadSelectedRacket(storage, fresh) === 'zephyr', 'empty storage defaults to zephyr');
+  saveSelectedRacket(storage, 'eclipse');
+  assert(mem.get(RACKET_STORAGE_KEY) === 'eclipse', 'saveSelectedRacket writes key');
+  assert(
+    loadSelectedRacket(storage, fresh) === 'zephyr',
+    'locked saved racket falls back to zephyr',
+  );
+  assert(
+    loadSelectedRacket(storage, { versusWins: { king: 1 } }) === 'eclipse',
+    'unlocked saved racket loads properly',
+  );
+
+  // Storage throwing safety
+  const brokenStorage = {
+    getItem: () => { throw new Error('denied'); },
+    setItem: () => { throw new Error('quota'); },
+  };
+  saveSelectedRacket(brokenStorage, 'aegis');
+  assert(loadSelectedRacket(brokenStorage, { careerPerfects: 99 }) === 'zephyr', 'broken storage safe fallback');
+}
+
+// ============================================================================
+// 12. Focus Drill Progress Summary & Arena Audio Null-Safety
+// ============================================================================
+{
+  const baseline = { grade: 'miss', nearest: { distance: 3.4 } };
+  const improvedShots = [
+    { grade: 'perfect', nearest: { distance: 0.8 } },
+    { grade: 'good', nearest: { distance: 1.4 } },
+    { grade: 'perfect', nearest: { distance: 0.9 } },
+    { grade: 'good', nearest: { distance: 1.7 } },
+    { grade: 'good', nearest: { distance: 1.2 } },
+    { grade: 'block', nearest: { distance: 1.2 } },
+  ];
+  const progress = summarizeFocusProgress(baseline, improvedShots);
+  assert(progress.beforeCm === 34, 'beforeCm rounds baseline distance * 10');
+  assert(progress.afterCm === 12, 'afterCm rounds average focus distance * 10');
+  assert(progress.deltaCm === 22, 'deltaCm = beforeCm - afterCm');
+  assert(progress.perfects === 2, 'counts perfects in focus set');
+  assert(progress.total === 6, 'counts total shots in focus set');
+  assert(progress.improved === true, 'positive deltaCm marks improved');
+  assert(progress.headline === '特訓見效！偏差縮減 22 cm', 'improved headline copy');
+  assert(progress.detail === '上次偏差 34 cm → 本輪平均 12 cm（完美 2/6）', 'detail copy matches schema');
+
+  const steadyShots = [
+    { grade: 'good', nearest: { distance: 2.0 } },
+    { grade: 'block', nearest: { distance: 2.4 } },
+  ];
+  const noImprove = summarizeFocusProgress({ nearest: { distance: 1.5 } }, steadyShots);
+  assert(noImprove.beforeCm === 15 && noImprove.afterCm === 22, 'steady before/after cm');
+  assert(noImprove.deltaCm === -7, 'negative deltaCm when wider');
+  assert(noImprove.perfects === 0 && noImprove.total === 2, 'steady counts');
+  assert(noImprove.improved === false, 'no delta and no perfects => not improved');
+  assert(noImprove.headline === '特訓完成 · 穩定節奏中', 'steady headline copy');
+
+  const perfectOnly = summarizeFocusProgress({ nearest: { distance: 1.0 } }, [
+    { grade: 'perfect', nearest: { distance: 1.1 } },
+  ]);
+  assert(perfectOnly.deltaCm === -1 && perfectOnly.perfects === 1, 'perfect only metrics');
+  assert(perfectOnly.improved === true, 'perfect shot marks improved even if deltaCm <= 0');
+
+  // Arena audio helpers safely no-op without AudioContext / output
+  playStringSnap(null, null, 1.2, true);
+  playOpponentSmashCrack(null, null, true);
+  playFakeReadChime(null, null);
+  playCrowdCheer(null, null, 0.8);
+  playMatchPointPulse(null, null);
 }
 
 console.log('check-smash: ok');

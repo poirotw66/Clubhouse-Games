@@ -173,6 +173,16 @@
             letter-spacing: 0.08em;
             text-shadow: 0 0 8px rgba(255, 229, 102, 0.5);
         }
+        #versus-score.match-point {
+            color: #fff4b8;
+            padding: 3px 12px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(255, 51, 102, 0.34), rgba(255, 196, 0, 0.28));
+            border: 1px solid rgba(255, 204, 77, 0.88);
+            text-shadow: 0 0 12px rgba(255, 229, 102, 0.95), 0 0 22px rgba(255, 51, 102, 0.85);
+            box-shadow: 0 0 18px rgba(255, 51, 102, 0.55), 0 0 28px rgba(255, 204, 0, 0.35);
+            animation: match-point-pulse 1.05s ease-in-out infinite;
+        }
 
         /* --- Dual-Wing Cockpit Panels --- */
         .cockpit-wings-container {
@@ -508,6 +518,14 @@
         #hit-toast.good { color: var(--neon-green); text-shadow: 0 0 24px rgba(0,255,170,0.7); }
         #hit-toast.bad { color: var(--neon-red); text-shadow: 0 0 24px rgba(255,51,102,0.7); }
         #hit-toast.perfect { color: var(--neon-yellow); text-shadow: 0 0 32px rgba(255,229,102,0.85); }
+        #hit-toast.fake-read {
+            color: #7ef9ff;
+            background: linear-gradient(90deg, #00e5ff 0%, #ffe566 55%, #00ffaa 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 14px rgba(0, 229, 255, 0.85)) drop-shadow(0 0 28px rgba(255, 229, 102, 0.7));
+        }
 
         #combo-hud {
             display: none; /* Replaced by Cockpit Multiplier */
@@ -563,8 +581,13 @@
         }
         #counter-choices button {
             flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
             font-size: 22px;
-            padding: 12px 10px;
+            padding: 10px 8px;
             min-height: 48px;
             touch-action: manipulation;
             border-radius: 8px;
@@ -573,11 +596,52 @@
             color: #fff;
             transition: all 0.15s ease;
         }
+        #counter-choices button:has(.counter-gap-open) {
+            border-color: rgba(0, 255, 170, 0.78);
+            background: linear-gradient(180deg, rgba(0, 255, 170, 0.16), rgba(255, 229, 102, 0.1));
+            box-shadow: 0 0 16px rgba(0, 255, 170, 0.28);
+        }
         #counter-choices button:hover {
             background: var(--neon-yellow);
             color: #000;
             transform: translateY(-2px);
             box-shadow: 0 0 16px rgba(255, 229, 102, 0.6);
+        }
+        .counter-gap-tag {
+            display: inline-block;
+            font-family: 'Noto Sans TC', system-ui, sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1.2;
+            letter-spacing: 0.08em;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            color: #cbd5e1;
+            white-space: nowrap;
+        }
+        .counter-gap-tag:empty {
+            display: none;
+        }
+        .counter-gap-tag.counter-gap-open {
+            background: linear-gradient(120deg, rgba(0, 255, 170, 0.3), rgba(255, 229, 102, 0.34));
+            border-color: var(--neon-green);
+            color: #fef08a;
+            box-shadow: 0 0 12px rgba(0, 255, 170, 0.55), 0 0 6px rgba(255, 229, 102, 0.45);
+            text-shadow: 0 0 8px rgba(0, 255, 170, 0.7);
+        }
+        #counter-choices button:hover .counter-gap-tag {
+            background: rgba(0, 0, 0, 0.18);
+            border-color: rgba(0, 0, 0, 0.35);
+            color: #051b12;
+            box-shadow: none;
+            text-shadow: none;
+        }
+        #counter-choices button:hover .counter-gap-tag.counter-gap-open {
+            background: rgba(4, 34, 20, 0.9);
+            border-color: #051b12;
+            color: #fef08a;
         }
 
         /* --- Esport Keyboard Matrix HUD --- */
@@ -762,6 +826,41 @@
             margin-bottom: 12px;
             font-weight: 700;
         }
+        #focus-progress-banner {
+            margin: 0 0 14px 0;
+            padding: 12px 15px;
+            border-radius: 12px;
+            text-align: left;
+            background: linear-gradient(125deg, rgba(0, 255, 170, 0.15), rgba(255, 229, 102, 0.12));
+            border: 1px solid rgba(255, 229, 102, 0.58);
+            box-shadow: 0 0 22px rgba(0, 255, 170, 0.18), inset 0 0 12px rgba(255, 229, 102, 0.08);
+            font-family: 'Noto Sans TC', system-ui, sans-serif;
+        }
+        #focus-progress-banner[hidden] {
+            display: none;
+        }
+        .focus-progress-kicker {
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            color: var(--neon-green);
+            margin-bottom: 4px;
+        }
+        #focus-progress-title {
+            display: block;
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--neon-yellow);
+            text-shadow: 0 0 12px rgba(255, 229, 102, 0.45);
+            line-height: 1.25;
+        }
+        #focus-progress-detail {
+            margin: 4px 0 0 0;
+            font-size: 13px;
+            color: #d8f3e6;
+            line-height: 1.45;
+        }
         #stats-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -841,6 +940,18 @@
             50% { box-shadow: 0 0 20px rgba(0, 255, 170, 0.6); }
             100% { box-shadow: 0 0 8px rgba(0, 255, 170, 0.2); }
         }
+        @keyframes match-point-pulse {
+            0%, 100% {
+                transform: scale(1);
+                border-color: rgba(255, 204, 77, 0.88);
+                box-shadow: 0 0 14px rgba(255, 51, 102, 0.52), 0 0 24px rgba(255, 204, 0, 0.35);
+            }
+            50% {
+                transform: scale(1.05);
+                border-color: rgba(255, 82, 119, 1);
+                box-shadow: 0 0 24px rgba(255, 51, 102, 0.85), 0 0 36px rgba(255, 229, 102, 0.65);
+            }
+        }
         @keyframes pulse-stamina {
             0% { background: #ff3366; box-shadow: 0 0 6px #ff3366; }
             100% { background: #ff9900; box-shadow: 0 0 16px #ff3366; }
@@ -894,7 +1005,7 @@
         }
 
         @media (prefers-reduced-motion: reduce) {
-            #hit-toast, #tell-banner, #countdown, #counter-panel, .cockpit-card, .speed-bar-fill, .stamina-fill {
+            #hit-toast, #tell-banner, #countdown, #counter-panel, #versus-score.match-point, .cockpit-card, .speed-bar-fill, .stamina-fill {
                 transition: none !important;
                 animation: none !important;
             }
@@ -1053,9 +1164,9 @@
             <div id="counter-hint">選擇回球落點</div>
             <div id="counter-timer-track"><div id="counter-timer"></div></div>
             <div id="counter-choices">
-                <button type="button" data-counter-zone="left">左路 [1]</button>
-                <button type="button" data-counter-zone="center">中路 [2]</button>
-                <button type="button" data-counter-zone="right">右路 [3]</button>
+                <button type="button" data-counter-zone="left">左路 [1]<span class="counter-gap-tag" id="counter-gap-left"></span></button>
+                <button type="button" data-counter-zone="center">中路 [2]<span class="counter-gap-tag" id="counter-gap-center"></span></button>
+                <button type="button" data-counter-zone="right">右路 [3]<span class="counter-gap-tag" id="counter-gap-right"></span></button>
             </div>
         </div>
 
@@ -1116,6 +1227,7 @@
               <span>逐球慢放與弱點特訓　↗</span>
               <small id="film-tip"></small>
             </button>
+            <div id="focus-progress-banner" hidden><div class="focus-progress-kicker">FOCUS DRILL REPORT // 特訓前後對比</div><strong id="focus-progress-title"></strong><p id="focus-progress-detail"></p></div>
             <div id="stats-grid">
                 <div class="stat-box">
                     <div class="stat-val" id="final-hits">0</div>

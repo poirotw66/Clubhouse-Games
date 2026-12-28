@@ -62,3 +62,43 @@ export function focusLesson(shot) {
 export function describeTiming(shot) {
   return shot.offset == null ? '未揮拍' : timingLabel(shot.offset);
 }
+
+/**
+ * Summarize a focus-drill set against the baseline shot that triggered it.
+ * @param {{ nearest?: { distance?: number } } | null | undefined} baselineShot
+ * @param {Array<{ grade?: string, nearest?: { distance?: number } }>} shots
+ */
+export function summarizeFocusProgress(baselineShot, shots) {
+  const list = Array.isArray(shots) ? shots : [];
+  const baseDist = Number.isFinite(baselineShot?.nearest?.distance)
+    ? baselineShot.nearest.distance
+    : 0;
+  const validDists = list
+    .map((s) => s?.nearest?.distance)
+    .filter((d) => Number.isFinite(d));
+  const avgDistance = validDists.length > 0
+    ? validDists.reduce((sum, d) => sum + d, 0) / validDists.length
+    : baseDist;
+
+  const beforeCm = Math.round(baseDist * 10);
+  const afterCm = Math.round(avgDistance * 10);
+  const deltaCm = beforeCm - afterCm;
+  const perfects = list.filter((s) => s?.grade === 'perfect').length;
+  const total = list.length;
+  const improved = deltaCm > 0 || perfects > 0;
+  const headline = deltaCm > 0
+    ? '特訓見效！偏差縮減 ' + deltaCm + ' cm'
+    : '特訓完成 · 穩定節奏中';
+  const detail = '上次偏差 ' + beforeCm + ' cm → 本輪平均 ' + afterCm + ' cm（完美 ' + perfects + '/' + total + '）';
+
+  return {
+    beforeCm,
+    afterCm,
+    deltaCm,
+    perfects,
+    total,
+    improved,
+    headline,
+    detail,
+  };
+}

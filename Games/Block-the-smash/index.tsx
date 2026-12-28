@@ -23,6 +23,21 @@ import {
   copyText,
   taipeiDateKey,
 } from './src/game/daily.js';
+import {
+  RACKETS,
+  isRacketUnlocked,
+  loadSelectedRacket,
+  racketProgressText,
+  saveSelectedRacket,
+} from './src/game/rackets.js';
+
+function getStorage(): Storage | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
 
 const HAPTIC_PRESETS = new Set<HapticPreset>([
   'tap',
@@ -214,16 +229,28 @@ function App() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const todayKey = taipeiDateKey();
 
-  const stats = loadStats(
-    (() => {
-      try {
-        return localStorage;
-      } catch {
-        return null;
-      }
-    })(),
-  );
+  const stats = loadStats(getStorage());
   void statsTick;
+
+  const [racketId, setRacketId] = useState<string>(() => {
+    try {
+      return loadSelectedRacket(localStorage, stats);
+    } catch {
+      return 'zephyr';
+    }
+  });
+
+  const selectRacket = (id: string) => {
+    setRacketId(id);
+    try {
+      saveSelectedRacket(localStorage, id);
+    } catch {
+      // ignore storage failures
+    }
+    if (iframeRef.current?.contentWindow) {
+      iframeRef.current.contentWindow.postMessage({ type: 'SET_RACKET', payload: id }, '*');
+    }
+  };
 
   const dailyBestToday = stats.dailyBest[todayKey];
   const dailyStreak = computeDailyStreak(stats.dailyBest, todayKey);
@@ -243,7 +270,10 @@ function App() {
     setIsMatchOver(false);
     setShareNote('');
     if (iframeRef.current?.contentWindow) {
-      iframeRef.current.contentWindow.postMessage({ type: 'START_MATCH', payload }, '*');
+      iframeRef.current.contentWindow.postMessage(
+        { type: 'START_MATCH', payload: { ...payload, racketId } },
+        '*',
+      );
     }
   };
 
@@ -260,8 +290,9 @@ function App() {
       iframe.contentWindow.postMessage({ type: 'PAUSE_GAME', payload: showMenu }, '*');
       iframe.contentWindow.postMessage({ type: 'SET_HANDEDNESS', payload: handedness }, '*');
       iframe.contentWindow.postMessage({ type: 'SET_MUTE', payload: muted }, '*');
+      iframe.contentWindow.postMessage({ type: 'SET_RACKET', payload: racketId }, '*');
     }
-  }, [showMenu, handedness, muted, isLoading]);
+  }, [showMenu, handedness, muted, racketId, isLoading]);
 
   // Rapid Retry on result overlay (Sakurai gameplay-ux-009)
   useEffect(() => {
@@ -331,6 +362,7 @@ function App() {
       iframe.contentWindow.postMessage({ type: 'PAUSE_GAME', payload: showMenu }, '*');
       iframe.contentWindow.postMessage({ type: 'SET_HANDEDNESS', payload: handedness }, '*');
       iframe.contentWindow.postMessage({ type: 'SET_MUTE', payload: muted }, '*');
+      iframe.contentWindow.postMessage({ type: 'SET_RACKET', payload: racketId }, '*');
     }
   };
 
@@ -697,6 +729,54 @@ function App() {
             <div style={{ marginTop: 16 }}>
               <JuiceSettingsPanel />
             </div>
+
+            <section className="smash-arsenal" aria-label="球拍裝備庫">
+              <div className="smash-arsenal-head">
+                <span>球拍裝備庫</span>
+                <small>解鎖更換 3D 拍框與甜區特效</small>
+              </div>
+              <div className="smash-arsenal-grid">
+                {RACKETS.map((racket) => {
+                  const unlocked = isRacketUnlocked(stats, racket);
+                  const equipped = unlocked && racketId === racket.id;
+                  const swatchHex = `#${racket.accentHex.toString(16).padStart(6, '0')}`;
+                  return (
+                    <button
+                      key={racket.id}
+                      type="button"
+                      disabled={!unlocked}
+                      aria-pressed={equipped}
+                      data-racket-id={racket.id}
+                      className={`smash-racket-card${equipped ? ' is-equipped' : ''}${!unlocked ? ' is-locked' : ''}`}
+                      style={{ '--racket-accent': swatchHex } as React.CSSProperties}
+                      onClick={() => unlocked && selectRacket(racket.id)}
+                    >
+                      <div className="smash-racket-top">
+                        <span className="smash-racket-id">
+                          <span
+                            className="smash-racket-swatch"
+                            style={{ backgroundColor: swatchHex }}
+                            aria-hidden="true"
+                          />
+                          <span className="smash-racket-name">{racket.name}</span>
+                        </span>
+                        {unlocked ? (
+                          <span className={`smash-racket-badge${equipped ? ' is-equipped' : ''}`}>
+                            {equipped ? '裝備中' : '切換'}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="smash-racket-perk">{racket.perk}</div>
+                      {!unlocked ? (
+                        <div className="smash-racket-lock">
+                          🔒 {racketProgressText(stats, racket)}
+                        </div>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
 
             <div
               style={{

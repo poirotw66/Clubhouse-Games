@@ -12,7 +12,22 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 import { createStudio } from './studio.js';
-import { DIAGNOSIS, sampleShot, finishShot, shotAdvice, weakestShot } from './lesson.js';
+import {
+  DIAGNOSIS,
+  sampleShot,
+  finishShot,
+  shotAdvice,
+  weakestShot,
+  summarizeFocusProgress,
+} from './lesson.js';
+import { getRacket, isRacketUnlocked, loadSelectedRacket } from './rackets.js';
+import {
+  playCrowdCheer,
+  playFakeReadChime,
+  playMatchPointPulse,
+  playOpponentSmashCrack,
+  playStringSnap,
+} from './arenaAudio.js';
 import { createRng } from './rng.js';
 import { PHASE_MIX, SMASH_DEFS, resolveAimX } from './smashTypes.js';
 import {
@@ -140,6 +155,7 @@ const AudioSys = {
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     if (kind === 'perfect') {
+      playStringSnap(this.ctx, gameOutput(this.ctx), pitchMultiplier, true);
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(920 * pitchMultiplier, t);
       osc.frequency.exponentialRampToValueAtTime(220 * pitchMultiplier, t + 0.12);
@@ -169,6 +185,7 @@ const AudioSys = {
       subOsc.start();
       subOsc.stop(t + 0.2);
     } else if (kind === 'good' || kind === 'smash') {
+      playStringSnap(this.ctx, gameOutput(this.ctx), pitchMultiplier, false);
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(800 * pitchMultiplier, t);
       osc.frequency.exponentialRampToValueAtTime(100 * pitchMultiplier, t + 0.1);
@@ -334,6 +351,9 @@ let state = {
   toastTimer: 0,
   lives: 3,
   windup: null, // { remaining, total, tell, real, isFake, sideSign }
+  oppAction: null, // { kind: 'strike' | 'dive', timer, maxTimer, dirX, fell, startX, startZ, startJumpY }
+  racketId: 'zephyr',
+  matchPointPlayed: false,
   opponentId: 'hao',
   playerPoints: 0,
   cpuPoints: 0,
@@ -353,7 +373,7 @@ let state = {
   rhythmDelay: 0,
   fakeSoftUntil: 0,
   // Counter-attack phase after Perfect
-  counter: null, // { shuttle, remaining, comboAtHit }
+  counter: null, // { shuttle, remaining, comboAtHit, isFakeRead }
   countersLanded: 0,
   // Daily
   dailyDateKey: '',
@@ -415,6 +435,9 @@ window.addEventListener('message', (e) => {
   if (e.data.type === 'SET_MUTE') {
     state.muted = e.data.payload;
     AudioSys.muted = state.muted;
+  }
+  if (e.data.type === 'SET_RACKET' && typeof e.data.payload === 'string') {
+    applyRacketVisual(e.data.payload);
   }
   if (e.data.type === 'START_MATCH') {
     const payload = e.data.payload;
@@ -634,6 +657,84 @@ net.add(rightPost);
 
 scene.add(net);
 
+// 3D Tactical Counter-Attack Target Zones on the far court (visible only during Perfect Counter phase)
+const COUNTER_ZONE_X = { left: -9.5, center: 0, right: 9.5 };
+/** @type {Record<'left'|'center'|'right', THREE.Group>} */
+const counterZoneMeshes = { left: null, center: null, right: null };
+let hoveredCounterZone = null;
+
+function createCounterZoneMesh(zone) {
+  const group = new THREE.Group();
+  group.position.set(COUNTER_ZONE_X[zone], -4.91, -62);
+
+  const panelW = 7.6;
+  const panelL = 14.5;
+  const borderT = 0.28;
+
+  const fillMat = new THREE.MeshBasicMaterial({
+    color: 0x94a3b8,
+    transparent: true,
+    opacity: 0.22,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const fill = new THREE.Mesh(new THREE.PlaneGeometry(panelW, panelL), fillMat);
+  fill.rotation.x = -Math.PI / 2;
+  group.add(fill);
+
+  const borderMat = new THREE.MeshBasicMaterial({
+    color: 0x94a3b8,
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const topBar = new THREE.Mesh(new THREE.PlaneGeometry(panelW, borderT), borderMat);
+  topBar.rotation.x = -Math.PI / 2;
+  topBar.position.set(0, 0.02, -panelL / 2 + borderT / 2);
+  const botBar = new THREE.Mesh(new THREE.PlaneGeometry(panelW, borderT), borderMat);
+  botBar.rotation.x = -Math.PI / 2;
+  botBar.position.set(0, 0.02, panelL / 2 - borderT / 2);
+  const leftBar = new THREE.Mesh(new THREE.PlaneGeometry(borderT, panelL), borderMat);
+  leftBar.rotation.x = -Math.PI / 2;
+  leftBar.position.set(-panelW / 2 + borderT / 2, 0.02, 0);
+  const rightBar = new THREE.Mesh(new THREE.PlaneGeometry(borderT, panelL), borderMat);
+  rightBar.rotation.x = -Math.PI / 2;
+  rightBar.position.set(panelW / 2 - borderT / 2, 0.02, 0);
+  group.add(topBar, botBar, leftBar, rightBar);
+
+  const beaconMat = new THREE.MeshBasicMaterial({
+    color: 0x94a3b8,
+    transparent: true,
+    opacity: 0.65,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const beacon = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.65, 28), beaconMat);
+  beacon.rotation.x = -Math.PI / 2;
+  beacon.position.y = 0.04;
+  group.add(beacon);
+
+  group.visible = false;
+  group.userData = {
+    fillMat,
+    borderMat,
+    beaconMat,
+    beacon,
+    baseColor: 0x94a3b8,
+    isOpen: false,
+  };
+  scene.add(group);
+  return group;
+}
+
+counterZoneMeshes.left = createCounterZoneMesh('left');
+counterZoneMeshes.center = createCounterZoneMesh('center');
+counterZoneMeshes.right = createCounterZoneMesh('right');
+
 // Articulated 3D Opponent Athlete (far court) with per-opponent jersey palettes
 const OPPONENT_LOOKS = {
   hao:   { jersey: 0x1e2d4d, accent: 0xe63946, shorts: 0x111827, hair: 0x1f1916, band: 0xe63946 },
@@ -816,7 +917,15 @@ const frameTrim = new THREE.Mesh(new THREE.TorusGeometry(2.07, 0.045, 8, 40), fr
 frameTrim.scale.set(1, 1.3, 1);
 racketVisuals.add(frameTrim);
 
-function createStringTexture() {
+function activeRacket() {
+  return getRacket(state.racketId);
+}
+
+function createStringTexture(racket = null) {
+  const def = racket || getRacket(state.racketId);
+  const sweetCss = def?.sweetSpotCss || 'rgba(0, 255, 170, 0.72)';
+  const visScale = def?.sweetSpotVisScale || 1.0;
+
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
@@ -841,28 +950,35 @@ function createStringTexture() {
   // Subtle luminous sweet-spot emblem & precision crosshair at string center
   const cx = 256;
   const cy = 256;
-  const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 118);
-  grad.addColorStop(0, 'rgba(0, 255, 170, 0.28)');
-  grad.addColorStop(0.65, 'rgba(0, 229, 255, 0.1)');
-  grad.addColorStop(1, 'rgba(0, 229, 255, 0)');
+  const glowR = Math.round(118 * visScale);
+  const ringR = Math.round(62 * visScale);
+  const crossR = Math.round(22 * visScale);
+
+  ctx.save();
+  ctx.globalAlpha = 0.4;
+  const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, glowR);
+  grad.addColorStop(0, sweetCss);
+  grad.addColorStop(0.65, sweetCss);
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.arc(cx, cy, 118, 0, Math.PI * 2);
+  ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
-  ctx.strokeStyle = 'rgba(0, 255, 170, 0.65)';
+  ctx.strokeStyle = sweetCss;
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.arc(cx, cy, 62, 0, Math.PI * 2);
+  ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(cx - 22, cy);
-  ctx.lineTo(cx + 22, cy);
-  ctx.moveTo(cx, cy - 22);
-  ctx.lineTo(cx, cy + 22);
+  ctx.moveTo(cx - crossR, cy);
+  ctx.lineTo(cx + crossR, cy);
+  ctx.moveTo(cx, cy - crossR);
+  ctx.lineTo(cx, cy + crossR);
   ctx.stroke();
 
   return new THREE.CanvasTexture(canvas);
@@ -880,6 +996,21 @@ const strings = new THREE.Mesh(
 );
 strings.scale.set(1, 1.3, 1);
 racketVisuals.add(strings);
+
+function applyRacketVisual(racketId) {
+  const stats = loadStats(storage());
+  const candidate = getRacket(racketId);
+  const racket = isRacketUnlocked(stats, candidate) ? candidate : getRacket('zephyr');
+  state.racketId = racket.id;
+  frameMat.color.setHex(racket.frameHex);
+  frameAccentMat.color.setHex(racket.accentHex);
+  frameAccentMat.emissive.setHex(racket.emissiveHex);
+  if (strings.material.map) {
+    strings.material.map.dispose();
+  }
+  strings.material.map = createStringTexture(racket);
+  strings.material.needsUpdate = true;
+}
 
 // T-joint throat + carbon shaft + taped ergonomic grip
 const tJoint = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.45, 12), frameAccentMat);
@@ -1132,13 +1263,13 @@ const shockwavePool = new Pool(() => {
   return mesh;
 }, 12);
 
-function createShockwave(pos, grade) {
+function createShockwave(pos, grade, customZ = IMPACT_Z, customHex = null) {
   const sw = shockwavePool.get();
   if (!sw) return;
-  sw.position.set(pos.x, pos.y, IMPACT_Z);
+  sw.position.set(pos.x, pos.y, customZ);
   sw.rotation.set(0, 0, (Math.random() - 0.5) * 0.5);
   const isPerfect = grade === 'perfect';
-  sw.material.color.setHex(isPerfect ? 0xffea00 : 0x00e5ff);
+  sw.material.color.setHex(customHex != null ? customHex : isPerfect ? 0xffea00 : 0x00e5ff);
   sw.userData.life = isPerfect ? 0.35 : 0.24;
   sw.userData.maxLife = sw.userData.life;
   sw.userData.maxRadius = isPerfect ? 4.5 : 2.8;
@@ -1147,8 +1278,12 @@ function createShockwave(pos, grade) {
 
 const film = [];
 let lesson = null;
+let focusBaselineShot = null;
 const studio = createStudio(renderer, playerGroup, shuttlePool.pool[0], plan => {
-  startMatch({ mode: 'drill', difficulty: state.difficulty }, plan);
+  const baseline = film.length
+    ? (film.find(sh => sh.launch === plan[0] || (plan[0]?.flight && sh.launch?.flight === plan[0].flight)) ?? weakestShot(film))
+    : null;
+  startMatch({ mode: 'drill', difficulty: state.difficulty }, plan, baseline);
 });
 document.getElementById('film-open').onclick = () => studio.open(film);
 
@@ -1579,8 +1714,15 @@ function showToast(text, kind) {
   const el = document.getElementById('hit-toast');
   if (!el) return;
   el.textContent = text;
-  el.className = kind === 'bad' ? 'bad show' : kind === 'perfect' ? 'perfect show' : 'good show';
-  state.toastTimer = kind === 'perfect' ? 0.7 : 0.55;
+  el.className =
+    kind === 'bad'
+      ? 'bad show'
+      : kind === 'fake-read'
+        ? 'fake-read show'
+        : kind === 'perfect'
+          ? 'perfect show'
+          : 'good show';
+  state.toastTimer = kind === 'fake-read' ? 0.95 : kind === 'perfect' ? 0.7 : 0.55;
 }
 
 function updateComboHud() {
@@ -1630,22 +1772,40 @@ function updateScoreHud() {
         state.mode === 'daily' ? `${state.spawnedBalls}/${state.maxBalls}` : `♥${state.lives}`;
     }
     if (missVal) missVal.textContent = String(state.misses);
-    if (versusEl) versusEl.style.display = 'none';
+    if (versusEl) {
+      versusEl.style.display = 'none';
+      versusEl.classList.remove('match-point');
+    }
   } else if (state.mode === 'versus') {
     if (scoreLabel) scoreLabel.textContent = '比分';
     if (scoreVal) scoreVal.textContent = `${state.playerPoints}`;
     if (maxVal) maxVal.textContent = `${state.cpuPoints}`;
     if (missVal) missVal.textContent = String(state.misses);
+    const gameActive =
+      state.playerPoints < state.pointsToWin && state.cpuPoints < state.pointsToWin;
+    const isMatchPoint =
+      gameActive &&
+      (state.playerPoints === state.pointsToWin - 1 || state.cpuPoints === state.pointsToWin - 1);
     if (versusEl) {
       versusEl.style.display = 'block';
       versusEl.textContent = `BO${state.seriesBestOf} ${state.seriesPlayer}-${state.seriesCpu} · 第${state.gameInSeries}局 · 先至${state.pointsToWin}`;
+      versusEl.classList.toggle('match-point', isMatchPoint);
+    }
+    if (isMatchPoint && !state.matchPointPlayed && state.isRunning) {
+      state.matchPointPlayed = true;
+      if (!AudioSys.muted && AudioSys.ctx) {
+        playMatchPointPulse(AudioSys.ctx, gameOutput(AudioSys.ctx));
+      }
     }
   } else {
     if (scoreLabel) scoreLabel.textContent = '擋下';
     if (scoreVal) scoreVal.textContent = String(state.hits + state.blocks);
     if (maxVal) maxVal.textContent = String(state.maxBalls);
     if (missVal) missVal.textContent = String(state.misses);
-    if (versusEl) versusEl.style.display = 'none';
+    if (versusEl) {
+      versusEl.style.display = 'none';
+      versusEl.classList.remove('match-point');
+    }
   }
   if (livesEl) {
     const wrap = document.getElementById('lives-hud');
@@ -1665,14 +1825,14 @@ function setTellBanner(text, colorHex, fake) {
     el.textContent = '';
     return;
   }
-  // Players read trajectory/trail divergence; do not reveal fake with '？' HUD tag
+  // Never reveal fakes during windup; `fake` is only passed mid-flight after trajectory diverges.
   el.textContent = text;
   el.style.color = `#${colorHex.toString(16).padStart(6, '0')}`;
   el.classList.add('show');
-  el.classList.remove('fake');
+  el.classList.toggle('fake', Boolean(fake));
 }
 
-function resetOpponentPose() {
+function resetOpponentRig() {
   oppRacketPivot.rotation.set(0.25, 0, -0.2);
   oppTorsoPivot.rotation.set(0, 0, 0);
   oppArmL.rotation.set(0, 0, 0.4);
@@ -1684,12 +1844,86 @@ function resetOpponentPose() {
   oppTellLight.intensity = 0;
   opponentGroup.position.x = 0;
   opponentGroup.position.z = -62;
+}
+
+function resetOpponentPose() {
+  resetOpponentRig();
   setTellBanner('', 0, false);
+}
+
+const oppStrikePos = new THREE.Vector3();
+
+function updateOpponentAction(dt) {
+  const act = state.oppAction;
+  if (!act) {
+    resetOpponentRig();
+    return;
+  }
+  act.timer -= dt;
+  if (act.timer <= 0) {
+    state.oppAction = null;
+    resetOpponentRig();
+    return;
+  }
+
+  const p = 1 - Math.max(0, act.timer) / act.maxTimer;
+  if (act.kind === 'strike') {
+    const whip = Math.sin(Math.min(1, p * 1.45) * Math.PI * 0.5);
+    const settle = p > 0.7 ? (p - 0.7) / 0.3 : 0;
+    oppRacketPivot.rotation.x = THREE.MathUtils.lerp(-1.1, 1.35, whip) * (1 - settle * 0.35);
+    oppRacketPivot.rotation.z = -(act.dirX || 1) * whip * 0.38;
+    oppTorsoPivot.rotation.x = whip * 0.42 * (1 - settle * 0.4);
+    oppTorsoPivot.rotation.z = -(act.dirX || 1) * whip * 0.14;
+    oppArmL.rotation.set(whip * 0.55, 0, 0.35);
+    const landY = (act.startJumpY || 0) * Math.max(0, 1 - p * 2.2);
+    oppRig.position.y = landY;
+    const legTuck = landY > 0.2 ? Math.min(0.65, landY * 0.22) : 0;
+    oppLegL.rotation.x = legTuck;
+    oppLegR.rotation.x = -legTuck * 0.5;
+    const shadowScale = Math.max(0.55, 1 - landY * 0.12);
+    oppShadow.scale.setScalar(shadowScale);
+    oppShadow.material.opacity = 0.45 * shadowScale;
+    opponentGroup.position.x = THREE.MathUtils.lerp(act.startX ?? 0, (act.startX ?? 0) * 0.35, p);
+    opponentGroup.position.z = THREE.MathUtils.lerp(act.startZ ?? -62, -62, p);
+    oppTellLight.intensity = Math.max(0, (1 - p * 3.2) * 4.2);
+  } else if (act.kind === 'dive') {
+    const d = act.dirX || 0;
+    const lunge = Math.sin(Math.min(1, p * 1.25) * Math.PI * 0.5);
+    const recover = act.fell ? 0 : Math.max(0, (p - 0.55) / 0.45);
+    if (d !== 0) {
+      const targetX = d * 10.5;
+      opponentGroup.position.x = THREE.MathUtils.lerp(act.startX ?? 0, targetX, lunge * (1 - recover * 0.45));
+      oppTorsoPivot.rotation.z = -d * lunge * (act.fell ? 0.78 : 0.48) * (1 - recover * 0.5);
+      oppTorsoPivot.rotation.x = lunge * (act.fell ? 0.35 : 0.15);
+      oppRacketPivot.rotation.z = -d * lunge * 0.85;
+      oppRacketPivot.rotation.x = lunge * 0.7;
+    } else {
+      opponentGroup.position.x = THREE.MathUtils.lerp(act.startX ?? 0, 0, lunge);
+      oppTorsoPivot.rotation.z = 0;
+      oppTorsoPivot.rotation.x = lunge * (act.fell ? 0.65 : 0.35) * (1 - recover * 0.5);
+      oppRacketPivot.rotation.x = lunge * 0.9;
+    }
+    if (act.fell) {
+      oppRig.position.y = -lunge * 1.75;
+      oppLegL.rotation.x = lunge * 0.95;
+      oppLegR.rotation.x = -lunge * 0.65;
+      oppShadow.scale.setScalar(1 + lunge * 0.35);
+      oppShadow.material.opacity = 0.55;
+    } else {
+      const dip = Math.sin(p * Math.PI);
+      oppRig.position.y = -dip * 0.85;
+      oppLegL.rotation.x = dip * 0.45;
+      oppLegR.rotation.x = -dip * 0.45;
+      oppShadow.scale.setScalar(1 + dip * 0.15);
+      oppShadow.material.opacity = 0.48;
+    }
+    oppTellLight.intensity = 0;
+  }
 }
 
 function updateWindupVisual(dt) {
   if (!state.windup) {
-    resetOpponentPose();
+    updateOpponentAction(dt);
     return;
   }
   state.windup.remaining -= dt;
@@ -1751,11 +1985,31 @@ function updateWindupVisual(dt) {
   oppTellLight.intensity = 0.65 + raise * 1.9;
   opponentGroup.position.x = def.aimProfile === 'side' ? side * raise * 6.5 : 0;
   opponentGroup.position.z = -62 + pushZ;
-  setTellBanner(def.tellHint, def.tellColor, state.windup.isFake);
+  setTellBanner(def.tellHint, def.tellColor, false);
 
   if (state.windup.remaining <= 0) {
     const pending = state.windup;
     state.windup = null;
+    opponentGroup.updateMatrixWorld(true);
+    oppRacket.getWorldPosition(oppStrikePos);
+    const isHeavy = pending.real === 'straight' || pending.real === 'body';
+    state.oppAction = {
+      kind: 'strike',
+      timer: 0.28,
+      maxTimer: 0.28,
+      dirX: pending.sideSign || 1,
+      fell: false,
+      startX: opponentGroup.position.x,
+      startZ: opponentGroup.position.z,
+      startJumpY: Math.max(0, oppRig.position.y),
+    };
+    const strikeColor = SMASH_DEFS[pending.isFake ? pending.tell : pending.real]?.trailColor ?? 0xffea00;
+    createShockwave(oppStrikePos, isHeavy ? 'perfect' : 'good', oppStrikePos.z, strikeColor);
+    oppTellLight.color.setHex(strikeColor);
+    oppTellLight.intensity = 4.2;
+    if (!AudioSys.muted && AudioSys.ctx) {
+      playOpponentSmashCrack(AudioSys.ctx, gameOutput(AudioSys.ctx), isHeavy);
+    }
     spawnShuttleFromPlan(pending);
   }
 }
@@ -1791,12 +2045,62 @@ function runCountdown(callback) {
   }, 800);
 }
 
+function hideCounterZones() {
+  hoveredCounterZone = null;
+  for (const zone of ['left', 'center', 'right']) {
+    const mesh = counterZoneMeshes[zone];
+    if (mesh) mesh.visible = false;
+  }
+}
+
+function showCounterZones() {
+  const style = opponentStyle();
+  /** @type {Record<'left'|'center'|'right', boolean>} */
+  const openMap = { left: true, center: false, right: true };
+  /** @type {Record<'left'|'center'|'right', string>} */
+  const tagMap = { left: '×1.4', center: '穩健', right: '×1.4' };
+
+  if (state.mode === 'versus' && style) {
+    const covers = {
+      left: style.coverLeft,
+      center: style.coverCenter,
+      right: style.coverRight,
+    };
+    const minCover = Math.min(covers.left, covers.center, covers.right);
+    for (const zone of ['left', 'center', 'right']) {
+      const open = covers[zone] <= minCover + 0.02;
+      openMap[zone] = open;
+      tagMap[zone] = open ? '空檔' : '';
+    }
+  }
+
+  for (const zone of ['left', 'center', 'right']) {
+    const open = openMap[zone];
+    const color = open ? 0x00ffaa : 0x94a3b8;
+    const mesh = counterZoneMeshes[zone];
+    if (mesh) {
+      mesh.visible = true;
+      mesh.userData.baseColor = color;
+      mesh.userData.isOpen = open;
+      mesh.userData.fillMat.color.setHex(color);
+      mesh.userData.borderMat.color.setHex(color);
+      mesh.userData.beaconMat.color.setHex(color);
+    }
+    const tagEl = document.getElementById(`counter-gap-${zone}`);
+    if (tagEl) {
+      tagEl.textContent = tagMap[zone];
+      tagEl.classList.toggle('counter-gap-open', open);
+    }
+  }
+}
+
 function hideCounterUi() {
   const panel = document.getElementById('counter-panel');
   if (panel) {
     panel.classList.remove('show');
     panel.setAttribute('aria-hidden', 'true');
   }
+  hideCounterZones();
   state.counter = null;
 }
 
@@ -1809,6 +2113,7 @@ function showCounterUi() {
   if (hint) {
     hint.textContent = PREFERS_REDUCED ? '選擇回球落點（自動讀取指標）' : '選擇回球落點';
   }
+  showCounterZones();
 }
 
 /**
@@ -1840,20 +2145,40 @@ function completeCounter(zone) {
   });
 
   state.countersLanded += 1;
+  const racket = activeRacket();
+  const counterSpeedMul = racket.counterSpeedMul || 1;
   const dirX = zone === 'left' ? -24 : zone === 'right' ? 24 : (state.rng() - 0.5) * 6;
-  const netForwardMul = state.angleBias === 1 ? 1.35 : 1.0;
+  const netForwardMul = (state.angleBias === 1 ? 1.35 : 1.0) * counterSpeedMul;
   if (s && s.visible) {
     s.userData.velocity.set(
-      dirX,
+      dirX * counterSpeedMul,
       16 * netForwardMul,
       (-Math.abs(s.userData.velocity.z) * 1.2 - 24) * netForwardMul,
     );
+    if (s.userData.trail && racket.trailHex) {
+      s.userData.trail.material.color.setHex(racket.trailHex);
+    }
   }
 
-  showToast(resolved.toast, resolved.wonPoint || state.mode !== 'versus' ? 'perfect' : 'good');
+  state.oppAction = {
+    kind: 'dive',
+    timer: 0.55,
+    maxTimer: 0.55,
+    dirX: zone === 'left' ? -1 : zone === 'right' ? 1 : 0,
+    fell: Boolean(resolved.wonPoint),
+    startX: opponentGroup.position.x,
+    startZ: opponentGroup.position.z,
+    startJumpY: 0,
+  };
+
+  if (!(pending.isFakeRead && PREFERS_REDUCED)) {
+    showToast(resolved.toast, resolved.wonPoint || state.mode !== 'versus' ? 'perfect' : 'good');
+  }
 
   if (state.mode === 'scoreAttack' || state.mode === 'daily') {
-    state.score += scoreForContact('perfect', pending.comboAtHit, zone) + resolved.scoreDelta;
+    const basePts = scoreForContact('perfect', pending.comboAtHit, zone) + resolved.scoreDelta;
+    const fakePts = pending.isFakeRead ? Math.round(basePts * 1.5) : basePts;
+    state.score += Math.round(fakePts * (racket.scoreBonusMul || 1));
     state.clearedBalls += 1;
     state.waitingForNextSmash = false;
   } else if (state.mode === 'versus' && cover) {
@@ -1869,8 +2194,8 @@ function completeCounter(zone) {
       state.rallyPressure = 0;
     }
     if (resolved.disrupted) {
-      state.rhythmDelay = 0.55 + state.rng() * 0.35;
-      state.fakeSoftUntil = simulationTime + 2.2;
+      state.rhythmDelay = Math.max(state.rhythmDelay, 0.55 + state.rng() * 0.35);
+      state.fakeSoftUntil = Math.max(state.fakeSoftUntil, simulationTime + 2.2);
     }
     state.waitingForNextSmash = true;
     const delay = resolved.disrupted ? 900 : 650;
@@ -1883,7 +2208,7 @@ function completeCounter(zone) {
   } else {
     // Drill: soft pacing break after corner counter.
     state.waitingForNextSmash = false;
-    if (resolved.disrupted) state.rhythmDelay = 0.25;
+    if (resolved.disrupted) state.rhythmDelay = Math.max(state.rhythmDelay, 0.25);
   }
 
   updateScoreHud();
@@ -1894,6 +2219,7 @@ function beginCounterPhase(s) {
     shuttle: s,
     remaining: PREFERS_REDUCED ? 0.05 : COUNTER_WINDOW_SEC,
     comboAtHit: Math.max(0, state.combo - 1),
+    isFakeRead: Boolean(s?.userData?.isFake),
   };
   if (PREFERS_REDUCED) {
     // Instant: use current pointer zone without waiting on UI.
@@ -1911,6 +2237,8 @@ function resetGamePoints() {
   state.habitBurstLeft = 0;
   state.rhythmDelay = 0;
   state.fakeSoftUntil = 0;
+  state.matchPointPlayed = false;
+  state.oppAction = null;
 }
 
 /**
@@ -1950,10 +2278,23 @@ function endVersusGame(playerWonGame) {
   });
 }
 
-function startMatch(opts = {}, focus = null) {
+let tellBannerClearTimer = null;
+function scheduleTellBannerClear(ms = 450) {
+  clearTimeout(tellBannerClearTimer);
+  tellBannerClearTimer = setTimeout(() => {
+    if (!state.windup) setTellBanner('', 0, false);
+  }, ms);
+}
+
+function startMatch(opts = {}, focus = null, baselineShot = null) {
   studio.close();
+  clearTimeout(tellBannerClearTimer);
   film.length = 0;
   lesson = opts.mode === 'drill' ? (focus || (opts.diagnose ? DIAGNOSIS : null)) : null;
+  focusBaselineShot = lesson && lesson !== DIAGNOSIS ? baselineShot : null;
+  const fpBanner = document.getElementById('focus-progress-banner');
+  if (fpBanner) fpBanner.hidden = true;
+  applyRacketVisual(typeof opts.racketId === 'string' ? opts.racketId : state.racketId);
   parent.postMessage({type: 'COURT_STARTED'}, location.origin);
   const mode =
     opts.mode === 'scoreAttack' || opts.mode === 'versus' || opts.mode === 'daily'
@@ -2024,6 +2365,7 @@ function startMatch(opts = {}, focus = null) {
   state.lives = diffCfg().lives;
   resetGamePoints();
   state.windup = null;
+  state.oppAction = null;
   state.versusStreak = 0;
   state.countersLanded = 0;
   state.habitTempoFlip = false;
@@ -2189,6 +2531,8 @@ function queueWindup() {
   }
   windupSec = Math.max(0.22, windupSec);
 
+  clearTimeout(tellBannerClearTimer);
+  state.oppAction = null;
   state.windup = {
     remaining: windupSec,
     total: windupSec,
@@ -2199,25 +2543,20 @@ function queueWindup() {
     flight: pick.flight,
   };
 
-  if (pick.isFake) {
-    state.threatLevel = 'CRITICAL';
-    state.threatTitle = '假動作切吊警戒';
-    state.threatDesc = '對手引拍動作與球路不符，切忌盲目提早揮拍！';
-    state.tacticTitle = '【沉著抓延遲】';
-    state.tacticDesc = '壓低重心，待縮圈與全像靶心精準重合之際再行揮拍。';
-  } else if (pick.real === 'cross') {
+  // Drive Threat Radar & Tactics strictly from `pick.tell` during windup — never spoil fakes before launch!
+  if (pick.tell === 'cross') {
     state.threatLevel = 'CAUTION';
     state.threatTitle = '大角度邊線斜殺';
     state.threatDesc = '球路撕扯大邊角，準備橫移步法或魚躍撲救！';
     state.tacticTitle = '【反手推抽對角】';
     state.tacticDesc = '迎球平抽直推對手反手死角，瞬間化被動為主動得分。';
-  } else if (pick.real === 'drop') {
+  } else if (pick.tell === 'drop') {
     state.threatLevel = 'CAUTION';
     state.threatTitle = '網前切吊落點急墜';
     state.threatDesc = '球速大幅減速提早下墜，需注意拍面角度封網！';
     state.tacticTitle = '【網前輕放小球】';
     state.tacticDesc = '稍仰拍面卸除來球衝力，反放貼網死角迫使對手挑起高球。';
-  } else if (pick.real === 'body') {
+  } else if (pick.tell === 'body') {
     state.threatLevel = 'CAUTION';
     state.threatTitle = '貼身胸口平抽壓迫';
     state.threatDesc = '直追球員身體死角，縮減揮拍反應時間！';
@@ -2247,9 +2586,11 @@ function spawnShuttleFromPlan(plan) {
   const tier = phaseTier();
   const def = SMASH_DEFS[plan.real];
   const scan = lesson === DIAGNOSIS;
-  const originZ = scan ? -94 : -90 - state.rng() * 30;
-  const originY = scan ? 19 : 18 + state.rng() * 6;
-  const originX = scan ? -plan.sideSign * 10 : (state.rng() - 0.5) * 40;
+  const originZ = scan ? -94 : -70 - state.rng() * 6;
+  const originY = scan ? 19 : 11 + state.rng() * 3;
+  const originX = scan
+    ? -plan.sideSign * 10
+    : THREE.MathUtils.clamp(opponentGroup.position.x * 0.75 + (state.rng() - 0.5) * 14, -13, 13);
 
   s.position.set(originX, originY, originZ);
 
@@ -2292,8 +2633,11 @@ function spawnShuttleFromPlan(plan) {
   if (state.swingTarget === s) state.swingTarget = null;
   s.userData.history = [];
   s.userData.smashType = plan.real;
+  s.userData.tellType = plan.tell;
   s.userData.dropRate = def.dropRate;
   s.userData.isFake = plan.isFake;
+  s.userData.flightTime = 0;
+  s.userData.fakeRevealed = false;
 
   if (s.userData.trail) {
     s.userData.trail.visible = true;
@@ -2337,8 +2681,13 @@ function spawnShuttleFromPlan(plan) {
 
   updateCockpitTelemetry();
 
-  setTellBanner(def.label, def.trailColor, false);
-  setTimeout(() => setTellBanner('', 0, false), 450);
+  if (!plan.isFake) {
+    setTellBanner(def.label, def.trailColor, false);
+    scheduleTellBannerClear(450);
+  } else {
+    // Hold the deceptive tell banner briefly until mid-flight divergence (~0.08s after launch)
+    scheduleTellBannerClear(450);
+  }
 
   if (
     state.mode !== 'versus' &&
@@ -2353,7 +2702,7 @@ function spawnShuttleFromPlan(plan) {
   }
 }
 
-function createFeatherExplosion(pos, count = 8) {
+function createFeatherExplosion(pos, count = 8, accentHex = null) {
   for (let i = 0; i < count; i++) {
     const p = particlePool.get();
     if (!p) continue;
@@ -2363,7 +2712,11 @@ function createFeatherExplosion(pos, count = 8) {
     p.userData.isSpark = isSpark;
     p.userData.maxLife = isSpark ? 0.35 : 0.6;
     p.userData.life = p.userData.maxLife;
-    p.material.color.setHex(isSpark ? (Math.random() > 0.5 ? 0xffea00 : 0x00e5ff) : 0xffffff);
+    if (accentHex != null) {
+      p.material.color.setHex(isSpark ? (Math.random() > 0.45 ? accentHex : 0xffea00) : accentHex);
+    } else {
+      p.material.color.setHex(isSpark ? (Math.random() > 0.5 ? 0xffea00 : 0x00e5ff) : 0xffffff);
+    }
     const speed = isSpark ? 22 : 15;
     p.userData.velocity.set(
       (Math.random() - 0.5) * speed,
@@ -2459,6 +2812,13 @@ function registerMiss(s) {
   }
 }
 
+function maybePlayComboCheer(combo) {
+  if ((combo === 5 || combo === 10 || combo === 15) && !AudioSys.muted && AudioSys.ctx) {
+    const intensity = combo >= 15 ? 1.0 : combo >= 10 ? 0.8 : 0.6;
+    playCrowdCheer(AudioSys.ctx, gameOutput(AudioSys.ctx), intensity);
+  }
+}
+
 function applyContactResult(s, grade) {
   s.userData.scored = true;
   s.userData.returning = true;
@@ -2488,22 +2848,35 @@ function applyContactResult(s, grade) {
   }
   updateCockpitTelemetry();
 
+  const racket = activeRacket();
+  const scoreMul = racket.scoreBonusMul || 1;
+
   if (grade === 'perfect') {
     state.perfects += 1;
     state.hits += 1;
     state.combo += 1;
     state.maxCombo = Math.max(state.maxCombo, state.combo);
-    createFeatherExplosion(s.position, 16);
+    createFeatherExplosion(s.position, 16, racket.particleHex);
     // Hold shuttle near impact while player picks a return lane.
     s.userData.velocity.set(0, 2, -8);
     AudioSys.playHit('perfect', state.combo);
+    maybePlayComboCheer(state.combo);
     notifyParentHaptic('success');
     if (!PREFERS_REDUCED) {
       state.shake = 0.65;
       state.flash = 1;
       state.hitStop = HIT_STOP_PERFECT;
     }
-    showToast(`完美! 回殺${offsetStr}`, 'perfect');
+    if (s.userData.isFake === true) {
+      if (!AudioSys.muted && AudioSys.ctx) {
+        playFakeReadChime(AudioSys.ctx, gameOutput(AudioSys.ctx));
+      }
+      state.fakeSoftUntil = simulationTime + 4.5;
+      state.rhythmDelay = Math.max(state.rhythmDelay, 0.55);
+      showToast(`看破假動作！完美回殺${offsetStr}`, 'fake-read');
+    } else {
+      showToast(`完美! 回殺${offsetStr}`, 'perfect');
+    }
     state.waitingForNextSmash = true;
     beginCounterPhase(s);
     updateScoreHud();
@@ -2518,6 +2891,7 @@ function applyContactResult(s, grade) {
     const forwardMul = state.angleBias === 1 ? 1.3 : 1.0;
     s.userData.velocity.set(dirX, 10, (-Math.abs(s.userData.velocity.z) - 12) * forwardMul);
     AudioSys.playHit('good', state.combo);
+    maybePlayComboCheer(state.combo);
     notifyParentHaptic('impact');
     if (!PREFERS_REDUCED) {
       state.shake = 0.4;
@@ -2527,7 +2901,7 @@ function applyContactResult(s, grade) {
     showToast(`擋下!${offsetStr}`, 'good');
 
     if (state.mode === 'scoreAttack' || state.mode === 'daily') {
-      state.score += scoreForContact('good', state.combo - 1, aimZone);
+      state.score += Math.round(scoreForContact('good', state.combo - 1, aimZone) * scoreMul);
       state.clearedBalls += 1;
     } else if (state.mode === 'versus') {
       if (versusReturnWinsPoint('good', aimZone, style, state.rng)) {
@@ -2565,7 +2939,7 @@ function applyContactResult(s, grade) {
     AudioSys.playHit('block', 0);
     showToast(`輕擋${offsetStr}`, 'good');
     if (state.mode === 'scoreAttack' || state.mode === 'daily') {
-      state.score += scoreForContact('block', 0, 'center');
+      state.score += Math.round(scoreForContact('block', 0, 'center') * scoreMul);
       state.clearedBalls += 1;
     } else if (state.mode === 'versus') {
       state.rallyPressure += 1;
@@ -2603,6 +2977,8 @@ function setStatLabels(hitLabel, accLabel, bestLabel) {
 function finishMatch() {
   state.isRunning = false;
   state.windup = null;
+  state.oppAction = null;
+  clearTimeout(tellBannerClearTimer);
   reticles.forEach((r) => {
     r.visible = false;
   });
@@ -2664,8 +3040,14 @@ function finishMatch() {
     setStatLabels('每日得分', '命中率', '今日最佳・連續天數');
   } else if (state.mode === 'versus') {
     const won = state.seriesPlayer >= state.seriesNeed;
-    if (won) state.versusStreak += 1;
-    else state.versusStreak = 0;
+    if (won) {
+      state.versusStreak += 1;
+      if (!AudioSys.muted && AudioSys.ctx) {
+        playCrowdCheer(AudioSys.ctx, gameOutput(AudioSys.ctx), 0.95);
+      }
+    } else {
+      state.versusStreak = 0;
+    }
     applyVersusResult(stats, {
       opponentId: state.opponentId,
       won,
@@ -2721,6 +3103,21 @@ function finishMatch() {
   }
   document.getElementById('film-open').hidden = !film.length;
   if (film.length) document.getElementById('film-tip').textContent = shotAdvice(weakestShot(film));
+
+  const fpBanner = document.getElementById('focus-progress-banner');
+  if (fpBanner) {
+    if (lesson && lesson !== DIAGNOSIS && focusBaselineShot && film.length) {
+      const report = summarizeFocusProgress(focusBaselineShot, film);
+      const fpTitle = document.getElementById('focus-progress-title');
+      const fpDetail = document.getElementById('focus-progress-detail');
+      if (fpTitle) fpTitle.textContent = report.headline;
+      if (fpDetail) fpDetail.textContent = report.detail;
+      fpBanner.hidden = false;
+    } else {
+      fpBanner.hidden = true;
+    }
+  }
+
   const gradeEl = document.getElementById('grade-banner');
   gradeEl.textContent = grade.grade;
   gradeEl.className = grade.cls;
@@ -2796,7 +3193,7 @@ function replayDrill() {
     difficulty: state.difficulty,
     opponentId: state.opponentId,
     dateKey: state.dailyDateKey || undefined,
-  }, lesson);
+  }, lesson, focusBaselineShot);
 }
 
 document.getElementById('restart-btn').addEventListener('click', replayDrill);
@@ -2811,10 +3208,16 @@ document.getElementById('menu-btn')?.addEventListener('click', () => {
 });
 
 document.querySelectorAll('[data-counter-zone]').forEach((btn) => {
+  const zone = /** @type {'left'|'center'|'right'} */ (btn.getAttribute('data-counter-zone'));
+  btn.addEventListener('pointerenter', () => {
+    if (zone === 'left' || zone === 'center' || zone === 'right') hoveredCounterZone = zone;
+  });
+  btn.addEventListener('pointerleave', () => {
+    if (hoveredCounterZone === zone) hoveredCounterZone = null;
+  });
   btn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    const zone = /** @type {'left'|'center'|'right'} */ (btn.getAttribute('data-counter-zone'));
     if (zone === 'left' || zone === 'center' || zone === 'right') completeCounter(zone);
   });
 });
@@ -2880,6 +3283,32 @@ function simulate(delta, now) {
       if (bar) {
         const pct = Math.max(0, state.counter.remaining / COUNTER_WINDOW_SEC);
         bar.style.transform = `scaleX(${pct})`;
+      }
+      const aimedZone = hoveredCounterZone || aimZoneFromMouse(state.mouse.x);
+      for (const zone of ['left', 'center', 'right']) {
+        const mesh = counterZoneMeshes[zone];
+        if (!mesh || !mesh.visible) continue;
+        const { fillMat, borderMat, beaconMat, beacon, baseColor, isOpen } = mesh.userData;
+        const isActive = zone === aimedZone;
+        const pulse = Math.sin(now * (isActive ? 14 : 7));
+        if (isActive) {
+          const highlightHex = isOpen ? 0xffe566 : 0x38bdf8;
+          fillMat.color.setHex(highlightHex);
+          borderMat.color.setHex(highlightHex);
+          beaconMat.color.setHex(highlightHex);
+          fillMat.opacity = 0.4 + 0.1 * pulse;
+          borderMat.opacity = 0.98;
+          beaconMat.opacity = 0.95;
+          beacon.scale.setScalar(1.16 + 0.1 * pulse);
+        } else {
+          fillMat.color.setHex(baseColor);
+          borderMat.color.setHex(baseColor);
+          beaconMat.color.setHex(baseColor);
+          fillMat.opacity = isOpen ? 0.24 + 0.06 * pulse : 0.11;
+          borderMat.opacity = isOpen ? 0.78 : 0.34;
+          beaconMat.opacity = isOpen ? 0.62 : 0.28;
+          beacon.scale.setScalar(1.0);
+        }
       }
       if (state.counter.remaining <= 0) {
         completeCounter(aimZoneFromMouse(state.mouse.x));
@@ -3017,6 +3446,24 @@ function simulate(delta, now) {
 
     for (let i = shuttlePool.active.length - 1; i >= 0; i--) {
       const s = shuttlePool.active[i];
+
+      if (!s.userData.returning) {
+        s.userData.flightTime = (s.userData.flightTime || 0) + delta;
+        if (s.userData.isFake && !s.userData.fakeRevealed && s.userData.flightTime >= 0.08) {
+          s.userData.fakeRevealed = true;
+          const realDef = SMASH_DEFS[s.userData.smashType];
+          const tellDef = SMASH_DEFS[s.userData.tellType];
+          state.threatLevel = 'CRITICAL';
+          state.threatTitle = '⚠ 變招！假動作！';
+          state.threatDesc = `假引拍「${tellDef?.label || ''}」變招為「${realDef?.label || ''}」，看破後完美回殺享加分！`;
+          state.tacticTitle = '【沉著抓延遲】';
+          state.tacticDesc = '壓低重心，待縮圈與全像靶心精準重合之際再行揮拍。';
+          updateCockpitTelemetry();
+          setTellBanner(`⚠ 變招！${realDef?.label || ''}`, 0xffe566, true);
+          scheduleTellBannerClear(450);
+          createShockwave(s.position, 'good', s.position.z, 0xffe566);
+        }
+      }
 
       if (!s.userData.returning && s.position.z < IMPACT_Z && s.position.z > -120) {
         const eta = etaToImpact(s.position, s.userData.velocity);
@@ -3166,6 +3613,8 @@ window.addEventListener('resize', () => {
   composer?.setSize(window.innerWidth, window.innerHeight);
 });
 
+state.racketId = loadSelectedRacket(storage(), loadStats(storage()));
+applyRacketVisual(state.racketId);
 updateRacketOrientation();
 animate();
 
