@@ -1,11 +1,17 @@
-import {FINISH, GUIDES, pursuitRecord} from './engine/pursuit';
+import {
+  GUIDES,
+  PURSUIT_CONTRACTS,
+  getPursuitContract,
+  pursuitContractRecord,
+  type PursuitContractId,
+} from './engine/pursuit';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactElement } from 'react';
 import { BackToMenu } from '@clubhouse/shared/BackToMenu';
 import { JuiceSettingsPanel } from '@clubhouse/shared/JuiceSettings';
 import { OriginLoreModal } from '@clubhouse/shared/OriginLoreModal';
 import { ResultOverlay } from '@clubhouse/shared/ResultOverlay';
 import { CYBER_NEON_RUSH_LORE } from '@clubhouse/shared/lore/sportsArcade';
-import { haptic, particles, shake } from '@clubhouse/shared/juice';
+import { haptic, shake } from '@clubhouse/shared/juice';
 import {
   playCapture,
   playCombo,
@@ -23,11 +29,20 @@ import { Scoreboard } from './components/Scoreboard';
 import { TouchControls } from './components/TouchControls';
 import type { GameWorld, RunConfig } from './engine/GameWorld';
 import {
+  OVERDRIVE_DURATION,
   RUSH_DIFFICULTIES,
   RUSH_DIFFICULTY_LABELS,
   TIP_SEEN_KEY,
   type RushDifficulty,
 } from './engine/constants';
+import {
+  playEmpBlast,
+  playOverdriveStart,
+  playRampLaunch,
+  playSlam,
+  playSlipstreamPing,
+  playZoneShift,
+} from './engine/engineAudio';
 import {
   buyCosmetic,
   buyUpgrade,
@@ -40,6 +55,7 @@ import {
   type UpgradeId,
 } from './engine/progress';
 import { loadBests, type HudSnapshot, type RunResult } from './engine/scoreSystem';
+import { ZONES } from './engine/zones';
 import type { MenuPanel, Screen } from './types';
 
 function hasSeenTip(): boolean {
@@ -57,6 +73,8 @@ function markTipSeen(): void {
     /* private mode */
   }
 }
+
+const LANE_NAMES = ['左車道', '中車道', '右車道'] as const;
 
 const EMPTY_HUD: HudSnapshot = {
   score: 0,
@@ -78,42 +96,78 @@ const EMPTY_HUD: HudSnapshot = {
   shake: 0,
   powers: { shield: false, magnet: 0, multiplier: 0, slowmo: 0 },
   scoreMulActive: 1,
+  overclock: 0,
+  empReady: false,
+  overdriveReady: false,
+  overdriveT: 0,
+  overdriveMax: OVERDRIVE_DURATION,
+  slipstreaming: false,
+  zoneId: 'highway',
+  zoneName: ZONES[0].name,
+  zoneLoop: 1,
+  smashes: 0,
+  airstrikeWarn: null,
 };
 
 export default function App(): ReactElement {
   const [screen, setScreen] = useState<Screen>('menu');
   const [panel, setPanel] = useState<MenuPanel>('none');
   const [difficulty, setDifficulty] = useState<RushDifficulty>('normal');
+  const [contractId, setContractId] = useState<PursuitContractId>('sunset');
   const [meta, setMeta] = useState<MetaSave>(() => loadMeta());
   const [bests, setBests] = useState(() => loadBests());
   const modeBest = bests[difficulty];
+  const activeContract = useMemo(() => getPursuitContract(contractId), [contractId]);
   const [hud, setHud] = useState<HudSnapshot>(() => ({
     ...EMPTY_HUD,
     bestScore: modeBest.score,
     bestDistance: modeBest.distance,
   }));
   const [result, setResult] = useState<RunResult | null>(null);
-  const [pursuit,setPursuit] = useState(false);
+  const [pursuit, setPursuit] = useState(false);
   const [runId, setRunId] = useState(0);
   const [showTip, setShowTip] = useState(false);
   const worldRef = useRef<GameWorld | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const toastRef = useRef<string | null>(null);
+  const wasOverdriveRef = useRef<boolean>(false);
   const swipeStart = useRef<{ id: number; x: number; y: number } | null>(null);
 
   const runConfig: RunConfig = useMemo(
     () => ({
       difficulty,
       pursuit,
+      contractId,
       upgrades: meta.upgrades,
       cosmeticId: meta.equippedCosmetic,
     }),
-    [pursuit, difficulty, meta.upgrades, meta.equippedCosmetic],
+    [pursuit, contractId, difficulty, meta.upgrades, meta.equippedCosmetic],
   );
 
   const onHud = useCallback((next: HudSnapshot) => {
+    const enteringOverdrive = next.overdriveT > 0 && !wasOverdriveRef.current;
     if (next.toast && next.toast !== toastRef.current) {
-      if (next.toast === 'perfect' || next.toast === 'fever') {
+      if (next.toast === 'emp') {
+        playEmpBlast();
+        if (containerRef.current) shake(containerRef.current, 0.85);
+      } else if (next.toast === 'overdrive') {
+        if (enteringOverdrive || !wasOverdriveRef.current) {
+          playOverdriveStart();
+          if (containerRef.current) shake(containerRef.current, 0.9);
+        }
+      } else if (next.toast === 'slam') {
+        playSlam();
+        if (containerRef.current) shake(containerRef.current, 0.8);
+      } else if (next.toast === 'ramp') {
+        playRampLaunch();
+      } else if (next.toast === 'zone') {
+        playZoneShift();
+      } else if (next.toast === 'slipstream') {
+        playSlipstreamPing();
+      } else if (next.toast === 'airstrike') {
+        playScore();
+        playCombo(Math.min(8, next.combo || 2));
+      } else if (next.toast === 'perfect' || next.toast === 'fever') {
         playGoal();
         playCombo(Math.min(8, next.combo || 1));
         if (containerRef.current) shake(containerRef.current, 0.7);
@@ -134,7 +188,11 @@ export default function App(): ReactElement {
       } else {
         playMove();
       }
+    } else if (enteringOverdrive) {
+      playOverdriveStart();
+      if (containerRef.current) shake(containerRef.current, 0.9);
     }
+    wasOverdriveRef.current = next.overdriveT > 0;
     toastRef.current = next.toast;
     setHud(next);
   }, []);
@@ -159,6 +217,9 @@ export default function App(): ReactElement {
         dashes: r.dashes,
         reachedFever: r.reachedFever,
         creditsEarned: r.creditsEarned,
+        emps: r.emps,
+        overdrives: r.overdrives,
+        smashes: r.smashes,
       }),
     );
     if (r.escape ? r.escape.stars : r.isNewBest || r.score >= 5000) {
@@ -180,6 +241,8 @@ export default function App(): ReactElement {
     setPursuit(chase);
     setResult(null);
     setPanel('none');
+    wasOverdriveRef.current = false;
+    toastRef.current = null;
     const b = loadBests()[difficulty];
     setHud({ ...EMPTY_HUD, bestScore: b.score, bestDistance: b.distance });
     setRunId((n) => n + 1);
@@ -197,6 +260,10 @@ export default function App(): ReactElement {
 
   const dash = useCallback(() => {
     worldRef.current?.dash();
+  }, []);
+
+  const triggerOverclock = useCallback(() => {
+    worldRef.current?.triggerOverclock();
   }, []);
 
   const onSwipePointerDown = useCallback((e: PointerEvent<HTMLDivElement>) => {
@@ -271,6 +338,9 @@ export default function App(): ReactElement {
         } else if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
           e.preventDefault();
           dash();
+        } else if (e.code === 'KeyE' || e.code === 'KeyF') {
+          e.preventDefault();
+          triggerOverclock();
         } else if (e.code === 'KeyP' || e.code === 'Escape') {
           e.preventDefault();
           setScreen((s) => (s === 'paused' ? 'playing' : 'paused'));
@@ -286,7 +356,7 @@ export default function App(): ReactElement {
     const capture = screen === 'gameover';
     window.addEventListener('keydown', onKey, capture);
     return () => window.removeEventListener('keydown', onKey, capture);
-  }, [screen, nudge, jump, dash, panel, showTip, dismissTip, difficulty]);
+  }, [screen, nudge, jump, dash, triggerOverclock, panel, showTip, dismissTip, difficulty]);
 
   // Keep the run paused until the player explicitly resumes after leaving the tab.
   useEffect(() => {
@@ -345,6 +415,8 @@ export default function App(): ReactElement {
   const shakeHard = hud.shake > 0.22;
   const shakeSoft = hud.shake > 0.06;
   const unclaimed = meta.missions.filter((m) => m.progress >= m.target && !m.claimed).length;
+  const selectedContractStars = pursuitContractRecord(activeContract.id, difficulty);
+  const activeGrazeTarget = Math.max(8, Math.ceil(activeContract.marks.length * 0.65));
 
   return (
     <div
@@ -374,23 +446,74 @@ export default function App(): ReactElement {
 
       {showBoard && flashOpacity > 0.02 && (
         <div
-          className={`feedback-vignette ${hud.fever ? 'is-fever' : ''} ${hud.toast === 'perfect' ? 'is-perfect' : ''}`}
+          className={`feedback-vignette ${hud.overdriveT > 0 ? 'is-overdrive' : hud.fever ? 'is-fever' : ''} ${hud.toast === 'perfect' ? 'is-perfect' : ''}`}
           style={{ opacity: flashOpacity }}
           aria-hidden="true"
         />
       )}
 
-      <Scoreboard hud={hud} visible={showBoard && !pursuit} onOpenLore={canDrive ? () => setPanel('lore') : undefined} />
-      {canDrive && hud.pursuit && <div className="chase-hud">
-        <div><span>{hud.pursuit.district}　{hud.distance} m</span><b>極限 × {hud.pursuit.grazes}</b>
-          <span style={{color:hud.pursuit.gap < 20 ? '#ff777f' : '#92fff2'}}>領先 {hud.pursuit.gap} m</span></div>
-        <progress max={FINISH} value={hud.distance} />
-        <strong className={hud.pursuit.signal ? 'signal' : ''}>
-          {hud.pursuit.mark ? GUIDES[hud.pursuit.mark.action] : '終點衝刺'}
-          <small>　{hud.pursuit.mark?.lane === hud.pursuit.lane ? '保持' : hud.pursuit.signal ? '現在' : hud.pursuit.seconds.toFixed(1)+' s'}</small>
-        </strong>
-        <output>{hud.pursuit.notice}</output>
-      </div>}
+      <Scoreboard
+        hud={hud}
+        visible={showBoard && !pursuit}
+        onOpenLore={canDrive ? () => setPanel('lore') : undefined}
+        onTriggerOverclock={canDrive ? triggerOverclock : undefined}
+      />
+
+      {canDrive && hud.pursuit && (
+        <div className="chase-hud">
+          <div>
+            <span>
+              {activeContract.code} {activeContract.name} · {hud.pursuit.district} {hud.distance} m
+            </span>
+            <b>極限 × {hud.pursuit.grazes}</b>
+            <span style={{ color: hud.pursuit.gap < 20 ? '#ff777f' : '#92fff2' }}>
+              領先 {hud.pursuit.gap} m
+            </span>
+          </div>
+          <progress max={hud.pursuit.finish} value={hud.distance} />
+          <strong className={hud.pursuit.signal ? 'signal' : ''}>
+            {hud.pursuit.mark ? GUIDES[hud.pursuit.mark.action] : '終點衝刺'}
+            <small>
+              　
+              {hud.pursuit.mark?.lane === hud.pursuit.lane
+                ? '保持'
+                : hud.pursuit.signal
+                  ? '現在'
+                  : hud.pursuit.seconds.toFixed(1) + ' s'}
+            </small>
+          </strong>
+          {hud.empReady && (
+            <button
+              type="button"
+              className="chase-emp-pill"
+              onClick={triggerOverclock}
+              aria-label="釋放 EMP 震退追兵"
+            >
+              ⚡ EMP 震退追兵 [E]
+            </button>
+          )}
+          {hud.airstrikeWarn && (
+            <div className="airstrike-alert" role="alert">
+              <div className="airstrike-alert-row">
+                <span className="airstrike-alert-icon">⚠</span>
+                <span>
+                  軌道空襲鎖定 · {LANE_NAMES[hud.airstrikeWarn.lane] ?? '車道'}！快切道
+                </span>
+              </div>
+              <div className="airstrike-progress-track">
+                <div
+                  className="airstrike-progress-bar"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, hud.airstrikeWarn.progress * 100))}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+          <output>{hud.pursuit.notice}</output>
+        </div>
+      )}
+
       {canDrive && (
         <button type="button" className="run-pause" aria-label="暫停疾馳" onClick={() => setScreen('paused')}>
           Ⅱ 暫停
@@ -402,8 +525,8 @@ export default function App(): ReactElement {
           <div className="menu-poster">
             <div className="menu-marquee" aria-hidden="true">
               <div className="menu-marquee-track">
-                <span>霓虹疾馳 · CYBER NEON RUSH · 切道 · 跳躍 · 衝刺 · 擦身連擊 · 霓虹幣 ·</span>
-                <span>霓虹疾馳 · CYBER NEON RUSH · 切道 · 跳躍 · 衝刺 · 擦身連擊 · 霓虹幣 ·</span>
+                <span>霓虹疾馳 · CYBER NEON RUSH · 切道 · 跳躍 · 衝刺 · EMP脈衝 · 超頻狂熱 · 霓虹幣 ·</span>
+                <span>霓虹疾馳 · CYBER NEON RUSH · 切道 · 跳躍 · 衝刺 · EMP脈衝 · 超頻狂熱 · 霓虹幣 ·</span>
               </div>
             </div>
             <div className="menu-waterline">
@@ -421,7 +544,7 @@ export default function App(): ReactElement {
                 </h1>
                 <p className="menu-en">Cyber Neon Rush</p>
                 <p className="menu-support">
-                  切換三條車道，跳過矮牆，衝過橫桿。貼近障礙閃避可累積連擊。
+                  切換三條車道，跳過矮牆，衝過橫桿。擦車蓄能釋放 EMP 與超頻狂熱。
                 </p>
               </div>
               <div className="menu-sticker" aria-hidden="true">
@@ -455,9 +578,44 @@ export default function App(): ReactElement {
                 <button type="button" className="cta" onClick={() => startRun(false)}>
                   開始疾馳
                 </button>
-                <button type="button" className="pursuit-entry" onClick={() => startRun(true)}>
-                  <b>天際追逐</b><span>960 m　／　{'★'.repeat(pursuitRecord(difficulty))}{'☆'.repeat(3-pursuitRecord(difficulty))}</span>
-                </button>
+                <div className="pursuit-block">
+                  <button type="button" className="pursuit-entry" onClick={() => startRun(true)}>
+                    <b>天際追逐</b>
+                    <span>
+                      {activeContract.code} {activeContract.name} · {activeContract.finish} m ／{' '}
+                      {'★'.repeat(selectedContractStars)}
+                      {'☆'.repeat(3 - selectedContractStars)}
+                    </span>
+                  </button>
+                  <div className="pursuit-contracts" role="group" aria-label="追逐合約">
+                    {PURSUIT_CONTRACTS.map((c) => {
+                      const stars = pursuitContractRecord(c.id, difficulty);
+                      const active = contractId === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`contract-chip${active ? ' is-active' : ''}`}
+                          aria-pressed={active}
+                          onClick={() => setContractId(c.id)}
+                          title={c.subtitle}
+                        >
+                          <span className="contract-chip-top">
+                            <span className="contract-code font-display">{c.code}</span>
+                            <span className="contract-name">{c.name}</span>
+                          </span>
+                          <span className="contract-chip-meta">
+                            <span>{c.finish}m</span>
+                            <span className="contract-stars">
+                              {'★'.repeat(stars)}
+                              {'☆'.repeat(3 - stars)}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <div className="menu-secondary-row">
                   <button type="button" className="cta-secondary min-h-[44px] touch-manipulation" onClick={() => setPanel('meta')}>
                     車庫與任務{unclaimed > 0 ? `（${unclaimed}）` : ''}
@@ -474,7 +632,7 @@ export default function App(): ReactElement {
                   </button>
                 </div>
                 <p className="hint">
-                  <span className="hidden sm:inline">←→ 切道・↑／空白鍵跳・↓／Shift 衝刺・P／Esc 暫停</span>
+                  <span className="hidden sm:inline">←→ 切道・↑／空白鍵跳・↓／Shift 衝刺・E 超頻/EMP・P／Esc 暫停</span>
                   <span className="sm:hidden">左右滑切道・上滑跳躍・下滑衝刺</span>
                   <br />
                   {RUSH_DIFFICULTY_LABELS[difficulty]} ・ 最佳 {modeBest.score || '—'} ・ 最遠{' '}
@@ -502,20 +660,22 @@ export default function App(): ReactElement {
                 ：← → / A D，或左右滑動／觸控左右鍵。
               </li>
               <li>
-                <strong>跳躍</strong>
-                ：↑ / W / 空白鍵，或上滑；可越過矮障與錐桶。
+                <strong>跳躍與急墜破障</strong>
+                ：↑ / W / 空白鍵（或上滑）越過矮障；<strong>空中按衝刺</strong>可急墜震波破障！
               </li>
               <li>
-                <strong>衝刺</strong> 按 ↓ / S / Shift 或下滑，加速鑽過橫桿。
+                <strong>衝刺</strong>：按 ↓ / S / Shift 或下滑，加速鑽過橫桿。
                 遇到實心路障、高門或無人機，請切道或使用護盾。
               </li>
               <li>
-                <strong>道具</strong>
-                ：護盾擋一次、磁鐵吸拾取、分數加倍、慢動作；與硝基加速環並存。
+                <strong>超頻能量與 EMP</strong>
+                ：擦車、尾流吸速與充能帶累積超頻值；達 50% 按 <strong>E</strong> 釋放{' '}
+                <strong>EMP 破障</strong>（追逐模式可震退追兵），滿 100% 開啟{' '}
+                <strong>超頻狂熱</strong>直接撞碎障礙！
               </li>
               <li>
-                <strong>擦身連擊</strong>
-                ：貼近閃過加分並短暫提速；滿 5 進入狂熱。
+                <strong>道具與連擊</strong>
+                ：護盾、磁鐵、雙倍、慢動作與硝基環並存；擦身連擊滿 5 進入狂熱。
               </li>
             </ol>
             <p className="hint" style={{ marginTop: '0.75rem' }}>
@@ -577,20 +737,36 @@ export default function App(): ReactElement {
         </div>
       )}
 
-      {showTip && screen === 'playing' && pursuit && <section className="chase-brief">
-        <small>01　夕照港　／　02　電波城　／　03　極光橋</small>
-        <h2>天際追逐</h2>
-        <p>在追兵趕上前穿越 960 公尺。見到黃燈就行動，撞上障礙會縮短 16 公尺的領先距離。</p>
-        <b>← → 切道　 ↑ 跳躍　 ↓ 衝刺</b>
-        <p>★ 逃離城市　★ 零碰撞　★ 極限閃避 8 次</p>
-        <p>越過矮障、衝過橫桿或最後半秒切入正確車道，能拉開 8 公尺。</p>
-        <button type="button" className="cta" onClick={dismissTip}>突圍出發</button>
-      </section>}
+      {showTip && screen === 'playing' && pursuit && (
+        <section className="chase-brief">
+          <small>
+            合約 {activeContract.code} · {activeContract.name}（{activeContract.finish} m）
+          </small>
+          <h2>{activeContract.name}</h2>
+          <p>{activeContract.subtitle}</p>
+          <p>
+            在追兵趕上前穿越 {activeContract.finish} 公尺。見到黃燈就行動，撞上障礙會縮短 16 公尺的領先距離。
+          </p>
+          <b>← → 切道　 ↑ 跳躍　 ↓ 衝刺　 E EMP震退</b>
+          <p>
+            ★ 逃離封鎖　★ 零碰撞　★ 極限閃避 {activeGrazeTarget} 次
+          </p>
+          {activeContract.airstrikeEnabled && (
+            <p style={{ color: '#fda4af' }}>
+              ⚠ 本合約啟用軌道空襲：見紅框鎖定立刻切道閃避！充能達 50% 按 E 可發射 EMP 震退追兵並中斷空襲。
+            </p>
+          )}
+          <button type="button" className="cta" onClick={dismissTip}>
+            突圍出發
+          </button>
+        </section>
+      )}
+
       {showTip && !pursuit && screen === 'playing' && (
         <div className="run-tip" role="status">
           <p>
-            矮障用<strong>跳躍</strong>，橫桿用<strong>衝刺</strong>，實心路障和無人機要<strong>切道</strong>。
-            擦身而過可連擊並短暫加速。按「知道了」後起跑。
+            矮障用<strong>跳躍</strong>（<strong>空中按衝刺急墜破障</strong>），橫桿用<strong>衝刺</strong>，實心路障與無人機要<strong>切道</strong>。
+            擦車充能後按 <strong>E</strong> 釋放 <strong>50% EMP 破障</strong>或 <strong>100% 超頻狂熱</strong>。按「知道了」後起跑。
           </p>
           <button type="button" className="run-tip-dismiss" onClick={dismissTip}>
             知道了
@@ -605,40 +781,56 @@ export default function App(): ReactElement {
         onJump={jump}
         onDash={dash}
         dashReady={hud.dashReady}
+        overclock={hud.overclock}
+        empReady={hud.empReady}
+        overdriveReady={hud.overdriveReady}
+        overdriveActive={hud.overdriveT > 0}
+        onOverclock={triggerOverclock}
       />
 
       {screen === 'gameover' && result && (
         <ResultOverlay
           compactStats
           hubHref="../../"
-          title={result.escape ? result.escape.stars ? '突破天際' : '追兵趕上了' : '衝撞出局'}
-          subtitle={result.escape ? result.escape.stars ? '★'.repeat(result.escape.stars)+'☆'.repeat(3-result.escape.stars)+'　成功逃離三座城區' : '黃燈亮起時跳躍或衝刺，過關就能拉開距離。' :
-            result.isNewBest
-              ? '新紀錄！霓虹幣已入庫，車庫等你升級。'
-              : `本局賺取 ${result.creditsEarned} 霓虹幣。再來一趟，閃得更漂亮。`
+          title={result.escape ? (result.escape.stars ? '突破天際' : '追兵趕上了') : '衝撞出局'}
+          subtitle={
+            result.escape
+              ? result.escape.stars
+                ? `${'★'.repeat(result.escape.stars)}${'☆'.repeat(3 - result.escape.stars)}　完成合約「${activeContract.name}」`
+                : '黃燈亮起時跳躍或衝刺，充能達 50% 按 E 可用 EMP 震退追兵。'
+              : result.isNewBest
+                ? '新紀錄！霓虹幣已入庫，車庫等你升級。'
+                : `本局賺取 ${result.creditsEarned} 霓虹幣。再來一趟，閃得更漂亮。`
           }
           badge={result.isNewBest ? '新紀錄' : undefined}
           variant={(result.escape ? result.escape.stars : result.isNewBest) ? 'win' : 'lose'}
-          stats={result.escape ? [
-            {label:'距離',value:result.distance+' m'},
-            {label:'領先',value:result.escape.gap+' m'},
-            {label:'極限閃避',value:String(result.escape.grazes)},
-            {label:'碰撞',value:String(result.escape.hits)},
-            {label:'霓虹幣',value:'+'+result.creditsEarned},
-          ] : [
-            { label: '難度', value: RUSH_DIFFICULTY_LABELS[difficulty] },
-            { label: '分數', value: result.score.toLocaleString('zh-Hant') },
-            { label: '距離', value: `${result.distance} m` },
-            { label: '閃避', value: String(result.avoids) },
-            { label: '完美', value: String(result.perfects) },
-            { label: '道具', value: String(result.powerups) },
-            { label: '衝刺', value: String(result.dashes) },
-            { label: '霓虹幣', value: `+${result.creditsEarned}` },
-            { label: '最高連擊', value: String(result.maxCombo) },
-          ]}
+          stats={
+            result.escape
+              ? [
+                  { label: '合約', value: activeContract.name },
+                  { label: '距離', value: result.distance + ' m' },
+                  { label: '領先', value: result.escape.gap + ' m' },
+                  { label: '極限閃避', value: String(result.escape.grazes) },
+                  { label: '碰撞', value: String(result.escape.hits) },
+                  { label: '霓虹幣', value: '+' + result.creditsEarned },
+                ]
+              : [
+                  { label: '難度', value: RUSH_DIFFICULTY_LABELS[difficulty] },
+                  { label: '分數', value: result.score.toLocaleString('zh-Hant') },
+                  { label: '距離', value: `${result.distance} m` },
+                  { label: '閃避', value: String(result.avoids) },
+                  { label: '完美', value: String(result.perfects) },
+                  { label: '擊碎', value: String(result.smashes) },
+                  { label: '衝刺', value: String(result.dashes) },
+                  { label: '道具', value: String(result.powerups) },
+                  { label: '區域', value: result.zoneReached || ZONES[0].name },
+                  { label: '霓虹幣', value: `+${result.creditsEarned}` },
+                  { label: '最高連擊', value: String(result.maxCombo) },
+                ]
+          }
           primaryLabel="再試一次 (Space / Enter / R)"
           onPrimary={() => startRun()}
-          secondaryLabel={result.escape ? "回到主選單" : "回到車庫 (主選單)"}
+          secondaryLabel={result.escape ? '回到主選單' : '回到車庫 (主選單)'}
           onSecondary={() => {
             setScreen('menu');
             setPanel(result.escape ? 'none' : 'meta');

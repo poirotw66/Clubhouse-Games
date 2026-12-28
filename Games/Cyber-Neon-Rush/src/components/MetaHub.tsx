@@ -72,6 +72,40 @@ export function MetaHub({
 
           <CarPreviewCanvas cosmeticId={previewCosmetic} />
 
+          {(() => {
+            const spec = COSMETIC_CATALOG[previewCosmetic];
+            const accentHex = `#${spec.emissive.toString(16).padStart(6, '0')}`;
+            return (
+              <div
+                className="chassis-spec-card mt-2.5"
+                style={{
+                  borderColor: `${accentHex}88`,
+                  boxShadow: `0 0 18px ${accentHex}22`,
+                }}
+              >
+                <div className="chassis-spec-head">
+                  <span className="chassis-codename font-display" style={{ color: accentHex }}>
+                    {spec.codename}
+                  </span>
+                  <span className="chassis-sep" aria-hidden="true">
+                    //
+                  </span>
+                  <span className="chassis-archetype" style={{ borderColor: `${accentHex}77`, color: accentHex }}>
+                    {spec.archetype}
+                  </span>
+                </div>
+                <div className="chassis-spec-row">
+                  <span className="chassis-tag is-perk">優勢</span>
+                  <span className="chassis-spec-text is-perk">{spec.perk}</span>
+                </div>
+                <div className="chassis-spec-row">
+                  <span className="chassis-tag is-tradeoff">代價</span>
+                  <span className="chassis-spec-text is-tradeoff">{spec.tradeoff}</span>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="cosmetic-grid mt-3">
             {COSMETIC_ORDER.map((id) => {
               const cat = COSMETIC_CATALOG[id];

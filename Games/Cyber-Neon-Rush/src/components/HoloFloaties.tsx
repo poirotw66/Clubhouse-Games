@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import type { HudSnapshot } from '../engine/scoreSystem';
+import type { HudSnapshot, ToastKind } from '../engine/scoreSystem';
 
 interface HoloFloatiesProps {
   hud: HudSnapshot;
@@ -9,13 +9,13 @@ interface FloatieItem {
   id: number;
   badge: string;
   title: string;
-  kind: string;
+  kind: Exclude<ToastKind, null>;
   color: string;
   glow: string;
 }
 
 const TOAST_INFO: Record<
-  Exclude<HudSnapshot['toast'], null>,
+  Exclude<ToastKind, null>,
   { badge: string; title: string; color: string; glow: string }
 > = {
   near: {
@@ -78,37 +78,121 @@ const TOAST_INFO: Record<
     color: '#a5f3fc',
     glow: 'rgba(165, 243, 252, 0.8)',
   },
+  emp: {
+    badge: 'EMP PULSE',
+    title: '脈衝破障',
+    color: '#22d3ee',
+    glow: 'rgba(34, 211, 238, 1)',
+  },
+  overdrive: {
+    badge: 'OVERDRIVE',
+    title: '超頻狂熱',
+    color: '#fbbf24',
+    glow: 'rgba(251, 191, 36, 1)',
+  },
+  slam: {
+    badge: 'SLAM WAVE',
+    title: '急墜震波',
+    color: '#a3e635',
+    glow: 'rgba(163, 230, 53, 0.95)',
+  },
+  slipstream: {
+    badge: 'SLIPSTREAM',
+    title: '尾流超頻',
+    color: '#38bdf8',
+    glow: 'rgba(56, 189, 248, 0.95)',
+  },
+  ramp: {
+    badge: 'HOLO RAMP',
+    title: '全息飛躍',
+    color: '#fde047',
+    glow: 'rgba(253, 224, 71, 0.95)',
+  },
+  zone: {
+    badge: 'ZONE SHIFT',
+    title: '區域切換',
+    color: '#c084fc',
+    glow: 'rgba(192, 132, 252, 1)',
+  },
+  airstrike: {
+    badge: 'EVADED',
+    title: '閃避空襲',
+    color: '#34d399',
+    glow: 'rgba(52, 211, 153, 0.95)',
+  },
 };
 
 export function HoloFloaties({ hud }: HoloFloatiesProps): ReactElement {
   const [floaties, setFloaties] = useState<FloatieItem[]>([]);
-  const lastToastRef = useRef<string | null>(null);
+  const lastToastRef = useRef<ToastKind>(null);
+  const lastEventSigRef = useRef<string>('');
+  const lastSpawnAtRef = useRef<number>(0);
   const nextIdRef = useRef(1);
+  const timersRef = useRef<Set<number>>(new Set());
+
+  // Clean up any pending removal timers on unmount only (never cancel prior floaties on rapid chain).
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
+    };
+  }, []);
 
   useEffect(() => {
-    if (!hud.toast || hud.toast === lastToastRef.current) return;
+    if (!hud.toast) {
+      lastToastRef.current = null;
+      return;
+    }
+
+    const eventSig = `${hud.toast}:${hud.combo}:${hud.smashes}:${hud.zoneName}`;
+    const toastChanged = hud.toast !== lastToastRef.current;
+    const repeatedChain =
+      !toastChanged &&
+      eventSig !== lastEventSigRef.current &&
+      (hud.toast === 'near' ||
+        hud.toast === 'perfect' ||
+        hud.toast === 'overdrive' ||
+        hud.toast === 'slam' ||
+        hud.toast === 'emp' ||
+        hud.toast === 'boost' ||
+        hud.toast === 'zone' ||
+        hud.toast === 'airstrike');
+
+    if (!toastChanged && !repeatedChain) return;
+
+    const now = performance.now();
+    if (repeatedChain && now - lastSpawnAtRef.current < 220) {
+      lastEventSigRef.current = eventSig;
+      return;
+    }
+
     lastToastRef.current = hud.toast;
+    lastEventSigRef.current = eventSig;
+    lastSpawnAtRef.current = now;
 
     const info = TOAST_INFO[hud.toast];
     if (!info) return;
 
+    const id = nextIdRef.current++;
+    const title = hud.toast === 'zone' && hud.zoneName ? hud.zoneName : info.title;
     const newItem: FloatieItem = {
-      id: nextIdRef.current++,
+      id,
       badge: info.badge,
-      title: info.title,
+      title,
       kind: hud.toast,
       color: info.color,
       glow: info.glow,
     };
 
-    setFloaties((prev) => [...prev.slice(-3), newItem]);
+    setFloaties((prev) => [...prev.slice(-2), newItem]);
 
     const timer = window.setTimeout(() => {
-      setFloaties((prev) => prev.filter((item) => item.id !== newItem.id));
+      timersRef.current.delete(timer);
+      setFloaties((prev) => prev.filter((item) => item.id !== id));
     }, 1200);
-
-    return () => clearTimeout(timer);
-  }, [hud.toast]);
+    timersRef.current.add(timer);
+  }, [hud.toast, hud.combo, hud.smashes, hud.zoneName]);
 
   if (floaties.length === 0) return <></>;
 

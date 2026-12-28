@@ -7,9 +7,14 @@ interface TouchControlsProps {
   onJump: () => void;
   onDash: () => void;
   dashReady: boolean;
+  overclock?: number;
+  empReady?: boolean;
+  overdriveReady?: boolean;
+  overdriveActive?: boolean;
+  onOverclock?: () => void;
 }
 
-type Side = 'left' | 'right' | 'jump' | 'dash' | null;
+type Side = 'left' | 'right' | 'jump' | 'dash' | 'overclock' | null;
 
 export function TouchControls({
   visible,
@@ -18,6 +23,11 @@ export function TouchControls({
   onJump,
   onDash,
   dashReady,
+  overclock = 0,
+  empReady = false,
+  overdriveReady = false,
+  overdriveActive = false,
+  onOverclock,
 }: TouchControlsProps): ReactElement | null {
   const [pressed, setPressed] = useState<Side>(null);
 
@@ -29,8 +39,45 @@ export function TouchControls({
   const release = useCallback(() => setPressed(null), []);
 
   if (!visible) return null;
+
+  const showOverclockBtn = Boolean(onOverclock && (empReady || overdriveReady || overdriveActive));
+  const overclockStateClass = overdriveActive
+    ? 'is-overdrive-active'
+    : overdriveReady
+      ? 'is-overdrive-ready'
+      : 'is-emp-ready';
+
   return (
     <div className="touch-bar md:hidden" aria-label="觸控操作">
+      {showOverclockBtn && onOverclock && (
+        <button
+          type="button"
+          className={`touch-overclock-btn ${overclockStateClass} ${pressed === 'overclock' ? 'is-pressed' : ''}`}
+          aria-label={
+            overdriveActive
+              ? '超頻狂熱作用中'
+              : overdriveReady
+                ? '釋放超頻狂熱'
+                : '釋放 EMP 脈衝'
+          }
+          disabled={overdriveActive}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            if (overdriveActive) return;
+            (e.currentTarget as HTMLButtonElement).setPointerCapture?.(e.pointerId);
+            press('overclock', onOverclock);
+          }}
+          onPointerUp={release}
+          onPointerCancel={release}
+          onPointerLeave={release}
+        >
+          {overdriveActive
+            ? '⚡ 超頻中'
+            : overdriveReady
+              ? '⚡ 超頻'
+              : `⚡ EMP ${Math.floor(overclock)}%`}
+        </button>
+      )}
       <button
         type="button"
         className={`touch-btn ${pressed === 'left' ? 'is-pressed' : ''}`}

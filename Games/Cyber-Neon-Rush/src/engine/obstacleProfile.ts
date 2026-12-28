@@ -5,7 +5,15 @@
  * - slideable: cleared while dashing (low profile)
  */
 
-export type ObstacleKind = 'barrier' | 'cone' | 'drone' | 'lowBarrier' | 'highGate' | 'slideBar';
+export type ObstacleKind =
+  | 'barrier'
+  | 'cone'
+  | 'drone'
+  | 'lowBarrier'
+  | 'highGate'
+  | 'slideBar'
+  | 'sweepDrone'
+  | 'traffic';
 
 export type CollisionProfile = 'solid' | 'jumpable' | 'slideable';
 
@@ -19,6 +27,8 @@ export function collisionProfile(kind: ObstacleKind): CollisionProfile {
     case 'barrier':
     case 'highGate':
     case 'drone':
+    case 'sweepDrone':
+    case 'traffic':
     default:
       return 'solid';
   }
@@ -27,10 +37,15 @@ export function collisionProfile(kind: ObstacleKind): CollisionProfile {
 /**
  * Whether dash i-frames can bypass the obstacle.
  * Dash i-frames can clear low hazards, but strictly cannot bypass solid obstacles
- * (barrier, highGate, drone). Solid obstacles require lane change or shield.
+ * (barrier, highGate, drone, sweepDrone, traffic). Solid obstacles require lane change or shield.
  */
 export function dashCanBypassObstacle(kind: ObstacleKind): boolean {
   return collisionProfile(kind) !== 'solid';
+}
+
+/** Whether a mid-air fast-fall slam shockwave shatters the obstacle. */
+export function isSmashableBySlam(kind: ObstacleKind): boolean {
+  return collisionProfile(kind) === 'jumpable';
 }
 
 export function canClearObstacle(

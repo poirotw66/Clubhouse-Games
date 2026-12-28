@@ -3,7 +3,8 @@ import {trackOffset} from './trackPath.ts';
 import {FINISH} from './pursuit.ts';
 
 // Lit office floors share a draw call, even as the district palette changes.
-export function officeBlock(origin: number) {
+export function officeBlock(origin: number, finishZ = FINISH) {
+  const districtSpan = Math.max(1, finishZ / 3);
   const group = new THREE.Group();
   group.userData.maxZ = origin + 80;
   const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 1400);
@@ -18,7 +19,7 @@ export function officeBlock(origin: number) {
       const z = origin + i * 10;
       const x = trackOffset(z) + side * (14 + 3 * Math.cos(z * .15));
       const floors = 7 + Math.floor(6 * (1 + Math.sin(z * side * .06)));
-      const tint = [0xff9652,0xf25ccd,0x35f9ed][Math.max(0, Math.min(2,Math.floor(z/320)))];
+      const tint = [0xff9652,0xf25ccd,0x35f9ed][Math.max(0, Math.min(2,Math.floor(z/districtSpan)))];
       box(x,floors,z,6,floors*2,8,0x171334);
       box(x-side*3,floors,z-3.98,.21,floors*2,.21,tint);
       for (let j=1;j<floors;j++) {
@@ -34,7 +35,10 @@ export function officeBlock(origin: number) {
   return group;
 }
 
-export function skyRail(scene: THREE.Scene) {
+export function skyRail(scene: THREE.Scene, finishZ = FINISH) {
+  const safeFinish = Math.max(1, finishZ);
+  const duskStart = safeFinish * 0.25;
+  const duskStep = safeFinish / 3;
   const group = new THREE.Group();
   const body = new THREE.MeshBasicMaterial({color:0x635999});
   const pulse = new THREE.MeshBasicMaterial({color:0xff3058});
@@ -63,9 +67,9 @@ export function skyRail(scene: THREE.Scene) {
     rotor.position.set(side * 1.35,.18,0);
     rotor.rotation.x = Math.PI/2;
     drone.add(rotor);
-    box(group,trackOffset(FINISH)+side*4,4,FINISH,.32,8,.35,true);
+    box(group,trackOffset(safeFinish)+side*4,4,safeFinish,.32,8,.35,true);
   }
-  box(group,trackOffset(FINISH),8,FINISH,8,.48,.35,true);
+  box(group,trackOffset(safeFinish),8,safeFinish,8,.48,.35,true);
   group.add(drone,train);
   scene.add(group);
   const dusk = [0x30132d,0x170b39,0x042340].map(c => new THREE.Color(c));
@@ -73,7 +77,7 @@ export function skyRail(scene: THREE.Scene) {
   const sky = new THREE.Color();
   scene.background = sky;
   return {group, update(z:number, gap:number) {
-    const t = Math.min(2,Math.max(0,(z-240)/320));
+    const t = Math.min(2,Math.max(0,(z-duskStart)/duskStep));
     const i = Math.floor(t), j = Math.min(2,i+1);
     const blend = Math.min(1,(t-i)*4);
     sky.copy(dusk[i]).lerp(dusk[j],blend);

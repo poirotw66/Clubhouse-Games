@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import * as THREE from 'three';
 import { createCarMesh } from '../engine/meshes';
-import type { CosmeticId } from '../engine/progress';
+import { COSMETIC_CATALOG, type CosmeticId } from '../engine/progress';
 
 interface CarPreviewCanvasProps {
   cosmeticId: CosmeticId;
@@ -47,12 +47,13 @@ export function CarPreviewCanvas({ cosmeticId }: CarPreviewCanvasProps): ReactEl
     // Hologram circular pedestal
     const pedestalGroup = new THREE.Group();
 
+    const initialEmissive = COSMETIC_CATALOG[cosmeticRef.current].emissive;
     const outerRingGeom = new THREE.RingGeometry(1.6, 1.68, 48);
     const outerRingMat = new THREE.MeshBasicMaterial({
-      color: 0x22d3ee,
+      color: initialEmissive,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.78,
     });
     const outerRing = new THREE.Mesh(outerRingGeom, outerRingMat);
     outerRing.rotation.x = Math.PI / 2;
@@ -148,6 +149,7 @@ export function CarPreviewCanvas({ cosmeticId }: CarPreviewCanvasProps): ReactEl
         currentLoadedCosmetic = cosmeticRef.current;
         carMesh = createCarMesh(currentLoadedCosmetic);
         scene.add(carMesh);
+        outerRingMat.color.setHex(COSMETIC_CATALOG[currentLoadedCosmetic].emissive);
       }
 
       rotY += rotSpeed;

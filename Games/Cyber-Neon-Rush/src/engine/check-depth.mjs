@@ -12,16 +12,37 @@ import {
   collisionProfile,
   dashCanBypassObstacle,
   hitsObstacle,
+  isSmashableBySlam,
   pickObstacleKind,
 } from './obstacleProfile.ts';
 import {
+  COMBO_DECAY_SEC,
+  EMP_COST,
   LANE_WIDTH,
   NEAR_MISS_WINDOW,
+  OVERDRIVE_DURATION,
   PERFECT_MISS_WINDOW,
+  PURSUIT_EMP_PUSH,
+  SLAM_SHATTER_CHARGE,
 } from './constants.ts';
-import { pursuitRecord } from './pursuit.ts';
+import {
+  PURSUIT_CONTRACTS,
+  applyPursuitEmp,
+  getPursuitContract,
+  pursuitContractRecord,
+  pursuitRecord,
+  startPursuit,
+  tickPursuitAirstrike,
+} from './pursuit.ts';
 import { createGameWorld } from './GameWorld.ts';
-import { loadBests, persistBests } from './scoreSystem.ts';
+import {
+  createScoreState,
+  loadBests,
+  persistBests,
+  registerNearMiss,
+  registerSmash,
+  tickScoreTimers,
+} from './scoreSystem.ts';
 import {
   COSMETIC_CATALOG,
   MISSION_POOL,
@@ -32,12 +53,15 @@ import {
   creditsFromRun,
   dashCooldownSec,
   defaultMeta,
+  getChassisStats,
   hashDay,
   magnetRange,
   nearMissScoreMul,
   pickMissionsForDate,
   powerDurationMul,
+  recordRunEnd,
 } from './progress.ts';
+import { ZONES, ZONE_LENGTH, getZoneAt } from './zones.ts';
 
 // ── 1) Real Obstacle Collision Profiles ──────────────────────────────────────
 assert.equal(collisionProfile('cone'), 'jumpable');
@@ -371,6 +395,484 @@ for (const difficulty of ['chill','normal','rush']) {
   assert.equal(result.escape.hits,0);
   assert.equal(result.isNewBest,false);
   world.unmount();
+}
+
+// ── 8) Dynamic Obstacles & Air-Slam Eligibility ──────────────────────────────
+{
+  assert.equal(collisionProfile('sweepDrone'), 'solid');
+  assert.equal(collisionProfile('traffic'), 'solid');
+  assert.equal(dashCanBypassObstacle('sweepDrone'), false, 'dash iframe cannot bypass sweepDrone');
+  assert.equal(dashCanBypassObstacle('traffic'), false, 'dash iframe cannot bypass traffic');
+  assert.equal(hitsObstacle('sweepDrone', { jumping: true, dashing: true }), true);
+  assert.equal(hitsObstacle('traffic', { jumping: true, dashing: true }), true);
+
+  assert.equal(isSmashableBySlam('cone'), true);
+  assert.equal(isSmashableBySlam('lowBarrier'), true);
+  assert.equal(isSmashableBySlam('slideBar'), false);
+  assert.equal(isSmashableBySlam('barrier'), false);
+  assert.equal(isSmashableBySlam('highGate'), false);
+  assert.equal(isSmashableBySlam('drone'), false);
+  assert.equal(isSmashableBySlam('sweepDrone'), false);
+  assert.equal(isSmashableBySlam('traffic'), false);
+}
+
+// ── 9) Endless 500m Zone Escalation Cycle ────────────────────────────────────
+{
+  assert.equal(ZONE_LENGTH, 500);
+  assert.equal(ZONES.length, 3);
+
+  const z0 = getZoneAt(0);
+  assert.equal(z0.zone.id, 'highway');
+  assert.equal(z0.loop, 1);
+  assert.equal(z0.zoneNumber, 0);
+  assert.equal(z0.zone.scoreMul, 1.0);
+  assert.equal(z0.zone.overclockMul, 1.0);
+
+  const z500 = getZoneAt(500);
+  assert.equal(z500.zone.id, 'empStorm');
+  assert.equal(z500.loop, 1);
+  assert.equal(z500.zoneNumber, 1);
+  assert.equal(z500.zone.scoreMul, 1.15);
+  assert.equal(z500.zone.overclockMul, 1.5);
+
+  const z1000 = getZoneAt(1000);
+  assert.equal(z1000.zone.id, 'aurora');
+  assert.equal(z1000.loop, 1);
+  assert.equal(z1000.zoneNumber, 2);
+  assert.equal(z1000.zone.scoreMul, 1.5);
+  assert.equal(z1000.zone.overclockMul, 1.2);
+
+  const z1500 = getZoneAt(1500);
+  assert.equal(z1500.zone.id, 'highway');
+  assert.equal(z1500.loop, 2);
+  assert.equal(z1500.zoneNumber, 3);
+  assert.equal(z1500.zone.scoreMul, 1.0);
+  assert.equal(z1500.zone.overclockMul, 1.0);
+
+  assert.equal(getZoneAt(-25).zone.id, 'highway', 'negative z clamps to first zone');
+  assert.equal(getZoneAt(250).localProgress, 0.5);
+}
+
+// ── 10) 5 Chassis Builds & Behavioral Perks/Tradeoffs ────────────────────────
+{
+  const cyan = getChassisStats('cyan');
+  assert.equal(cyan.overclockGainMul, 1);
+  assert.equal(cyan.nearMissWindowBonus, 0);
+  assert.equal(cyan.disableStartShield, false);
+  assert.equal(cyan.jumpHeightMul, 1);
+  assert.equal(cyan.slamAdjacent, false);
+  assert.equal(cyan.dashCooldownMul, 1);
+  assert.equal(cyan.empSlowmoSec, 0);
+  assert.equal(cyan.laneDampingBonus, 0);
+  assert.equal(cyan.maxSpeedMul, 1);
+  assert.equal(cyan.overdriveScoreMul, 1);
+  assert.equal(cyan.overdriveCreditBonus, 0);
+  assert.equal(cyan.comboDecayMul, 1);
+
+  const magenta = getChassisStats('magenta');
+  assert.equal(magenta.disableStartShield, true);
+  assert.ok(magenta.overclockGainMul > 1, 'magenta gains more overclock per near-miss');
+  assert.ok(magenta.nearMissWindowBonus > 0);
+
+  const lime = getChassisStats('lime');
+  assert.ok(lime.dashCooldownMul > 1, 'lime has longer dash cooldown');
+  assert.equal(lime.slamAdjacent, true, 'lime air-slam shatters adjacent lanes');
+  assert.ok(lime.jumpHeightMul > 1);
+
+  const ice = getChassisStats('ice');
+  assert.ok(ice.empSlowmoSec > 0, 'ice EMP triggers slowmo');
+  assert.ok(ice.laneDampingBonus > 0);
+  assert.ok(ice.maxSpeedMul < 1);
+
+  const gold = getChassisStats('gold');
+  assert.equal(gold.overdriveScoreMul, 2);
+  assert.ok(gold.overdriveCreditBonus > 0);
+  assert.ok(gold.comboDecayMul > 1, 'gold combo decays faster');
+
+  // Verify startShield behavior in GameWorld: cyan receives shield, magenta suppresses it
+  const shieldedUpgrades = { ...defaultMeta().upgrades, startShield: 1 };
+  const cyanShielded = createGameWorld({ difficulty: 'normal', upgrades: shieldedUpgrades, cosmeticId: 'cyan' });
+  cyanShielded.start();
+  assert.equal(cyanShielded.getHud().powers.shield, true, 'cyan gets start shield');
+  cyanShielded.unmount();
+
+  const magentaShielded = createGameWorld({ difficulty: 'normal', upgrades: shieldedUpgrades, cosmeticId: 'magenta' });
+  magentaShielded.start();
+  assert.equal(magentaShielded.getHud().powers.shield, false, 'magenta disables start shield even with upgrade');
+  magentaShielded.unmount();
+
+  // Verify lime dash cooldown is longer than cyan in GameWorld
+  const cyanDash = createGameWorld({ difficulty: 'normal', upgrades: defaultMeta().upgrades, cosmeticId: 'cyan' });
+  cyanDash.start();
+  cyanDash.dash();
+  const cyanCd = cyanDash.getHud().dashCd;
+  cyanDash.unmount();
+
+  const limeDash = createGameWorld({ difficulty: 'normal', upgrades: defaultMeta().upgrades, cosmeticId: 'lime' });
+  limeDash.start();
+  limeDash.dash();
+  const limeCd = limeDash.getHud().dashCd;
+  limeDash.unmount();
+  assert.ok(limeCd > cyanCd, `lime dash cooldown (${limeCd}) must exceed cyan (${cyanCd})`);
+
+  // Verify gold faster combo decay & 2x overdrive smash score in scoreSystem
+  const cyanScore = createScoreState('normal', defaultMeta().upgrades, cyan);
+  const goldScore = createScoreState('normal', defaultMeta().upgrades, gold);
+  registerNearMiss(cyanScore, false);
+  registerNearMiss(goldScore, false);
+  tickScoreTimers(cyanScore, COMBO_DECAY_SEC / gold.comboDecayMul + 0.05);
+  tickScoreTimers(goldScore, COMBO_DECAY_SEC / gold.comboDecayMul + 0.05);
+  assert.equal(cyanScore.combo, 1, 'cyan combo should still be active');
+  assert.equal(goldScore.combo, 0, 'gold combo must decay faster');
+
+  const cyanOd = createScoreState('normal', defaultMeta().upgrades, cyan);
+  const goldOd = createScoreState('normal', defaultMeta().upgrades, gold);
+  registerSmash(cyanOd, true);
+  registerSmash(goldOd, true);
+  assert.equal(goldOd.score, cyanOd.score * 2, 'gold overdrive smash awards 2x score');
+
+  // Verify magenta gains more overclock per near-miss than cyan in headless GameWorld
+  const random = Math.random;
+  try {
+    const runOneJump = (cosmeticId) => {
+      Math.random = () => 0.2;
+      const w = createGameWorld({ difficulty: 'rush', upgrades: defaultMeta().upgrades, cosmeticId });
+      w.start();
+      w.nudgeLane(-1);
+      w.step(1.8);
+      w.jump();
+      w.step(0.5);
+      const oc = w.getHud().overclock;
+      w.unmount();
+      return oc;
+    };
+    const cyanOc = runOneJump('cyan');
+    const magentaOc = runOneJump('magenta');
+    assert.ok(cyanOc > 0, 'near-miss should charge overclock');
+    assert.ok(
+      magentaOc > cyanOc,
+      `magenta overclock (${magentaOc}) must exceed cyan (${cyanOc}) on identical near-miss`,
+    );
+  } finally {
+    Math.random = random;
+  }
+}
+
+// ── 11) Air-Slam Shockwave & Lime Adjacent-Lane Shatter ──────────────────────
+{
+  const random = Math.random;
+  try {
+    // Lane 0 cone at 72m: cyan in lane 0 jumps then dashes at ~66m to air-slam shatter it
+    Math.random = () => 0.2;
+    const world = createGameWorld({ difficulty: 'normal', upgrades: defaultMeta().upgrades, cosmeticId: 'cyan' });
+    world.start();
+    world.nudgeLane(-1);
+    while (world.getHud().distance < 65 && world.getPhase() === 'running') {
+      world.step(0.05);
+    }
+    world.jump();
+    assert.equal(world.getHud().jumpAir, true);
+    world.dash();
+    const afterSlam = world.getHud();
+    assert.equal(afterSlam.jumpAir, false, 'air-slam cancels airborne state');
+    assert.equal(afterSlam.smashes, 1, 'air-slam shatters jumpable cone ahead');
+    assert.equal(afterSlam.toast, 'slam');
+    assert.ok(afterSlam.overclock >= SLAM_SHATTER_CHARGE, 'air-slam shatter grants overclock charge');
+    world.step(0.25);
+    assert.ok(world.getHud().distance > 74, 'should have driven past the 72m shattered cone position');
+    assert.equal(world.getPhase(), 'running', 'driving through shattered cone must not crash');
+    world.unmount();
+
+    // Adjacent lane test: cone is in lane 0 at 72m while player stays in lane 1 (middle)
+    const testAdjacentSlam = (cosmeticId) => {
+      Math.random = () => 0.2;
+      const w = createGameWorld({ difficulty: 'normal', upgrades: defaultMeta().upgrades, cosmeticId });
+      w.start();
+      while (w.getHud().distance < 65 && w.getPhase() === 'running') {
+        w.step(0.05);
+      }
+      w.jump();
+      w.dash();
+      const smashes = w.getHud().smashes;
+      w.unmount();
+      return smashes;
+    };
+    assert.equal(testAdjacentSlam('cyan'), 0, 'cyan air-slam should not shatter adjacent lane obstacle');
+    assert.equal(testAdjacentSlam('lime'), 1, 'lime air-slam must shatter adjacent lane jumpable obstacle');
+  } finally {
+    Math.random = random;
+  }
+}
+
+// ── 12) Overclock Gauge, 50% EMP Pulse & 100% Overdrive ──────────────────────
+{
+  const random = Math.random;
+  try {
+    // Helper: jump over deterministic lane-0 cones in chill mode (at ~72, 96.0, 119.7, 143.1m)
+    const chargeViaCones = (world, targetOverclock) => {
+      const coneZs = [72, 96.02, 119.73, 143.13];
+      let nextIdx = 0;
+      world.nudgeLane(-1);
+      for (let i = 0; i < 600 && world.getPhase() === 'running'; i++) {
+        const hud = world.getHud();
+        if (hud.overclock >= targetOverclock) break;
+        if (nextIdx < coneZs.length && hud.distance >= coneZs[nextIdx] - 5 && !hud.jumpAir) {
+          world.jump();
+          nextIdx += 1;
+        }
+        world.step(0.05);
+      }
+    };
+
+    // 12a) Under 50% overclock -> triggerOverclock returns false
+    Math.random = () => 0.2;
+    const empWorld = createGameWorld({ difficulty: 'chill', upgrades: defaultMeta().upgrades, cosmeticId: 'cyan' });
+    empWorld.start();
+    assert.equal(empWorld.getHud().overclock, 0);
+    assert.equal(empWorld.getHud().empReady, false);
+    assert.equal(empWorld.triggerOverclock(), false, 'EMP must not fire below 50% overclock');
+
+    // Charge to >= 50% (< 100%) and fire EMP while 4th cone at ~143m is ahead within EMP_RANGE_Z
+    chargeViaCones(empWorld, EMP_COST);
+    const beforeEmp = empWorld.getHud();
+    assert.ok(beforeEmp.overclock >= EMP_COST && beforeEmp.overclock < 100, `expected EMP window, got ${beforeEmp.overclock}`);
+    assert.equal(beforeEmp.empReady, true);
+    assert.equal(beforeEmp.overdriveReady, false);
+
+    assert.equal(empWorld.triggerOverclock(), true, 'EMP should fire at >= 50% overclock');
+    const afterEmp = empWorld.getHud();
+    assert.ok(
+      Math.abs(afterEmp.overclock - (beforeEmp.overclock - EMP_COST)) < 1e-6,
+      'EMP must deduct 50 overclock',
+    );
+    assert.ok(afterEmp.smashes >= 1, 'EMP must shatter obstacles ahead');
+    assert.equal(afterEmp.powers.slowmo, 0, 'cyan EMP does not trigger slowmo');
+    // Drive until crash to inspect RunResult.emps counter
+    for (let i = 0; i < 600 && empWorld.getPhase() === 'running'; i++) empWorld.step(0.05);
+    assert.equal(empWorld.getPhase(), 'over');
+    assert.equal(empWorld.getResult().emps, 1, 'RunResult.emps must record EMP activation');
+    assert.ok(empWorld.getResult().smashes >= 1, 'RunResult.smashes must record EMP shatters');
+    empWorld.unmount();
+
+    // 12b) Ice chassis triggers slowmo when EMP fires
+    Math.random = () => 0.2;
+    const iceWorld = createGameWorld({ difficulty: 'chill', upgrades: defaultMeta().upgrades, cosmeticId: 'ice' });
+    iceWorld.start();
+    chargeViaCones(iceWorld, EMP_COST);
+    assert.equal(iceWorld.triggerOverclock(), true);
+    assert.ok(iceWorld.getHud().powers.slowmo > 0, 'ice chassis EMP must activate slowmo');
+    iceWorld.unmount();
+
+    // 12c) Overdrive at 100% (using magenta 1.35x charge to hit 100% on the 4th cone at ~143m)
+    Math.random = () => 0.2;
+    const odWorld = createGameWorld({ difficulty: 'chill', upgrades: defaultMeta().upgrades, cosmeticId: 'magenta' });
+    odWorld.start();
+    chargeViaCones(odWorld, 100);
+    const beforeOd = odWorld.getHud();
+    assert.equal(beforeOd.overclock, 100, 'should reach full 100% overclock');
+    assert.equal(beforeOd.overdriveReady, true);
+
+    assert.equal(odWorld.triggerOverclock(), true, 'Overdrive should activate at 100%');
+    const afterOd = odWorld.getHud();
+    assert.equal(afterOd.overclock, 0, 'Overdrive consumes full overclock gauge');
+    assert.equal(afterOd.overdriveT, OVERDRIVE_DURATION, 'Overdrive sets overdriveT > 0');
+    assert.equal(afterOd.toast, 'overdrive');
+
+    // Drive straight through upcoming obstacles without jumping/dodging while Overdrive is active
+    const smashesBefore = afterOd.smashes;
+    let smashedDuringOd = false;
+    for (let i = 0; i < 160 && odWorld.getPhase() === 'running'; i++) {
+      odWorld.step(0.05);
+      const h = odWorld.getHud();
+      if (h.overdriveT > 0 && h.smashes > smashesBefore) {
+        smashedDuringOd = true;
+        break;
+      }
+      if (h.overdriveT <= 0) break;
+    }
+    assert.equal(odWorld.getPhase(), 'running', 'colliding during Overdrive must shatter instead of crashing');
+    assert.equal(smashedDuringOd, true, 'Overdrive must shatter collided obstacles');
+
+    // Let Overdrive expire and crash to verify RunResult.overdrives increments
+    odWorld.nudgeLane(1);
+    for (let i = 0; i < 600 && odWorld.getPhase() === 'running'; i++) odWorld.step(0.05);
+    assert.equal(odWorld.getPhase(), 'over');
+    assert.equal(odWorld.getResult().overdrives, 1, 'RunResult.overdrives must record Overdrive activation');
+    assert.ok(odWorld.getResult().smashes >= 1);
+    odWorld.unmount();
+  } finally {
+    Math.random = random;
+  }
+}
+
+// ── 13) Multi-Contract Pursuit, Airstrike Lock & EMP Pushback ────────────────
+{
+  assert.deepEqual(
+    PURSUIT_CONTRACTS.map((c) => c.id),
+    ['sunset', 'empLine', 'auroraHunt', 'zeroWanted'],
+  );
+
+  // Strictly increasing finish distances and airstrike enablement
+  for (let i = 1; i < PURSUIT_CONTRACTS.length; i++) {
+    assert.ok(
+      PURSUIT_CONTRACTS[i].finish > PURSUIT_CONTRACTS[i - 1].finish,
+      `contract ${PURSUIT_CONTRACTS[i].id} finish must exceed ${PURSUIT_CONTRACTS[i - 1].id}`,
+    );
+  }
+  assert.equal(getPursuitContract('sunset').airstrikeEnabled, false);
+  assert.equal(getPursuitContract('empLine').airstrikeEnabled, true);
+  assert.equal(getPursuitContract('auroraHunt').airstrikeEnabled, true);
+  assert.equal(getPursuitContract('zeroWanted').airstrikeEnabled, true);
+
+  // applyPursuitEmp: +12 gap clamped at 100 and cancels active airstrike lock
+  const empRun = startPursuit('empLine');
+  empRun.gap = 50;
+  empRun.airstrikeLane = 1;
+  empRun.airstrikeTimer = 0.8;
+  applyPursuitEmp(empRun, 200, 35);
+  assert.equal(empRun.gap, 50 + PURSUIT_EMP_PUSH);
+  assert.equal(empRun.airstrikeLane, null, 'EMP must cancel active airstrike lock');
+  assert.equal(empRun.airstrikeTimer, 0);
+
+  empRun.gap = 95;
+  applyPursuitEmp(empRun, 250, 35);
+  assert.equal(empRun.gap, 100, 'EMP gap push must clamp at 100');
+
+  // tickPursuitAirstrike: sunset stays 'none'
+  const sunsetRun = startPursuit('sunset');
+  assert.equal(tickPursuitAirstrike(sunsetRun, 10, 1, 100, 30), 'none');
+
+  // tickPursuitAirstrike: warn -> dodged (+5 gap, airstrikeDodges++)
+  const dodgeRun = startPursuit('empLine');
+  dodgeRun.gap = 60;
+  dodgeRun.airstrikeCooldown = 0.1;
+  assert.equal(tickPursuitAirstrike(dodgeRun, 0.2, 1, 150, 32), 'warn');
+  assert.equal(dodgeRun.airstrikeLane, 1);
+  assert.equal(dodgeRun.airstrikeTimer, dodgeRun.airstrikeWarnSec);
+  // Switch to lane 2 before warning expires
+  assert.equal(tickPursuitAirstrike(dodgeRun, dodgeRun.airstrikeWarnSec + 0.05, 2, 190, 32), 'dodged');
+  assert.equal(dodgeRun.gap, 65, 'dodging airstrike grants +5m gap');
+  assert.equal(dodgeRun.airstrikeDodges, 1);
+  assert.equal(dodgeRun.airstrikeLane, null);
+
+  // tickPursuitAirstrike: warn -> hit (-14 gap, hits++)
+  const hitRun = startPursuit('auroraHunt');
+  hitRun.gap = 50;
+  hitRun.airstrikeCooldown = 0.05;
+  assert.equal(tickPursuitAirstrike(hitRun, 0.1, 0, 200, 34), 'warn');
+  assert.equal(hitRun.airstrikeLane, 0);
+  // Stay in locked lane 0 until impact
+  assert.equal(tickPursuitAirstrike(hitRun, hitRun.airstrikeWarnSec + 0.05, 0, 240, 34), 'hit');
+  assert.equal(hitRun.gap, 36, 'airstrike hit deducts 14m gap');
+  assert.equal(hitRun.hits, 1);
+  assert.equal(hitRun.airstrikeLane, null);
+
+  // pursuitContractRecord isolation & sunset delegation
+  const store = new Map();
+  globalThis.window = {
+    localStorage: {
+      getItem: (key) => store.get(key),
+      setItem: (key, value) => store.set(key, value),
+    },
+  };
+  try {
+    assert.equal(pursuitContractRecord('sunset', 'normal', 2), 2);
+    assert.equal(pursuitRecord('normal'), 2, 'sunset must delegate to pursuitRecord');
+    assert.equal(pursuitRecord('normal', 3), 3);
+    assert.equal(pursuitContractRecord('sunset', 'normal'), 3, 'sunset must read back pursuitRecord');
+
+    assert.equal(pursuitContractRecord('empLine', 'normal', 2), 2);
+    assert.equal(pursuitContractRecord('empLine', 'normal', 1), 2, 'weaker stars must not overwrite');
+    assert.equal(pursuitContractRecord('empLine', 'rush'), 0, 'difficulties must be isolated per contract');
+    assert.equal(pursuitContractRecord('auroraHunt', 'normal'), 0, 'contracts must be isolated from each other');
+    assert.equal(pursuitContractRecord('zeroWanted', 'rush', 3), 3);
+    assert.equal(pursuitContractRecord('zeroWanted', 'rush'), 3);
+  } finally {
+    delete globalThis.window;
+  }
+
+  // Headless GameWorld integration for non-sunset contract ('empLine') + airstrike HUD warning
+  const contractWorld = createGameWorld({
+    difficulty: 'normal',
+    upgrades: defaultMeta().upgrades,
+    cosmeticId: 'cyan',
+    pursuit: true,
+    contractId: 'empLine',
+  });
+  contractWorld.start();
+  assert.equal(contractWorld.getHud().pursuit.contractId, 'empLine');
+  assert.equal(contractWorld.getHud().pursuit.finish, 1180);
+  let sawAirstrikeWarn = false;
+  for (let i = 0; i < 120 && contractWorld.getPhase() === 'running'; i++) {
+    contractWorld.step(0.05);
+    if (contractWorld.getHud().airstrikeWarn !== null) {
+      sawAirstrikeWarn = true;
+      break;
+    }
+  }
+  assert.equal(sawAirstrikeWarn, true, 'empLine pursuit should emit airstrikeWarn telemetry');
+  contractWorld.unmount();
+}
+
+// ── 14) New Daily Missions (emp, overdrive, smash) ───────────────────────────
+{
+  const poolKinds = new Set(MISSION_POOL.map((m) => m.kind));
+  assert.ok(poolKinds.has('emp'), 'MISSION_POOL must include emp mission');
+  assert.ok(poolKinds.has('overdrive'), 'MISSION_POOL must include overdrive mission');
+  assert.ok(poolKinds.has('smash'), 'MISSION_POOL must include smash mission');
+
+  const empDef = MISSION_POOL.find((m) => m.kind === 'emp');
+  const odDef = MISSION_POOL.find((m) => m.kind === 'overdrive');
+  const smashDef = MISSION_POOL.find((m) => m.kind === 'smash');
+
+  const baseMeta = defaultMeta();
+  const seededMeta = {
+    ...baseMeta,
+    missions: [empDef, odDef, smashDef].map((def) => ({
+      id: `${baseMeta.missionsDate}:${def.id}`,
+      kind: def.kind,
+      label: def.label,
+      target: def.target,
+      reward: def.reward,
+      progress: 0,
+      claimed: false,
+    })),
+  };
+
+  const afterPartial = applyRunToMissions(seededMeta, {
+    nearMiss: 0,
+    perfect: 0,
+    distance: 200,
+    credits: 30,
+    powerups: 0,
+    fever: 0,
+    dash: 1,
+    score: 800,
+    emps: 2,
+    overdrives: 1,
+    smashes: 5,
+  });
+  assert.equal(afterPartial.missions.find((m) => m.kind === 'emp').progress, 2);
+  assert.equal(afterPartial.missions.find((m) => m.kind === 'overdrive').progress, 1);
+  assert.equal(afterPartial.missions.find((m) => m.kind === 'smash').progress, 5);
+
+  const afterRecord = recordRunEnd(afterPartial, {
+    score: 2000,
+    distance: 500,
+    avoids: 6,
+    perfects: 2,
+    pickups: 1,
+    powerups: 1,
+    dashes: 3,
+    reachedFever: true,
+    creditsEarned: 60,
+    emps: 99,
+    overdrives: 99,
+    smashes: 99,
+  });
+  assert.equal(afterRecord.missions.find((m) => m.kind === 'emp').progress, empDef.target);
+  assert.equal(afterRecord.missions.find((m) => m.kind === 'overdrive').progress, odDef.target);
+  assert.equal(afterRecord.missions.find((m) => m.kind === 'smash').progress, smashDef.target);
 }
 
 console.log('check-depth: ok');

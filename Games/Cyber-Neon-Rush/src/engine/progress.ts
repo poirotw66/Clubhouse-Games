@@ -24,7 +24,38 @@ export type MissionKind =
   | 'fever'
   | 'dash'
   | 'score'
-  | 'perfect';
+  | 'perfect'
+  | 'emp'
+  | 'overdrive'
+  | 'smash';
+
+export interface ChassisStats {
+  overclockGainMul: number;
+  nearMissWindowBonus: number;
+  disableStartShield: boolean;
+  jumpHeightMul: number;
+  slamAdjacent: boolean;
+  dashCooldownMul: number;
+  empSlowmoSec: number;
+  laneDampingBonus: number;
+  maxSpeedMul: number;
+  overdriveScoreMul: number;
+  overdriveCreditBonus: number;
+  comboDecayMul: number;
+}
+
+export interface CosmeticEntry {
+  name: string;
+  cost: number;
+  body: number;
+  emissive: number;
+  trail: number;
+  codename: string;
+  archetype: string;
+  perk: string;
+  tradeoff: string;
+  stats: ChassisStats;
+}
 
 export interface MissionDef {
   id: string;
@@ -80,16 +111,107 @@ export const UPGRADE_LABELS: Record<UpgradeId, { name: string; desc: string }> =
   nearMissBonus: { name: '擦身加分', desc: '近距離閃避分數更高' },
 };
 
-export const COSMETIC_CATALOG: Record<
-  CosmeticId,
-  { name: string; cost: number; body: number; emissive: number; trail: number }
-> = {
-  cyan: { name: '青霓', cost: 0, body: 0xffffff, emissive: 0x22d3ee, trail: 0x22d3ee },
-  magenta: { name: '洋紅脈衝', cost: 180, body: 0xffe4f0, emissive: 0xf472b6, trail: 0xf472b6 },
-  lime: { name: '酸綠軌跡', cost: 220, body: 0xf7fee7, emissive: 0xa3e635, trail: 0xa3e635 },
-  gold: { name: '鎏金夜航', cost: 450, body: 0xfff7ed, emissive: 0xfbbf24, trail: 0xfacc15 },
-  ice: { name: '極光冰霜', cost: 380, body: 0xecfeff, emissive: 0x67e8f9, trail: 0xa5f3fc },
+const BASE_CHASSIS_STATS: ChassisStats = {
+  overclockGainMul: 1,
+  nearMissWindowBonus: 0,
+  disableStartShield: false,
+  jumpHeightMul: 1,
+  slamAdjacent: false,
+  dashCooldownMul: 1,
+  empSlowmoSec: 0,
+  laneDampingBonus: 0,
+  maxSpeedMul: 1,
+  overdriveScoreMul: 1,
+  overdriveCreditBonus: 0,
+  comboDecayMul: 1,
 };
+
+export const COSMETIC_CATALOG: Record<CosmeticId, CosmeticEntry> = {
+  cyan: {
+    name: '青霓',
+    cost: 0,
+    body: 0xffffff,
+    emissive: 0x22d3ee,
+    trail: 0x22d3ee,
+    codename: 'INTERCEPTOR',
+    archetype: '全能平衡',
+    perk: '全項數值均衡無短板，操控穩定可靠',
+    tradeoff: '無額外特殊加成',
+    stats: { ...BASE_CHASSIS_STATS },
+  },
+  magenta: {
+    name: '洋紅脈衝',
+    cost: 180,
+    body: 0xffe4f0,
+    emissive: 0xf472b6,
+    trail: 0xf472b6,
+    codename: 'DRIFT BLADE',
+    archetype: '極限擦車流',
+    perk: '擦車充能 +35%、判定更寬',
+    tradeoff: '無法觸發起步護盾',
+    stats: {
+      ...BASE_CHASSIS_STATS,
+      overclockGainMul: 1.35,
+      nearMissWindowBonus: 0.25,
+      disableStartShield: true,
+    },
+  },
+  lime: {
+    name: '酸綠軌跡',
+    cost: 220,
+    body: 0xf7fee7,
+    emissive: 0xa3e635,
+    trail: 0xa3e635,
+    codename: 'HOPPER',
+    archetype: '空中特技流',
+    perk: '跳躍更高、空中下墜震波破相鄰車道矮障',
+    tradeoff: '衝刺冷卻 +15%',
+    stats: {
+      ...BASE_CHASSIS_STATS,
+      jumpHeightMul: 1.18,
+      slamAdjacent: true,
+      dashCooldownMul: 1.15,
+    },
+  },
+  gold: {
+    name: '鎏金夜航',
+    cost: 450,
+    body: 0xfff7ed,
+    emissive: 0xfbbf24,
+    trail: 0xfacc15,
+    codename: 'OVERLORD',
+    archetype: '高風險刷分流',
+    perk: '超頻撞障雙倍分數與額外霓虹幣',
+    tradeoff: '連擊衰退加快 25%',
+    stats: {
+      ...BASE_CHASSIS_STATS,
+      overdriveScoreMul: 2.0,
+      overdriveCreditBonus: 2,
+      comboDecayMul: 1.25,
+    },
+  },
+  ice: {
+    name: '極光冰霜',
+    cost: 380,
+    body: 0xecfeff,
+    emissive: 0x67e8f9,
+    trail: 0xa5f3fc,
+    codename: 'CHRONO',
+    archetype: '控場穩健流',
+    perk: 'EMP 附帶 1.2 秒時空減速、切道更穩',
+    tradeoff: '極速 -6%',
+    stats: {
+      ...BASE_CHASSIS_STATS,
+      empSlowmoSec: 1.2,
+      laneDampingBonus: 4,
+      maxSpeedMul: 0.94,
+    },
+  },
+};
+
+export function getChassisStats(id: CosmeticId): ChassisStats {
+  return (COSMETIC_CATALOG[id] ?? COSMETIC_CATALOG.cyan).stats;
+}
 
 export const MISSION_POOL: MissionDef[] = [
   { id: 'nm10', kind: 'nearMiss', label: '單局擦身閃避 10 次', target: 10, reward: 80 },
@@ -105,6 +227,9 @@ export const MISSION_POOL: MissionDef[] = [
   { id: 'score3k', kind: 'score', label: '單局得分 3,000', target: 3000, reward: 120 },
   { id: 'score6k', kind: 'score', label: '單局得分 6,000', target: 6000, reward: 200 },
   { id: 'perfect5', kind: 'perfect', label: '單局完美閃避 5 次', target: 5, reward: 110 },
+  { id: 'emp3', kind: 'emp', label: '單局釋放 3 次 EMP', target: 3, reward: 120 },
+  { id: 'od2', kind: 'overdrive', label: '單局開啟 2 次超頻狂熱', target: 2, reward: 160 },
+  { id: 'smash8', kind: 'smash', label: '單局擊碎 8 個障礙', target: 8, reward: 140 },
 ];
 
 function emptyUpgrades(): UpgradeLevels {
@@ -143,7 +268,10 @@ function isMissionKind(v: unknown): v is MissionKind {
     v === 'fever' ||
     v === 'dash' ||
     v === 'score' ||
-    v === 'perfect'
+    v === 'perfect' ||
+    v === 'emp' ||
+    v === 'overdrive' ||
+    v === 'smash'
   );
 }
 
@@ -331,6 +459,9 @@ export interface RunMissionStats {
   fever: number;
   dash: number;
   score: number;
+  emps?: number;
+  overdrives?: number;
+  smashes?: number;
 }
 
 export function applyRunToMissions(meta: MetaSave, stats: RunMissionStats): MetaSave {
@@ -362,6 +493,15 @@ export function applyRunToMissions(meta: MetaSave, stats: RunMissionStats): Meta
         break;
       case 'score':
         add = stats.score;
+        break;
+      case 'emp':
+        add = stats.emps ?? 0;
+        break;
+      case 'overdrive':
+        add = stats.overdrives ?? 0;
+        break;
+      case 'smash':
+        add = stats.smashes ?? 0;
         break;
       default:
         add = 0;
@@ -441,6 +581,9 @@ export function recordRunEnd(
     dashes: number;
     reachedFever: boolean;
     creditsEarned: number;
+    emps?: number;
+    overdrives?: number;
+    smashes?: number;
   },
 ): MetaSave {
   let next: MetaSave = {
@@ -459,6 +602,9 @@ export function recordRunEnd(
     fever: result.reachedFever ? 1 : 0,
     dash: result.dashes,
     score: result.score,
+    emps: result.emps,
+    overdrives: result.overdrives,
+    smashes: result.smashes,
   });
   saveMeta(next);
   return next;

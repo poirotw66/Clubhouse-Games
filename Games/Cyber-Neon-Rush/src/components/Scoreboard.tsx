@@ -6,8 +6,21 @@ interface ScoreboardProps {
   hud: HudSnapshot;
   visible: boolean;
   onOpenLore?: () => void;
+  onTriggerOverclock?: () => void;
 }
 
-export function Scoreboard({ hud, visible, onOpenLore }: ScoreboardProps): ReactElement | null {
-  return <CockpitHud hud={hud} visible={visible} onOpenLore={onOpenLore} />;
+export function Scoreboard({
+  hud,
+  visible,
+  onOpenLore,
+  onTriggerOverclock,
+}: ScoreboardProps): ReactElement | null {
+  return (
+    <CockpitHud
+      hud={hud}
+      visible={visible}
+      onOpenLore={onOpenLore}
+      onTriggerOverclock={onTriggerOverclock}
+    />
+  );
 }

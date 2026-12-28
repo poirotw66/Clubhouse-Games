@@ -7,13 +7,19 @@ import {
   DISTANCE_SCORE_PER_M,
   FEVER_COMBO,
   NEAR_MISS_SCORE,
+  OVERDRIVE_DURATION,
   PERFECT_MISS_SCORE,
   POWERUP_SCORE,
+  RAMP_SCORE,
   RUSH_DIFFICULTIES,
+  SLAM_SCORE,
+  SMASH_SCORE,
+  ZONE_BONUS_SCORE,
   type PowerupKind,
   type RushDifficulty,
 } from './constants.ts';
-import { nearMissScoreMul, type UpgradeLevels } from './progress.ts';
+import { nearMissScoreMul, type ChassisStats, type UpgradeLevels } from './progress.ts';
+import { ZONES, type ZoneId } from './zones.ts';
 
 export type ToastKind =
   | 'near'
@@ -26,6 +32,13 @@ export type ToastKind =
   | 'slowmo'
   | 'dash'
   | 'jump'
+  | 'emp'
+  | 'overdrive'
+  | 'slam'
+  | 'slipstream'
+  | 'ramp'
+  | 'zone'
+  | 'airstrike'
   | null;
 
 export type ActivePowerHud = {
@@ -56,10 +69,21 @@ export interface HudSnapshot {
   shake: number;
   powers: ActivePowerHud;
   scoreMulActive: number;
+  overclock: number;
+  empReady: boolean;
+  overdriveReady: boolean;
+  overdriveT: number;
+  overdriveMax: number;
+  slipstreaming: boolean;
+  zoneId: ZoneId;
+  zoneName: string;
+  zoneLoop: number;
+  smashes: number;
+  airstrikeWarn: { lane: number; progress: number } | null;
 }
 
 export interface RunResult {
-  escape?: {stars: number; grazes: number; hits: number; gap: number};
+  escape?: { stars: number; grazes: number; hits: number; gap: number };
   score: number;
   distance: number;
   avoids: number;
@@ -71,6 +95,11 @@ export interface RunResult {
   reachedFever: boolean;
   creditsEarned: number;
   isNewBest: boolean;
+  emps: number;
+  overdrives: number;
+  smashes: number;
+  zoneReached: string;
+  contractId?: string;
 }
 
 export type ModeBest = { score: number; distance: number };
@@ -87,6 +116,10 @@ export type ScoreState = {
   pickups: number;
   powerups: number;
   dashes: number;
+  emps: number;
+  overdrives: number;
+  smashes: number;
+  zoneName: string;
   reachedFever: boolean;
   nearMissFlash: number;
   comboTimer: number;
@@ -98,6 +131,8 @@ export type ScoreState = {
   difficulty: RushDifficulty;
   nearMissMul: number;
   scorePowerMul: number;
+  comboDecayMul: number;
+  overdriveScoreMul: number;
 };
 
 function emptyBests(): BestsMap {
@@ -162,6 +197,7 @@ export function loadBests(): BestsMap {
 export function createScoreState(
   difficulty: RushDifficulty = 'normal',
   upgrades?: UpgradeLevels,
+  chassis?: ChassisStats,
 ): ScoreState {
   const bests = loadBests();
   return {
@@ -174,6 +210,10 @@ export function createScoreState(
     pickups: 0,
     powerups: 0,
     dashes: 0,
+    emps: 0,
+    overdrives: 0,
+    smashes: 0,
+    zoneName: ZONES[0].name,
     reachedFever: false,
     nearMissFlash: 0,
     comboTimer: COMBO_DECAY_SEC,
@@ -185,6 +225,8 @@ export function createScoreState(
     difficulty,
     nearMissMul: nearMissScoreMul(upgrades?.nearMissBonus ?? 0),
     scorePowerMul: 1,
+    comboDecayMul: chassis?.comboDecayMul ?? 1,
+    overdriveScoreMul: chassis?.overdriveScoreMul ?? 1,
   };
 }
 
@@ -243,13 +285,27 @@ function bumpCombo(state: ScoreState): void {
 function setToast(state: ScoreState, toast: ToastKind): void {
   state.toast = toast;
   state.toastTimer =
-    toast === 'fever' ? 1.25 : toast === 'perfect' ? 1.05 : toast === 'dash' ? 0.7 : 0.9;
+    toast === 'fever' || toast === 'overdrive' || toast === 'zone'
+      ? 1.25
+      : toast === 'perfect' || toast === 'emp' || toast === 'airstrike'
+        ? 1.05
+        : toast === 'dash'
+          ? 0.7
+          : 0.9;
 }
 
-export function addDistanceScore(state: ScoreState, deltaMeters: number): void {
+export function addDistanceScore(
+  state: ScoreState,
+  deltaMeters: number,
+  zoneScoreMul = 1,
+): void {
   state.distance += deltaMeters;
   state.score +=
-    deltaMeters * DISTANCE_SCORE_PER_M * comboMultiplier(state.combo) * state.scorePowerMul;
+    deltaMeters *
+    DISTANCE_SCORE_PER_M *
+    comboMultiplier(state.combo) *
+    state.scorePowerMul *
+    zoneScoreMul;
 }
 
 export function registerNearMiss(state: ScoreState, perfect: boolean): void {
@@ -283,6 +339,62 @@ export function registerDash(state: ScoreState): void {
   setToast(state, 'dash');
 }
 
+export function registerEmp(state: ScoreState): void {
+  state.emps += 1;
+  state.nearMissFlash = 1;
+  setToast(state, 'emp');
+}
+
+export function registerOverdrive(state: ScoreState): void {
+  state.overdrives += 1;
+  bumpCombo(state);
+  state.nearMissFlash = 1;
+  setToast(state, 'overdrive');
+}
+
+export function registerSmash(
+  state: ScoreState,
+  inOverdrive: boolean,
+  isSlam = false,
+): void {
+  bumpCombo(state);
+  state.smashes += 1;
+  state.nearMissFlash = 1;
+  const base = isSlam ? SLAM_SCORE : SMASH_SCORE;
+  const odMul = inOverdrive ? state.overdriveScoreMul : 1;
+  state.score += base * odMul * comboMultiplier(state.combo) * state.scorePowerMul;
+  if (isSlam) {
+    setToast(state, 'slam');
+  } else if (inOverdrive && state.toast !== 'emp') {
+    setToast(state, 'overdrive');
+  }
+}
+
+export function registerRamp(state: ScoreState): void {
+  bumpCombo(state);
+  state.nearMissFlash = 0.85;
+  state.score += RAMP_SCORE * comboMultiplier(state.combo) * state.scorePowerMul;
+  setToast(state, 'ramp');
+}
+
+export function registerZoneShift(state: ScoreState, zoneName: string): void {
+  state.zoneName = zoneName;
+  state.nearMissFlash = 1;
+  state.score += ZONE_BONUS_SCORE * comboMultiplier(state.combo) * state.scorePowerMul;
+  setToast(state, 'zone');
+}
+
+export function registerSlipstreamToast(state: ScoreState): void {
+  setToast(state, 'slipstream');
+}
+
+export function registerAirstrikeDodge(state: ScoreState): void {
+  bumpCombo(state);
+  state.nearMissFlash = 0.9;
+  state.score += PERFECT_MISS_SCORE * comboMultiplier(state.combo) * state.scorePowerMul;
+  setToast(state, 'airstrike');
+}
+
 export function breakCombo(state: ScoreState): void {
   state.combo = 0;
   state.feverLatched = false;
@@ -299,7 +411,7 @@ export function tickScoreTimers(state: ScoreState, dt: number): void {
     state.nearMissFlash = Math.max(0, state.nearMissFlash - dt * 1.15);
   }
   if (state.combo <= 0) return;
-  state.comboTimer -= dt;
+  state.comboTimer -= dt * state.comboDecayMul;
   if (state.comboTimer <= 0) {
     state.combo = Math.max(0, state.combo - 1);
     // Slower decay cadence, especially while sustaining fever
@@ -318,6 +430,16 @@ export function toHud(
     jumpAir: boolean;
     shake: number;
     powers: ActivePowerHud;
+    overclock?: number;
+    empReady?: boolean;
+    overdriveReady?: boolean;
+    overdriveT?: number;
+    overdriveMax?: number;
+    slipstreaming?: boolean;
+    zoneId?: ZoneId;
+    zoneName?: string;
+    zoneLoop?: number;
+    airstrikeWarn?: { lane: number; progress: number } | null;
   },
 ): HudSnapshot {
   return {
@@ -340,6 +462,17 @@ export function toHud(
     shake: extras.shake,
     powers: extras.powers,
     scoreMulActive: state.scorePowerMul,
+    overclock: extras.overclock ?? 0,
+    empReady: extras.empReady ?? false,
+    overdriveReady: extras.overdriveReady ?? false,
+    overdriveT: extras.overdriveT ?? 0,
+    overdriveMax: extras.overdriveMax ?? OVERDRIVE_DURATION,
+    slipstreaming: extras.slipstreaming ?? false,
+    zoneId: extras.zoneId ?? 'highway',
+    zoneName: extras.zoneName ?? state.zoneName,
+    zoneLoop: extras.zoneLoop ?? 1,
+    smashes: state.smashes,
+    airstrikeWarn: extras.airstrikeWarn ?? null,
   };
 }
 
@@ -347,9 +480,10 @@ export function finalizeRun(
   state: ScoreState,
   creditsEarned: number,
   classic = true,
+  contractId?: string,
 ): RunResult {
   const isNewBest = classic && persistBests(state.score, state.distance, state.difficulty);
-  return {
+  const res: RunResult = {
     score: Math.floor(state.score),
     distance: Math.floor(state.distance),
     avoids: state.avoids,
@@ -361,5 +495,11 @@ export function finalizeRun(
     reachedFever: state.reachedFever,
     creditsEarned,
     isNewBest,
+    emps: state.emps,
+    overdrives: state.overdrives,
+    smashes: state.smashes,
+    zoneReached: state.zoneName,
   };
+  if (contractId !== undefined) res.contractId = contractId;
+  return res;
 }

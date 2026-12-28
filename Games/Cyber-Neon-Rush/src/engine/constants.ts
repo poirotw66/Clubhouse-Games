@@ -105,6 +105,35 @@ export const EARLY_SAFE_Z = 130;
 /** First obstacle appears after this many meters. */
 export const FIRST_OBSTACLE_Z = 72;
 
+/** Overclock meter, EMP pulse, and Overdrive burst tuning. */
+export const OVERCLOCK_MAX = 100;
+export const EMP_COST = 50;
+export const OVERDRIVE_COST = 100;
+export const OVERDRIVE_DURATION = 4.2;
+export const OVERDRIVE_SMASH_EXTEND = 0.22;
+export const OVERDRIVE_MAX_EXTEND = 2.2;
+export const OVERDRIVE_SPEED_BONUS = 18;
+
+export const EMP_RANGE_Z = 52;
+export const PURSUIT_EMP_PUSH = 12;
+
+export const NEAR_MISS_CHARGE = 12;
+export const PERFECT_MISS_CHARGE = 24;
+export const SLIPSTREAM_CHARGE_PER_SEC = 22;
+export const CHARGE_STRIP_PER_SEC = 28;
+export const SLAM_SHATTER_CHARGE = 10;
+
+export const SMASH_SCORE = 260;
+export const SLAM_SCORE = 180;
+export const RAMP_SCORE = 160;
+export const ZONE_BONUS_SCORE = 400;
+export const SLIPSTREAM_SPEED_BONUS = 9;
+
+export const RAMP_JUMP_DURATION = 0.92;
+export const RAMP_JUMP_HEIGHT = 2.65;
+
+export const TRAFFIC_SPEED_RATIO = 0.42;
+
 /**
  * Lane 0 = screen-left, lane 2 = screen-right.
  * +Z chase cams in Three.js map world +X to screen-left (local +X = world -X),

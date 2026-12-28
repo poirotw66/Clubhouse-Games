@@ -11,9 +11,9 @@ export function createLaneBody(lane = 1): LaneBody {
 }
 
 /** Critically-ish damped spring toward the target lane center. */
-export function stepLaneBody(body: LaneBody, dt: number): void {
+export function stepLaneBody(body: LaneBody, dt: number, extraDamping = 0): void {
   const targetX = laneToX(body.targetLane);
-  const ax = (targetX - body.x) * LANE_SPRING - body.vx * LANE_DAMPING;
+  const ax = (targetX - body.x) * LANE_SPRING - body.vx * (LANE_DAMPING + extraDamping);
   body.vx += ax * dt;
   body.x += body.vx * dt;
   // Snap when settled to avoid micro jitter.
