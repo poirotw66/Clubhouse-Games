@@ -478,28 +478,100 @@ const assetBase = import.meta.env.BASE_URL ?? './';
 const skyTex = textureLoader.load(`${assetBase}textures/sky.jpg`);
 skyTex.colorSpace = THREE.SRGBColorSpace;
 scene.background = skyTex;
-scene.fog = new THREE.Fog(CONFIG.colors.court, 40, 140);
+scene.fog = new THREE.Fog(0x081c12, 55, 165);
 
+// Stadium outer dark-hardwood surround floor
+const outerFloor = new THREE.Mesh(
+  new THREE.PlaneGeometry(240, 240),
+  new THREE.MeshStandardMaterial({
+    color: 0x161d1f,
+    roughness: 0.78,
+    metalness: 0.08,
+  }),
+);
+outerFloor.rotation.x = -Math.PI / 2;
+outerFloor.position.y = -5.06;
+scene.add(outerFloor);
+
+// True-scale tournament emerald PVC badminton court mat (seamless matte micro-pebble texture)
 const courtTex = textureLoader.load(`${assetBase}textures/court.jpg`);
 courtTex.colorSpace = THREE.SRGBColorSpace;
 courtTex.wrapS = courtTex.wrapT = THREE.RepeatWrapping;
-courtTex.repeat.set(8, 8);
+courtTex.repeat.set(4, 10);
 const court = new THREE.Mesh(
-  new THREE.PlaneGeometry(200, 200),
+  new THREE.PlaneGeometry(36, 98),
   new THREE.MeshStandardMaterial({
     map: courtTex,
     color: 0xffffff,
-    roughness: 0.9,
-    metalness: 0.05,
+    roughness: 0.88,
+    metalness: 0.04,
   }),
 );
 court.rotation.x = -Math.PI / 2;
-court.position.y = -5.01;
+court.position.set(0, -5.01, -38);
 scene.add(court);
 
-const gridHelper = new THREE.GridHelper(200, 20, CONFIG.colors.lines, 0x225533);
-gridHelper.position.y = -5;
-scene.add(gridHelper);
+// Crisp true-scale 3D white tournament badminton court lines
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xf4fff8 });
+function addCourtLine(x, z, w, l) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), lineMat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, -4.97, z);
+  scene.add(m);
+}
+const COURT_W = 31; // doubles width (±15.5)
+const SINGLES_X = 12.6;
+const NET_Z = -40;
+const HALF_LEN = 42; // z from +2 to -82
+const LINE_W = 0.28;
+// Doubles sidelines & singles sidelines
+addCourtLine(-COURT_W / 2, NET_Z, LINE_W, HALF_LEN * 2);
+addCourtLine(COURT_W / 2, NET_Z, LINE_W, HALF_LEN * 2);
+addCourtLine(-SINGLES_X, NET_Z, LINE_W, HALF_LEN * 2);
+addCourtLine(SINGLES_X, NET_Z, LINE_W, HALF_LEN * 2);
+// Baselines & doubles long service lines
+addCourtLine(0, NET_Z + HALF_LEN, COURT_W + LINE_W, LINE_W);
+addCourtLine(0, NET_Z - HALF_LEN, COURT_W + LINE_W, LINE_W);
+addCourtLine(0, NET_Z + HALF_LEN - 5.5, COURT_W + LINE_W, LINE_W);
+addCourtLine(0, NET_Z - HALF_LEN + 5.5, COURT_W + LINE_W, LINE_W);
+// Short service lines (front & far)
+addCourtLine(0, NET_Z + 14, COURT_W + LINE_W, LINE_W);
+addCourtLine(0, NET_Z - 14, COURT_W + LINE_W, LINE_W);
+// Center service divider lines (between short service line and baseline)
+addCourtLine(0, NET_Z + 28, LINE_W, 28);
+addCourtLine(0, NET_Z - 28, LINE_W, 28);
+
+// Stadium perimeter A-boards with glowing emerald-cyan court trim
+const boardMat = new THREE.MeshStandardMaterial({ color: 0x0d1b18, roughness: 0.65, metalness: 0.2 });
+const trimMat = new THREE.MeshBasicMaterial({ color: 0x10e898 });
+function addPerimeterBoard(x, z, len, rotY) {
+  const g = new THREE.Group();
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(len, 2.2, 0.5), boardMat);
+  panel.position.y = 1.1;
+  g.add(panel);
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(len - 0.6, 0.14, 0.54), trimMat);
+  strip.position.y = 1.95;
+  g.add(strip);
+  g.position.set(x, -5.0, z);
+  g.rotation.y = rotY;
+  scene.add(g);
+}
+addPerimeterBoard(-26, -40, 88, Math.PI / 2);
+addPerimeterBoard(26, -40, 88, -Math.PI / 2);
+addPerimeterBoard(0, -90, 56, 0);
+
+// Overhead stadium lighting rig above far court for depth
+const trussMat = new THREE.MeshStandardMaterial({ color: 0x1b262c, metalness: 0.7, roughness: 0.4 });
+const trussBar = new THREE.Mesh(new THREE.BoxGeometry(58, 0.7, 0.7), trussMat);
+trussBar.position.set(0, 26, -54);
+scene.add(trussBar);
+const lampMat = new THREE.MeshBasicMaterial({ color: 0xe6fff5 });
+for (let i = -3; i <= 3; i++) {
+  if (i === 0) continue;
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.55, 1.1), lampMat);
+  lamp.position.set(i * 7.5, 25.4, -54);
+  scene.add(lamp);
+}
 
 function createNetTexture() {
   const canvas = document.createElement('canvas');
@@ -507,7 +579,7 @@ function createNetTexture() {
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, 128, 128);
-  ctx.strokeStyle = 'rgba(235, 235, 235, 0.55)';
+  ctx.strokeStyle = 'rgba(235, 245, 240, 0.62)';
   ctx.lineWidth = 2.5;
   const step = 16;
   for (let i = 0; i <= 128; i += step) {
@@ -523,15 +595,15 @@ function createNetTexture() {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(30, 3);
+  tex.repeat.set(22, 3);
   return tex;
 }
 
-const netGeo = new THREE.BoxGeometry(60, 5, 0.08);
+const netGeo = new THREE.BoxGeometry(34, 5, 0.08);
 const netMat = new THREE.MeshStandardMaterial({
   map: createNetTexture(),
   transparent: true,
-  opacity: 0.82,
+  opacity: 0.84,
   roughness: 0.6,
   metalness: 0.05,
   side: THREE.DoubleSide,
@@ -540,66 +612,171 @@ const net = new THREE.Mesh(netGeo, netMat);
 net.position.set(0, -1, -40);
 
 const tape = new THREE.Mesh(
-  new THREE.BoxGeometry(60.4, 0.28, 0.16),
+  new THREE.BoxGeometry(34.4, 0.34, 0.18),
   new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 }),
 );
 tape.position.y = 2.5;
 net.add(tape);
 
-const postGeo = new THREE.CylinderGeometry(0.35, 0.35, 5.4, 16);
+const postGeo = new THREE.CylinderGeometry(0.32, 0.36, 6.2, 16);
 const postMat = new THREE.MeshStandardMaterial({
-  color: 0xcca010,
-  metalness: 0.6,
-  roughness: 0.35,
+  color: 0xd4af37,
+  metalness: 0.68,
+  roughness: 0.28,
 });
 const leftPost = new THREE.Mesh(postGeo, postMat);
-leftPost.position.set(-30.1, 0, 0);
+leftPost.position.set(-17.1, -0.4, 0);
 net.add(leftPost);
 
 const rightPost = new THREE.Mesh(postGeo, postMat);
-rightPost.position.set(30.1, 0, 0);
+rightPost.position.set(17.1, -0.4, 0);
 net.add(rightPost);
 
 scene.add(net);
 
-// Opponent tell figure (far court)
+// Articulated 3D Opponent Athlete (far court) with per-opponent jersey palettes
+const OPPONENT_LOOKS = {
+  hao:   { jersey: 0x1e2d4d, accent: 0xe63946, shorts: 0x111827, hair: 0x1f1916, band: 0xe63946 },
+  mei:   { jersey: 0xf1f5f9, accent: 0x14b8a6, shorts: 0x134e4a, hair: 0x171d26, band: 0x2dd4bf },
+  gui:   { jersey: 0x181326, accent: 0x9333ea, shorts: 0x0f0b18, hair: 0x2a2438, band: 0xa855f7 },
+  coach: { jersey: 0x29323d, accent: 0xd4af37, shorts: 0x181c22, hair: 0x5c6470, band: 0xd4af37 },
+  lu:    { jersey: 0x283c4f, accent: 0x34d399, shorts: 0x15222e, hair: 0x1b2028, band: 0x34d399 },
+  bao:   { jersey: 0xf97316, accent: 0x111827, shorts: 0x18181b, hair: 0x2c1b12, band: 0xfb923c },
+  min:   { jersey: 0x18181b, accent: 0xfacc15, shorts: 0x09090b, hair: 0x241d17, band: 0xfacc15 },
+  king:  { jersey: 0x101014, accent: 0xfbbf24, shorts: 0x09090b, hair: 0x1a1512, band: 0xfbbf24 },
+};
+
 const opponentGroup = new THREE.Group();
-opponentGroup.position.set(0, -0.5, -62);
+opponentGroup.position.set(0, -5.0, -62);
 scene.add(opponentGroup);
 
-const oppBody = new THREE.Mesh(
-  new THREE.CylinderGeometry(1.35, 1.5, 4.2, 12),
-  new THREE.MeshStandardMaterial({ color: 0x4a6578, roughness: 0.55, metalness: 0.15 }),
+const oppShadow = new THREE.Mesh(
+  new THREE.CircleGeometry(2.6, 20),
+  new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 }),
 );
-oppBody.position.y = 1.4;
-opponentGroup.add(oppBody);
+oppShadow.rotation.x = -Math.PI / 2;
+oppShadow.position.y = 0.06;
+opponentGroup.add(oppShadow);
 
-const oppHead = new THREE.Mesh(
-  new THREE.SphereGeometry(0.85, 12, 12),
-  new THREE.MeshStandardMaterial({ color: 0xd8c4a8, roughness: 0.65 }),
-);
-oppHead.position.y = 4.0;
-opponentGroup.add(oppHead);
+const oppRig = new THREE.Group();
+opponentGroup.add(oppRig);
 
+const oppJerseyMat = new THREE.MeshStandardMaterial({ color: 0x1e2d4d, roughness: 0.52, metalness: 0.1 });
+const oppAccentMat = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.42, metalness: 0.15 });
+const oppShortsMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.65 });
+const oppSkinMat = new THREE.MeshStandardMaterial({ color: 0xf0c7a4, roughness: 0.62 });
+const oppHairMat = new THREE.MeshStandardMaterial({ color: 0x1f1916, roughness: 0.72 });
+const oppBandMat = new THREE.MeshStandardMaterial({ color: 0xe63946, emissive: 0x440808, roughness: 0.4 });
+const oppShoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+
+// Legs & athletic stance
+const oppLegL = new THREE.Group();
+oppLegL.position.set(-0.75, 2.7, 0);
+const legMeshL = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.3, 2.4, 10), oppSkinMat);
+legMeshL.position.y = -1.2;
+const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.45, 1.3), oppShoeMat);
+shoeL.position.set(0, -2.45, 0.25);
+oppLegL.add(legMeshL, shoeL);
+oppRig.add(oppLegL);
+
+const oppLegR = new THREE.Group();
+oppLegR.position.set(0.75, 2.7, 0);
+const legMeshR = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.3, 2.4, 10), oppSkinMat);
+legMeshR.position.y = -1.2;
+const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.45, 1.3), oppShoeMat);
+shoeR.position.set(0, -2.45, 0.25);
+oppLegR.add(legMeshR, shoeR);
+oppRig.add(oppLegR);
+
+// Shorts + Upper Body Torso
+const oppShorts = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.32, 1.4, 12), oppShortsMat);
+oppShorts.position.y = 3.1;
+oppRig.add(oppShorts);
+
+const oppTorsoPivot = new THREE.Group();
+oppTorsoPivot.position.y = 3.7;
+oppRig.add(oppTorsoPivot);
+
+const oppBody = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.08, 3.1, 14), oppJerseyMat);
+oppBody.position.y = 1.55;
+oppTorsoPivot.add(oppBody);
+
+// Jersey V-stripe accent across chest
+const oppStripe = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.55, 1.85), oppAccentMat);
+oppStripe.position.set(0, 2.3, 0.15);
+oppTorsoPivot.add(oppStripe);
+
+// Head + Hair + Headband
+const oppHead = new THREE.Mesh(new THREE.SphereGeometry(0.95, 16, 14), oppSkinMat);
+oppHead.position.y = 4.05;
+oppTorsoPivot.add(oppHead);
+
+const oppHair = new THREE.Mesh(new THREE.SphereGeometry(1.01, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), oppHairMat);
+oppHair.position.set(0, 4.15, -0.05);
+oppTorsoPivot.add(oppHair);
+
+const oppHeadband = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.14, 8, 24), oppBandMat);
+oppHeadband.rotation.x = Math.PI / 2;
+oppHeadband.position.y = 4.35;
+oppTorsoPivot.add(oppHeadband);
+
+// Balancing Left Arm
+const oppArmL = new THREE.Group();
+oppArmL.position.set(-1.65, 2.75, 0.2);
+const armLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 2.3, 10), oppSkinMat);
+armLMesh.position.y = -1.05;
+const sleeveL = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.8, 10), oppAccentMat);
+sleeveL.position.y = -0.2;
+oppArmL.add(armLMesh, sleeveL);
+oppArmL.rotation.z = 0.4;
+oppTorsoPivot.add(oppArmL);
+
+// Articulated Right Racket Arm & Pro Smash Racket
 const oppRacketPivot = new THREE.Group();
-oppRacketPivot.position.set(1.8, 2.8, 0.6);
-opponentGroup.add(oppRacketPivot);
+oppRacketPivot.position.set(1.65, 2.75, 0.3);
+oppTorsoPivot.add(oppRacketPivot);
 
+const sleeveR = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.8, 10), oppAccentMat);
+sleeveR.position.y = 0.25;
+const armRMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 2.1, 10), oppSkinMat);
+armRMesh.position.y = 1.2;
+const oppShaft = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.08, 0.08, 2.2, 8),
+  new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.7, roughness: 0.3 }),
+);
+oppShaft.position.y = 2.6;
 const oppRacket = new THREE.Mesh(
-  new THREE.TorusGeometry(1.6, 0.18, 6, 24),
+  new THREE.TorusGeometry(1.45, 0.17, 8, 28),
   new THREE.MeshStandardMaterial({
     color: 0xff5555,
     emissive: 0xff2222,
-    emissiveIntensity: 0.85,
+    emissiveIntensity: 0.9,
   }),
 );
-oppRacket.scale.set(1, 1.25, 1);
-oppRacket.position.y = 2.6;
-oppRacketPivot.add(oppRacket);
+oppRacket.scale.set(1, 1.28, 1);
+oppRacket.position.y = 4.65;
+const oppStrings = new THREE.Mesh(
+  new THREE.CircleGeometry(1.38, 20),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, side: THREE.DoubleSide }),
+);
+oppStrings.scale.set(1, 1.28, 1);
+oppStrings.position.y = 4.65;
+oppRacketPivot.add(sleeveR, armRMesh, oppShaft, oppRacket, oppStrings);
 
-const oppTellLight = new THREE.PointLight(0xff3333, 0, 48);
-oppTellLight.position.set(0, 3.5, 4);
+const oppTellLight = new THREE.PointLight(0xff3333, 0, 52);
+oppTellLight.position.set(0, 7.5, 4);
 opponentGroup.add(oppTellLight);
+
+function applyOpponentVisual(opponentId) {
+  const look = OPPONENT_LOOKS[opponentId] || OPPONENT_LOOKS.hao;
+  oppJerseyMat.color.setHex(look.jersey);
+  oppAccentMat.color.setHex(look.accent);
+  oppShortsMat.color.setHex(look.shorts);
+  oppHairMat.color.setHex(look.hair);
+  oppBandMat.color.setHex(look.band);
+  oppBandMat.emissive.setHex(look.band);
+  oppBandMat.emissiveIntensity = 0.22;
+}
 
 const playerGroup = new THREE.Group();
 playerGroup.position.set(2, -2.5, 4);
@@ -618,10 +795,26 @@ function updateRacketOrientation() {
   racketVisuals.rotation.z = state.handedness === 'left' ? -Math.PI / 2 : Math.PI / 2;
 }
 
-const frameMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.racketFrame, roughness: 0.4 });
-const frame = new THREE.Mesh(new THREE.TorusGeometry(2, 0.15, 8, 32), frameMat);
+// Pro Carbon-Fiber Isometric Badminton Racket with Emerald-Cyan Accent Trim
+const frameMat = new THREE.MeshStandardMaterial({
+  color: 0x162438,
+  roughness: 0.26,
+  metalness: 0.72,
+});
+const frameAccentMat = new THREE.MeshStandardMaterial({
+  color: 0x00e5ff,
+  emissive: 0x005c70,
+  emissiveIntensity: 0.55,
+  roughness: 0.25,
+  metalness: 0.6,
+});
+const frame = new THREE.Mesh(new THREE.TorusGeometry(2, 0.145, 10, 40), frameMat);
 frame.scale.set(1, 1.3, 1);
 racketVisuals.add(frame);
+
+const frameTrim = new THREE.Mesh(new THREE.TorusGeometry(2.07, 0.045, 8, 40), frameAccentMat);
+frameTrim.scale.set(1, 1.3, 1);
+racketVisuals.add(frameTrim);
 
 function createStringTexture() {
   const canvas = document.createElement('canvas');
@@ -629,9 +822,11 @@ function createStringTexture() {
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, 512, 512);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 4;
-  const step = 32;
+
+  // Fine high-tension string grid
+  ctx.strokeStyle = 'rgba(240, 250, 255, 0.82)';
+  ctx.lineWidth = 3;
+  const step = 28;
   for (let i = 0; i <= 512; i += step) {
     ctx.beginPath();
     ctx.moveTo(i, 0);
@@ -642,39 +837,77 @@ function createStringTexture() {
     ctx.lineTo(512, i);
     ctx.stroke();
   }
+
+  // Subtle luminous sweet-spot emblem & precision crosshair at string center
+  const cx = 256;
+  const cy = 256;
+  const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 118);
+  grad.addColorStop(0, 'rgba(0, 255, 170, 0.28)');
+  grad.addColorStop(0.65, 'rgba(0, 229, 255, 0.1)');
+  grad.addColorStop(1, 'rgba(0, 229, 255, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 118, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(0, 255, 170, 0.65)';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 62, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(cx - 22, cy);
+  ctx.lineTo(cx + 22, cy);
+  ctx.moveTo(cx, cy - 22);
+  ctx.lineTo(cx, cy + 22);
+  ctx.stroke();
+
   return new THREE.CanvasTexture(canvas);
 }
 
 const strings = new THREE.Mesh(
-  new THREE.CircleGeometry(1.9, 32),
+  new THREE.CircleGeometry(1.92, 36),
   new THREE.MeshBasicMaterial({
     map: createStringTexture(),
     color: CONFIG.colors.racketString,
     transparent: true,
-    opacity: 0.7,
+    opacity: 0.72,
     side: THREE.DoubleSide,
   }),
 );
 strings.scale.set(1, 1.3, 1);
 racketVisuals.add(strings);
 
-const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1), frameMat);
-neck.position.y = -2;
+// T-joint throat + carbon shaft + taped ergonomic grip
+const tJoint = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.45, 12), frameAccentMat);
+tJoint.position.y = -2.55;
+racketVisuals.add(tJoint);
+
+const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.65, 10), frameMat);
+neck.position.y = -3.45;
 racketVisuals.add(neck);
 
+const gripCap = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.13, 0.5, 12), frameAccentMat);
+gripCap.position.y = -4.4;
+racketVisuals.add(gripCap);
+
 const handle = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.15, 0.15, 3.5),
-  new THREE.MeshStandardMaterial({ color: 0x111111 }),
+  new THREE.CylinderGeometry(0.2, 0.21, 2.4, 12),
+  new THREE.MeshStandardMaterial({ color: 0x13161b, roughness: 0.88 }),
 );
-handle.position.y = -4.25;
+handle.position.y = -5.75;
 racketVisuals.add(handle);
 
-const light = new THREE.PointLight(0xffffff, 2, 20);
+const light = new THREE.PointLight(0xffffff, 2.1, 24);
 light.position.set(5, 5, 5);
 playerGroup.add(light);
-scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-const dirLight = new THREE.DirectionalLight(0xffffff, 1);
-dirLight.position.set(0, 10, 0);
+scene.add(new THREE.AmbientLight(0xdff5ec, 0.72));
+scene.add(new THREE.HemisphereLight(0xd4fff2, 0x163826, 0.68));
+const dirLight = new THREE.DirectionalLight(0xfffdf5, 1.15);
+dirLight.position.set(4, 18, 6);
 scene.add(dirLight);
 
 class Pool {
@@ -712,35 +945,61 @@ class Pool {
   }
 }
 
+// Upgraded 16-Feather Tournament Shuttlecock
+const shuttleCorkMat = new THREE.MeshStandardMaterial({ color: 0xfbf8f1, roughness: 0.5 });
+const shuttleBandMat = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.45 });
+const shuttleFeatherMat = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.35,
+  side: THREE.DoubleSide,
+  transparent: true,
+  opacity: 0.92,
+});
+const featherVaneGeo = new THREE.PlaneGeometry(0.18, 0.78);
+
 const shuttlePool = new Pool(() => {
   const group = new THREE.Group();
-  const cork = new THREE.Mesh(
-    new THREE.SphereGeometry(0.4, 16, 16),
-    new THREE.MeshStandardMaterial({ color: CONFIG.colors.shuttle, roughness: 0.6 }),
-  );
+  const cork = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), shuttleCorkMat);
   group.add(cork);
-  const skirt = new THREE.Mesh(
-    new THREE.ConeGeometry(0.5, 0.7, 16, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }),
+
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.37, 0.16, 14), shuttleBandMat);
+  collar.position.y = 0.22;
+  group.add(collar);
+
+  // Inner translucent crown cone + 16 crisp angled feather vanes
+  const innerSkirt = new THREE.Mesh(
+    new THREE.ConeGeometry(0.56, 0.72, 16, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, side: THREE.DoubleSide, transparent: true, opacity: 0.45 }),
   );
-  skirt.position.y = 0.35;
-  group.add(skirt);
+  innerSkirt.position.y = 0.54;
+  group.add(innerSkirt);
+
+  const FEATHERS = 16;
+  for (let i = 0; i < FEATHERS; i++) {
+    const a = (Math.PI * 2 * i) / FEATHERS;
+    const vane = new THREE.Mesh(featherVaneGeo, shuttleFeatherMat);
+    const radius = 0.42;
+    vane.position.set(Math.cos(a) * radius, 0.58, Math.sin(a) * radius);
+    vane.rotation.y = -a + Math.PI / 2;
+    vane.rotation.x = -0.34;
+    group.add(vane);
+  }
 
   const trailPoints = [];
-  for (let i = 0; i < 5; i++) trailPoints.push(new THREE.Vector3(0, 0, 0));
+  for (let i = 0; i < 6; i++) trailPoints.push(new THREE.Vector3(0, 0, 0));
   const trail = new THREE.Line(
     new THREE.BufferGeometry().setFromPoints(trailPoints),
-    new THREE.LineBasicMaterial({ color: CONFIG.colors.trail, transparent: true, opacity: 0.5 }),
+    new THREE.LineBasicMaterial({ color: CONFIG.colors.trail, transparent: true, opacity: 0.65 }),
   );
   scene.add(trail);
   trail.visible = false;
 
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.8, 16),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6 }),
+    new THREE.CircleGeometry(0.85, 16),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55 }),
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = -4.95;
+  shadow.position.y = -4.94;
   scene.add(shadow);
   shadow.visible = false;
 
@@ -1414,9 +1673,17 @@ function setTellBanner(text, colorHex, fake) {
 }
 
 function resetOpponentPose() {
-  oppRacketPivot.rotation.set(0, 0, 0);
+  oppRacketPivot.rotation.set(0.25, 0, -0.2);
+  oppTorsoPivot.rotation.set(0, 0, 0);
+  oppArmL.rotation.set(0, 0, 0.4);
+  oppLegL.rotation.set(0, 0, 0);
+  oppLegR.rotation.set(0, 0, 0);
+  oppRig.position.set(0, 0, 0);
+  oppShadow.scale.setScalar(1);
+  oppShadow.material.opacity = 0.45;
   oppTellLight.intensity = 0;
   opponentGroup.position.x = 0;
+  opponentGroup.position.z = -62;
   setTellBanner('', 0, false);
 }
 
@@ -1426,16 +1693,64 @@ function updateWindupVisual(dt) {
     return;
   }
   state.windup.remaining -= dt;
-  const def = SMASH_DEFS[state.windup.tell];
+  const tell = state.windup.tell;
+  const def = SMASH_DEFS[tell];
   const progress = 1 - Math.max(0, state.windup.remaining) / state.windup.total;
   const raise = Math.sin(progress * Math.PI * 0.5);
-  oppRacketPivot.rotation.x = -raise * 1.1;
-  oppRacketPivot.rotation.z = def.aimProfile === 'side' ? (state.windup.sideSign || 1) * raise * 0.6 : 0;
+  const side = state.windup.sideSign || 1;
+
+  // Distinct athletic body posture per smash type so players can truly read the opponent!
+  let jumpY = 0;
+  let torsoLeanX = 0;
+  let torsoLeanZ = 0;
+  let pushZ = 0;
+
+  if (tell === 'straight') {
+    // Explosive vertical jump smash — arch torso back, leap off the court!
+    jumpY = Math.sin(progress * Math.PI) * 3.1;
+    torsoLeanX = -raise * 0.28;
+    oppRacketPivot.rotation.x = -raise * 1.45;
+    oppRacketPivot.rotation.z = -raise * 0.12;
+    oppArmL.rotation.set(-raise * 0.8, 0, 0.9);
+  } else if (tell === 'cross') {
+    // Wide side-lunge cross-court cut smash!
+    jumpY = Math.sin(progress * Math.PI) * 1.4;
+    torsoLeanZ = -side * raise * 0.34;
+    oppRacketPivot.rotation.x = -raise * 1.15;
+    oppRacketPivot.rotation.z = side * raise * 0.72;
+    oppArmL.rotation.set(-raise * 0.35, 0, 0.5 + side * 0.45);
+  } else if (tell === 'drop') {
+    // Low deceptive crouch & soft wrist-tuck drop!
+    jumpY = -raise * 0.65;
+    torsoLeanX = raise * 0.24;
+    oppRacketPivot.rotation.x = -raise * 0.55;
+    oppRacketPivot.rotation.z = -raise * 0.35;
+    oppArmL.rotation.set(raise * 0.25, 0, 0.25);
+  } else {
+    // Body smash — aggressive forward lean targeting center chest!
+    jumpY = Math.sin(progress * Math.PI) * 1.2;
+    torsoLeanX = raise * 0.18;
+    pushZ = raise * 3.2;
+    oppRacketPivot.rotation.x = -raise * 1.25;
+    oppRacketPivot.rotation.z = 0;
+    oppArmL.rotation.set(-raise * 0.4, 0, 0.65);
+  }
+
+  oppRig.position.y = jumpY;
+  oppTorsoPivot.rotation.set(torsoLeanX, 0, torsoLeanZ);
+  const legTuck = jumpY > 0.2 ? Math.min(0.65, jumpY * 0.22) : jumpY < -0.1 ? -jumpY * 0.45 : 0;
+  oppLegL.rotation.x = legTuck;
+  oppLegR.rotation.x = -legTuck * 0.5;
+  const shadowScale = Math.max(0.55, 1 - Math.max(0, jumpY) * 0.12);
+  oppShadow.scale.setScalar(shadowScale);
+  oppShadow.material.opacity = 0.45 * shadowScale;
+
   oppRacket.material.color.setHex(def.tellColor);
   oppRacket.material.emissive.setHex(def.tellColor);
   oppTellLight.color.setHex(def.tellColor);
-  oppTellLight.intensity = 0.6 + raise * 1.8;
-  opponentGroup.position.x = def.aimProfile === 'side' ? (state.windup.sideSign || 1) * raise * 6 : 0;
+  oppTellLight.intensity = 0.65 + raise * 1.9;
+  opponentGroup.position.x = def.aimProfile === 'side' ? side * raise * 6.5 : 0;
+  opponentGroup.position.z = -62 + pushZ;
   setTellBanner(def.tellHint, def.tellColor, state.windup.isFake);
 
   if (state.windup.remaining <= 0) {
@@ -1665,6 +1980,26 @@ function startMatch(opts = {}, focus = null) {
 
   state.opponentId = opts.opponentId || 'hao';
   const opp = getOpponent(state.opponentId);
+  applyOpponentVisual(mode === 'versus' ? state.opponentId : 'coach');
+  const versusIntroEl = document.getElementById('versus-intro');
+  if (versusIntroEl) {
+    if (mode === 'versus' && opp) {
+      const img = document.getElementById('versus-intro-img');
+      if (img) {
+        img.src = `${assetBase}opponents/${opp.id}.jpg`;
+        img.alt = opp.name;
+      }
+      const nameEl = document.getElementById('versus-intro-name');
+      if (nameEl) nameEl.textContent = opp.name;
+      const tagEl = document.getElementById('versus-intro-tag');
+      if (tagEl) tagEl.textContent = `${opp.habit.label} · ${opp.tagline}`;
+      const quoteEl = document.getElementById('versus-intro-quote');
+      if (quoteEl) quoteEl.textContent = `「${opp.catchphrase}」`;
+      versusIntroEl.classList.add('show');
+    } else {
+      versusIntroEl.classList.remove('show');
+    }
+  }
   state.pointsToWin = opp?.pointsToWin ?? 5;
   state.seriesBestOf = opp?.bestOf ?? 3;
   state.seriesNeed = seriesWinsNeeded(state.seriesBestOf);
@@ -1747,6 +2082,8 @@ function startMatch(opts = {}, focus = null) {
   AudioSys.init();
 
   runCountdown(() => {
+    const intro = document.getElementById('versus-intro');
+    if (intro) intro.classList.remove('show');
     state.isRunning = true;
     state.lastSpawnTime = simulationTime;
     if (state.mode === 'versus' || state.mode === 'daily') queueWindup();

@@ -3,6 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23071d14'/%3E%3Cpolygon points='32,12 46,38 18,38' fill='%23e2fff4' stroke='%2300ffaa' stroke-width='2'/%3E%3Ccircle cx='32' cy='44' r='9' fill='%23ffe566' stroke='%23ffffff' stroke-width='2'/%3E%3C/svg%3E"
+    />
     <title>羽毛球接殺訓練 — 雙翼電競座艙</title>
     <style>
         :root {
@@ -15,8 +20,72 @@
             --neon-cyan: #00e5ff;
             --neon-red: #ff3366;
             --neon-orange: #ff9900;
-            --cockpit-bg: rgba(6, 20, 14, 0.86);
-            --cockpit-border: rgba(0, 255, 170, 0.28);
+            --cockpit-bg: rgba(5, 18, 13, 0.72);
+            --cockpit-border: rgba(0, 255, 170, 0.24);
+        }
+        /* BO3 Versus Challenger Entrance Cut-in */
+        #versus-intro {
+            position: fixed;
+            top: 86px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-16px) scale(0.96);
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 18px;
+            border-radius: 16px;
+            background: linear-gradient(120deg, rgba(6, 22, 16, 0.94), rgba(14, 34, 28, 0.9));
+            border: 1px solid rgba(0, 255, 170, 0.55);
+            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65), 0 0 28px rgba(0, 255, 170, 0.18);
+            backdrop-filter: blur(10px);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.28s ease, transform 0.28s ease;
+            z-index: 25;
+            max-width: min(440px, 90vw);
+        }
+        #versus-intro.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0) scale(1);
+        }
+        #versus-intro-img {
+            width: 68px;
+            height: 68px;
+            border-radius: 12px;
+            object-fit: cover;
+            border: 2px solid rgba(255, 229, 102, 0.78);
+            flex-shrink: 0;
+            background: #081812;
+        }
+        #versus-intro-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            font-family: 'Noto Sans TC', system-ui, sans-serif;
+            text-align: left;
+        }
+        #versus-intro-kicker {
+            font-size: 10px;
+            font-family: monospace;
+            letter-spacing: 0.16em;
+            color: var(--neon-green);
+            font-weight: 700;
+        }
+        #versus-intro-name {
+            font-size: 20px;
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1.15;
+        }
+        #versus-intro-tag {
+            font-size: 12px;
+            color: var(--neon-yellow);
+            font-weight: 600;
+        }
+        #versus-intro-quote {
+            font-size: 12px;
+            color: #c9e6da;
+            margin-top: 2px;
         }
         * {
             box-sizing: border-box;
@@ -1083,22 +1152,41 @@
             </div>
         </section>
 
-        <div id="instructions">電競全鍵盤矩陣：A/D 橫移步法 · Space 魚躍撲救 · W/S 拍角切換 · 1/2/3 回殺落點</div>
+        <div id="instructions">滑鼠／觸控點落點揮拍 · 進階：A/D 橫移 · Space 撲救 · W/S 拍角 · 1/2/3 回殺</div>
+
+        <!-- BO3 Versus Challenger Entrance Cut-in -->
+        <div id="versus-intro" aria-live="polite">
+            <img id="versus-intro-img" src="" alt="" />
+            <div id="versus-intro-meta">
+                <div id="versus-intro-kicker">CHALLENGER // BO3 SERIES</div>
+                <div id="versus-intro-name"></div>
+                <div id="versus-intro-tag"></div>
+                <div id="versus-intro-quote"></div>
+            </div>
+        </div>
     </div>
 
 
     <dialog id="film-studio" aria-labelledby="film-name">
       <header>
-        <div><small>RALLY REVIEW　 /　逐球慢放</small><h2 id="film-name"></h2></div>
+        <div><small>HAWK-EYE REVIEW　 /　拍面慢放診斷室</small><h2 id="film-name"></h2></div>
         <button type="button" id="film-close">返回戰報</button>
       </header>
       <div id="film-view">
         <div id="film-time"></div>
         <button type="button" id="film-angle">側看球路</button>
+        <div id="film-metric" aria-live="polite"></div>
+        <div id="film-legend" aria-hidden="true">
+          <span><i style="background:#ffe566"></i>完美甜區</span>
+          <span><i style="background:#00e5ff"></i>有效區</span>
+          <span><i style="background:#ff4d79"></i>偏差向量</span>
+        </div>
       </div>
       <div class="film-controls">
         <button type="button" id="film-play">播放</button>
+        <button type="button" id="film-prev" aria-label="後退 15 毫秒" title="上一格 (←)">◀</button>
         <input id="film-seek" type="range" aria-label="調整回放進度" min="0" step="any">
+        <button type="button" id="film-next" aria-label="前進 15 毫秒" title="下一格 (→)">▶</button>
         <select id="film-rate" aria-label="回放速度">
           <option value="0.125">⅛ 倍</option><option value="0.25" selected>¼ 倍</option>
           <option value="0.5">½ 倍</option><option value="1">原速</option>

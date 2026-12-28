@@ -116,8 +116,10 @@ const styles = {
     left: 0,
     width: '100%',
     height: '100%',
-    background: 'rgba(0, 0, 0, 0.85)',
-    backdropFilter: 'blur(8px)',
+    backgroundImage: `linear-gradient(180deg, rgba(4, 14, 10, 0.72) 0%, rgba(5, 16, 12, 0.84) 100%), url("${import.meta.env.BASE_URL}menu-bg.jpg")`,
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+    backdropFilter: 'blur(4px)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -128,17 +130,15 @@ const styles = {
   },
   modal: {
     marginBlock: 'auto',
-    backgroundColor: '#111',
-
-    backgroundSize: 'cover',
-    backgroundPosition: 'center',
-    border: '1px solid rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(10, 22, 17, 0.88)',
+    backdropFilter: 'blur(12px)',
+    border: '1px solid rgba(159, 223, 184, 0.24)',
     borderRadius: '24px',
     padding: '28px',
     width: '560px',
     maxWidth: '94%',
     color: '#fff',
-    boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+    boxShadow: '0 28px 64px -12px rgba(0, 0, 0, 0.72)',
     animation: 'fadeIn 0.2s ease-out',
   },
   modalHeader: {
@@ -246,6 +246,13 @@ function App() {
       iframeRef.current.contentWindow.postMessage({ type: 'START_MATCH', payload }, '*');
     }
   };
+
+  useEffect(() => {
+    OPPONENTS.forEach((opp) => {
+      const img = new Image();
+      img.src = `${import.meta.env.BASE_URL}opponents/${opp.id}.jpg`;
+    });
+  }, []);
 
   useEffect(() => {
     const iframe = iframeRef.current;
@@ -700,16 +707,22 @@ function App() {
                 border: '1px solid rgba(0, 255, 170, 0.25)',
                 fontSize: 12,
                 color: '#c9e2d5',
-                lineHeight: 1.5,
+                lineHeight: 1.55,
               }}
             >
               <div style={{ fontWeight: 700, color: '#00ffaa', marginBottom: 4 }}>
-                操作說明
+                基礎上手（單手可玩）
               </div>
-              <div>• 左右步法：<kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4, color: '#00e5ff' }}>A</kbd> <kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4, color: '#00e5ff' }}>D</kbd> 左右橫移步法（或滑鼠／觸控拖曳）</div>
-              <div>• 魚躍撲救：<kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4, color: '#ffe566' }}>Space</kbd> 極限撲救（消耗體能 30%）</div>
-              <div>• 拍面角度：<kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4 }}>W</kbd> 封網上揚 · <kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4 }}>S</kbd> 下沉挑球</div>
-              <div>• 回殺落點：<kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4 }}>1</kbd> 左路 · <kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4 }}>2</kbd> 中路 · <kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4 }}>3</kbd> 右路 · <kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4 }}>Space</kbd>/<kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4 }}>Enter</kbd>/<kbd style={{ background: '#222', padding: '1px 5px', borderRadius: 4 }}>R</kbd> 快速重置</div>
+              <div>• 移動滑鼠／手指將拍心對準落點光圈，外圈縮到靶心時<b>點擊揮拍</b>。</div>
+              <div style={{ fontWeight: 700, color: '#9fdfb8', marginTop: 6, marginBottom: 2 }}>
+                進階電競技巧（選用）
+              </div>
+              <div>
+                <kbd style={{ background: '#172922', padding: '1px 5px', borderRadius: 4, color: '#00e5ff' }}>A/D</kbd> 步法微調 ·{' '}
+                <kbd style={{ background: '#172922', padding: '1px 5px', borderRadius: 4, color: '#ffe566' }}>Space</kbd> 魚躍撲救 ·{' '}
+                <kbd style={{ background: '#172922', padding: '1px 5px', borderRadius: 4 }}>W/S</kbd> 封網／挑高 ·{' '}
+                <kbd style={{ background: '#172922', padding: '1px 5px', borderRadius: 4 }}>1/2/3</kbd> 回殺選路
+              </div>
             </div>
 
             <p style={{ margin: '14px 0 0', color: '#777', fontSize: 12 }}>
