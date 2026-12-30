@@ -24,59 +24,68 @@ export function createWetAsphaltMaps(THREE, maxAnisotropy = 4) {
   bumpCv.width = bumpCv.height = size;
   const bCtx = bumpCv.getContext('2d');
 
-  // Base dark wet slate tarmac (no blown-out plastic sheen).
-  aCtx.fillStyle = '#151a24';
+  // Deep high-contrast carbon-asphalt base (stays rich under Alpine/Canyon sun & City neon).
+  aCtx.fillStyle = '#111722';
   aCtx.fillRect(0, 0, size, size);
-  // Roughness base: mostly matte coarse aggregate (~0.76 = 194/255).
-  rCtx.fillStyle = 'rgb(198,198,198)';
+  // Roughness base: coarse grip aggregate (~0.74 = 188/255) contrasting with damp specular grooves.
+  rCtx.fillStyle = 'rgb(188,188,188)';
   rCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = 'rgb(128,128,128)';
   bCtx.fillRect(0, 0, size, size);
 
-  // Fine mineral asphalt speckle via direct ImageData buffer (~2ms startup).
+  // Subtle motorsport carbon micro-rib weave across the tarmac.
+  aCtx.fillStyle = 'rgba(26, 36, 52, 0.24)';
+  bCtx.fillStyle = 'rgba(154, 154, 154, 0.22)';
+  for (let y = 0; y < size; y += 8) {
+    aCtx.fillRect(0, y, size, 2);
+    bCtx.fillRect(0, y, size, 2);
+  }
+
+  // Higher-contrast carbon-asphalt micro-aggregate stone speckle via ImageData (~2.5ms startup).
   const aImg = aCtx.getImageData(0, 0, size, size);
   const bImg = bCtx.getImageData(0, 0, size, size);
   const aData = aImg.data;
   const bData = bImg.data;
-  for (let i = 0; i < 14000; i++) {
+  for (let i = 0; i < 18500; i++) {
     const px = Math.floor(rand() * (size - 1));
     const py = Math.floor(rand() * (size - 1));
-    const shade = Math.floor(14 + rand() * 24);
-    const bVal = Math.floor(96 + rand() * 64);
+    const bright = rand() > 0.84;
+    const shade = bright ? Math.floor(42 + rand() * 36) : Math.floor(10 + rand() * 24);
+    const bVal = bright ? Math.floor(168 + rand() * 68) : Math.floor(72 + rand() * 72);
     const idx = (py * size + px) * 4;
-    aData[idx] = shade; aData[idx + 1] = shade + 4; aData[idx + 2] = shade + 11; aData[idx + 3] = 255;
+    aData[idx] = shade; aData[idx + 1] = shade + 5; aData[idx + 2] = shade + 12; aData[idx + 3] = 255;
     bData[idx] = bVal; bData[idx + 1] = bVal; bData[idx + 2] = bVal; bData[idx + 3] = 255;
   }
   aCtx.putImageData(aImg, 0, 0);
   bCtx.putImageData(bImg, 0, 0);
 
-  // Longitudinal tire wear tracks (smoother damp dark paths along V).
-  for (const trackY of [size * 0.28, size * 0.72]) {
+  // Longitudinal tire wear tracks (smoother glossy dark racing grooves).
+  for (const trackY of [size * 0.29, size * 0.71]) {
     const tGrad = aCtx.createLinearGradient(0, trackY - 46, 0, trackY + 46);
-    tGrad.addColorStop(0, 'rgba(8,11,18,0)');
-    tGrad.addColorStop(0.5, 'rgba(7,10,16,0.52)');
-    tGrad.addColorStop(1, 'rgba(8,11,18,0)');
+    tGrad.addColorStop(0, 'rgba(6,9,16,0)');
+    tGrad.addColorStop(0.5, 'rgba(5,8,14,0.62)');
+    tGrad.addColorStop(1, 'rgba(6,9,16,0)');
     aCtx.fillStyle = tGrad;
     aCtx.fillRect(0, trackY - 46, size, 92);
 
     const rGrad = rCtx.createLinearGradient(0, trackY - 42, 0, trackY + 42);
-    rGrad.addColorStop(0, 'rgba(65,65,65,0)');
-    rGrad.addColorStop(0.5, 'rgba(62,62,62,0.72)');
-    rGrad.addColorStop(1, 'rgba(65,65,65,0)');
+    rGrad.addColorStop(0, 'rgba(58,58,58,0)');
+    rGrad.addColorStop(0.5, 'rgba(46,46,46,0.78)');
+    rGrad.addColorStop(1, 'rgba(58,58,58,0)');
     rCtx.fillStyle = rGrad;
     rCtx.fillRect(0, trackY - 42, size, 84);
   }
 
-  // Broken glossy rainwater puddle streaks (low roughness 0.20..0.34).
-  for (let i = 0; i < 42; i++) {
+  // Broken glossy rainwater puddle streaks (low roughness 0.16..0.30).
+  for (let i = 0; i < 46; i++) {
     const px = rand() * size;
     const py = rand() * size;
-    const pw = 55 + rand() * 140;
+    const pw = 55 + rand() * 145;
     const ph = 8 + rand() * 24;
     const rg = rCtx.createRadialGradient(px, py, 2, px, py, pw * 0.5);
-    rg.addColorStop(0, 'rgba(46,46,46,0.85)');
-    rg.addColorStop(0.65, 'rgba(72,72,72,0.45)');
-    rg.addColorStop(1, 'rgba(198,198,198,0)');
+    rg.addColorStop(0, 'rgba(38,38,38,0.88)');
+    rg.addColorStop(0.65, 'rgba(68,68,68,0.48)');
+    rg.addColorStop(1, 'rgba(188,188,188,0)');
     rCtx.fillStyle = rg;
     rCtx.save();
     rCtx.translate(px, py);
@@ -86,32 +95,73 @@ export function createWetAsphaltMaps(THREE, maxAnisotropy = 4) {
     rCtx.fill();
     rCtx.restore();
 
-    aCtx.fillStyle = 'rgba(10,15,24,0.22)';
+    aCtx.fillStyle = 'rgba(8,14,24,0.24)';
     aCtx.fillRect(px - pw * 0.35, py - ph * 0.35, pw * 0.7, ph * 0.7);
   }
 
   // Transverse expansion joint seams.
-  aCtx.fillStyle = 'rgba(6,8,14,0.55)';
-  bCtx.fillStyle = 'rgb(70,70,70)';
+  aCtx.fillStyle = 'rgba(4,7,12,0.68)';
+  bCtx.fillStyle = 'rgb(60,60,60)';
   for (const sx of [0, 256]) {
-    aCtx.fillRect(sx, 0, 2, size);
-    bCtx.fillRect(sx, 0, 2, size);
+    aCtx.fillRect(sx, 0, 3, size);
+    bCtx.fillRect(sx, 0, 3, size);
   }
 
-  const configure = (cv, isColor) => {
+  // Snapshot clean carbon-asphalt canvas for the extruded 165° curved wall (world-meter UVs).
+  const wallAlbedoCv = document.createElement('canvas');
+  wallAlbedoCv.width = wallAlbedoCv.height = size;
+  const waCtx = wallAlbedoCv.getContext('2d');
+  waCtx.drawImage(albedoCv, 0, 0);
+  // Subtle metallic traction ribs on the curved wall face so height & curvature read crisply.
+  waCtx.fillStyle = 'rgba(92, 148, 184, 0.14)';
+  for (let gx = 0; gx < size; gx += 64) {
+    waCtx.fillRect(gx, 0, 3, size);
+  }
+
+  // Motorsport FIA red / white / cyan alternating side curb striping along the flat runway edges.
+  const curbH = 22;
+  const segW = 64;
+  const curbColors = ['#f03854', '#f4f8fc', '#24ddf2', '#f4f8fc'];
+  for (let x = 0, ci = 0; x < size; x += segW, ci++) {
+    const col = curbColors[ci % curbColors.length];
+    aCtx.fillStyle = col;
+    aCtx.fillRect(x, 0, segW, curbH);
+    aCtx.fillRect(x, size - curbH, segW, curbH);
+    // Crisp dark tarmac bevel inside each curb strip
+    aCtx.fillStyle = '#070b12';
+    aCtx.fillRect(x, curbH, segW, 4);
+    aCtx.fillRect(x, size - curbH - 4, segW, 4);
+    // Glossy painted curb sheen in roughness map
+    rCtx.fillStyle = 'rgb(112,112,112)';
+    rCtx.fillRect(x, 0, segW, curbH);
+    rCtx.fillRect(x, size - curbH, segW, curbH);
+    // Slight raised curb rumble bump
+    bCtx.fillStyle = ci % 2 === 0 ? 'rgb(176,176,176)' : 'rgb(144,144,144)';
+    bCtx.fillRect(x, 0, segW, curbH);
+    bCtx.fillRect(x, size - curbH, segW, curbH);
+  }
+  // Thin racing-shoulder white/cyan accent lines just inside the curbs.
+  aCtx.fillStyle = 'rgba(220, 245, 255, 0.52)';
+  aCtx.fillRect(0, curbH + 8, size, 3);
+  aCtx.fillRect(0, size - curbH - 11, size, 3);
+
+  const configure = (cv, isColor, repX = 220, repY = 1) => {
     const tex = new THREE.CanvasTexture(cv);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(220, 1);
+    tex.repeat.set(repX, repY);
     tex.anisotropy = Math.min(8, maxAnisotropy);
     if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   };
 
   return {
-    map: configure(albedoCv, true),
-    roughnessMap: configure(roughCv, false),
-    bumpMap: configure(bumpCv, false),
+    map: configure(albedoCv, true, 220, 1),
+    roughnessMap: configure(roughCv, false, 220, 1),
+    bumpMap: configure(bumpCv, false, 220, 1),
+    wallMap: configure(wallAlbedoCv, true, 0.24, 0.24),
+    wallRoughnessMap: configure(roughCv, false, 0.24, 0.24),
+    wallBumpMap: configure(bumpCv, false, 0.24, 0.24),
   };
 }
 
@@ -119,34 +169,40 @@ export function createRampDiegetics(THREE, scene, track, roadW) {
   const group = new THREE.Group();
   group.name = 'ramp-diegetics';
 
-  // Glowing chevron decal texture for the curved 165-degree wall interior.
+  // High-contrast Trackmania-style glowing elevation chevron decal for the 165° curved wall.
   const cv = document.createElement('canvas');
   cv.width = 256;
   cv.height = 128;
   const ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, 256, 128);
-  ctx.lineWidth = 14;
+  ctx.lineWidth = 15;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#ffffff';
   ctx.shadowColor = '#ffffff';
-  ctx.shadowBlur = 16;
+  ctx.shadowBlur = 18;
   ctx.beginPath();
-  ctx.moveTo(46, 100);
-  ctx.lineTo(128, 28);
-  ctx.lineTo(210, 100);
+  ctx.moveTo(42, 102);
+  ctx.lineTo(128, 22);
+  ctx.lineTo(214, 102);
   ctx.stroke();
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.moveTo(74, 108);
-  ctx.lineTo(128, 60);
-  ctx.lineTo(182, 108);
+  ctx.moveTo(74, 110);
+  ctx.lineTo(128, 56);
+  ctx.lineTo(182, 110);
+  ctx.stroke();
+  // Tech side bracket ticks flanking the chevron
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(16, 42); ctx.lineTo(28, 42); ctx.lineTo(28, 88); ctx.lineTo(16, 88);
+  ctx.moveTo(240, 42); ctx.lineTo(228, 42); ctx.lineTo(228, 88); ctx.lineTo(240, 88);
   ctx.stroke();
   const chevTex = new THREE.CanvasTexture(cv);
   chevTex.colorSpace = THREE.SRGBColorSpace;
 
   const chevrons = [];
-  const chevGeo = new THREE.PlaneGeometry(roadW * 0.62, 1.45);
+  const chevGeo = new THREE.PlaneGeometry(roadW * 0.68, 1.55);
   const count = 18;
   const sampleAt = (u) => {
     const pts = track.pts;
@@ -173,33 +229,179 @@ export function createRampDiegetics(THREE, scene, track, roadW) {
   const tangent = new THREE.Vector3();
   const side = new THREE.Vector3(0, 0, 1);
   const basis = new THREE.Matrix4();
+  const quat = new THREE.Quaternion();
+  const posV = new THREE.Vector3();
+  const sclV = new THREE.Vector3(1, 1, 1);
+  const mat4 = new THREE.Matrix4();
 
+  // 1. Batched motorsport red/white/cyan side curb blocks hugging both curved-wall edges (3 draw calls).
+  {
+    const curbStep = 1.15;
+    const curbSegs = Math.floor(totalLen / curbStep);
+    const buckets = [[], [], []]; // 0: red, 1: white, 2: cyan
+    for (let i = 0; i < curbSegs; i++) {
+      const u = (i + 0.5) * curbStep;
+      const pt = sampleAt(u);
+      normal.set(-Math.sin(pt.phi), Math.cos(pt.phi), 0).normalize();
+      tangent.set(Math.cos(pt.phi), Math.sin(pt.phi), 0).normalize();
+      basis.makeBasis(tangent, normal, side);
+      quat.setFromRotationMatrix(basis);
+      const bucketIdx = i % 4 === 0 ? 0 : i % 4 === 2 ? 2 : 1;
+      for (const zSign of [-1, 1]) {
+        const z = zSign * (roadW * 0.5 - 0.14);
+        posV.set(pt.x + normal.x * 0.045, pt.y + normal.y * 0.045, z);
+        const m = new THREE.Matrix4().compose(posV, quat, sclV);
+        buckets[bucketIdx].push(m);
+      }
+    }
+    const curbGeo = new THREE.BoxGeometry(curbStep * 0.94, 0.055, 0.24);
+    const curbMats = [
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3558).multiplyScalar(1.25), toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0xeef6ff).multiplyScalar(1.08), toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0x28ebff).multiplyScalar(1.3), toneMapped: false }),
+    ];
+    for (let bi = 0; bi < 3; bi++) {
+      if (!buckets[bi].length) continue;
+      const im = new THREE.InstancedMesh(curbGeo, curbMats[bi], buckets[bi].length);
+      for (let k = 0; k < buckets[bi].length; k++) im.setMatrixAt(k, buckets[bi][k]);
+      group.add(im);
+    }
+  }
+
+  // 2. Animated glowing elevation chevrons up the curved wall interior.
   for (let i = 0; i < count; i++) {
     const frac = i / (count - 1);
-    const u = 2.8 + frac * (totalLen - 4.2);
+    const u = 2.6 + frac * (totalLen - 4.0);
     const pt = sampleAt(u);
     const mat = new THREE.MeshBasicMaterial({
       map: chevTex,
       color: 0x3ef0ff,
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.65,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
       toneMapped: false,
     });
     const mesh = new THREE.Mesh(chevGeo, mat);
-    // Wall inward normal points toward (-sin(phi), cos(phi), 0); tangent points along (cos(phi), sin(phi), 0).
     normal.set(-Math.sin(pt.phi), Math.cos(pt.phi), 0).normalize();
     tangent.set(Math.cos(pt.phi), Math.sin(pt.phi), 0).normalize();
-    mesh.position.set(pt.x + normal.x * 0.08, pt.y + normal.y * 0.08, 0);
+    mesh.position.set(pt.x + normal.x * 0.085, pt.y + normal.y * 0.085, 0);
     basis.makeBasis(side, tangent, normal);
     mesh.quaternion.setFromRotationMatrix(basis);
     group.add(mesh);
     chevrons.push({ mesh, mat, frac, u });
   }
 
-  // Glowing cyan -> magenta detachment crest arches at the top launch lip.
+  // 3. Bold glowing altitude elevation markers (5m, 10m, 15m, 20m, APEX LAUNCH) on inner wall & truss side frame.
+  function makeElevationTex(label, accentHex, isApex = false) {
+    const mCv = document.createElement('canvas');
+    mCv.width = 512;
+    mCv.height = 128;
+    const mCtx = mCv.getContext('2d');
+    mCtx.clearRect(0, 0, 512, 128);
+    // Dark contrast bar so text reads clearly in bright Alpine & Canyon daylight as well as City night.
+    mCtx.fillStyle = isApex ? 'rgba(26, 8, 22, 0.86)' : 'rgba(8, 16, 30, 0.82)';
+    mCtx.fillRect(10, 14, 492, 100);
+    mCtx.strokeStyle = accentHex;
+    mCtx.lineWidth = 6;
+    mCtx.strokeRect(12, 16, 488, 96);
+    // Side hazard ticks
+    mCtx.fillStyle = accentHex;
+    mCtx.fillRect(22, 26, 12, 76);
+    mCtx.fillRect(478, 26, 12, 76);
+    // Glowing telemetry typography
+    mCtx.textAlign = 'center';
+    mCtx.textBaseline = 'middle';
+    mCtx.shadowColor = accentHex;
+    mCtx.shadowBlur = 14;
+    mCtx.fillStyle = '#ffffff';
+    mCtx.font = isApex
+      ? '900 50px "IBM Plex Mono", monospace'
+      : '900 60px "IBM Plex Mono", monospace';
+    mCtx.fillText(label, 256, 66);
+    const tex = new THREE.CanvasTexture(mCv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  const findPointAtHeight = (targetY) => {
+    const pts = track.pts;
+    let best = pts[0];
+    let bestDiff = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const diff = Math.abs(pts[i].y - targetY);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = pts[i];
+      }
+    }
+    return best;
+  };
+
+  const markerSpecs = [
+    { y: 5,  label: '05M ELEV',     sideLabel: '5m',          hex: '#32ecff', apex: false },
+    { y: 10, label: '10M CLIMB',    sideLabel: '10m',         hex: '#5bf5c8', apex: false },
+    { y: 15, label: '15M VERTICAL', sideLabel: '15m',         hex: '#ffd166', apex: false },
+    { y: 20, label: '20M OVERHANG', sideLabel: '20m',         hex: '#ff8a3d', apex: false },
+    { y: null, label: 'APEX LAUNCH', sideLabel: 'APEX LAUNCH', hex: '#ff3d9a', apex: true },
+  ];
+  const wallMarkerGeo = new THREE.PlaneGeometry(roadW * 0.78, 0.88);
+  const sidePlacardGeo = new THREE.PlaneGeometry(3.2, 0.92);
+  const maxTrackX = Math.max(...track.pts.map(p => p.x));
+  const trussX = maxTrackX + 2.4;
+
+  for (const spec of markerSpecs) {
+    const pt = spec.apex ? sampleAt(totalLen - 1.35) : findPointAtHeight(spec.y);
+    const wallTex = makeElevationTex(spec.label, spec.hex, spec.apex);
+    const wallMat = new THREE.MeshBasicMaterial({
+      map: wallTex,
+      transparent: true,
+      opacity: 0.94,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const wallMesh = new THREE.Mesh(wallMarkerGeo, wallMat);
+    normal.set(-Math.sin(pt.phi), Math.cos(pt.phi), 0).normalize();
+    tangent.set(Math.cos(pt.phi), Math.sin(pt.phi), 0).normalize();
+    wallMesh.position.set(pt.x + normal.x * 0.098, pt.y + normal.y * 0.098, 0);
+    basis.makeBasis(side, tangent, normal);
+    wallMesh.quaternion.setFromRotationMatrix(basis);
+    group.add(wallMesh);
+
+    // Side truss elevation board facing +Z toward the camera.
+    const sideTex = makeElevationTex(spec.sideLabel, spec.hex, spec.apex);
+    const sideMat = new THREE.MeshBasicMaterial({
+      map: sideTex,
+      transparent: true,
+      opacity: 0.96,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const sideBoard = new THREE.Mesh(sidePlacardGeo, sideMat);
+    if (spec.apex) {
+      sideBoard.position.set(track.top.x + 1.4, track.top.y + 1.55, -(roadW * 0.5 + 0.55));
+    } else {
+      sideBoard.position.set(trussX + 0.8, spec.y, -(roadW * 0.5 + 0.45));
+    }
+    group.add(sideBoard);
+  }
+
+  // Vertical neon structural edge strips up the outer truss tower frame (2 lightweight boxes).
+  const towerH = Math.max(...track.pts.map(p => p.y)) + 1.4;
+  const towerStripMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0x2ceeff).multiplyScalar(1.65),
+    toneMapped: false,
+  });
+  const towerStripGeo = new THREE.BoxGeometry(0.14, towerH, 0.14);
+  for (const zSign of [-1, 1]) {
+    const strip = new THREE.Mesh(towerStripGeo, towerStripMat);
+    strip.position.set(trussX + 1.72, towerH * 0.5, zSign * (roadW * 0.5 - 0.16));
+    group.add(strip);
+  }
+
+  // 4. Glowing cyan -> magenta detachment crest arches + overhead APEX LAUNCH banner at top launch lip.
   const top = track.top;
   const crestGroup = new THREE.Group();
   const topNormal = new THREE.Vector3(-Math.sin(top.phi), Math.cos(top.phi), 0).normalize();
@@ -210,52 +412,71 @@ export function createRampDiegetics(THREE, scene, track, roadW) {
 
   const archCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, -roadW * 0.54),
-    new THREE.Vector3(0, 2.1, -roadW * 0.56),
-    new THREE.Vector3(0, 3.85, -roadW * 0.3),
-    new THREE.Vector3(0, 4.25, 0),
-    new THREE.Vector3(0, 3.85, roadW * 0.3),
-    new THREE.Vector3(0, 2.1, roadW * 0.56),
+    new THREE.Vector3(0, 2.2, -roadW * 0.58),
+    new THREE.Vector3(0, 3.95, -roadW * 0.32),
+    new THREE.Vector3(0, 4.35, 0),
+    new THREE.Vector3(0, 3.95, roadW * 0.32),
+    new THREE.Vector3(0, 2.2, roadW * 0.58),
     new THREE.Vector3(0, 0, roadW * 0.54),
   ]);
   const crestMatCyan = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(0x30eeff).multiplyScalar(1.75),
+    color: new THREE.Color(0x28f0ff).multiplyScalar(1.95),
     toneMapped: false,
   });
   const crestMatPink = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(0xff3898).multiplyScalar(1.75),
+    color: new THREE.Color(0xff3494).multiplyScalar(1.95),
     toneMapped: false,
   });
-  const archPrimary = new THREE.Mesh(new THREE.TubeGeometry(archCurve, 44, 0.09, 8, false), crestMatPink);
-  const archSecondary = new THREE.Mesh(new THREE.TubeGeometry(archCurve, 44, 0.065, 8, false), crestMatCyan);
+  const archPrimary = new THREE.Mesh(new THREE.TubeGeometry(archCurve, 44, 0.11, 8, false), crestMatPink);
+  const archSecondary = new THREE.Mesh(new THREE.TubeGeometry(archCurve, 44, 0.08, 8, false), crestMatCyan);
   archSecondary.position.x = -1.35;
   const lipBar = new THREE.Mesh(
-    new THREE.BoxGeometry(0.24, 0.08, roadW * 1.06),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff4da6).multiplyScalar(1.8), toneMapped: false }),
+    new THREE.BoxGeometry(0.32, 0.1, roadW * 1.1),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff4da6).multiplyScalar(2.0), toneMapped: false }),
   );
   lipBar.position.y = 0.06;
-  crestGroup.add(archPrimary, archSecondary, lipBar);
+  const apexBanner = new THREE.Mesh(
+    new THREE.PlaneGeometry(roadW * 0.96, 1.05),
+    new THREE.MeshBasicMaterial({
+      map: makeElevationTex('APEX LAUNCH', '#ff429e', true),
+      transparent: true,
+      opacity: 0.96,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    }),
+  );
+  apexBanner.position.set(0, 4.55, 0);
+  apexBanner.rotation.y = Math.PI / 2;
+  crestGroup.add(archPrimary, archSecondary, lipBar, apexBanner);
   group.add(crestGroup);
 
   scene.add(group);
 
-  const cyanCol = new THREE.Color(0x2ce8ff);
-  const pinkCol = new THREE.Color(0xff3b9d);
+  const cyanCol = new THREE.Color(0x28efff);
+  const goldCol = new THREE.Color(0xffcf52);
+  const pinkCol = new THREE.Color(0xff3696);
   const tmpCol = new THREE.Color();
 
   function update(t, st) {
     const climbing = st && st.mode === 'road' && st.u > 0;
-    const waveSpeed = climbing ? 4.4 : 2.1;
+    const waveSpeed = climbing ? 4.8 : 2.3;
     for (let i = 0; i < chevrons.length; i++) {
       const ch = chevrons[i];
       const wave = 0.5 + 0.5 * Math.sin(t * waveSpeed - ch.frac * 9.5);
-      const boost = climbing && Math.abs(st.u - ch.u) < 6 ? 1.55 : 1.0;
-      tmpCol.copy(cyanCol).lerp(pinkCol, ch.frac).multiplyScalar((0.75 + wave * 0.95) * boost);
+      const boost = climbing && Math.abs(st.u - ch.u) < 6 ? 1.65 : 1.0;
+      if (ch.frac < 0.55) {
+        tmpCol.copy(cyanCol).lerp(goldCol, ch.frac / 0.55);
+      } else {
+        tmpCol.copy(goldCol).lerp(pinkCol, (ch.frac - 0.55) / 0.45);
+      }
+      tmpCol.multiplyScalar((0.88 + wave * 1.05) * boost);
       ch.mat.color.copy(tmpCol);
-      ch.mat.opacity = 0.24 + wave * 0.56;
+      ch.mat.opacity = 0.34 + wave * 0.58;
     }
-    const pulse = 1.35 + 0.45 * Math.sin(t * 5.2);
-    crestMatPink.color.setHex(0xff3898).multiplyScalar(pulse);
-    crestMatCyan.color.setHex(0x30eeff).multiplyScalar(1.35 + 0.45 * Math.cos(t * 5.2));
+    const pulse = 1.45 + 0.5 * Math.sin(t * 5.2);
+    crestMatPink.color.setHex(0xff3494).multiplyScalar(pulse);
+    crestMatCyan.color.setHex(0x28f0ff).multiplyScalar(1.45 + 0.5 * Math.cos(t * 5.2));
+    towerStripMat.color.setHex(0x2ceeff).multiplyScalar(1.25 + 0.35 * Math.sin(t * 3.4));
   }
 
   return { group, update };
@@ -1156,3 +1377,189 @@ export function createBullseyePad(THREE, scene, initialPad) {
 
   return { group, setPad, update };
 }
+
+export function createLandingPredictor(THREE, scene) {
+  const group = new THREE.Group();
+  group.name = 'landing-predictor-ring';
+  group.visible = false;
+  scene.add(group);
+
+  // Crisp procedural crosshair/reticle texture (white tintable via material color).
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 512;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, 512, 512);
+  ctx.translate(256, 256);
+
+  // Outer segmented motorsport lock-on arcs
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 14;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    const a0 = i * (Math.PI / 2) + 0.22;
+    const a1 = a0 + Math.PI / 2 - 0.44;
+    ctx.beginPath();
+    ctx.arc(0, 0, 212, a0, a1);
+    ctx.stroke();
+  }
+
+  // Inner dashed precision ring
+  ctx.lineWidth = 7;
+  ctx.setLineDash([22, 16]);
+  ctx.beginPath();
+  ctx.arc(0, 0, 138, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Four cardinal crosshair ticks + center touchdown bullseye pip
+  ctx.lineWidth = 8;
+  for (let i = 0; i < 4; i++) {
+    ctx.save();
+    ctx.rotate(i * (Math.PI / 2));
+    ctx.beginPath();
+    ctx.moveTo(0, -238);
+    ctx.lineTo(0, -162);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(0, 0, 18, 0, Math.PI * 2);
+  ctx.fill();
+
+  const reticleTex = new THREE.CanvasTexture(cv);
+  reticleTex.colorSpace = THREE.SRGBColorSpace;
+  reticleTex.anisotropy = 4;
+
+  // Dark contrast halo backing so the predictor pops cleanly on bright Alpine & Canyon surfaces.
+  const backingMat = new THREE.MeshBasicMaterial({
+    color: 0x060b16,
+    transparent: true,
+    opacity: 0.44,
+    depthWrite: false,
+  });
+  const backingDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(2.65, 32).rotateX(-Math.PI / 2),
+    backingMat,
+  );
+  backingDisc.position.y = 0.082;
+  group.add(backingDisc);
+
+  // Main rotating reticle decal.
+  const reticleMat = new THREE.MeshBasicMaterial({
+    map: reticleTex,
+    color: new THREE.Color(0x34f5c5).multiplyScalar(1.45),
+    transparent: true,
+    opacity: 0.94,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const reticleMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.2, 5.2).rotateX(-Math.PI / 2),
+    reticleMat,
+  );
+  reticleMesh.position.y = 0.086;
+  reticleMesh.renderOrder = 3;
+  group.add(reticleMesh);
+
+  // Expanding additive sonar pulse ring.
+  const sonarMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0x34f5c5).multiplyScalar(1.6),
+    transparent: true,
+    opacity: 0.72,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const sonarRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.75, 2.15, 36).rotateX(-Math.PI / 2),
+    sonarMat,
+  );
+  sonarRing.position.y = 0.089;
+  sonarRing.renderOrder = 3;
+  group.add(sonarRing);
+
+  // Subtle vertical holographic landing spire visible from high altitude.
+  const spireMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0x34f5c5).multiplyScalar(1.3),
+    transparent: true,
+    opacity: 0.24,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const spireMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04, 0.26, 2.2, 10, 1, true),
+    spireMat,
+  );
+  spireMesh.position.y = 1.18;
+  spireMesh.renderOrder = 3;
+  group.add(spireMesh);
+
+  const COL_GOLD = new THREE.Color(0xffd166);
+  const COL_SAFE = new THREE.Color(0x34f5c5);
+  const COL_DANGER = new THREE.Color(0xff4d6d);
+  const activeCol = new THREE.Color(0x34f5c5);
+
+  let smoothX = 0;
+  let tracked = false;
+
+  function reset() {
+    tracked = false;
+    group.visible = false;
+  }
+
+  function update(dt, tm, pred, bullseye) {
+    if (!pred || !pred.valid || !Number.isFinite(pred.x)) {
+      tracked = false;
+      group.visible = false;
+      return;
+    }
+    const targetX = pred.x;
+    if (!tracked) {
+      smoothX = targetX;
+      tracked = true;
+    } else {
+      const blend = 1 - Math.exp(-Math.max(0, dt) * 16);
+      smoothX += (targetX - smoothX) * blend;
+    }
+    group.visible = true;
+    group.position.set(smoothX, 0, 0);
+
+    const hasBullseye = bullseye && Number.isFinite(bullseye.centerX) && Number.isFinite(bullseye.outerRadius);
+    const inOuter = hasBullseye && Math.abs(pred.x - bullseye.centerX) <= bullseye.outerRadius;
+    const inInner = hasBullseye && Number.isFinite(bullseye.innerRadius) && Math.abs(pred.x - bullseye.centerX) <= bullseye.innerRadius;
+
+    let pulseSpeed = 3.6;
+    if (inOuter) {
+      activeCol.copy(COL_GOLD);
+      pulseSpeed = inInner ? 6.2 : 4.8;
+    } else if (pred.levelSafe) {
+      activeCol.copy(COL_SAFE);
+      pulseSpeed = 3.4;
+    } else {
+      activeCol.copy(COL_DANGER);
+      pulseSpeed = 6.8;
+    }
+
+    const boost = 1.38 + 0.32 * (0.5 + 0.5 * Math.sin(tm * pulseSpeed));
+    reticleMat.color.copy(activeCol).multiplyScalar(boost);
+    sonarMat.color.copy(activeCol).multiplyScalar(boost * 1.08);
+    spireMat.color.copy(activeCol).multiplyScalar(boost * 0.9);
+
+    reticleMesh.rotation.y = tm * (inOuter ? 1.55 : 0.9);
+    const ringScale = 0.92 + 0.1 * Math.sin(tm * pulseSpeed);
+    reticleMesh.scale.set(ringScale, 1, ringScale);
+
+    const wave = (tm * (inOuter ? 1.4 : 1.0)) % 1;
+    const s = 0.95 + wave * 0.72;
+    sonarRing.scale.set(s, 1, s);
+    sonarMat.opacity = (1 - wave) * (inOuter ? 0.88 : 0.72);
+    spireMat.opacity = (inOuter ? 0.34 : 0.22) + 0.1 * Math.sin(tm * pulseSpeed);
+  }
+
+  return { group, update, reset };
+}
+

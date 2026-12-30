@@ -258,6 +258,23 @@
     }
     ctx.fillStyle='#64e9f7';ctx.beginPath();ctx.arc(0,0,.027,0,Math.PI*2);ctx.fill();ctx.restore();
   }
+  const CONCEPT_ART = Object.freeze({
+    roadster: 'assets/roadster-concept.webp',
+    sparrow: 'assets/sparrow-concept.webp',
+    atlas: 'assets/atlas-concept.webp',
+    nova: 'assets/nova-concept.webp',
+    mars: 'assets/mars-royale-concept.webp',
+  });
+  function cardStats(vehicle, en) {
+    const h = vehicle.handling;
+    const pct = (val, cap) => Math.max(12, Math.min(100, Math.round((val / cap) * 100)));
+    return [
+      { label: en ? 'Accel' : '加速', pct: pct(h.motor, 1.2) },
+      { label: en ? 'Flip' : '翻滾', pct: pct(h.rotation, 1.5) },
+      { label: en ? 'Thrust' : '推力', pct: pct(h.thrust, 1.4) },
+      { label: en ? 'Economy' : '省氣', pct: pct(1 / h.airUse, 2.25) },
+    ];
+  }
   function mount({ language, onChange = () => {} }) {
     let selected = readSelection(), active = selected, last = '';
     const hosts = [];
@@ -268,33 +285,50 @@
       last = key;
       const en = language() === 'en', locale = en ? 'en' : 'tc';
       for (const { host, nextRun } of hosts) {
-        const open = host.querySelector('details')?.open || false;
+        const prevDetails = host.querySelector('details');
+        const open = nextRun ? (prevDetails?.open || false) : true;
         const copy = selected[locale];
-        host.innerHTML = `<details class="wf-garage" ${open ? 'open' : ''}><summary><span class="wf-garage-label">${nextRun ? (en ? 'NEXT RUN / GARAGE' : '下一趟 / 選擇車型') : (en ? 'GARAGE / CHOOSE A CAR' : '車庫 / 選擇車型')}</span><strong>${selected.name}</strong><span class="wf-garage-mini">${svg(selected)}</span></summary><div class="wf-garage-grid"></div><div class="wf-vehicle-detail"><div><strong>${copy.title}</strong><span>${copy.role}</span></div><p>${copy.tip}</p><p class="wf-vehicle-trade">${copy.trade}</p><div class="wf-vehicle-stats"></div><small>${en ? 'Performance relative to the original Roadster (100%).' : '數值為相對經典敞篷的性能（原版為 100%）。'}</small><p class="wf-vehicle-record-note">${en ? 'Each car has its own local records and ghost. Online leaderboard: Roadster only.' : '每台車各有本機紀錄與幽靈；線上排行榜限經典敞篷。'}</p></div></details>`;
+        host.innerHTML = `<details class="wf-garage ${nextRun ? 'wf-garage-review' : 'wf-garage-showcase'}" ${open ? 'open' : ''}><summary><span class="wf-garage-label">${nextRun ? (en ? 'NEXT RUN / GARAGE' : '下一趟 / 更換車型') : (en ? 'GARAGE SHOWCASE' : '車庫展示')}</span><strong>${selected.name}</strong><span class="wf-garage-role-chip">${copy.title}</span><span class="wf-garage-mini">${svg(selected)}</span></summary><div class="wf-garage-grid"></div><div class="wf-vehicle-detail"><div class="wf-vehicle-detail-head"><div><span class="wf-vehicle-num">#${selected.number}</span><strong>${copy.title}</strong></div><span class="wf-vehicle-role-badge">${copy.role}</span></div><p class="wf-vehicle-tip">${copy.tip}</p><p class="wf-vehicle-trade">${copy.trade}</p><div class="wf-vehicle-stats"></div><small>${en ? 'Performance relative to the original Roadster (100%).' : '數值為相對經典敞篷的性能（原版為 100%）。'}</small><p class="wf-vehicle-record-note">${en ? 'Each car has its own local records and ghost. Online leaderboard: Roadster only.' : '每台車各有本機紀錄與幽靈；線上排行榜限經典敞篷。'}</p></div></details>`;
+        const detailsEl = host.querySelector('details');
+        if (!nextRun && detailsEl) {
+          detailsEl.querySelector('summary').addEventListener('click', (ev) => {
+            ev.preventDefault();
+            detailsEl.open = true;
+          });
+        }
+        const grid = host.querySelector('.wf-garage-grid');
         for (const vehicle of vehicles) {
           const button = document.createElement('button');
-          button.type = 'button'; button.dataset.vehicle = vehicle.id;
+          button.type = 'button';
+          button.className = 'wf-car-card';
+          button.dataset.vehicle = vehicle.id;
           button.setAttribute('aria-pressed', String(vehicle === selected));
-          button.innerHTML = `${svg(vehicle)}<span><strong>${vehicle.name}</strong><small>${vehicle[locale].role}</small></span><b>${vehicle.number}</b>`;
+          const vCopy = vehicle[locale];
+          const artSrc = CONCEPT_ART[vehicle.id] || '';
+          const barsHtml = cardStats(vehicle, en)
+            .map(s => `<div class="wf-car-bar"><span>${s.label}</span><i><em style="--stat:${s.pct}%"></em></i></div>`)
+            .join('');
+          button.innerHTML = `<div class="wf-car-thumb"><img src="${artSrc}" alt="" loading="lazy" decoding="async"><span class="wf-car-num">${vehicle.number}</span><span class="wf-car-badge">${vehicle === selected ? (en ? 'ACTIVE' : '出戰中') : vCopy.role}</span></div><div class="wf-car-meta"><div class="wf-car-head"><strong>${vehicle.name}</strong><small>${vCopy.title}</small></div><div class="wf-car-bars" aria-hidden="true">${barsHtml}</div></div>`;
           button.addEventListener('click', () => {
             selected = vehicle;
             try { localStorage.setItem(KEY, vehicle.id); } catch (_) {}
             if (!nextRun && active !== selected) { active = selected; onChange(active); }
             refresh();
-            host.querySelector('[data-vehicle="' + vehicle.id + '"]').focus({preventScroll:true});
+            host.querySelector('[data-vehicle="' + vehicle.id + '"]')?.focus({ preventScroll: true });
           });
-          host.querySelector('.wf-garage-grid').append(button);
+          grid.append(button);
         }
         const h = selected.handling;
         const metrics = [
           [en ? 'Engine output' : '引擎出力', h.motor], [en ? 'Roll response' : '翻滾反應', h.rotation],
           [en ? 'Spin settling' : '轉速收斂', h.damping], [en ? 'Jet thrust' : '噴射推力', h.thrust],
-          [en ? 'Air endurance' : '空氣續航', 1/h.airUse],
+          [en ? 'Air endurance' : '空氣續航', 1 / h.airUse],
         ];
-        for (const [label,value] of metrics) {
+        const statsHost = host.querySelector('.wf-vehicle-stats');
+        for (const [label, value] of metrics) {
           const row = document.createElement('div');
-          row.innerHTML = `<span>${label}</span><meter aria-label="${label}" min="0" max="${Math.max(1.5,value)}" value="${value}"></meter><b>${Math.round(value*100)}%</b>`;
-          host.querySelector('.wf-vehicle-stats').append(row);
+          row.innerHTML = `<span>${label}</span><meter aria-label="${label}" min="0" max="${Math.max(1.5, value)}" value="${value}"></meter><b>${Math.round(value * 100)}%</b>`;
+          statsHost.append(row);
         }
       }
       if (live) { live.textContent = active.name + ' / ' + active[locale].role; live.dataset.activeVehicle = active.id; }

@@ -13,6 +13,8 @@ import {
   applyAirRefill,
   evaluateBullseye,
   computeComboScore,
+  predictLandingPoint,
+  evaluateStuntGrade,
   createArenaRun,
   summarizeTricks,
   formatTrickCallout,
@@ -235,3 +237,218 @@ test('integrates cleanly with pure WallFlipSimulation physics and exposes debugS
   assert.ok(dbg.finalScore > 0);
   assert.ok(dbg.banked === true);
 });
+
+test('predictLandingPoint solves airborne ballistic impact, angle wrap, and levelSafe thresholds', () => {
+  // Invalid / null / on-ramp / near-ground states return valid: false.
+  const empty = predictLandingPoint(null);
+  assert.equal(empty.valid, false);
+  assert.equal(empty.x, 0);
+  assert.equal(empty.timeToImpact, 0);
+  assert.equal(empty.impactSpeedMs, 0);
+  assert.equal(empty.impactSpeedKmh, 0);
+  assert.equal(empty.tiltDeg, 0);
+  assert.equal(empty.levelSafe, true);
+
+  const onRamp = predictLandingPoint({ x: -12, y: 15, vx: -20, vy: 8, theta: 0.1, onRamp: true });
+  assert.equal(onRamp.valid, false);
+  assert.equal(onRamp.x, -12);
+  assert.ok(Math.abs(onRamp.tiltDeg - (0.1 * 180) / Math.PI) < 1e-6);
+  assert.equal(onRamp.levelSafe, true);
+
+  const roadMode = predictLandingPoint({ x: -6, y: 12, vx: -15, vy: 5, roll: 0.5, mode: 'road' });
+  assert.equal(roadMode.valid, false);
+  assert.equal(roadMode.levelSafe, false);
+
+  const lowAlt = predictLandingPoint({ x: -80, y: 0.15, vx: -10, vy: -2, theta: Math.PI / 6, onRamp: false });
+  assert.equal(lowAlt.valid, false);
+  assert.ok(Math.abs(lowAlt.tiltDeg - 30) < 1e-6);
+  assert.equal(lowAlt.levelSafe, false);
+
+  const nonFinite = predictLandingPoint({ x: -10, y: 10, vx: NaN, vy: 0, theta: 0 });
+  assert.equal(nonFinite.valid, false);
+  assert.equal(nonFinite.x, -10);
+
+  // Apex drop (vy = 0) with flat state: y = 2m, g = 9.81 -> impactVy = sqrt(39.24) ≈ 6.264 m/s <= 7.5.
+  const apexFlat = predictLandingPoint({ x: -50, y: 2, vx: -10, vy: 0, theta: (10 * Math.PI) / 180, onRamp: false }, 9.81);
+  const expectedT = Math.sqrt((2 * 2) / 9.81);
+  const expectedVy = Math.sqrt(2 * 9.81 * 2);
+  assert.equal(apexFlat.valid, true);
+  assert.ok(Math.abs(apexFlat.timeToImpact - expectedT) < 1e-6);
+  assert.ok(Math.abs(apexFlat.x - (-50 + -10 * expectedT)) < 1e-6);
+  assert.ok(Math.abs(apexFlat.impactSpeedMs - expectedVy) < 1e-6);
+  assert.ok(Math.abs(apexFlat.impactSpeedKmh - expectedVy * 3.6) < 1e-6);
+  assert.ok(Math.abs(apexFlat.tiltDeg - 10) < 1e-6);
+  assert.equal(apexFlat.levelSafe, true);
+
+  // Same safe descent speed, but tilt > 14° fails levelSafe.
+  const tilted = predictLandingPoint({ x: -50, y: 2, vx: -10, vy: 0, theta: (15 * Math.PI) / 180, onRamp: false }, 9.81);
+  assert.equal(tilted.valid, true);
+  assert.equal(tilted.levelSafe, false);
+
+  // High altitude drop -> impactSpeedMs > 7.5 fails levelSafe even when level.
+  const fastDrop = predictLandingPoint({ x: -40, y: 10, vx: -20, vy: 5, theta: 0, onRamp: false }, 9.81);
+  const tFast = (5 + Math.sqrt(25 + 2 * 9.81 * 10)) / 9.81;
+  assert.equal(fastDrop.valid, true);
+  assert.ok(Math.abs(fastDrop.timeToImpact - tFast) < 1e-6);
+  assert.ok(fastDrop.impactSpeedMs > 7.5);
+  assert.equal(fastDrop.levelSafe, false);
+
+  // Nested pos/vel form and multi-turn theta wrapping into [0, 180].
+  const nested = predictLandingPoint({
+    pos: { x: -30, y: 20 },
+    vel: { x: -25, y: 10 },
+    theta: 2 * Math.PI - (5 * Math.PI) / 180,
+    onRamp: false,
+  });
+  assert.equal(nested.valid, true);
+  assert.ok(Math.abs(nested.tiltDeg - 5) < 1e-6);
+  assert.ok(nested.x < -100);
+
+  const upsideDown = predictLandingPoint({ x: -10, y: 5, vx: -10, vy: 0, theta: 3 * Math.PI });
+  assert.ok(Math.abs(upsideDown.tiltDeg - 180) < 1e-6);
+  assert.equal(upsideDown.levelSafe, false);
+
+  const wrapNeg = predictLandingPoint({ x: -10, y: 5, vx: -10, vy: 0, theta: -Math.PI * 1.5 });
+  assert.ok(Math.abs(wrapNeg.tiltDeg - 90) < 1e-6);
+});
+
+test('evaluateStuntGrade classifies all 6 podium grades S+, S, A, B, C, and D accurately', () => {
+  // D: unbanked crash regardless of score or bullseye.
+  assert.deepEqual(
+    evaluateStuntGrade({ finalScore: 5000, ringsPassed: 5, ringsTotal: 5, bullseyeTier: 'gold', banked: false }),
+    { grade: 'D', color: '#f87171', titleTc: '墜毀未入帳', titleEn: 'CRASHED' },
+  );
+
+  // S+: by raw score >= 4200 and by gold/bullseye full sweep >= 3000.
+  assert.deepEqual(
+    evaluateStuntGrade({ finalScore: 4200, ringsPassed: 1, ringsTotal: 5, bullseyeTier: null, banked: true }),
+    { grade: 'S+', color: '#fde047', titleTc: '傳奇特技王', titleEn: 'LEGENDARY APEX' },
+  );
+  assert.equal(
+    evaluateStuntGrade({ finalScore: 3000, ringsPassed: 3, ringsTotal: 3, bullseyeTier: 'gold', banked: true }).grade,
+    'S+',
+  );
+  assert.equal(
+    evaluateStuntGrade({ finalScore: 3100, ringsPassed: 5, ringsTotal: 5, bullseyeTier: 'bullseye', banked: true }).grade,
+    'S+',
+  );
+
+  // S: by score >= 2800 or gold/bullseye + >= 2 rings.
+  assert.deepEqual(
+    evaluateStuntGrade({ finalScore: 2800, ringsPassed: 0, ringsTotal: 5, bullseyeTier: null, banked: true }),
+    { grade: 'S', color: '#38bdf8', titleTc: '大師級演出', titleEn: 'MASTER STUNT' },
+  );
+  assert.equal(
+    evaluateStuntGrade({ finalScore: 1500, ringsPassed: 2, ringsTotal: 5, bullseyeTier: 'gold', banked: true }).grade,
+    'S',
+  );
+
+  // A: by score >= 1700 or any bullseye hit + >= 1 ring (but 'miss' does not promote).
+  assert.deepEqual(
+    evaluateStuntGrade({ finalScore: 1700, ringsPassed: 0, ringsTotal: 5, bullseyeTier: null, banked: true }),
+    { grade: 'A', color: '#4ade80', titleTc: '精準完賽', titleEn: 'ACE PILOT' },
+  );
+  assert.equal(
+    evaluateStuntGrade({ finalScore: 600, ringsPassed: 1, ringsTotal: 5, bullseyeTier: 'outer', banked: true }).grade,
+    'A',
+  );
+  assert.equal(
+    evaluateStuntGrade({ finalScore: 600, ringsPassed: 1, ringsTotal: 5, bullseyeTier: 'miss', banked: true }).grade,
+    'C',
+  );
+
+  // B: score >= 900.
+  assert.deepEqual(
+    evaluateStuntGrade({ finalScore: 900, ringsPassed: 0, ringsTotal: 5, bullseyeTier: null, banked: true }),
+    { grade: 'B', color: '#a78bfa', titleTc: '穩健落地', titleEn: 'CLEAN FLIGHT' },
+  );
+
+  // C: banked low score < 900.
+  assert.deepEqual(
+    evaluateStuntGrade({ finalScore: 300, ringsPassed: 0, ringsTotal: 5, bullseyeTier: null, banked: true }),
+    { grade: 'C', color: '#94a3b8', titleTc: '安全抵達', titleEn: 'SAFE TOUCHDOWN' },
+  );
+});
+
+test('createArenaRun awards perfectApex, cleanSweep, butterTouchdown, and finish().grade', () => {
+  const run = createArenaRun('low-needle', { ringMargin: 0 });
+
+  // Flip below y=22 or with |vy| > 2.8 does NOT trigger perfectApex.
+  const lowFlipState = { mode: 'air', x: -10, y: 18, z: 0, roll: 0, pitch: 0, vy: 0.5, rw: 0, air: 90 };
+  const rLow = run.step({ prevPos: lowFlipState, currPos: lowFlipState, state: lowFlipState, dt: 1 / 60, rolls: 1 });
+  assert.equal(rLow.events.some(e => e.key === 'perfectApex'), false);
+  assert.equal(run.snapshot().hasPerfectApex, false);
+
+  const fastFlipState = { mode: 'air', x: -15, y: 26, z: 0, roll: 0, pitch: 0, vy: 5.0, rw: 0, air: 85 };
+  const rFast = run.step({ prevPos: fastFlipState, currPos: fastFlipState, state: fastFlipState, dt: 1 / 60, rolls: 2 });
+  assert.equal(rFast.events.some(e => e.key === 'perfectApex'), false);
+  assert.equal(run.snapshot().hasPerfectApex, false);
+
+  // Flip completing near apex (y >= 22 && |vy| <= 2.8) awards perfectApex (+350 pts, +0.2 mult) once.
+  const beforeApex = run.snapshot();
+  const apexState = { mode: 'air', x: -20, y: 24.5, z: 0, roll: 0, pitch: 0, vy: -2.1, rw: 0, air: 80 };
+  const rApex = run.step({ prevPos: apexState, currPos: apexState, state: apexState, dt: 1 / 60, rolls: 3 });
+  const apexEv = rApex.events.find(e => e.key === 'perfectApex');
+  assert.ok(apexEv, 'perfectApex event emitted near apex');
+  assert.equal(apexEv.label, '頂點翻滾');
+  assert.equal(apexEv.en, 'PERFECT APEX');
+  assert.equal(apexEv.points, 350);
+  assert.equal(apexEv.trick.type, 'perfectApex');
+  assert.equal(run.snapshot().hasPerfectApex, true);
+  // Triple flip (+450, +0.75) + perfectApex (+350, +0.20)
+  assert.equal(run.snapshot().rawScore, beforeApex.rawScore + 450 + 350);
+  assert.ok(Math.abs(run.snapshot().comboMult - (beforeApex.comboMult + 0.95)) < 1e-6);
+
+  // Subsequent apex flip does NOT double-award perfectApex.
+  const rApex2 = run.step({ prevPos: apexState, currPos: apexState, state: apexState, dt: 1 / 60, rolls: 4 });
+  assert.equal(rApex2.events.some(e => e.key === 'perfectApex'), false);
+
+  // Collect all 5 rings on low-needle to trigger cleanSweep (+500 pts, +0.25 mult).
+  let sweepEv = null;
+  for (const ring of run.course.rings) {
+    const st = { mode: 'air', x: ring.x - 5, y: ring.y, z: 0, roll: 0, pitch: 0, vy: -4, rw: 0, air: 60 };
+    const res = run.step({
+      prevPos: { x: ring.x + 5, y: ring.y, z: 0 },
+      currPos: { x: ring.x - 5, y: ring.y, z: 0 },
+      state: st,
+      dt: 1 / 60,
+      rolls: 4,
+    });
+    const found = res.events.find(e => e.key === 'cleanSweep');
+    if (found) sweepEv = found;
+  }
+  assert.ok(sweepEv, 'cleanSweep event emitted upon collecting all course rings');
+  assert.equal(sweepEv.label, '全環制霸');
+  assert.equal(sweepEv.en, 'CLEAN SWEEP');
+  assert.equal(sweepEv.points, 500);
+  assert.equal(run.snapshot().hasCleanSweep, true);
+  assert.equal(run.snapshot().ringsPassed, run.course.rings.length);
+
+  // Positional finish(landedX, safe, opts) awards butterTouchdown (+250) and returns S+ grade.
+  const beforeFinish = run.snapshot();
+  const summary = run.finish(run.course.bullseye.centerX, true, { tiltDeg: -4.2, descentKmh: 9.5 });
+  assert.equal(summary.banked, true);
+  assert.equal(summary.bullseyeTier, 'bullseye');
+  assert.equal(summary.butterTouchdown, true);
+  assert.ok(summary.tricks.some(tr => tr.type === 'butterTouchdown' && tr.pts === 250));
+  const expectedScore = computeComboScore(beforeFinish.rawScore + 200 + 250, beforeFinish.comboMult, 1.5);
+  assert.equal(summary.finalScore, expectedScore.finalScore);
+  assert.equal(summary.grade.grade, 'S+');
+  assert.equal(summary.grade.titleEn, 'LEGENDARY APEX');
+  assert.ok(formatTrickCallout({ type: 'perfectApex', pts: 350 }, 'en').includes('PERFECT APEX'));
+  assert.ok(formatTrickCallout({ type: 'cleanSweep', pts: 500 }, 'tc').includes('全環制霸'));
+  assert.ok(formatTrickCallout({ type: 'butterTouchdown', pts: 250 }, 'en').includes('BUTTER TOUCHDOWN'));
+
+  // Reject butterTouchdown when tilt or descent exceeds thresholds or when crashed.
+  const roughRun = createArenaRun('low-needle');
+  const roughSummary = roughRun.finish({ win: true, x: 0, z: 0, tiltDeg: 8, descentKmh: 10 });
+  assert.equal(roughSummary.butterTouchdown, false);
+  assert.equal(roughSummary.grade.grade, 'C');
+
+  const crashRun = createArenaRun('low-needle');
+  const crashSummary = crashRun.finish(crashRun.course.bullseye.centerX, false, { tiltDeg: 1, descentKmh: 5 });
+  assert.equal(crashSummary.butterTouchdown, false);
+  assert.equal(crashSummary.banked, false);
+  assert.equal(crashSummary.grade.grade, 'D');
+});
+

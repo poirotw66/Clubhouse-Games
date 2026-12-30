@@ -1,25 +1,750 @@
-/* The garage frames the actual game vehicle, with launch always within reach. */
-#wfLaunch,#start{box-sizing:border-box;position:fixed;inset:0;z-index:24;display:flex;align-items:center;justify-content:center;padding:76px 32px 24px;overflow:auto;background:linear-gradient(90deg,#0b192314,#09131b3b 48%,#09131b99);cursor:default;}
-#wfLaunch[hidden],#start[hidden]{display:none!important;}
-.wf-launch{box-sizing:border-box;width:min(1200px,100%);display:grid;grid-template-columns:minmax(0,1.15fr) minmax(390px,1fr);gap:38px;align-items:start;margin-block:auto;}
-.wf-launch *{box-sizing:border-box;}
-.wf-launch-hero{position:relative;min-height:min(570px,calc(100dvh - 130px));padding:28px 12px;background:none!important;}
-.wf-launch-eyebrow{font:500 10px/1.5 'IBM Plex Mono',monospace;letter-spacing:.19em;color:#b2d7d5;margin:0 0 22px;}
-.wf-launch h1{font:600 clamp(42px,5.5vw,76px)/1.1 'IBM Plex Sans','PingFang TC',sans-serif!important;letter-spacing:-.055em;color:#eef8f4;max-width:550px;margin:0!important;text-align:left;text-wrap:balance;text-shadow:0 2px 28px #0a192680;}
-.wf-launch-intro{font-size:14px;line-height:1.7;max-width:380px;color:#bccfd2;margin:18px 0 0;}
-.wf-launch-caption{position:absolute;bottom:22px;left:12px;right:12px;display:grid;gap:9px;border-top:1px solid #aec9ca55;padding-top:16px;}
-.wf-launch-caption>span{font:500 9px 'IBM Plex Mono',monospace;letter-spacing:.15em;color:#92aeb7;}.wf-launch-caption strong{font-size:14px;font-weight:500;color:#e1eee8;}
-.wf-showroom-2d{position:absolute;width:100%;height:auto;left:0;top:180px;pointer-events:none;}.wf-showroom-2d[hidden]{display:none!important;}
-.wf-launch-console{max-height:calc(100dvh - 112px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#54716f transparent;padding:23px 26px;background:#0d1425ef;border:1px solid #47606888;border-radius:18px;color:#e5efee;box-shadow:0 20px 65px #05151b55;}
-.wf-launch-console-top{display:flex;justify-content:space-between;align-items:center;color:#6bd9ef;font:500 9px 'IBM Plex Mono',monospace;letter-spacing:.09em;}.wf-launch-lang{min-height:30px;min-width:40px;padding:0 8px;border:1px solid #526c76;border-radius:6px;background:transparent;color:#c3d5dc;}
-.wf-launch button{font-family:inherit;cursor:pointer;}.wf-launch button:focus-visible,.wf-launch summary:focus-visible{outline:3px solid #ee609f;outline-offset:3px;}
-.wf-launch-console h2{font-size:25px;line-height:1.3;letter-spacing:-.025em;margin:17px 0 8px;}.wf-launch-description{font-size:12px;color:#a4bdc5;line-height:1.7;margin:0 0 12px;}
-.wf-launch-primary{position:sticky;top:-24px;z-index:2;background:#0d1425;padding:13px 0 3px;margin-bottom:12px;border-bottom:1px solid #344c56;}
-.wf-launch-action button{display:block!important;width:100%;min-height:52px;height:52px!important;padding:0 16px;border:1px solid #a2f3ff!important;border-radius:9px!important;background:#58def2!important;color:#081622!important;box-shadow:0 3px 0 #236b8c!important;font:600 15px 'IBM Plex Sans','PingFang TC',sans-serif!important;transition:transform .15s,background .15s;}.wf-launch-action button:hover{transform:translateY(-1px);}.wf-launch-action button:active{transform:translateY(2px);box-shadow:none!important;}
-.wf-launch-keyhint{font-size:9px;line-height:1.7;color:#9ab4be;text-align:center;margin:11px 0;}
-.wf-launch-course{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:11px;color:#b4cbd4;}.wf-launch-course:empty{display:none;}.wf-launch-course button{min-height:30px;min-width:38px;border:1px solid #43606d;border-radius:6px;background:#192f3b;color:#c3dae2;}
-.wf-launch-guide{border-top:1px solid #344c56;padding:12px 0;}.wf-launch-guide summary{font-size:11px;color:#b9cfd7;cursor:pointer;}.wf-launch-guide-body{font-size:11px;line-height:1.7;color:#aac2cc;padding-top:12px;}.wf-launch-guide-body ol{padding-left:20px!important;margin:0!important;}.wf-launch-guide-body li{margin-bottom:9px!important;}
-.wf-launch-achievement-body{font-size:10px;line-height:1.9;color:#9eb9c5;padding-top:8px;}.wf-launch-achievement-body #achBox{margin:0;}.wf-launch-extras{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 16px;border-top:1px solid #344c56;padding-top:10px;}.wf-launch-extras button{font-size:10px!important;min-height:30px!important;border:0;background:transparent;color:#9bb8c6!important;padding:0!important;margin:0!important;}.wf-launch-extras button.wf-launch-lore-btn{min-height:44px!important;padding:8px 16px!important;font-size:12px!important;border:1px solid rgba(244,63,94,.45)!important;border-radius:999px!important;background:rgba(76,5,25,.42)!important;color:#fda4af!important;touch-action:manipulation;}.wf-launch-extras p{width:100%;font-size:10px;}
-.wf-launch-console .wf-club{margin-bottom:12px;}.wf-launch-console .wf-garage{margin-bottom:12px;}
-@media(max-width:760px){#wfLaunch,#start{padding:64px 12px 14px;align-items:flex-start;background:linear-gradient(180deg,#0b192308,#0c1c2877 38%,#0c1c28cc);}.wf-launch{grid-template-columns:1fr;gap:12px;margin:0;}.wf-launch-hero{min-height:240px;padding:4px 10px;}.wf-launch-eyebrow{font-size:9px;margin-bottom:12px;}.wf-launch h1{font-size:38px!important;}.wf-launch-intro{font-size:11px;max-width:230px;margin-top:10px;}.wf-launch-caption{bottom:0;left:10px;right:10px;padding-top:9px;gap:4px;}.wf-launch-caption>span{display:none;}.wf-launch-caption strong{font-size:11px;}.wf-showroom-2d{top:96px;width:80%;left:10%;}.wf-launch-console{padding:17px 18px;max-height:none;border-radius:13px;}.wf-launch-console h2{font-size:22px;margin-top:12px;}.wf-launch-primary{top:0;}.wf-launch-description{font-size:11px;}.wf-launch-keyhint{font-size:8px;}}
-@media(prefers-reduced-motion:reduce){.wf-launch *{animation:none!important;transition:none!important;}}
+/* Modern Motorsport Aerospace Glass Cockpit Launch Experience (Forza × GT7 × Trackmania). */
+#wfLaunch,
+#start {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 68px 28px 22px;
+  overflow: auto;
+  background:
+    radial-gradient(ellipse 68% 72% at 24% 48%, rgba(8, 20, 34, 0.08) 0%, rgba(6, 12, 22, 0.34) 70%),
+    linear-gradient(95deg, rgba(6, 11, 20, 0.24) 0%, rgba(6, 12, 22, 0.14) 44%, rgba(5, 10, 20, 0.62) 100%);
+  cursor: default;
+}
+#wfLaunch[hidden],
+#start[hidden] {
+  display: none !important;
+}
+
+.wf-launch {
+  box-sizing: border-box;
+  width: min(1320px, 100%);
+  height: min(780px, calc(100dvh - 90px));
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(410px, 470px);
+  gap: 32px;
+  align-items: stretch;
+  margin-block: auto;
+}
+.wf-launch * {
+  box-sizing: border-box;
+}
+.wf-launch button {
+  font-family: inherit;
+  cursor: pointer;
+}
+.wf-launch button:focus-visible,
+.wf-launch summary:focus-visible,
+.wf-launch a:focus-visible,
+.wf-launch select:focus-visible {
+  outline: 2px solid #58def2;
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   Left Full-Bleed Live 3D / 2D Hero Overlay
+   ============================================================ */
+.wf-launch-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+  padding: 18px 8px 14px;
+  background: none !important;
+  pointer-events: none;
+}
+.wf-hero-top {
+  position: relative;
+  z-index: 2;
+  max-width: 560px;
+}
+.wf-hero-emblem {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px 5px 7px;
+  margin-bottom: 16px;
+  border-radius: 999px;
+  background: rgba(8, 14, 26, 0.56);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(88, 222, 242, 0.34);
+  box-shadow: 0 6px 24px rgba(2, 8, 18, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.wf-hero-emblem img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 8px rgba(88, 222, 242, 0.55));
+}
+.wf-launch-eyebrow {
+  font: 600 11.5px/1.2 'IBM Plex Mono', monospace;
+  letter-spacing: 0.16em;
+  color: #82ecff;
+  margin: 0;
+  text-transform: uppercase;
+}
+.wf-launch h1 {
+  font: 700 clamp(44px, 5.2vw, 76px)/1.04 'IBM Plex Sans', 'PingFang TC', sans-serif !important;
+  letter-spacing: -0.045em;
+  color: #f6fbff;
+  max-width: 580px;
+  margin: 0 !important;
+  text-align: left;
+  text-wrap: balance;
+  text-shadow:
+    0 2px 24px rgba(4, 12, 24, 0.85),
+    0 0 42px rgba(56, 224, 255, 0.22);
+}
+.wf-launch-intro {
+  font: 400 15px/1.6 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  max-width: 440px;
+  color: rgba(235, 245, 252, 0.92);
+  margin: 14px 0 0;
+  text-shadow: 0 1px 14px rgba(4, 10, 20, 0.88);
+}
+
+.wf-showroom-2d {
+  position: absolute;
+  width: min(100%, 720px);
+  height: auto;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 1;
+}
+.wf-showroom-2d[hidden] {
+  display: none !important;
+}
+
+.wf-hero-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: auto;
+  max-width: 560px;
+}
+.wf-launch-caption {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  width: fit-content;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: rgba(8, 14, 26, 0.58);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 3px solid #58def2;
+  box-shadow: 0 10px 30px rgba(2, 8, 18, 0.42);
+}
+.wf-launch-caption > span {
+  font: 600 11.5px/1.2 'IBM Plex Mono', monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7eeeff;
+}
+.wf-launch-caption strong {
+  font: 600 14px/1.3 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  color: #f4fbff;
+}
+
+/* Visual Scenery Pill Chips synced with .wf-scene-select */
+.wf-scene-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wf-scene-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(174, 214, 236, 0.24);
+  background: rgba(9, 15, 28, 0.64);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  color: #d4e6f2;
+  font: 600 13px/1 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  box-shadow: 0 6px 20px rgba(2, 8, 18, 0.36);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+.wf-scene-chip:hover {
+  transform: translateY(-1px);
+  border-color: rgba(88, 222, 242, 0.6);
+  background: rgba(14, 26, 46, 0.82);
+  color: #ffffff;
+}
+.wf-scene-chip[aria-pressed="true"] {
+  border-color: #58def2;
+  background: linear-gradient(135deg, rgba(20, 62, 86, 0.88), rgba(14, 30, 54, 0.9));
+  color: #ffffff;
+  box-shadow:
+    0 0 0 1px rgba(88, 222, 242, 0.3),
+    0 8px 24px rgba(56, 224, 255, 0.24);
+}
+.wf-scene-chip.is-live-scene {
+  border-color: rgba(255, 209, 102, 0.52);
+  color: #fff2cc;
+}
+.wf-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.wf-chip-dot.is-shuffle {
+  background: conic-gradient(#58def2, #ffd166, #ef4c98, #58def2);
+}
+.wf-chip-dot.is-alpine {
+  background: #9ceeff;
+  box-shadow: 0 0 8px rgba(156, 238, 255, 0.8);
+}
+.wf-chip-dot.is-canyon {
+  background: #ff9c47;
+  box-shadow: 0 0 8px rgba(255, 156, 71, 0.8);
+}
+.wf-chip-dot.is-city {
+  background: #ef4c98;
+  box-shadow: 0 0 8px rgba(239, 76, 152, 0.85);
+}
+
+/* ============================================================
+   Right Floating Frosted Carbon-Glass Cockpit Dock
+   ============================================================ */
+.wf-launch-console {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(11, 18, 32, 0.78) 0%, rgba(7, 11, 22, 0.88) 100%);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid rgba(116, 212, 238, 0.28);
+  box-shadow:
+    0 24px 68px rgba(2, 6, 16, 0.68),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset,
+    0 1px 0 rgba(164, 240, 255, 0.22) inset;
+  color: #edf6fc;
+  overflow: hidden;
+}
+.wf-launch-console::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #38e8ff 0%, #6ff0d0 52%, #ffb74d 100%);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.wf-dock-header {
+  flex: 0 0 auto;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid rgba(130, 184, 214, 0.16);
+  background: rgba(8, 14, 26, 0.42);
+}
+
+.wf-launch-console-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.wf-scenery {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.wf-scenery > span {
+  font: 600 11px/1 'IBM Plex Mono', monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #82c6df;
+  white-space: nowrap;
+}
+.wf-scene-select {
+  min-height: 32px;
+  max-width: 158px;
+  padding: 0 10px;
+  border: 1px solid rgba(110, 178, 208, 0.34);
+  border-radius: 8px;
+  background: rgba(14, 24, 42, 0.85);
+  color: #eef9ff;
+  font: 600 13px/1 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.wf-scene-select:hover {
+  border-color: #58def2;
+  background: rgba(18, 34, 58, 0.94);
+}
+
+.wf-dock-utils {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.wf-launch-modes {
+  display: flex;
+  align-items: center;
+}
+.wf-launch-modes a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(88, 222, 242, 0.32);
+  background: rgba(18, 36, 56, 0.65);
+  color: #9beeff;
+  font: 600 12.5px/1 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+.wf-launch-modes a:hover {
+  border-color: #58def2;
+  background: rgba(34, 78, 108, 0.78);
+  color: #ffffff;
+}
+.wf-launch-lang {
+  min-height: 32px;
+  min-width: 46px;
+  padding: 0 10px;
+  border: 1px solid rgba(148, 186, 210, 0.34);
+  border-radius: 8px;
+  background: rgba(14, 24, 42, 0.72);
+  color: #e0f1fa;
+  font: 600 12.5px/1 'IBM Plex Mono', monospace;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+.wf-launch-lang:hover {
+  border-color: #ffd166;
+  color: #ffffff;
+  background: rgba(24, 38, 62, 0.9);
+}
+
+/* Segmented Motorsport Tab Bar */
+.wf-dock-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(4, 9, 18, 0.66);
+  border: 1px solid rgba(120, 174, 206, 0.18);
+}
+.wf-dock-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #9cb8c9;
+  transition: background 0.18s cubic-bezier(0.16, 1, 0.3, 1), color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.wf-dock-tab:hover {
+  color: #e8f6ff;
+  background: rgba(255, 255, 255, 0.05);
+}
+.wf-dock-tab[aria-selected="true"],
+.wf-dock-tab.is-active {
+  background: linear-gradient(145deg, rgba(28, 72, 98, 0.85), rgba(16, 36, 58, 0.92));
+  border-color: rgba(88, 222, 242, 0.54);
+  color: #ffffff;
+  box-shadow:
+    0 4px 16px rgba(56, 224, 255, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.wf-tab-zh {
+  font: 600 13.5px/1.15 'IBM Plex Sans', 'PingFang TC', sans-serif;
+}
+.wf-tab-en {
+  font: 600 10px/1 'IBM Plex Mono', monospace;
+  letter-spacing: 0.12em;
+  color: #79b8cf;
+}
+.wf-dock-tab[aria-selected="true"] .wf-tab-en {
+  color: #7cf0ff;
+}
+
+/* Scrollable Tab Panel Body */
+.wf-dock-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px 18px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(88, 222, 242, 0.36) transparent;
+}
+.wf-dock-panel[hidden] {
+  display: none !important;
+}
+
+.wf-panel-intro {
+  margin-bottom: 14px;
+}
+.wf-launch-console h2 {
+  font: 700 20px/1.25 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  letter-spacing: -0.02em;
+  color: #f4fbff;
+  margin: 0 0 6px;
+}
+.wf-launch-description {
+  font: 400 13.5px/1.6 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  color: #b7cede;
+  margin: 0;
+}
+
+/* Arena Tab Blocks */
+.wf-arena-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.wf-launch-course {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(12, 22, 38, 0.72);
+  border: 1px solid rgba(110, 174, 208, 0.24);
+  font: 600 13.5px/1.3 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  color: #e8f6ff;
+}
+.wf-launch-course:empty {
+  display: none;
+}
+.wf-launch-course span {
+  text-align: center;
+  flex: 1;
+}
+.wf-launch-course button {
+  min-height: 36px;
+  min-width: 40px;
+  border: 1px solid rgba(88, 222, 242, 0.34);
+  border-radius: 8px;
+  background: rgba(18, 36, 56, 0.85);
+  color: #aef4ff;
+  font-size: 15px;
+  font-weight: 700;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.wf-launch-course button:hover {
+  border-color: #58def2;
+  background: rgba(34, 78, 108, 0.92);
+  color: #ffffff;
+}
+
+/* Briefing & Club sections inside dedicated tabs (no cramped accordion clutter) */
+.wf-launch-guide {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(10, 19, 34, 0.66);
+  border: 1px solid rgba(116, 176, 208, 0.2);
+}
+.wf-launch-guide > summary {
+  font: 600 13.5px/1.3 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  color: #8cecff;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.wf-launch-guide > summary::-webkit-details-marker {
+  display: none;
+}
+.wf-launch-guide-body {
+  font: 400 13px/1.65 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  color: #c2d7e4;
+  padding-top: 12px;
+}
+.wf-launch-guide-body ol {
+  padding-left: 20px !important;
+  margin: 0 0 10px !important;
+}
+.wf-launch-guide-body li {
+  margin-bottom: 8px !important;
+}
+.wf-launch-guide-body li b {
+  color: #eef9ff;
+}
+.wf-launch-guide-body p {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #89a9bc;
+}
+
+.wf-challenges {
+  margin-bottom: 14px;
+}
+.wf-launch-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(116, 176, 208, 0.18);
+}
+.wf-launch-extras button {
+  min-height: 38px !important;
+  padding: 0 14px !important;
+  margin: 0 !important;
+  border: 1px solid rgba(116, 176, 208, 0.28) !important;
+  border-radius: 10px !important;
+  background: rgba(14, 26, 44, 0.78) !important;
+  color: #d6eaf5 !important;
+  font: 600 13px/1 'IBM Plex Sans', 'PingFang TC', sans-serif !important;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.wf-launch-extras button:hover {
+  border-color: #58def2 !important;
+  background: rgba(24, 48, 72, 0.92) !important;
+  color: #ffffff !important;
+}
+.wf-launch-extras button.wf-launch-lore-btn {
+  min-height: 42px !important;
+  padding: 0 18px !important;
+  font-size: 13.5px !important;
+  border: 1px solid rgba(255, 183, 77, 0.48) !important;
+  border-radius: 999px !important;
+  background: linear-gradient(135deg, rgba(66, 24, 42, 0.76), rgba(48, 28, 18, 0.82)) !important;
+  color: #ffdfa8 !important;
+  touch-action: manipulation;
+}
+.wf-launch-extras button.wf-launch-lore-btn:hover {
+  border-color: #ffd166 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 18px rgba(255, 183, 77, 0.26);
+}
+.wf-launch-extras p {
+  width: 100%;
+  text-align: center;
+  font: 500 12.5px/1.4 'IBM Plex Mono', monospace;
+  color: #ffd166;
+  margin: 4px 0 0;
+}
+
+/* ============================================================
+   Pinned Glowing Motorsport Launch CTA Footer
+   ============================================================ */
+.wf-launch-primary {
+  flex: 0 0 auto;
+  padding: 14px 20px 16px;
+  border-top: 1px solid rgba(116, 212, 238, 0.22);
+  background: linear-gradient(180deg, rgba(9, 15, 28, 0.78), rgba(6, 10, 20, 0.94));
+}
+.wf-launch-action button {
+  position: relative;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 54px;
+  height: 54px !important;
+  padding: 0 22px;
+  border: 1px solid rgba(210, 252, 255, 0.72) !important;
+  border-radius: 12px !important;
+  background: linear-gradient(108deg, #32dcff 0%, #5cf2cf 58%, #ffd166 100%) !important;
+  color: #06131f !important;
+  box-shadow:
+    0 10px 28px rgba(50, 220, 255, 0.34),
+    0 2px 0 rgba(255, 255, 255, 0.45) inset !important;
+  font: 700 16px/1 'IBM Plex Sans', 'PingFang TC', sans-serif !important;
+  letter-spacing: 0.04em;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.16s ease, filter 0.16s ease;
+}
+.wf-launch-action button:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.07);
+  box-shadow:
+    0 14px 36px rgba(50, 220, 255, 0.46),
+    0 0 24px rgba(255, 209, 102, 0.28),
+    0 2px 0 rgba(255, 255, 255, 0.55) inset !important;
+}
+.wf-launch-action button:active {
+  transform: translateY(1px);
+  filter: brightness(0.98);
+}
+.wf-launch-keyhint {
+  font: 500 12px/1.5 'IBM Plex Mono', 'IBM Plex Sans', monospace;
+  color: #a6c4d4;
+  text-align: center;
+  margin: 10px 0 0;
+}
+
+.wf-launch-console .wf-club {
+  margin-bottom: 0;
+}
+.wf-launch-console .wf-garage {
+  margin-bottom: 0;
+}
+
+/* ============================================================
+   Responsive Breakpoints (Tablet & Mobile)
+   ============================================================ */
+@media (max-width: 980px) {
+  .wf-launch {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 430px);
+    gap: 20px;
+  }
+}
+
+@media (max-width: 760px) {
+  #wfLaunch,
+  #start {
+    padding: 52px 12px 12px;
+    align-items: stretch;
+    background: linear-gradient(180deg, rgba(6, 12, 22, 0.16) 0%, rgba(6, 12, 22, 0.48) 34%, rgba(5, 10, 18, 0.86) 100%);
+  }
+  .wf-launch {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: auto;
+    min-height: calc(100dvh - 64px);
+    gap: 10px;
+    margin: 0;
+  }
+  .wf-launch-hero {
+    min-height: 152px;
+    padding: 4px 4px 2px;
+    gap: 10px;
+  }
+  .wf-hero-emblem {
+    padding: 4px 10px 4px 6px;
+    margin-bottom: 8px;
+  }
+  .wf-hero-emblem img {
+    width: 20px;
+    height: 20px;
+  }
+  .wf-launch-eyebrow {
+    font-size: 10.5px;
+  }
+  .wf-launch h1 {
+    font-size: 32px !important;
+  }
+  .wf-launch-intro {
+    font-size: 12.5px;
+    margin-top: 6px;
+    max-width: 300px;
+  }
+  .wf-launch-caption {
+    padding: 6px 11px;
+    gap: 6px 10px;
+  }
+  .wf-launch-caption > span {
+    font-size: 10.5px;
+  }
+  .wf-launch-caption strong {
+    font-size: 12.5px;
+  }
+  .wf-scene-chips {
+    gap: 6px;
+  }
+  .wf-scene-chip {
+    min-height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .wf-showroom-2d {
+    top: 46%;
+    width: 74%;
+    opacity: 0.9;
+  }
+  .wf-launch-console {
+    border-radius: 15px;
+    max-height: calc(100dvh - 228px);
+    min-height: 340px;
+  }
+  .wf-dock-header {
+    padding: 10px 12px 9px;
+  }
+  .wf-launch-console-top {
+    margin-bottom: 8px;
+    gap: 6px;
+  }
+  .wf-scenery > span {
+    display: none;
+  }
+  .wf-scene-select {
+    max-width: 132px;
+    font-size: 12px;
+    min-height: 30px;
+  }
+  .wf-launch-modes a,
+  .wf-launch-lang {
+    min-height: 30px;
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .wf-dock-tab {
+    min-height: 38px;
+    padding: 4px 6px;
+  }
+  .wf-tab-zh {
+    font-size: 12.5px;
+  }
+  .wf-dock-body {
+    padding: 12px 12px 14px;
+  }
+  .wf-launch-console h2 {
+    font-size: 17px;
+  }
+  .wf-launch-description {
+    font-size: 12.5px;
+  }
+  .wf-launch-primary {
+    padding: 10px 12px 12px;
+  }
+  .wf-launch-action button {
+    min-height: 48px;
+    height: 48px !important;
+    font-size: 15px !important;
+  }
+  .wf-launch-keyhint {
+    font-size: 11px;
+    margin-top: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-launch * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

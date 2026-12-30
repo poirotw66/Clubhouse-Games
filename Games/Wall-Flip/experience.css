@@ -75,31 +75,32 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
   cursor:pointer;
 }
 
-/* Unified cyber-glass top telemetry bar (3D). */
+/* Unified modern smoked-glass top telemetry bar (3D). */
 .hudtop{
   position:fixed;
-  top:0;
-  left:0;
-  right:0;
+  top:10px;
+  left:12px;
+  right:12px;
   z-index:30;
-  height:56px;
-  min-height:56px;
+  height:52px;
+  min-height:52px;
   margin:0;
-  padding:0 14px 0 var(--wf-nav-w,248px);
+  padding:0 12px 0 calc(var(--wf-nav-w,248px) - 8px);
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:16px;
-  background:linear-gradient(180deg,rgba(8,12,22,0.84),rgba(8,12,22,0.68));
-  backdrop-filter:blur(12px);
-  -webkit-backdrop-filter:blur(12px);
-  border-bottom:1px solid rgba(88,222,242,0.26);
-  box-shadow:0 8px 26px rgba(2,6,18,0.46);
+  gap:14px;
+  border-radius:16px;
+  background:linear-gradient(180deg,rgba(10,17,32,0.84),rgba(7,12,24,0.74));
+  backdrop-filter:blur(18px) saturate(145%);
+  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  border:1px solid rgba(110,224,248,0.24);
+  box-shadow:0 12px 32px rgba(2,6,18,0.5),inset 0 1px 0 rgba(255,255,255,0.08);
 }
 .hudtop .hgroup{
   display:flex;
   align-items:center;
-  gap:18px;
+  gap:10px;
   flex:0 1 auto;
   min-width:0;
 }
@@ -107,38 +108,43 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
   display:flex;
   align-items:center;
   gap:7px;
+  padding:5px 10px;
+  border-radius:10px;
+  background:rgba(16,28,48,0.62);
+  border:1px solid rgba(148,197,224,0.14);
   white-space:nowrap;
 }
 .hudtop label{
-  font:600 9.5px/1 'IBM Plex Mono',monospace;
-  letter-spacing:.06em;
-  color:#8ab6c9;
+  font:700 10px/1 'IBM Plex Mono',monospace;
+  letter-spacing:.08em;
+  color:#8ab9cf;
   white-space:nowrap;
 }
 .hudtop b{
-  font:500 18px/1 'IBM Plex Mono',monospace;
-  color:#e8f6ff;
+  font:600 18px/1 'IBM Plex Mono',monospace;
+  font-variant-numeric:tabular-nums;
+  color:#eef8ff;
   white-space:nowrap;
 }
-.hudtop #speed{font-size:20px;color:#ffffff;}
-.hudtop #airText{font-size:14px;min-width:24px;}
+.hudtop #speed{font-size:20px;color:#ffffff;text-shadow:0 0 12px rgba(88,222,242,0.38);}
+.hudtop #airText{font-size:13.5px;min-width:26px;}
 .hudtop #airmeter{
-  width:64px;
-  height:5px;
+  width:68px;
+  height:6px;
   border-radius:999px;
-  background:rgba(138,182,201,0.22);
+  background:rgba(138,182,201,0.2);
 }
 .hudtop #airmeter i{
-  background:linear-gradient(90deg,#38d9f5,#6ff0d0);
-  box-shadow:0 0 8px rgba(88,222,242,0.55);
+  background:linear-gradient(90deg,#38bdf8,#34d399);
+  box-shadow:0 0 10px rgba(88,222,242,0.6);
 }
-.hudtop #airmeter.low i{background:#ff4b72;box-shadow:0 0 8px rgba(255,75,114,0.65);}
+.hudtop #airmeter.low i{background:#fb7185;box-shadow:0 0 10px rgba(251,113,133,0.72);}
 .hudtop .hcol{
   margin:0;
   display:flex;
   align-items:center;
   justify-content:flex-end;
-  gap:12px;
+  gap:10px;
   flex:1 1 auto;
   min-width:0;
 }
@@ -146,7 +152,7 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
   position:static;
   display:flex;
   align-items:center;
-  gap:5px;
+  gap:6px;
   margin-left:auto;
   flex:0 0 auto;
 }
@@ -157,106 +163,228 @@ nav.back-to-menu-nav a:hover,#backlink:hover{
   justify-content:center;
   height:32px;
   min-height:32px;
-  padding:0 9px;
-  border:1px solid rgba(88,222,242,0.24);
-  border-radius:4px;
-  background:rgba(14,24,42,0.82);
-  color:#c8e0ec;
-  font:500 11px/1 'IBM Plex Sans','PingFang TC',sans-serif;
+  padding:0 11px;
+  border:1px solid rgba(110,224,248,0.24);
+  border-radius:999px;
+  background:rgba(14,26,46,0.84);
+  color:#d2e7f2;
+  font:600 11.5px/1 'IBM Plex Sans','PingFang TC',sans-serif;
   white-space:nowrap;
   cursor:pointer;
-  transition:border-color .15s ease,color .15s ease,background .15s ease;
+  transition:border-color .16s ease,color .16s ease,background .16s ease,transform .15s ease;
 }
 .hudtop .hrow button:hover,.wf-2d-tools button:hover{
   border-color:var(--wf-cyan);
   color:#ffffff;
+  transform:translateY(-1px);
 }
 .hudtop .hrow button[aria-pressed=true],.wf-2d-tools button[aria-pressed=true]{
   border-color:var(--wf-cyan);
-  color:var(--wf-cyan);
-  background:rgba(20,46,68,0.88);
-  box-shadow:0 0 12px rgba(88,222,242,0.22);
+  color:#051722;
+  background:linear-gradient(135deg,#38bdf8,#2dd4bf);
+  box-shadow:0 0 14px rgba(56,189,248,0.34);
 }
 #loreBtn3d{
-  border-color:rgba(239,76,152,0.4)!important;
-  color:#fda4af!important;
-  background:rgba(36,14,32,0.78)!important;
+  border-color:rgba(244,114,182,0.45)!important;
+  color:#fbcfe8!important;
+  background:rgba(44,16,38,0.8)!important;
 }
 .wf-2d-tools{
   position:fixed;
   z-index:32;
-  top:12px;
+  top:14px;
   right:14px;
   display:flex;
   align-items:center;
   gap:6px;
 }
 
-/* Flight coach card: crisp, compact, clear of topbar & action corridor. */
+/* Flight coach card: unobtrusive bottom-center telemetry pill so 3D arena stays wide open. */
 .wf-flight-coach{
-  top:68px;
-  left:16px;
-  transform:none;
-  width:304px;
-  padding:10px 13px;
-  background:rgba(10,16,30,0.82);
-  backdrop-filter:blur(12px);
-  -webkit-backdrop-filter:blur(12px);
-  border:1px solid rgba(88,222,242,0.25);
-  border-left:2px solid var(--wf-cyan);
-  border-radius:4px;
-  box-shadow:0 10px 28px rgba(4,8,20,0.48);
+  top:auto;
+  bottom:20px;
+  left:50%;
+  transform:translateX(-50%);
+  width:min(380px,calc(100vw - 28px));
+  padding:9px 14px;
+  background:linear-gradient(160deg,rgba(10,18,34,0.82),rgba(6,12,24,0.88));
+  backdrop-filter:blur(16px) saturate(140%);
+  -webkit-backdrop-filter:blur(16px) saturate(140%);
+  border:1px solid rgba(88,222,242,0.28);
+  border-left:3px solid var(--wf-cyan);
+  border-radius:16px;
+  box-shadow:0 12px 32px rgba(2,6,18,0.52);
 }
-.wf-flight-coach header{font-size:9px;letter-spacing:.08em;color:#8cc6de;}
-.wf-flight-coach header button{min-height:24px;min-width:26px;background:rgba(16,30,48,0.65);border:1px solid rgba(88,222,242,0.3);font-size:14px;}
-.wf-flight-coach.compact{width:304px;min-width:0;}
+.wf-flight-coach header{font-size:10px;letter-spacing:.09em;color:#7ee8fa;}
+.wf-flight-coach header button{min-height:24px;min-width:26px;background:rgba(16,32,52,0.75);border:1px solid rgba(88,222,242,0.32);border-radius:8px;font-size:14px;}
+.wf-flight-coach.compact{width:min(340px,calc(100vw - 28px));min-width:0;}
 .wf-flight-coach.compact .wf-flight-body{display:block;}
 .wf-flight-coach.compact .wf-flight-target,.wf-flight-coach.compact .wf-flight-target-detail,.wf-flight-coach.compact .wf-flight-checkpoints,.wf-flight-coach.compact .wf-club-live,.wf-flight-coach.compact .wf-vehicle-live,.wf-flight-coach.compact [data-flight-caveat]{display:none!important;}
-.wf-flight-coach .wf-flight-instruction{margin-top:7px;border-left:0;padding:0;}
-.wf-flight-instruction strong{font-size:13.5px;letter-spacing:.01em;color:#e6f7ff;}
-.wf-flight-instruction p{font-size:11.5px;line-height:1.55;color:#b8d2df;margin:4px 0 6px;}
-.wf-flight-coach kbd{font-size:10px;background:#173145;color:#9debf8;}
-.wf-flight-metrics{gap:4px;}
-.wf-flight-metrics span{font-size:8.5px;padding:4px;}
+.wf-flight-coach .wf-flight-instruction{margin-top:5px;border-left:0;padding:0;}
+.wf-flight-instruction strong{font-size:13px;letter-spacing:.01em;color:#eef9ff;}
+.wf-flight-instruction p{font-size:11.5px;line-height:1.5;color:#bcd6e3;margin:2px 0 4px;}
+.wf-flight-coach kbd{font-size:10.5px;background:#17344b;color:#a5f3fc;}
+.wf-flight-metrics{gap:5px;}
+.wf-flight-metrics span{font-size:9.5px;padding:4px 6px;}
+
+/* Live Airborne Attitude Horizon & Touchdown Safety Pill */
+.wf-attitude-pill{
+  position:fixed;
+  top:72px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:27;
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  padding:6px 14px;
+  border-radius:999px;
+  background:rgba(8,14,26,0.84);
+  border:1px solid rgba(110,224,248,0.34);
+  backdrop-filter:blur(14px) saturate(140%);
+  -webkit-backdrop-filter:blur(14px) saturate(140%);
+  box-shadow:0 10px 26px rgba(2,6,18,0.48);
+  color:#e8f6ff;
+  font:600 12px/1 'IBM Plex Mono',monospace;
+  font-variant-numeric:tabular-nums;
+  pointer-events:none;
+  transition:border-color .16s ease,box-shadow .16s ease;
+}
+.wf-attitude-pill[hidden]{display:none!important;}
+.wf-att-horizon{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  border:1.5px solid rgba(148,197,224,0.42);
+  background:radial-gradient(circle,rgba(56,189,248,0.16),rgba(6,12,24,0.9));
+  overflow:hidden;
+}
+.wf-att-horizon::after{
+  content:'';
+  position:absolute;
+  width:4px;
+  height:4px;
+  border-radius:50%;
+  background:#ffffff;
+}
+.wf-att-horizon i{
+  display:block;
+  width:24px;
+  height:2.5px;
+  border-radius:999px;
+  background:#38bdf8;
+  box-shadow:0 0 8px currentColor;
+  transform-origin:center;
+  transition:transform .06s linear;
+}
+.wf-att-deg{color:#ffffff;min-width:34px;text-align:right;}
+.wf-att-spd{color:#9cc9de;font-size:11px;min-width:62px;}
+.wf-att-tag{
+  padding:3px 8px;
+  border-radius:999px;
+  font:700 10px/1 'IBM Plex Mono',monospace;
+  letter-spacing:.08em;
+  background:rgba(56,189,248,0.18);
+  color:#7ee8fa;
+}
+.wf-attitude-pill.is-safe{
+  border-color:rgba(74,222,128,0.68);
+  box-shadow:0 10px 26px rgba(2,6,18,0.5),0 0 18px rgba(74,222,128,0.28);
+}
+.wf-attitude-pill.is-safe .wf-att-horizon i{background:#4ade80;}
+.wf-attitude-pill.is-safe .wf-att-tag{background:rgba(74,222,128,0.22);color:#86efac;}
+.wf-attitude-pill.is-warn{
+  border-color:rgba(251,191,36,0.65);
+  box-shadow:0 10px 26px rgba(2,6,18,0.5),0 0 18px rgba(251,191,36,0.24);
+}
+.wf-attitude-pill.is-warn .wf-att-horizon i{background:#fbbf24;}
+.wf-attitude-pill.is-warn .wf-att-tag{background:rgba(251,191,36,0.22);color:#fde68a;}
+.wf-attitude-pill.is-danger{
+  border-color:rgba(251,113,133,0.75);
+  box-shadow:0 10px 26px rgba(2,6,18,0.5),0 0 20px rgba(244,63,94,0.32);
+}
+.wf-attitude-pill.is-danger .wf-att-horizon i{background:#fb7185;}
+.wf-attitude-pill.is-danger .wf-att-tag{background:rgba(244,63,94,0.24);color:#fda4af;}
 
 .wf-flight-review{
-  border-color:#455576;
+  border-color:rgba(88,222,242,0.32);
   border-top:2px solid var(--wf-cyan);
-  background:rgba(11,18,34,0.94);
-  backdrop-filter:blur(14px);
-  -webkit-backdrop-filter:blur(14px);
-  border-radius:4px;
+  background:rgba(10,17,32,0.94);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  border-radius:16px;
 }
-.wf-flight-review>strong{font-size:16px;color:#e3f1ed;}
-.wf-flight-review>p{line-height:1.65;font-size:12px;}
-.wf-flight-review>[data-coach-retry]{background:#58def2;border-color:#a2f3ff;color:#081622;border-radius:4px;font-size:14px;min-height:46px;}
-.wf-flight-review>.wf-upload-score{min-height:32px;margin-top:9px;background:transparent;color:#b8d2dc;border:1px solid #48626e;font-size:11px;}
+.wf-flight-review>strong{font-size:16px;color:#eef9ff;}
+.wf-flight-review>p{line-height:1.65;font-size:12.5px;}
+.wf-flight-review>[data-coach-retry]{background:linear-gradient(135deg,#38bdf8,#34d399);border-color:transparent;color:#051822;border-radius:12px;font-size:14px;font-weight:700;min-height:46px;}
+.wf-flight-review>.wf-upload-score{min-height:34px;margin-top:9px;background:rgba(16,28,48,0.7);color:#c2dce8;border:1px solid rgba(110,224,248,0.28);border-radius:10px;font-size:11.5px;}
 .wf-upload-score[hidden]{display:none!important;}
 
-#resultWrap{background:rgba(6,12,24,0.68);}
-#result{background:var(--wf-surface);border:1px solid #3f506c;border-radius:5px;box-shadow:0 18px 60px rgba(3,8,20,0.62);}
+/* Motorsport Podium Result Modal & Radiant Stunt Rank Emblem */
+#resultWrap{background:rgba(4,9,20,0.74);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+#result{
+  background:linear-gradient(165deg,rgba(14,23,42,0.96),rgba(7,12,24,0.98));
+  border:1px solid rgba(110,224,248,0.3);
+  border-radius:22px;
+  box-shadow:0 26px 76px rgba(2,6,18,0.76),inset 0 1px 0 rgba(255,255,255,0.1);
+}
+.wf-grade-badge{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:11px 16px;
+  margin-bottom:14px;
+  border-radius:16px;
+  background:linear-gradient(135deg,rgba(20,34,58,0.88),rgba(10,16,30,0.94));
+  border:1px solid color-mix(in srgb,var(--grade-color,#38bdf8) 55%,transparent);
+  box-shadow:0 0 28px color-mix(in srgb,var(--grade-color,#38bdf8) 24%,transparent),inset 0 1px 0 rgba(255,255,255,0.1);
+}
+.wf-grade-badge[hidden]{display:none!important;}
+.wf-grade-letter{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:54px;
+  height:54px;
+  padding:0 10px;
+  border-radius:14px;
+  background:color-mix(in srgb,var(--grade-color,#38bdf8) 18%,rgba(6,12,24,0.9));
+  border:2px solid var(--grade-color,#38bdf8);
+  color:var(--grade-color,#38bdf8);
+  font:800 30px/1 'IBM Plex Mono',monospace;
+  text-shadow:0 0 16px color-mix(in srgb,var(--grade-color,#38bdf8) 65%,transparent);
+}
+.wf-grade-title{
+  font:700 15px/1.3 'IBM Plex Sans','PingFang TC',sans-serif;
+  letter-spacing:.06em;
+  color:#f0f9ff;
+}
 #resTitle{font-size:24px;letter-spacing:-.02em;}
-#resRank{font-size:12px;color:#a5d8c6;}
-#resTotal{font-size:32px;color:#e1eee7;}
-#resTotal b{font-weight:600;}
-#resRows dt{font-size:12px;}
-#resRows dd{font-size:14px;}
-#resBtns{justify-content:flex-start;}
+#resRank{font-size:12.5px;color:#86efac;}
+#resTotal{font-size:34px;color:#f0f9ff;font-variant-numeric:tabular-nums;}
+#resTotal b{font-weight:700;}
+#resRows dt{font-size:12.5px;}
+#resRows dd{font-size:14.5px;font-variant-numeric:tabular-nums;}
+#resBtns{justify-content:flex-start;gap:10px;}
 
-#pad{position:fixed;left:0;right:0;bottom:0;z-index:15;display:none;gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(8,12,24,0.88));}
+#pad{position:fixed;left:0;right:0;bottom:0;z-index:15;display:none;gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(6,11,22,0.9));}
 #pad.show{display:flex;}
 #pad[hidden]{display:none!important;}
-#pad button{flex:1;pointer-events:auto;touch-action:none;user-select:none;min-height:54px;border:1px solid #3a4b67;border-radius:4px;background:rgba(14,24,44,0.92);color:#c6dbef;font:500 13px 'IBM Plex Sans','PingFang TC',sans-serif;}
-#pad button[data-act=drive]{background:var(--wf-cyan);border-color:#9aeeff;color:#081622;}
-#pad button[data-act=brake]{background:#302038;border-color:#b54a85;color:#f1b5d4;}
-#pad button small{font-size:9px;color:#a6bdc7;}
-#pad button[data-act=drive] small{color:#154252;}
-#pad button.on{transform:translateY(2px);background:#a5dfc6;color:#081622;}
+#pad button{flex:1;pointer-events:auto;touch-action:none;user-select:none;min-height:54px;border:1px solid rgba(110,224,248,0.28);border-radius:12px;background:rgba(14,24,44,0.92);color:#d0e6f5;font:600 13px 'IBM Plex Sans','PingFang TC',sans-serif;}
+#pad button[data-act=drive]{background:linear-gradient(135deg,#38bdf8,#2dd4bf);border-color:transparent;color:#051822;font-weight:700;}
+#pad button[data-act=brake]{background:rgba(68,22,50,0.9);border-color:rgba(244,114,182,0.5);color:#fbcfe8;}
+#pad button small{font-size:9.5px;color:#a6bdc7;}
+#pad button[data-act=drive] small{color:#0f3a4a;}
+#pad button.on{transform:translateY(2px);background:#6ee7b7;color:#051822;}
 
-#viewSwitch{top:10px;right:12px;height:36px;}
-#viewSwitch button{border-radius:3px;}
-#viewSwitch button[aria-pressed=true]{background:var(--wf-cyan);box-shadow:0 0 14px rgba(88,222,242,0.34);color:#081622;}
-.wf-cam-selector{top:64px!important;right:12px!important;z-index:28;}
+#viewSwitch{top:12px;right:14px;height:36px;}
+#viewSwitch button{border-radius:999px;}
+#viewSwitch button[aria-pressed=true]{background:linear-gradient(135deg,#38bdf8,#2dd4bf);box-shadow:0 0 14px rgba(56,189,248,0.36);color:#051822;}
+.wf-cam-selector{top:72px!important;right:14px!important;z-index:28;}
 
 /* Medium desktop breakpoint (<= 1180px): keep topbar airy with zero collisions. */
 @media(max-width:1180px){

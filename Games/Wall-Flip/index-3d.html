@@ -26,7 +26,7 @@
   @font-face { font-family: "IBM Plex Mono"; src: url("fonts/IBMPlexMono-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
   @font-face { font-family: "IBM Plex Mono"; src: url("fonts/IBMPlexMono-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
 </style>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏎️</text></svg>">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23081122'/%3E%3Cpath d='M12 46H28C40 46 47 37 47 22C47 17 45 13 41 10' fill='none' stroke='%2338bdf8' stroke-width='7' stroke-linecap='round'/%3E%3Cpolygon points='36,6 49,13 38,20' fill='%23fde047'/%3E%3Ccircle cx='28' cy='26' r='6' fill='none' stroke='%23f43f5e' stroke-width='3.5'/%3E%3C/svg%3E">
 <style>
   :root {
     --sans: "IBM Plex Sans", "PingFang TC", "Noto Sans TC", sans-serif;
@@ -692,6 +692,7 @@
       </div>
     </div>
   </div>
+  <div class="wf-attitude-pill" id="wfAttitudePill" hidden><span class="wf-att-horizon"><i id="wfAttBar"></i></span><span class="wf-att-deg" id="wfAttDeg">0°</span><span class="wf-att-spd" id="wfAttSpd">0 km/h</span><span class="wf-att-tag" id="wfAttTag">LEVEL</span></div>
   <div id="hint" hidden></div>
   <div id="speedWarp"></div>
   <div id="stuntCockpit" class="wf-cockpit" hidden>
@@ -940,6 +941,7 @@
 <div id="resultWrap" hidden>
   <div id="result">
     <div class="club-report" aria-hidden="true"></div>
+    <div class="wf-grade-badge" id="wfGradeBadge" hidden><span class="wf-grade-letter" id="wfGradeLetter">S</span><span class="wf-grade-title" id="wfGradeTitle">MASTER STUNT</span></div>
     <h2 id="resTitle"></h2>
     <p id="resReason"></p>
     <div id="resWin">
@@ -1028,6 +1030,7 @@ import {
   createRampDiegetics,
   createSkyHoops,
   createBullseyePad,
+  createLandingPredictor,
   createAtmosphere,
   createHeadlightBeams,
   createTaillightRibbons,
@@ -1037,6 +1040,8 @@ import {
   STUNT_COURSES,
   getStuntCourse,
   createArenaRun,
+  predictLandingPoint,
+  evaluateStuntGrade,
   summarizeTricks,
   formatTrickCallout,
   readStoredCourseId,
@@ -1424,18 +1429,18 @@ function updateScenery() {
     }
     landscapes.forEach((group,key) => group.visible = key === id);
     scene.background = night ? new THREE.Color(BG) : skyMaps.get(id);
-    scene.fog.color.set(night ? 0x070c1a : snow ? 0xb4dff1 : 0xffab68);
-    scene.fog.density = night ? .0023 : .009;
-    skyLight.color.set(night ? 0x7c9ad4 : snow ? 0xd4f5ff : 0xffd5ab);
-    skyLight.intensity = night ? .78 : 1.8;
-    sun.color.set(night ? 0xc2d8ff : snow ? 0xfff8e8 : 0xffac63);
-    fill.intensity = night ? .95 : .25;
-    bounce.intensity = night ? .9 : .15;
-    groundMat.color.set(night ? 0x101725 : snow ? 0xb2cedc : 0xb76544);
-    grassMat.color.set(night ? 0x0c1223 : snow ? 0xd5e7ec : 0xc88154);
-    roadMat.envMapIntensity = night ? .55 : .09;
+    scene.fog.color.set(night ? 0x070d1e : snow ? 0x7cb0d6 : 0xd89b72);
+    scene.fog.density = night ? .0021 : snow ? .0052 : .0058;
+    skyLight.color.set(night ? 0x82a4e2 : snow ? 0xdff4ff : 0xffd5ab);
+    skyLight.intensity = night ? .86 : snow ? 1.45 : 1.5;
+    sun.color.set(night ? 0xc2d8ff : snow ? 0xfff6e0 : 0xffb36b);
+    fill.intensity = night ? .98 : snow ? .52 : .45;
+    bounce.intensity = night ? .92 : snow ? .36 : .32;
+    groundMat.color.set(night ? 0x101828 : snow ? 0x3b5368 : 0x7d3f2b);
+    grassMat.color.set(night ? 0x0b1224 : snow ? 0x284752 : 0x5c2e22);
+    roadMat.envMapIntensity = night ? .72 : snow ? .62 : .68;
     const edges = scenery.edges;
-    railMaterials.forEach((mat,i) => mat.color.set(edges[i%2]).multiplyScalar(night ? 1.2 : 1));
+    railMaterials.forEach((mat,i) => mat.color.set(edges[i%2]).multiplyScalar(night ? 1.35 : 1.18));
     syncPostFxState();
   }
   if (!night) {
@@ -1819,6 +1824,7 @@ let arenaRun = null;
 const skyHoops3D = createSkyHoops(THREE, scene, activeArenaCourse);
 const bullseyePad3D = createBullseyePad(THREE, scene, activeArenaCourse.bullseye);
 const targetPadGroup = bullseyePad3D.group;
+const landingPredictor3D = createLandingPredictor(THREE, scene);
 
 const arenaUI = (() => {
   const hosts = [];
@@ -2157,6 +2163,9 @@ const el = {
   arenaSummary: $('arenaSummary'), arenaSumLabel: $('arenaSumLabel'), arenaSumScore: $('arenaSumScore'),
   arenaSumCourse: $('arenaSumCourse'), arenaSumRings: $('arenaSumRings'), arenaSumCombo: $('arenaSumCombo'),
   arenaSumTier: $('arenaSumTier'), arenaSumTricks: $('arenaSumTricks'), arenaRetryPicker: $('arenaRetryPicker'),
+  wfAttitudePill: $('wfAttitudePill'), wfAttBar: $('wfAttBar'), wfAttDeg: $('wfAttDeg'),
+  wfAttSpd: $('wfAttSpd'), wfAttTag: $('wfAttTag'),
+  wfGradeBadge: $('wfGradeBadge'), wfGradeLetter: $('wfGradeLetter'), wfGradeTitle: $('wfGradeTitle'),
 };
 
 // re-render every dictionary-driven DOM text node (init + language toggle)
@@ -2790,10 +2799,13 @@ function resetRun() {
   if (el.arenaCallout) el.arenaCallout.hidden = true;
   if (el.arenaSummary) el.arenaSummary.hidden = true;
   if (el.arenaHud) el.arenaHud.hidden = false;
+  if (el.wfAttitudePill) el.wfAttitudePill.hidden = true;
+  if (el.wfGradeBadge) el.wfGradeBadge.hidden = true;
   lastArenaHudSig = '';
   fx.clear(); smoke.clear();
   tailRibbons.reset();
   touchdownRing.reset();
+  landingPredictor3D.reset();
   debris.length = 0; debrisMesh.count = 0;
   bodyMat.color.copy(bodyColor0);
   body.position.y = body.rotation.z = game.lastSpeed = 0;
@@ -3514,10 +3526,13 @@ function landFx(ev, st) {
     game.newTimeRec = !bestTime || game.runTime < bestTime;
     if (game.newTimeRec) { try { localStorage.setItem(vehicleRecordKey('wallflip3.bestTime'), game.runTime.toFixed(2)); } catch (e) {} }
   }
-  const arenaSnap = arenaRun ? arenaRun.finish({ win: true, x: st.land.x, z: st.land.z }) : null;
+  const landTiltDeg = Math.abs((st.land.tilt || 0) * 180 / Math.PI);
+  const landDescentKmh = Math.abs((st.land.fall || 0) * 3.6);
+  const arenaSnap = arenaRun ? arenaRun.finish({ win: true, x: st.land.x, z: st.land.z, tiltDeg: landTiltDeg, descentKmh: landDescentKmh }) : null;
   const hitBullseye = arenaSnap && arenaSnap.bullseyeTier === 'bullseye';
   const hitOuter = arenaSnap && arenaSnap.bullseyeTier === 'outer';
-  vib(game.score.total >= 95 || hitBullseye ? [20, 30, 20] : 25);
+  const isTopGrade = arenaSnap && (arenaSnap.grade?.grade === 'S+' || arenaSnap.grade?.grade === 'S' || arenaSnap.butterTouchdown);
+  vib(game.score.total >= 95 || hitBullseye || isTopGrade ? [20, 30, 20] : 25);
   popAt(ev.x, 3, st.z, pick(t('popLand')), 'hsl(150 70% 45%)');
   const q = (game.score.soft + game.score.level) / 50;
   sfx.land(q);
@@ -3535,8 +3550,9 @@ function landFx(ev, st) {
     showArenaCallout(t('arenaOuterPop'), true);
     burstBullseyeFireworks(ev.x, st.z, false);
   } else {
-    if (q > .8) sfx.fanfare();
-    touchdownRing.trigger(ev.x, st.z, false);
+    if (q > .8 || isTopGrade) sfx.fanfare();
+    touchdownRing.trigger(ev.x, st.z, !!isTopGrade);
+    if (isTopGrade) burstBullseyeFireworks(ev.x, st.z, false);
   }
   touchdownFx(ev.x, 0.1, st.z, q);
 }
@@ -3661,6 +3677,19 @@ function showResult(animate=true) {
   }
   if (el.arenaSummary && arenaRun) {
     const snap = arenaRun.snapshot();
+    if (el.wfGradeBadge) {
+      const g = snap.grade || evaluateStuntGrade({
+        finalScore: snap.finalScore,
+        ringsPassed: snap.ringsPassed,
+        ringsTotal: snap.ringsTotal,
+        bullseyeTier: snap.bullseyeTier,
+        banked: snap.banked,
+      });
+      el.wfGradeBadge.hidden = false;
+      el.wfGradeBadge.style.setProperty('--grade-color', g.color || '#38bdf8');
+      if (el.wfGradeLetter) el.wfGradeLetter.textContent = g.grade;
+      if (el.wfGradeTitle) el.wfGradeTitle.textContent = lang === 'en' ? g.titleEn : g.titleTc;
+    }
     el.arenaSummary.hidden = false;
     el.arenaSumLabel.textContent = t('arenaStuntScore');
     el.arenaSumScore.textContent = snap.banked
@@ -3695,6 +3724,8 @@ function showResult(animate=true) {
       empty.textContent = t('arenaNoTricks');
       el.arenaSumTricks.append(empty);
     }
+  } else if (el.wfGradeBadge) {
+    el.wfGradeBadge.hidden = true;
   }
   arenaUI.refresh();
   el.resBest.textContent = win && newBest ? t('newRecord') : `${t('bestLabel')} ${best}`;
@@ -3706,6 +3737,7 @@ function showResult(animate=true) {
   if (animate) game.reviewStarted = performance.now();
   if (el.stuntCockpit) el.stuntCockpit.hidden = true;
   if (el.arenaHud) el.arenaHud.hidden = true;
+  if (el.wfAttitudePill) el.wfAttitudePill.hidden = true;
   if (el.manualModal) el.manualModal.hidden = true;
   el.resultWrap.hidden = false;
 }
@@ -3832,12 +3864,50 @@ function updateCar(dt, tm) {
     widthScale: st.mode === 'air' ? 1.35 : 0.92,
   });
 
-  // Update living cyber-noir metropolis, diegetic ramp, holographic pad, rain, mist & shockwave ring.
+  // Update living cyber-noir metropolis, diegetic ramp, holographic pad, landing predictor, rain, mist & shockwave ring.
   if (cityRig?.group.visible) cityRig.update(dt, tm);
   rampDiegetics.update(tm, st);
   bullseyePad3D.update(tm);
   skyHoops3D.update(dt, tm, carRoot.position, arenaRun ? arenaRun.snapshot().collectedSet : null);
   touchdownRing.update(dt);
+  const livePred = (screen === null && st.mode === 'air')
+    ? predictLandingPoint({
+        x: st.x,
+        y: Math.max(0, st.y - CAR.H * 0.5),
+        vx: st.vx,
+        vy: st.vy,
+        theta: st.roll,
+        onRamp: false,
+      }, runTuning?.G || 9.81)
+    : null;
+  landingPredictor3D.update(dt, tm, livePred, activeArenaCourse?.bullseye);
+  if (el.wfAttitudePill) {
+    if (livePred && livePred.valid) {
+      el.wfAttitudePill.hidden = false;
+      const deg = Math.round(livePred.tiltDeg);
+      const spdKmh = Math.round(livePred.impactSpeedKmh);
+      if (el.wfAttBar) el.wfAttBar.style.transform = `rotate(${(-st.roll * 180 / Math.PI).toFixed(1)}deg)`;
+      if (el.wfAttDeg) el.wfAttDeg.textContent = `${deg}°`;
+      if (el.wfAttSpd) el.wfAttSpd.textContent = `${spdKmh} km/h`;
+      const isButter = deg <= 6 && spdKmh <= 12;
+      const isSafe = livePred.levelSafe;
+      const isWarn = !isSafe && deg <= 24 && spdKmh <= 38;
+      el.wfAttitudePill.classList.toggle('is-safe', isSafe);
+      el.wfAttitudePill.classList.toggle('is-warn', isWarn);
+      el.wfAttitudePill.classList.toggle('is-danger', !isSafe && !isWarn);
+      if (el.wfAttTag) {
+        el.wfAttTag.textContent = isButter
+          ? (lang === 'en' ? 'BUTTER' : '絲滑')
+          : isSafe
+            ? (lang === 'en' ? 'LEVEL' : '水平安全')
+            : isWarn
+              ? (lang === 'en' ? 'ADJUST' : '微調姿態')
+              : (lang === 'en' ? 'TILT!' : '傾角過大');
+      }
+    } else {
+      el.wfAttitudePill.hidden = true;
+    }
+  }
   if (weather.visible) atmosphere.update(dt, tm, carRoot.position, quality, reducedMotionMQ.matches, postFX.isSoftware);
   // slip smoke + word
   if (st.slip && game.playing) {

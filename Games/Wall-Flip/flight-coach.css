@@ -1,5 +1,198 @@
-/* The flight license is a separate skill loop; leaderboard scores stay untouched. */
-.wf-flight-coach,.wf-flight-review{box-sizing:border-box;position:fixed;z-index:26;left:50%;transform:translateX(-50%);width:min(450px,calc(100vw - 28px));border:1px solid #476574;border-radius:14px;background:#0b1927f2;color:#e4f0f5;font:400 12px/1.5 'IBM Plex Sans','PingFang TC',sans-serif;box-shadow:0 8px 30px #0005;}
-.wf-flight-coach[hidden],.wf-flight-review[hidden]{display:none!important;}.wf-flight-coach{top:58px;padding:12px 16px;pointer-events:none;}.wf-flight-coach header{display:flex;align-items:center;justify-content:space-between;color:#a6efd5;font:600 10px/1.2 'IBM Plex Mono',monospace;letter-spacing:.06em;}.wf-flight-coach header button{pointer-events:auto;cursor:pointer;background:#203341;border:1px solid #59707b;border-radius:6px;color:#d9ecef;min-width:32px;min-height:28px;font-size:16px;}.wf-flight-target{font-weight:600;font-size:15px;margin-top:4px;}.wf-flight-target-detail{margin:0;color:#94adba;font-size:11px;}.wf-flight-checkpoints{font:500 9px/1.5 'IBM Plex Mono',monospace;letter-spacing:.09em;color:#7a9bac;margin:9px 0 6px;}.wf-flight-instruction{border-left:3px solid #9ff4d3;padding-left:10px;}.wf-flight-instruction strong{font-size:12px;color:#aff3d9;}.wf-flight-instruction p{margin:2px 0 6px;font-size:12px;line-height:1.5;}.wf-flight-coach kbd{display:inline-block;background:#203b42;color:#c2f8e4;padding:2px 7px;border-radius:5px;font:500 10px/1.5 'IBM Plex Mono',monospace;}.wf-flight-coach kbd:empty{display:none;}.wf-flight-metrics{display:none;gap:4px;margin-top:8px;}.wf-flight-coach.airborne .wf-flight-metrics{display:flex;}.wf-flight-metrics span{flex:1;font-size:9px;padding:3px 4px;border-radius:4px;background:#382935;color:#ffb9a8;white-space:nowrap;}.wf-flight-metrics span.within{background:#163642;color:#7de8f8;}.wf-flight-metrics span.target{background:#183e2c;color:#ffd15c;box-shadow:inset 0 0 0 1px #8ae2a8;}.wf-flight-coach small{display:none;font-size:9px;color:#8da6b2;margin-top:4px;}.wf-flight-coach.airborne small{display:block;}.wf-flight-coach.compact .wf-flight-body{display:none;}.wf-flight-coach.compact{width:fit-content;min-width:190px;}.wf-flight-review{bottom:26px;padding:16px 18px;border-color:#9b7a55;}.wf-flight-review>span{display:block;color:#e0b98a;font-size:10px;letter-spacing:.08em;}.wf-flight-review>strong{display:block;font-size:15px;margin:4px 0;}.wf-flight-review p{font-size:12px;color:#bbcfda;margin:6px 0 12px;}.wf-flight-review button{width:100%;cursor:pointer;border:1px solid #547566;border-radius:7px;background:#b4f4d3;color:#0c2b1d;min-height:42px;font:600 12px 'IBM Plex Sans','PingFang TC',sans-serif;}.wf-flight-review.cleared{border-color:#81c7a5;}.wf-flight-review.cleared>span{color:#a6f4cf;}.wf-flight-coach button:focus-visible,.wf-flight-review button:focus-visible{outline:3px solid #e8e5ac;outline-offset:3px;}
-@media(max-width:760px){.wf-flight-coach{top:58px;width:min(390px,calc(100vw - 22px));padding:9px 12px;}.wf-flight-target{font-size:13px;}.wf-flight-target-detail{font-size:10px;}.wf-flight-instruction p{font-size:11px;}.wf-flight-checkpoints{margin:5px 0;font-size:8px;}.wf-flight-metrics{flex-wrap:wrap;}.wf-flight-metrics span{font-size:8px;}.wf-flight-review{bottom:max(16px,env(safe-area-inset-bottom));padding:12px 15px;}}
-@media(max-height:580px){.wf-flight-coach{top:52px;padding:6px 12px;}.wf-flight-target-detail,.wf-flight-checkpoints,.wf-flight-coach small{display:none!important;}.wf-flight-coach header{float:right;gap:8px;}.wf-flight-target{margin:0;}.wf-flight-instruction p{margin-bottom:2px;}.wf-flight-review{bottom:10px;padding:9px 12px;width:min(450px,calc(100vw - 40px));}.wf-flight-review p{margin:3px 0 6px;}}
+/* Unobtrusive Compact Motorsport Telemetry Flight Coach Pill */
+.wf-flight-coach,
+.wf-flight-review {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 26;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 28px));
+  border: 1px solid rgba(88, 222, 242, 0.28);
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(10, 18, 34, 0.86), rgba(6, 12, 24, 0.92));
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  color: #e6f4fb;
+  font: 400 12.5px/1.5 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  box-shadow: 0 14px 36px rgba(2, 6, 18, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.wf-flight-coach[hidden],
+.wf-flight-review[hidden] {
+  display: none !important;
+}
+.wf-flight-coach {
+  bottom: 22px;
+  top: auto;
+  padding: 10px 14px;
+  pointer-events: none;
+}
+.wf-flight-coach header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #7ee8fa;
+  font: 700 10px/1.2 'IBM Plex Mono', monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.wf-flight-coach header button {
+  pointer-events: auto;
+  cursor: pointer;
+  background: rgba(20, 36, 58, 0.84);
+  border: 1px solid rgba(88, 222, 242, 0.34);
+  border-radius: 8px;
+  color: #dff5ff;
+  min-width: 28px;
+  min-height: 26px;
+  font-size: 14px;
+  line-height: 1;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.wf-flight-coach header button:hover {
+  border-color: #58def2;
+  background: rgba(28, 54, 84, 0.94);
+}
+.wf-flight-target {
+  font-weight: 700;
+  font-size: 14px;
+  margin-top: 4px;
+  color: #ffffff;
+}
+.wf-flight-target-detail {
+  margin: 0;
+  color: #9cb9c9;
+  font-size: 11.5px;
+}
+.wf-flight-checkpoints {
+  font: 600 10px/1.4 'IBM Plex Mono', monospace;
+  letter-spacing: 0.08em;
+  color: #82adc2;
+  margin: 7px 0 5px;
+}
+.wf-flight-instruction {
+  border-left: 3px solid #58def2;
+  padding-left: 10px;
+}
+.wf-flight-instruction strong {
+  font-size: 13px;
+  color: #9df4df;
+}
+.wf-flight-instruction p {
+  margin: 2px 0 5px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #cfe4f0;
+}
+.wf-flight-coach kbd {
+  display: inline-block;
+  background: rgba(32, 66, 86, 0.85);
+  border: 1px solid rgba(88, 222, 242, 0.3);
+  color: #bef8ff;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font: 600 10.5px/1.4 'IBM Plex Mono', monospace;
+}
+.wf-flight-coach kbd:empty {
+  display: none;
+}
+.wf-flight-metrics {
+  display: none;
+  gap: 5px;
+  margin-top: 7px;
+}
+.wf-flight-coach.airborne .wf-flight-metrics {
+  display: flex;
+}
+.wf-flight-metrics span {
+  flex: 1;
+  font: 600 10px/1.3 'IBM Plex Mono', monospace;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(74, 30, 44, 0.78);
+  color: #fda4af;
+  white-space: nowrap;
+  text-align: center;
+}
+.wf-flight-metrics span.within {
+  background: rgba(16, 56, 74, 0.86);
+  color: #7ee8fa;
+}
+.wf-flight-metrics span.target {
+  background: rgba(20, 68, 48, 0.9);
+  color: #fde047;
+  box-shadow: inset 0 0 0 1px rgba(74, 222, 128, 0.55);
+}
+.wf-flight-coach small {
+  display: none;
+  font-size: 10px;
+  color: #8fb1c4;
+  margin-top: 4px;
+}
+.wf-flight-coach.airborne small {
+  display: block;
+}
+.wf-flight-coach.compact {
+  width: min(360px, calc(100vw - 28px));
+  padding: 8px 13px;
+  border-radius: 14px;
+}
+.wf-flight-coach.compact .wf-flight-body {
+  display: none;
+}
+
+.wf-flight-review {
+  bottom: 24px;
+  padding: 16px 18px;
+  border-color: rgba(251, 191, 36, 0.42);
+}
+.wf-flight-review > span {
+  display: block;
+  color: #fde68a;
+  font: 700 10.5px/1.2 'IBM Plex Mono', monospace;
+  letter-spacing: 0.1em;
+}
+.wf-flight-review > strong {
+  display: block;
+  font-size: 16px;
+  margin: 4px 0;
+  color: #ffffff;
+}
+.wf-flight-review p {
+  font-size: 12.5px;
+  color: #c2dae8;
+  margin: 6px 0 12px;
+}
+.wf-flight-review button {
+  width: 100%;
+  cursor: pointer;
+  border: 1px solid rgba(110, 231, 183, 0.5);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #38bdf8, #34d399);
+  color: #051822;
+  min-height: 44px;
+  font: 700 13.5px 'IBM Plex Sans', 'PingFang TC', sans-serif;
+}
+.wf-flight-review.cleared {
+  border-color: rgba(74, 222, 128, 0.55);
+}
+.wf-flight-review.cleared > span {
+  color: #86efac;
+}
+.wf-flight-coach button:focus-visible,
+.wf-flight-review button:focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .wf-flight-coach {
+    bottom: 84px;
+    width: min(360px, calc(100vw - 20px));
+    padding: 8px 11px;
+  }
+  .wf-flight-review {
+    bottom: max(16px, env(safe-area-inset-bottom));
+    padding: 13px 15px;
+  }
+}

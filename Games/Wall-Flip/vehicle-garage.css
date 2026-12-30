@@ -1,16 +1,407 @@
-.wf-garage{margin:0 0 16px;border:1px solid #3c525f;border-radius:12px;background:#0c1823;color:#dcecf3;overflow:hidden;}
-.wf-garage>summary{cursor:pointer;display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;min-height:62px;padding:9px 12px;list-style:none;}
-.wf-garage>summary::-webkit-details-marker{display:none;}.wf-garage>summary:after{content:'＋';margin-left:2px;font-size:18px;color:#ade5d2;}.wf-garage[open]>summary:after{content:'−';}
-.wf-garage-label{width:100%;font:500 9px/1.5 'IBM Plex Mono',monospace;letter-spacing:.07em;color:#99b9c7;}.wf-garage summary strong{font:600 15px 'IBM Plex Mono',monospace;color:#68e5f5;}.wf-garage-mini{margin-left:auto;width:100px;height:34px;color:#54def2;}.wf-garage-mini svg{width:100%;height:100%;}
-.wf-garage-grid{padding:0 10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
-.wf-garage-grid button[data-vehicle=mars]{grid-column:1/-1;border-color:#97794d;background:#201d29;color:#efdab0;}
-.wf-garage-grid button[data-vehicle=mars][aria-pressed=true]{border-color:#e4be78;background:#302b32;box-shadow:inset 2px 0 #e4be78;}
-.wf-garage-grid button{position:relative;display:flex;align-items:center;gap:7px;padding:9px 7px;min-width:0;border:1px solid #344957;border-radius:8px;background:#14232f;color:#a2bfcb;text-align:left;font-family:inherit;cursor:pointer;}
-.wf-garage-grid button[aria-pressed=true]{border-color:#54def2;background:#163044;color:#adf1ff;}.wf-garage-grid button>svg{width:68px;flex-shrink:0;height:37px;}.wf-garage-grid button>span{min-width:0;}.wf-garage-grid strong{display:block;font:600 10px/1.5 'IBM Plex Mono',monospace;letter-spacing:.03em;}.wf-garage-grid small{display:block;font-size:10px;line-height:1.5;color:#a6bec8;}.wf-garage-grid b{position:absolute;right:4px;top:2px;font:400 8px monospace;color:#75919e;}
-.wf-vehicle-detail{padding:14px 14px 10px;}.wf-vehicle-detail>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px;}.wf-vehicle-detail strong{font-size:14px;}.wf-vehicle-detail>div>span{font-size:10px;color:#6bd9ef;}.wf-vehicle-detail p{font-size:11px;line-height:1.6;margin:7px 0;color:#bacfd8;}.wf-vehicle-detail .wf-vehicle-trade{color:#e2bd91;}.wf-vehicle-detail>small{display:block;margin-top:7px;font-size:9px;color:#849fab;}.wf-vehicle-stats{display:grid;gap:6px;margin-top:12px;}.wf-vehicle-stats>div{display:grid;grid-template-columns:85px 1fr 40px;gap:8px;align-items:center;font-size:10px;}.wf-vehicle-stats b{text-align:right;font:500 10px 'IBM Plex Mono',monospace;color:#d1e8de;}.wf-vehicle-stats meter{width:100%;height:7px;appearance:none;border:0;background:#263c46;border-radius:5px;}.wf-vehicle-stats meter::-webkit-meter-bar{border:0;background:#263c46;border-radius:5px;}.wf-vehicle-stats meter::-webkit-meter-optimum-value{background:#50d2ef;border-radius:5px;}.wf-vehicle-stats meter::-moz-meter-bar{background:#50d2ef;}.wf-vehicle-detail .wf-vehicle-record-note{border-top:1px solid #2e4450;padding-top:8px;font-size:9px;color:#8eacb9;}
-.wf-vehicle-live{font:500 10px/1.5 'IBM Plex Mono',monospace;letter-spacing:.04em;color:#b8dbed;margin:3px 0 8px;}
-.wf-flight-review .wf-garage{margin:12px 0 0;}.wf-flight-review .wf-garage-grid button{width:auto;min-height:56px;padding:7px;background:#14232f;color:#c3dfdb;font-weight:400;}.wf-flight-review .wf-garage-grid button[aria-pressed=true]{background:#163044;}.wf-flight-review .wf-vehicle-detail p{font-size:10px;margin:6px 0;}.wf-flight-review .wf-garage>summary{min-height:50px;}
-.wf-garage button:focus-visible,.wf-garage summary:focus-visible{outline:3px solid #f2d393;outline-offset:-3px;}
-@media(max-width:460px){.wf-garage-grid button>svg{width:54px;}.wf-garage-grid strong{font-size:9px;}.wf-garage-grid small{font-size:9px;}.wf-vehicle-live{font-size:9px;}}
-@media(max-height:580px){.wf-vehicle-live{margin:2px 0;font-size:9px;}}
-@media(min-width:761px){.wf-launch-hero{background-size:auto,auto max(720px,100dvh);background-position:center,65% top;background-repeat:no-repeat;background-color:#0b1827;}}
+/* Forza Horizon x Gran Turismo Motorsport Vehicle Showcase & Garage Styles */
+.wf-garage {
+  margin: 0;
+  border: 1px solid rgba(88, 222, 242, 0.22);
+  border-radius: 16px;
+  background: linear-gradient(165deg, rgba(14, 24, 42, 0.78), rgba(8, 14, 26, 0.9));
+  color: #e6f4fb;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.wf-garage.wf-garage-showcase {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.wf-garage.wf-garage-showcase > summary {
+  display: none;
+}
+.wf-garage > summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-height: 54px;
+  padding: 10px 14px;
+  list-style: none;
+  user-select: none;
+}
+.wf-garage > summary::-webkit-details-marker {
+  display: none;
+}
+.wf-garage > summary::after {
+  content: '+';
+  margin-left: 4px;
+  font: 600 18px/1 'IBM Plex Mono', monospace;
+  color: #6ce8f7;
+}
+.wf-garage[open] > summary::after {
+  content: '−';
+}
+.wf-garage-label {
+  width: 100%;
+  font: 600 10px/1.2 'IBM Plex Mono', monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7eb7cc;
+}
+.wf-garage summary strong {
+  font: 700 15px/1.2 'IBM Plex Mono', monospace;
+  color: #ffffff;
+}
+.wf-garage-role-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(88, 222, 242, 0.14);
+  border: 1px solid rgba(88, 222, 242, 0.28);
+  color: #8eeeff;
+  font: 600 11px/1.3 'IBM Plex Sans', 'PingFang TC', sans-serif;
+}
+.wf-garage-mini {
+  margin-left: auto;
+  width: 92px;
+  height: 32px;
+  color: #58def2;
+}
+.wf-garage-mini svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Studio Concept Vehicle Grid */
+.wf-garage-grid {
+  padding: 2px 0 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.wf-garage-review .wf-garage-grid {
+  padding: 0 12px 12px;
+}
+.wf-garage-grid button.wf-car-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  min-width: 0;
+  border: 1px solid rgba(148, 197, 224, 0.2);
+  border-radius: 14px;
+  background: linear-gradient(170deg, rgba(16, 27, 46, 0.92), rgba(9, 15, 28, 0.96));
+  color: #d6eaf5;
+  text-align: left;
+  font-family: inherit;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.wf-garage-grid button.wf-car-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(88, 222, 242, 0.58);
+  box-shadow: 0 10px 24px rgba(2, 10, 26, 0.52), 0 0 0 1px rgba(88, 222, 242, 0.18);
+}
+.wf-garage-grid button.wf-car-card[aria-pressed='true'] {
+  border-color: #58def2;
+  background: linear-gradient(165deg, rgba(18, 44, 68, 0.96), rgba(10, 22, 40, 0.98));
+  box-shadow: 0 12px 28px rgba(4, 18, 38, 0.6), 0 0 22px rgba(88, 222, 242, 0.26);
+}
+.wf-garage-grid button.wf-car-card[data-vehicle='mars'] {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: stretch;
+  border-color: rgba(232, 192, 114, 0.38);
+  background: linear-gradient(145deg, rgba(36, 30, 42, 0.95), rgba(14, 16, 28, 0.98));
+}
+.wf-garage-grid button.wf-car-card[data-vehicle='mars'] .wf-car-thumb {
+  width: 46%;
+  aspect-ratio: auto;
+  min-height: 112px;
+}
+.wf-garage-grid button.wf-car-card[data-vehicle='mars'] .wf-car-meta {
+  flex: 1;
+  justify-content: center;
+}
+.wf-garage-grid button.wf-car-card[data-vehicle='mars'][aria-pressed='true'] {
+  border-color: #f2cf84;
+  box-shadow: 0 12px 28px rgba(26, 18, 8, 0.62), 0 0 22px rgba(242, 207, 132, 0.28);
+}
+
+.wf-car-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #192944, #060a14);
+  border-bottom: 1px solid rgba(148, 197, 224, 0.14);
+}
+.wf-garage-grid button[data-vehicle='mars'] .wf-car-thumb {
+  border-bottom: 0;
+  border-right: 1px solid rgba(232, 192, 114, 0.22);
+}
+.wf-car-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 54%;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wf-garage-grid button.wf-car-card:hover .wf-car-thumb img {
+  transform: scale(1.05);
+}
+.wf-car-num {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(5, 10, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font: 700 10px/1.2 'IBM Plex Mono', monospace;
+  letter-spacing: 0.06em;
+  color: #cfe6f5;
+  backdrop-filter: blur(6px);
+}
+.wf-car-badge {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(6, 14, 28, 0.84);
+  border: 1px solid rgba(88, 222, 242, 0.32);
+  font: 600 10px/1.25 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  color: #9aeefd;
+  backdrop-filter: blur(6px);
+}
+.wf-car-card[aria-pressed='true'] .wf-car-badge {
+  background: linear-gradient(90deg, #38bdf8, #2dd4bf);
+  border-color: transparent;
+  color: #041320;
+  font-weight: 700;
+}
+.wf-car-card[data-vehicle='mars'][aria-pressed='true'] .wf-car-badge {
+  background: linear-gradient(90deg, #f3d27d, #f59e0b);
+  color: #1c1204;
+}
+
+.wf-car-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px 10px;
+}
+.wf-car-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.wf-car-head strong {
+  font: 700 13px/1.2 'IBM Plex Mono', 'IBM Plex Sans', monospace;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+}
+.wf-car-head small {
+  font: 500 11px/1.2 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  color: #8fb4c9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wf-car-bars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 9px;
+}
+.wf-car-bar {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  align-items: center;
+  gap: 5px;
+}
+.wf-car-bar span {
+  font: 600 10px/1 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  color: #89aac0;
+}
+.wf-car-bar i {
+  display: block;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 197, 224, 0.14);
+  overflow: hidden;
+}
+.wf-car-bar em {
+  display: block;
+  height: 100%;
+  width: var(--stat, 60%);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #34d399);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wf-car-card[data-vehicle='mars'] .wf-car-bar em {
+  background: linear-gradient(90deg, #f3d27d, #fb923c);
+}
+
+/* Detailed Telemetry Spec Drawer */
+.wf-vehicle-detail {
+  padding: 13px 14px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(88, 222, 242, 0.2);
+  background: linear-gradient(165deg, rgba(12, 22, 38, 0.84), rgba(7, 13, 25, 0.92));
+}
+.wf-garage-review .wf-vehicle-detail {
+  margin: 0 12px 12px;
+}
+.wf-vehicle-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.wf-vehicle-detail-head > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wf-vehicle-num {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(88, 222, 242, 0.14);
+  border: 1px solid rgba(88, 222, 242, 0.28);
+  font: 700 11px/1.2 'IBM Plex Mono', monospace;
+  color: #6ee7f9;
+}
+.wf-vehicle-detail strong {
+  font-size: 14px;
+  color: #ffffff;
+}
+.wf-vehicle-role-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  font: 600 11px/1.2 'IBM Plex Sans', 'PingFang TC', sans-serif;
+  color: #8eeeff;
+}
+.wf-vehicle-detail p {
+  font-size: 12.5px;
+  line-height: 1.6;
+  margin: 8px 0 4px;
+  color: #c8dfeb;
+}
+.wf-vehicle-detail .wf-vehicle-trade {
+  color: #f4c88c;
+  margin-top: 2px;
+}
+.wf-vehicle-detail > small {
+  display: block;
+  margin-top: 9px;
+  font-size: 11px;
+  color: #88a7ba;
+}
+.wf-vehicle-stats {
+  display: grid;
+  gap: 7px;
+  margin-top: 11px;
+}
+.wf-vehicle-stats > div {
+  display: grid;
+  grid-template-columns: 76px 1fr 44px;
+  gap: 8px;
+  align-items: center;
+  font-size: 11.5px;
+  color: #a8c6d8;
+}
+.wf-vehicle-stats b {
+  text-align: right;
+  font: 600 11.5px 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  color: #e2f5ff;
+}
+.wf-vehicle-stats meter {
+  width: 100%;
+  height: 7px;
+  appearance: none;
+  border: 0;
+  background: rgba(148, 197, 224, 0.15);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.wf-vehicle-stats meter::-webkit-meter-bar {
+  border: 0;
+  background: rgba(148, 197, 224, 0.15);
+  border-radius: 999px;
+}
+.wf-vehicle-stats meter::-webkit-meter-optimum-value {
+  background: linear-gradient(90deg, #38bdf8, #34d399);
+  border-radius: 999px;
+}
+.wf-vehicle-stats meter::-moz-meter-bar {
+  background: linear-gradient(90deg, #38bdf8, #34d399);
+  border-radius: 999px;
+}
+.wf-vehicle-detail .wf-vehicle-record-note {
+  border-top: 1px solid rgba(148, 197, 224, 0.15);
+  padding-top: 8px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: #8fb1c4;
+}
+
+.wf-vehicle-live {
+  font: 600 11px/1.4 'IBM Plex Mono', monospace;
+  letter-spacing: 0.04em;
+  color: #9edcf3;
+  margin: 2px 0 6px;
+}
+
+/* Compact Next-Run Garage inside Result Podium */
+.wf-flight-review .wf-garage {
+  margin: 12px 0 0;
+}
+.wf-flight-review .wf-garage-grid {
+  gap: 8px;
+}
+.wf-flight-review .wf-car-thumb {
+  aspect-ratio: 16 / 8;
+}
+.wf-flight-review .wf-car-bars {
+  display: none;
+}
+.wf-flight-review .wf-car-meta {
+  padding: 6px 8px;
+}
+.wf-flight-review .wf-garage > summary {
+  min-height: 48px;
+}
+
+.wf-garage button:focus-visible,
+.wf-garage summary:focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+  .wf-garage-grid {
+    grid-template-columns: 1fr;
+  }
+  .wf-garage-grid button.wf-car-card[data-vehicle='mars'] {
+    flex-direction: column;
+  }
+  .wf-garage-grid button.wf-car-card[data-vehicle='mars'] .wf-car-thumb {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-right: 0;
+    border-bottom: 1px solid rgba(232, 192, 114, 0.22);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-garage-grid button.wf-car-card,
+  .wf-car-thumb img,
+  .wf-car-bar em {
+    transition: none;
+  }
+}

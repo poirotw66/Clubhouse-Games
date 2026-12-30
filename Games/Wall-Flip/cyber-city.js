@@ -107,9 +107,9 @@
         map: texture,
         emissiveMap: texture,
         emissive: 0xffffff,
-        emissiveIntensity: 0.95,
-        roughness: 0.58,
-        metalness: 0.42,
+        emissiveIntensity: 1.15,
+        roughness: 0.54,
+        metalness: 0.48,
       });
       const subset = towers.filter((t) => t.variant === variant);
       const mesh = new THREE.InstancedMesh(boxGeo, material, subset.length);
@@ -121,12 +121,12 @@
     }
 
     // 2. Rooftop antenna spires & blinking aviation warning beacons.
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 0.45, metalness: 0.75 });
-    const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x0f1626, roughness: 0.52, metalness: 0.68 });
-    const cyanNeon = makeNeonMaterial(THREE, 0x35e4ff, 1.55);
-    const pinkNeon = makeNeonMaterial(THREE, 0xff3b9a, 1.55);
-    const amberNeon = makeNeonMaterial(THREE, 0xffc65c, 1.45);
-    const lampHeadMat = makeNeonMaterial(THREE, 0x8ef3ff, 1.7);
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 0.42, metalness: 0.78 });
+    const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x0f1626, roughness: 0.48, metalness: 0.72 });
+    const cyanNeon = makeNeonMaterial(THREE, 0x2deeff, 1.72);
+    const pinkNeon = makeNeonMaterial(THREE, 0xff3399, 1.72);
+    const amberNeon = makeNeonMaterial(THREE, 0xffc65c, 1.55);
+    const lampHeadMat = makeNeonMaterial(THREE, 0x9cf6ff, 1.85);
 
     const spiredTowers = towers.filter((t) => t.hasSpire);
     const spireMesh = new THREE.InstancedMesh(cylGeo, steelMat, spiredTowers.length);
@@ -149,6 +149,17 @@
       boxes.get(material).push([w, h, d, x, y, z]);
     };
 
+    // Vertical neon corner edge trims & rooftop lightbars on foreground/midground towers (0 extra draw calls).
+    for (let i = 0; i < towers.length; i++) {
+      const tw = towers[i];
+      if (tw.z < -95) continue;
+      const neon = tw.crownColor === 0 ? cyanNeon : pinkNeon;
+      const stripH = tw.h * 0.72;
+      box(0.24, stripH, 0.24, tw.x - tw.w * 0.5, tw.h - stripH * 0.5, tw.z + tw.d * 0.5 + 0.08, neon);
+      box(0.24, stripH, 0.24, tw.x + tw.w * 0.5, tw.h - stripH * 0.5, tw.z + tw.d * 0.5 + 0.08, neon);
+      box(tw.w + 0.2, 0.28, 0.26, tw.x, tw.h + 0.14, tw.z + tw.d * 0.5 + 0.08, neon);
+    }
+
     // 3. Elevated transit monorail viaduct behind the runway (z = -38, y = 14).
     const viaductZ = -38;
     const viaductY = 14.2;
@@ -157,8 +168,8 @@
     // Main twin concrete-steel guideway deck & underside cyan LED strip.
     box(spanLen, 1.35, 3.4, spanMid, viaductY, viaductZ, steelMat);
     box(spanLen, 0.42, 4.1, spanMid, viaductY + 0.72, viaductZ, darkSteelMat);
-    box(spanLen, 0.14, 0.16, spanMid, viaductY - 0.65, viaductZ + 1.72, cyanNeon);
-    box(spanLen, 0.12, 0.14, spanMid, viaductY + 0.95, viaductZ + 2.02, pinkNeon);
+    box(spanLen, 0.16, 0.18, spanMid, viaductY - 0.65, viaductZ + 1.72, cyanNeon);
+    box(spanLen, 0.14, 0.16, spanMid, viaductY + 0.95, viaductZ + 2.02, pinkNeon);
 
     // Architectural V-frame viaduct piers & mid-ground truss gantries (no solid black blocks!).
     for (let x = -1420; x <= 60; x += 56) {
@@ -301,9 +312,9 @@
     }, 64, 256);
 
     const poolPalettes = [
-      [0, 0x2de0f7, 0.22],
-      [1, 0xf23d95, 0.19],
-      [2, 0xffbe55, 0.12],
+      [0, 0x2de8ff, 0.30],
+      [1, 0xff3b9c, 0.26],
+      [2, 0xffc45c, 0.17],
     ];
     for (const [offset, color, opacity] of poolPalettes) {
       const poolMat = new THREE.MeshBasicMaterial({
@@ -315,11 +326,11 @@
         depthWrite: false,
       });
       const count = lampPositions.length;
-      const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.6, 15.5).rotateX(-Math.PI / 2), poolMat, count);
+      const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.2, 17.5).rotateX(-Math.PI / 2), poolMat, count);
       let idx = 0;
       for (let i = offset; i < lampPositions.length; i += 3) {
         const lx = lampPositions[i];
-        matrix.makeTranslation(lx, 0.055, -8.2);
+        matrix.makeTranslation(lx, 0.056, -7.8);
         mesh.setMatrixAt(idx++, matrix);
       }
       mesh.count = idx;
@@ -361,7 +372,7 @@
 
   function studio(THREE) {
     const room = new THREE.Scene();
-    room.background = new THREE.Color(0x0f182d);
+    room.background = new THREE.Color(0x0d172e);
     const panel = (color, intensity, x, y, z, w, h, rx, ry) => {
       const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(w, h),
@@ -372,11 +383,11 @@
       mesh.rotation.set(rx, ry, 0);
       room.add(mesh);
     };
-    panel(0xbfeaff, 3.2, 0, 6.2, 0, 14, 2.2, -Math.PI / 2, 0);
-    panel(0x3be6ff, 2.4, 0, 1.2, 5.2, 16, 0.7, 0, Math.PI);
-    panel(0xf43993, 2.3, 0, 1.2, -5.2, 16, 0.75, 0, 0);
-    panel(0xfff2d6, 1.5, 6.2, 2.2, 0, 3.2, 5, 0, -Math.PI / 2);
-    panel(0x325088, 1.1, -6.2, 2.4, 0, 4, 5, 0, Math.PI / 2);
+    panel(0xccefff, 3.6, 0, 6.2, 0, 15, 2.5, -Math.PI / 2, 0);
+    panel(0x32ecff, 2.9, 0, 1.2, 5.2, 16, 0.85, 0, Math.PI);
+    panel(0xff3598, 2.7, 0, 1.2, -5.2, 16, 0.85, 0, 0);
+    panel(0xfff0cc, 1.9, 6.2, 2.2, 0, 3.6, 5.4, 0, -Math.PI / 2);
+    panel(0x3960a6, 1.35, -6.2, 2.4, 0, 4.2, 5.2, 0, Math.PI / 2);
     return room;
   }
 

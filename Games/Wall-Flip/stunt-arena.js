@@ -114,8 +114,11 @@ export const TRICK_LABELS = Object.freeze({
   tripleFlip: Object.freeze({ tc: '三連翻+',        en: 'Triple Flip+' }),
   invertHang: Object.freeze({ tc: '倒飛滯空',       en: 'Inverted Hang' }),
   lowSave:    Object.freeze({ tc: '貼地拉起',       en: 'Low Save' }),
-  outerRing:  Object.freeze({ tc: '靶區著陸 ×1.25', en: 'Outer Ring ×1.25' }),
-  bullseye:   Object.freeze({ tc: '紅心著陸 ×1.5',  en: 'Bullseye ×1.5' }),
+  outerRing:       Object.freeze({ tc: '靶區著陸 ×1.25', en: 'Outer Ring ×1.25' }),
+  bullseye:        Object.freeze({ tc: '紅心著陸 ×1.5',  en: 'Bullseye ×1.5' }),
+  perfectApex:     Object.freeze({ tc: '頂點翻滾',       en: 'PERFECT APEX' }),
+  cleanSweep:      Object.freeze({ tc: '全環制霸',       en: 'CLEAN SWEEP' }),
+  butterTouchdown: Object.freeze({ tc: '絲滑著陸',       en: 'BUTTER TOUCHDOWN' }),
 });
 
 export function normalizeCourseId(id) {
@@ -253,6 +256,110 @@ function tiltAngle(roll = 0, pitch = 0) {
   return Math.max(Math.min(wrapped, TAU - wrapped), Math.abs(pitch));
 }
 
+function wrapToPi(rad) {
+  if (!Number.isFinite(rad)) return 0;
+  return ((((rad + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
+}
+
+/**
+ * Predict ballistic ground impact point and landing readiness from current flight state.
+ * Accepts flat `{ x, y, vx, vy, theta, onRamp }` or nested `{ pos, vel, theta, onRamp }`,
+ * and also falls back to `roll`/`pitch` and `mode` when given a WallFlipSimulation state.
+ */
+export function predictLandingPoint(state, gravity = 9.81) {
+  const rawX = state?.pos && Number.isFinite(state.pos.x) ? state.pos.x : state?.x;
+  const rawY = state?.pos && Number.isFinite(state.pos.y) ? state.pos.y : state?.y;
+  const vx = state?.vel && Number.isFinite(state.vel.x) ? state.vel.x : state?.vx;
+  const vy = state?.vel && Number.isFinite(state.vel.y) ? state.vel.y : state?.vy;
+  const groundY = Number.isFinite(state?.groundY) ? state.groundY : 0;
+  const finiteX = Number.isFinite(rawX) ? rawX : 0;
+
+  let tiltDeg = 0;
+  if (state && Number.isFinite(state.theta)) {
+    tiltDeg = Math.abs((wrapToPi(state.theta) * 180) / Math.PI);
+  } else if (state && (Number.isFinite(state.roll) || Number.isFinite(state.pitch))) {
+    const roll = Number.isFinite(state.roll) ? state.roll : 0;
+    const pitch = Number.isFinite(state.pitch) ? state.pitch : 0;
+    tiltDeg = Math.min(180, (tiltAngle(roll, pitch) * 180) / Math.PI);
+  }
+
+  const onRamp = Boolean(state?.onRamp) || (typeof state?.mode === 'string' && state.mode !== 'air');
+  const altY = Number.isFinite(rawY) ? rawY - groundY : NaN;
+
+  if (
+    !state ||
+    onRamp ||
+    !Number.isFinite(rawX) ||
+    !Number.isFinite(altY) ||
+    !Number.isFinite(vx) ||
+    !Number.isFinite(vy) ||
+    !Number.isFinite(gravity) ||
+    gravity <= 0 ||
+    altY <= 0.15
+  ) {
+    return {
+      valid: false,
+      x: finiteX,
+      timeToImpact: 0,
+      impactSpeedMs: 0,
+      impactSpeedKmh: 0,
+      tiltDeg,
+      levelSafe: tiltDeg <= 14,
+    };
+  }
+
+  const t = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * gravity * altY))) / gravity;
+  const predX = rawX + vx * t;
+  const impactVy = Math.abs(vy - gravity * t);
+  const impactSpeedMs = impactVy;
+  const impactSpeedKmh = impactVy * 3.6;
+  const levelSafe = tiltDeg <= 14 && impactSpeedMs <= 7.5;
+
+  return {
+    valid: true,
+    x: predX,
+    timeToImpact: t,
+    impactSpeedMs,
+    impactSpeedKmh,
+    tiltDeg,
+    levelSafe,
+  };
+}
+
+/**
+ * Compute bilingual podium grade badge from banked run score, ring progress, and bullseye tier.
+ */
+export function evaluateStuntGrade({
+  finalScore = 0,
+  ringsPassed = 0,
+  ringsTotal = 3,
+  bullseyeTier = null,
+  banked = true,
+} = {}) {
+  if (!banked) {
+    return { grade: 'D', color: '#f87171', titleTc: '墜毀未入帳', titleEn: 'CRASHED' };
+  }
+  const score = Number.isFinite(finalScore) ? finalScore : 0;
+  const passed = Number.isFinite(ringsPassed) ? ringsPassed : 0;
+  const total = Number.isFinite(ringsTotal) && ringsTotal > 0 ? ringsTotal : 3;
+  const isGold = bullseyeTier === 'gold' || bullseyeTier === 'bullseye';
+  const hasBullseye = Boolean(bullseyeTier) && bullseyeTier !== 'miss' && bullseyeTier !== 'none';
+
+  if (score >= 4200 || (isGold && passed >= total && score >= 3000)) {
+    return { grade: 'S+', color: '#fde047', titleTc: '傳奇特技王', titleEn: 'LEGENDARY APEX' };
+  }
+  if (score >= 2800 || (isGold && passed >= 2)) {
+    return { grade: 'S', color: '#38bdf8', titleTc: '大師級演出', titleEn: 'MASTER STUNT' };
+  }
+  if (score >= 1700 || (hasBullseye && passed >= 1)) {
+    return { grade: 'A', color: '#4ade80', titleTc: '精準完賽', titleEn: 'ACE PILOT' };
+  }
+  if (score >= 900) {
+    return { grade: 'B', color: '#a78bfa', titleTc: '穩健落地', titleEn: 'CLEAN FLIGHT' };
+  }
+  return { grade: 'C', color: '#94a3b8', titleTc: '安全抵達', titleEn: 'SAFE TOUCHDOWN' };
+}
+
 /**
  * Stateful per-run tracker combining sky hoops, air refills, trick combos,
  * low-altitude recovery detection, and bullseye touchdown scoring.
@@ -272,10 +379,13 @@ export function createArenaRun(courseId = DEFAULT_COURSE_ID, options = {}) {
   let multBonus = 0;
   let rawScore = 0;
   let lastRollMilestone = 0;
+  let hasPerfectApex = false;
+  let hasCleanSweep = false;
   let invertedHangSec = 0;
   let hasInvertedHang = false;
   let wasSteepLow = false;
   let hasLowSave = false;
+  let butterTouchdown = false;
   let finished = false;
   let banked = false;
   let bullseyeTier = 'miss';
@@ -338,8 +448,29 @@ export function createArenaRun(courseId = DEFAULT_COURSE_ID, options = {}) {
       }
     }
 
-    // 2. Multi-flip milestones.
+    // 1b. Clean sweep bonus when every ring on the course is collected.
+    if (!hasCleanSweep && course.rings.length > 0 && ringsPassed === course.rings.length) {
+      hasCleanSweep = true;
+      const trick = addTrick('cleanSweep', 500, 0.25, {
+        key: 'cleanSweep',
+        label: '全環制霸',
+        en: 'CLEAN SWEEP',
+        points: 500,
+        ringsTotal: course.rings.length,
+      });
+      events.push({
+        kind: 'trick',
+        key: 'cleanSweep',
+        label: '全環制霸',
+        en: 'CLEAN SWEEP',
+        points: 500,
+        trick,
+      });
+    }
+
+    // 2. Multi-flip milestones + perfect apex flip bonus.
     const curRolls = Math.max(0, Math.floor(rolls || 0));
+    const prevRollMilestone = lastRollMilestone;
     while (curRolls > lastRollMilestone) {
       lastRollMilestone += 1;
       let type = 'flip';
@@ -356,6 +487,35 @@ export function createArenaRun(courseId = DEFAULT_COURSE_ID, options = {}) {
       }
       const trick = addTrick(type, pts, multDelta, { rolls: lastRollMilestone });
       events.push({ kind: 'trick', trick });
+    }
+    const deltaFlips = lastRollMilestone - prevRollMilestone;
+    const stateY = Number.isFinite(state.y) ? state.y : state.pos?.y;
+    const stateVy = Number.isFinite(state.vy) ? state.vy : state.vel?.y;
+    if (
+      deltaFlips > 0 &&
+      !hasPerfectApex &&
+      Number.isFinite(stateVy) &&
+      Math.abs(stateVy) <= 2.8 &&
+      Number.isFinite(stateY) &&
+      stateY >= 22
+    ) {
+      hasPerfectApex = true;
+      const trick = addTrick('perfectApex', 350, 0.2, {
+        key: 'perfectApex',
+        label: '頂點翻滾',
+        en: 'PERFECT APEX',
+        points: 350,
+        y: Math.round(stateY * 10) / 10,
+        vy: Math.round(stateVy * 100) / 100,
+      });
+      events.push({
+        kind: 'trick',
+        key: 'perfectApex',
+        label: '頂點翻滾',
+        en: 'PERFECT APEX',
+        points: 350,
+        trick,
+      });
     }
 
     // 3. Inverted hang time.
@@ -392,8 +552,24 @@ export function createArenaRun(courseId = DEFAULT_COURSE_ID, options = {}) {
     };
   }
 
-  function finish({ win = false, x = 0, z = 0 } = {}) {
+  function finish(arg1 = {}, arg2, arg3) {
     if (finished) return snapshot();
+    let win = false;
+    let x = 0;
+    let z = 0;
+    let tiltDeg;
+    let descentKmh;
+    if (arg1 !== null && typeof arg1 === 'object') {
+      ({ win = false, x = 0, z = 0, tiltDeg, descentKmh } = arg1);
+    } else {
+      x = Number.isFinite(arg1) ? arg1 : 0;
+      win = Boolean(arg2);
+      const opts = arg3 && typeof arg3 === 'object' ? arg3 : {};
+      z = Number.isFinite(opts.z) ? opts.z : 0;
+      tiltDeg = opts.tiltDeg;
+      descentKmh = opts.descentKmh;
+    }
+
     finished = true;
     banked = !!win;
     const padResult = evaluateBullseye(x, z, course.bullseye, banked);
@@ -405,12 +581,37 @@ export function createArenaRun(courseId = DEFAULT_COURSE_ID, options = {}) {
     } else if (banked && padResult.tier === 'outer') {
       addTrick('outerRing', 100, 0, { tier: 'outer', mult: padResult.mult });
     }
+    if (
+      banked &&
+      Number.isFinite(tiltDeg) &&
+      Number.isFinite(descentKmh) &&
+      Math.abs(tiltDeg) <= 6 &&
+      Math.abs(descentKmh) <= 12
+    ) {
+      butterTouchdown = true;
+      addTrick('butterTouchdown', 250, 0, {
+        key: 'butterTouchdown',
+        label: '絲滑著陸',
+        en: 'BUTTER TOUCHDOWN',
+        points: 250,
+        tiltDeg: Math.round(Math.abs(tiltDeg) * 10) / 10,
+        descentKmh: Math.round(Math.abs(descentKmh) * 10) / 10,
+      });
+    }
     return snapshot();
   }
 
   function snapshot() {
     const comboMult = 1 + multBonus;
     const score = computeComboScore(rawScore, comboMult, bullseyeMult);
+    const finalScore = banked ? score.finalScore : 0;
+    const grade = evaluateStuntGrade({
+      finalScore,
+      ringsPassed,
+      ringsTotal: course.rings.length,
+      bullseyeTier,
+      banked,
+    });
     return {
       courseId: course.id,
       course,
@@ -423,7 +624,7 @@ export function createArenaRun(courseId = DEFAULT_COURSE_ID, options = {}) {
       comboMult: score.comboMult,
       rawScore: score.rawScore,
       liveScore: score.liveScore,
-      finalScore: banked ? score.finalScore : 0,
+      finalScore,
       potentialScore: score.finalScore,
       finished,
       banked,
@@ -433,6 +634,10 @@ export function createArenaRun(courseId = DEFAULT_COURSE_ID, options = {}) {
       invertedHangSec: Math.round(invertedHangSec * 100) / 100,
       hasInvertedHang,
       hasLowSave,
+      hasPerfectApex,
+      hasCleanSweep,
+      butterTouchdown,
+      grade,
       tricks: tricks.map(tr => ({ ...tr })),
     };
   }
@@ -464,6 +669,10 @@ export function createArenaRun(courseId = DEFAULT_COURSE_ID, options = {}) {
       invertedHangSec: snap.invertedHangSec,
       hasInvertedHang: snap.hasInvertedHang,
       hasLowSave: snap.hasLowSave,
+      hasPerfectApex: snap.hasPerfectApex,
+      hasCleanSweep: snap.hasCleanSweep,
+      butterTouchdown: snap.butterTouchdown,
+      grade: snap.grade,
       tricks: snap.tricks,
       rings: course.rings.map(r => ({
         id: r.id,
