@@ -6,7 +6,14 @@ import {
 } from './progress.ts';
 import type { ObstacleKind } from './obstacleProfile.ts';
 import { trackOffset, trackHeading } from './trackPath.ts';
-import { getBarrierMap, getCarMap, getConeMap, getDroneMap, getRoadMap } from './textures.ts';
+import {
+  getBarrierMap,
+  getBuildingMap,
+  getCarMap,
+  getConeMap,
+  getDroneMap,
+  getRoadMap,
+} from './textures.ts';
 
 export type { ObstacleKind, PowerupKind };
 
@@ -110,30 +117,36 @@ export function createCarMesh(cosmeticId: CosmeticId = 'cyan'): THREE.Group {
   g.userData.cosmeticId = cosmeticId;
   g.userData.trailColor = cosmetic.trail;
 
-  const bodyMat = new THREE.MeshStandardMaterial({
+  const bodyMat = new THREE.MeshPhysicalMaterial({
     map: getCarMap(),
     color: cosmetic.body,
-    metalness: 0.62,
-    roughness: 0.26,
+    metalness: 0.72,
+    roughness: 0.22,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.14,
     emissive: cosmetic.emissive,
-    emissiveIntensity: 0.58,
+    emissiveIntensity: 0.44,
   });
   g.userData.bodyMat = bodyMat;
 
-  const armorMat = new THREE.MeshStandardMaterial({
+  const armorMat = new THREE.MeshPhysicalMaterial({
     color: 0x0b1120,
-    metalness: 0.74,
-    roughness: 0.3,
+    metalness: 0.78,
+    roughness: 0.26,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.22,
   });
 
-  const canopyMat = new THREE.MeshStandardMaterial({
-    color: 0x0f172a,
-    metalness: 0.88,
-    roughness: 0.12,
+  const canopyMat = new THREE.MeshPhysicalMaterial({
+    color: 0x081020,
+    metalness: 0.9,
+    roughness: 0.08,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
     emissive: 0x0284c7,
-    emissiveIntensity: 0.55,
+    emissiveIntensity: 0.42,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.9,
   });
 
   const accentMat = new THREE.MeshStandardMaterial({
@@ -1346,7 +1359,156 @@ export function createAirstrikeReticle(): THREE.Group {
 
 // ── Zone-Reactive Road & Dynamic Neon Skyline ────────────────────────────────
 
-/** One road chunk: ribbon + stripes + rails, tagged with userData.maxZ for safe culling. */
+/** Helper to connect two 2D rib vertices cleanly in an arch's local XY plane. */
+function addArchRibSegment(
+  parent: THREE.Group,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  thickness: number,
+  depth: number,
+  frameMat: THREE.Material,
+  stripMat: THREE.Material,
+): void {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.01) return;
+
+  const midX = (x1 + x2) * 0.5;
+  const midY = (y1 + y2) * 0.5;
+  const angle = Math.atan2(dy, dx);
+
+  const frame = new THREE.Mesh(
+    new THREE.BoxGeometry(len + thickness * 0.42, thickness, depth),
+    frameMat,
+  );
+  frame.position.set(midX, midY, 0);
+  frame.rotation.z = angle;
+  parent.add(frame);
+
+  // Compute inward-facing normal toward highway centerline (0, 2.8)
+  const nx1 = -dy / len;
+  const ny1 = dx / len;
+  const toCenterX = -midX;
+  const toCenterY = 2.8 - midY;
+  const sign = nx1 * toCenterX + ny1 * toCenterY >= 0 ? 1 : -1;
+  const inX = nx1 * sign;
+  const inY = ny1 * sign;
+
+  const stripOffset = thickness * 0.54;
+  const strip = new THREE.Mesh(
+    new THREE.BoxGeometry(len * 0.92, 0.1, depth * 0.42),
+    stripMat,
+  );
+  strip.position.set(midX + inX * stripOffset, midY + inY * stripOffset, 0);
+  strip.rotation.z = angle;
+  parent.add(strip);
+}
+
+/**
+ * Sleek octagonal cyberpunk highway tunnel rib spanning cleanly outside all 3 lanes
+ * (base x = ±4.22, shoulder y = 6.2, high-vaulted crown y = 7.62 > CAMERA_HEIGHT = 7.2
+ * so it never obstructs driver vision).
+ */
+function createTunnelArch(
+  archZ: number,
+  leftHue: number,
+  rightHue: number,
+  archIndex: number,
+): THREE.Group {
+  const arch = new THREE.Group();
+  arch.position.set(trackOffset(archZ), 0, archZ);
+  arch.rotation.y = trackHeading(archZ);
+
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: 0x0c1428,
+    metalness: 0.78,
+    roughness: 0.28,
+  });
+  const leftStripMat = new THREE.MeshStandardMaterial({
+    color: leftHue,
+    emissive: leftHue,
+    emissiveIntensity: 3.1,
+  });
+  const rightStripMat = new THREE.MeshStandardMaterial({
+    color: rightHue,
+    emissive: rightHue,
+    emissiveIntensity: 3.1,
+  });
+  const crownStripMat = archIndex % 2 === 0 ? leftStripMat : rightStripMat;
+  const facetMat = new THREE.MeshBasicMaterial({
+    color: archIndex % 2 === 0 ? leftHue : rightHue,
+    transparent: true,
+    opacity: 0.16,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+
+  for (const side of [-1, 1] as const) {
+    const sideStrip = side < 0 ? leftStripMat : rightStripMat;
+
+    // Ground anchor plinth outside the road rail (±3.85)
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.56, 0.68), frameMat);
+    plinth.position.set(side * 4.22, 0.28, 0);
+    arch.add(plinth);
+
+    // Lower outward-angled tunnel wall rib
+    addArchRibSegment(
+      arch,
+      side * 4.22,
+      0.15,
+      side * 4.68,
+      2.85,
+      0.26,
+      0.44,
+      frameMat,
+      sideStrip,
+    );
+
+    // Upper inward-angled octagonal shoulder rib reaching y = 6.2
+    addArchRibSegment(
+      arch,
+      side * 4.68,
+      2.85,
+      side * 3.32,
+      6.2,
+      0.24,
+      0.42,
+      frameMat,
+      sideStrip,
+    );
+
+    // High-vaulted upper canopy arm rising strictly above CAMERA_HEIGHT (7.2)
+    addArchRibSegment(
+      arch,
+      side * 3.32,
+      6.2,
+      side * 1.55,
+      7.62,
+      0.2,
+      0.36,
+      frameMat,
+      crownStripMat,
+    );
+
+    // Subtle faceted translucent holographic side fin echoing the iconic cyber tunnel
+    const fin = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 2.4), facetMat);
+    fin.position.set(side * 4.78, 2.55, 0);
+    fin.rotation.y = Math.PI / 2;
+    fin.rotation.x = side * 0.14;
+    arch.add(fin);
+  }
+
+  // Sleek overhead crown lightbar (y = 7.62, well above camera sightline)
+  addArchRibSegment(arch, -1.55, 7.62, 1.55, 7.62, 0.18, 0.34, frameMat, crownStripMat);
+
+  return arch;
+}
+
+/** One road chunk: ribbon + stripes + rails + periodic tunnel arches, tagged with userData.maxZ. */
 export function createRoadChunk(
   fromZ: number,
   toZ: number,
@@ -1401,6 +1563,15 @@ export function createRoadChunk(
     group.add(glow);
   }
 
+  // Periodic Neon Tunnel Light Arches every 24m aligned with track +heading
+  const archInterval = 24;
+  const fromBucket = Math.floor(fromZ / archInterval);
+  const toBucket = Math.floor(toZ / archInterval);
+  if (fromBucket !== toBucket) {
+    const archZ = toBucket * archInterval;
+    group.add(createTunnelArch(archZ, leftHue, rightHue, Math.abs(toBucket)));
+  }
+
   return group;
 }
 
@@ -1428,10 +1599,10 @@ function createTrackRibbon(
     positions.push(ox - lx * half, y, z - lz * half);
     positions.push(ox + lx * half, y, z + lz * half);
 
-    // Visible asphalt with subtle edge tint
-    const edge = i % 2 === 0 ? 0.16 : 0.24;
-    colors.push(0.1 + edge, 0.12 + edge * 0.7, 0.32 + edge);
-    colors.push(0.14 + edge * 0.6, 0.1 + edge * 0.5, 0.3 + edge);
+    // Subtle rain-slick variation preserving crisp photorealistic wet-asphalt map contrast
+    const sheen = i % 2 === 0 ? 0.82 : 0.92;
+    colors.push(sheen * 0.9, sheen * 0.94, sheen);
+    colors.push(sheen * 0.94, sheen * 0.9, sheen);
 
     const v = (z - fromZ) / span;
     uvs.push(0, v, 1, v);
@@ -1455,18 +1626,20 @@ function createTrackRibbon(
   map.repeat.set(1.2, Math.max(1, span / 8));
 
   const roadEmissive = palette
-    ? new THREE.Color(0x081a2c).lerp(new THREE.Color(palette.leftRail), 0.16)
-    : new THREE.Color(0x0a3a5c);
+    ? new THREE.Color(0x09172a)
+        .lerp(new THREE.Color(palette.leftRail), 0.18)
+        .lerp(new THREE.Color(palette.rightRail), 0.08)
+    : new THREE.Color(0x0b2540);
 
   return new THREE.Mesh(
     geo,
     new THREE.MeshStandardMaterial({
       map,
       vertexColors: true,
-      metalness: 0.32,
-      roughness: 0.55,
+      metalness: 0.62,
+      roughness: 0.24,
       emissive: roadEmissive,
-      emissiveIntensity: 0.72,
+      emissiveIntensity: 0.5,
       side: THREE.FrontSide,
     }),
   );
@@ -1506,6 +1679,7 @@ function createLaneStripes(
 export function createCityBlocks(seedZ: number, palette?: CityPalette): THREE.Group {
   const primary = palette?.primary ?? NEON_CYAN;
   const secondary = palette?.secondary ?? NEON_MAGENTA;
+  const buildingMap = getBuildingMap();
   const group = new THREE.Group();
   group.userData.maxZ = seedZ + 80;
   const rng = mulberry32(Math.floor(seedZ * 17) + 91);
@@ -1522,14 +1696,17 @@ export function createCityBlocks(seedZ: number, palette?: CityPalette): THREE.Gr
       // Keep skyline and billboards strictly clear of the driveable lanes.
       const bx = ox + side * (18 + rng() * 12);
 
+      const buildingEmissive = new THREE.Color(0x94a3b8).lerp(new THREE.Color(hue), 0.62);
       const building = new THREE.Mesh(
         new THREE.BoxGeometry(w, h, d),
         new THREE.MeshStandardMaterial({
-          color: 0x0f172a,
-          metalness: 0.62,
-          roughness: 0.38,
-          emissive: hue,
-          emissiveIntensity: 0.32 + rng() * 0.45,
+          map: buildingMap,
+          emissiveMap: buildingMap,
+          color: 0xdbeafe,
+          metalness: 0.65,
+          roughness: 0.32,
+          emissive: buildingEmissive,
+          emissiveIntensity: 0.95,
         }),
       );
       building.position.set(bx, h / 2, z);
@@ -1573,14 +1750,17 @@ export function createCityBlocks(seedZ: number, palette?: CityPalette): THREE.Gr
       let topY = h;
       if (h > 19 && rng() > 0.35) {
         const crownH = 3.2 + rng() * 4.5;
+        const crownEmissive = new THREE.Color(0x94a3b8).lerp(new THREE.Color(accentHue), 0.68);
         const crown = new THREE.Mesh(
           new THREE.BoxGeometry(w * 0.62, crownH, d * 0.62),
           new THREE.MeshStandardMaterial({
-            color: 0x0b1120,
-            metalness: 0.7,
+            map: buildingMap,
+            emissiveMap: buildingMap,
+            color: 0xdbeafe,
+            metalness: 0.68,
             roughness: 0.3,
-            emissive: accentHue,
-            emissiveIntensity: 0.35,
+            emissive: crownEmissive,
+            emissiveIntensity: 0.82,
           }),
         );
         crown.position.set(bx, h + crownH / 2, z);

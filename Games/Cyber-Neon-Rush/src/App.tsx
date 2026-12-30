@@ -411,7 +411,14 @@ export default function App(): ReactElement {
 
   const showCanvas = screen !== 'menu';
   const showBoard = screen === 'playing' || screen === 'paused' || screen === 'gameover';
-  const flashOpacity = Math.min(0.55, hud.nearMissFlash * 0.5);
+  const overdriveActive = hud.overdriveT > 0;
+  const empActive = hud.toast === 'emp' && hud.nearMissFlash > 0.04;
+  const flashOpacity = empActive
+    ? Math.min(0.9, Math.max(0.38, hud.nearMissFlash * 0.9))
+    : overdriveActive
+      ? Math.max(0.76, Math.min(0.96, 0.76 + hud.nearMissFlash * 0.2))
+      : Math.min(0.55, hud.nearMissFlash * 0.5);
+  const showVignette = showBoard && (overdriveActive || empActive || flashOpacity > 0.02);
   const shakeHard = hud.shake > 0.22;
   const shakeSoft = hud.shake > 0.06;
   const unclaimed = meta.missions.filter((m) => m.progress >= m.target && !m.claimed).length;
@@ -444,9 +451,17 @@ export default function App(): ReactElement {
         />
       )}
 
-      {showBoard && flashOpacity > 0.02 && (
+      {showVignette && (
         <div
-          className={`feedback-vignette ${hud.overdriveT > 0 ? 'is-overdrive' : hud.fever ? 'is-fever' : ''} ${hud.toast === 'perfect' ? 'is-perfect' : ''}`}
+          className={`feedback-vignette ${
+            empActive
+              ? 'is-emp'
+              : overdriveActive
+                ? 'is-overdrive'
+                : hud.fever
+                  ? 'is-fever'
+                  : ''
+          } ${!empActive && !overdriveActive && hud.toast === 'perfect' ? 'is-perfect' : ''}`}
           style={{ opacity: flashOpacity }}
           aria-hidden="true"
         />
@@ -530,8 +545,18 @@ export default function App(): ReactElement {
               </div>
             </div>
             <div className="menu-waterline">
+              <div className="menu-backdrop" aria-hidden="true">
+                <img
+                  src={`${import.meta.env.BASE_URL}menu-bg.jpg`}
+                  alt=""
+                  width={1350}
+                  height={900}
+                  decoding="async"
+                />
+              </div>
               <div className="menu-field-top" />
               <div className="menu-field-bottom" />
+              <div className="menu-waterline-scrim" aria-hidden="true" />
               <div className="menu-hero-copy">
                 <p className="menu-brand-kicker">Clubhouse Arcade</p>
                 <h1 className="menu-title-stack" aria-label="霓虹疾馳">
@@ -552,7 +577,7 @@ export default function App(): ReactElement {
                   src={`${import.meta.env.BASE_URL}menu-bg.jpg`}
                   alt=""
                   width={640}
-                  height={480}
+                  height={427}
                   decoding="async"
                 />
               </div>
@@ -632,7 +657,7 @@ export default function App(): ReactElement {
                   </button>
                 </div>
                 <p className="hint">
-                  <span className="hidden sm:inline">←→ 切道・↑／空白鍵跳・↓／Shift 衝刺・E 超頻/EMP・P／Esc 暫停</span>
+                  <span className="hidden sm:inline md:whitespace-nowrap">←→ 切道・↑／空白鍵跳・↓／Shift 衝刺・E 超頻/EMP・P／Esc 暫停</span>
                   <span className="sm:hidden">左右滑切道・上滑跳躍・下滑衝刺</span>
                   <br />
                   {RUSH_DIFFICULTY_LABELS[difficulty]} ・ 最佳 {modeBest.score || '—'} ・ 最遠{' '}

@@ -1,18 +1,24 @@
 import * as THREE from 'three';
 
-const loader = new THREE.TextureLoader();
-
 function loadTile(path: string, repeatX = 2, repeatY = 2): THREE.Texture {
-  if (typeof document === 'undefined') {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') {
     return new THREE.Texture();
   }
   const baseUrl = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || './';
-  const tex = loader.load(`${baseUrl}${path}`);
+  const tex = new THREE.Texture();
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
+
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => {
+    tex.image = img;
+    tex.needsUpdate = true;
+  };
+  img.src = `${baseUrl}${path}`;
   return tex;
 }
 
@@ -21,6 +27,7 @@ let barrierMap: THREE.Texture | null = null;
 let carMap: THREE.Texture | null = null;
 let coneMap: THREE.Texture | null = null;
 let droneMap: THREE.Texture | null = null;
+let buildingMap: THREE.Texture | null = null;
 
 /** Lazy-load shared material maps (safe to call many times). */
 export function getRoadMap(): THREE.Texture {
@@ -46,4 +53,9 @@ export function getConeMap(): THREE.Texture {
 export function getDroneMap(): THREE.Texture {
   if (!droneMap) droneMap = loadTile('textures/drone.jpg', 1, 1);
   return droneMap;
+}
+
+export function getBuildingMap(): THREE.Texture {
+  if (!buildingMap) buildingMap = loadTile('textures/building.jpg', 1, 2);
+  return buildingMap;
 }

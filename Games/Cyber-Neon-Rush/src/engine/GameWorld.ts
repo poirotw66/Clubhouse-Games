@@ -9,6 +9,7 @@ import {
   type PursuitContractId,
 } from './pursuit.ts';
 import { officeBlock, skyRail } from './nightCity.ts';
+import { createSkyBackdrop } from './skyBackdrop.ts';
 import * as THREE from 'three';
 import { RenderBudget, pixelRatio } from '@clubhouse/shared/renderBudget';
 import { haptic } from '@clubhouse/shared/juice';
@@ -264,6 +265,9 @@ export function createGameWorld(config: RunConfig): GameWorld {
     renderer.setPixelRatio(pixelRatio(budget.level, compact));
     renderer.setClearColor(0x050816, 1);
     renderer.shadowMap.enabled = false;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
   }
 
   let currentZoneInfo = getZoneAt(0);
@@ -272,12 +276,12 @@ export function createGameWorld(config: RunConfig): GameWorld {
   let nextPortalZ = ZONE_LENGTH;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(currentZone.fogColor, 0.0082);
-
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
   const clock = new THREE.Clock();
   let pursuit = config.pursuit ? startPursuit(contractId) : null;
+  scene.fog = new THREE.FogExp2(currentZone.fogColor, pursuit ? 0.0082 : 0.0064);
   const skyline = pursuit ? skyRail(scene, pursuit.finish) : null;
+  const skyBackdrop = !pursuit ? createSkyBackdrop(scene) : null;
   if (!pursuit) {
     scene.background = new THREE.Color(currentZone.skyColor);
   }
@@ -371,6 +375,10 @@ export function createGameWorld(config: RunConfig): GameWorld {
   let cityCursor = -TRACK_BEHIND;
   let camX = 0;
   let camRoll = 0;
+  let camBackOffset = 0;
+  let camDip = 0;
+  let camDipVel = 0;
+  let empKickT = 0;
   let shake = 0;
   let trailAcc = 0;
   let raf = 0;
@@ -867,6 +875,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
     if (pursuit) {
       applyPursuitEmp(pursuit, z, speed);
     }
+    empKickT = 0.3;
     shake = Math.max(shake, 0.32);
     haptic('impact', 0.85);
     emitHud(true);
@@ -931,6 +940,10 @@ export function createGameWorld(config: RunConfig): GameWorld {
     trailAcc = 0;
     camX = trackOffset(0);
     camRoll = 0;
+    camBackOffset = 0;
+    camDip = 0;
+    camDipVel = 0;
+    empKickT = 0;
     camera.fov = 62;
     camera.updateProjectionMatrix();
     tickErrorLogged = false;
@@ -958,6 +971,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
     rebuildCity();
     rebuildPortals();
     spawnObstacles();
+    updateSkyBackdrop(0);
     engineAudio.start();
     clock.start();
     emitHud(true);
@@ -972,6 +986,22 @@ export function createGameWorld(config: RunConfig): GameWorld {
     const height = (superJump ? RAMP_JUMP_HEIGHT : JUMP_HEIGHT) * chassis.jumpHeightMul;
     const t = 1 - jumpT / dur;
     return Math.sin(Math.PI * Math.min(1, Math.max(0, t))) * height;
+  }
+
+  function updateSkyBackdrop(dt: number): void {
+    skyBackdrop?.update({
+      z,
+      dt,
+      speed,
+      maxSpeed,
+      overdrive: overdriveT > 0,
+      dashing: dashT > 0,
+      boosting: boostT > 0,
+      skyColor: currentZone.skyColor,
+      rimColor: currentZone.rimColor,
+      accentColor: currentZone.accentColor,
+      zoneIndex: currentZoneInfo.index,
+    });
   }
 
   function updateCamera(dt: number): void {
@@ -991,6 +1021,42 @@ export function createGameWorld(config: RunConfig): GameWorld {
       }
     }
 
+    if (empKickT > 0 && dt > 0) {
+      empKickT = Math.max(0, empKickT - dt);
+    }
+
+    // Critically-damped vertical suspension spring for jump landing & air-slam dip
+    if (dt > 0 && (camDip !== 0 || camDipVel !== 0)) {
+      const stepDt = Math.min(dt, 0.05);
+      const acc = -120 * camDip - 20 * camDipVel;
+      camDipVel += acc * stepDt;
+      camDip = THREE.MathUtils.clamp(camDip + camDipVel * stepDt, -0.55, 0.25);
+      if (Math.abs(camDip) < 0.001 && Math.abs(camDipVel) < 0.001) {
+        camDip = 0;
+        camDipVel = 0;
+      }
+    }
+
+    const speedFrac = THREE.MathUtils.clamp(
+      (speed - baseSpeed) / Math.max(1, maxSpeed - baseSpeed),
+      0,
+      1,
+    );
+    const empPunch = empKickT > 0 ? Math.min(1, empKickT / 0.3) : 0;
+    const kickForward = Math.max(score.nearMissFlash, empPunch) * 0.55;
+    const surgeBack =
+      overdriveT > 0
+        ? 1.2
+        : Math.min(
+            1.2,
+            speedFrac * 0.3 +
+              (boostT > 0 ? 0.65 : 0) +
+              (dashT > 0 ? 0.85 : 0) +
+              (slipstreaming ? 0.25 : 0),
+          );
+    const targetBackOffset = surgeBack - kickForward;
+    camBackOffset += (targetBackOffset - camBackOffset) * Math.min(1, 9 * dt);
+
     const curvScale = pursuit ? 1 : currentZone.curvatureMul;
     const targetCamX = ox + laneBody.x * 0.35 - slope * 4 * CAMERA_SWAY_GAIN;
     camX += (targetCamX - camX) * Math.min(1, CAMERA_FOLLOW * dt);
@@ -1001,31 +1067,39 @@ export function createGameWorld(config: RunConfig): GameWorld {
     );
     camRoll += (targetRoll - camRoll) * Math.min(1, 8 * dt);
 
-    const camZ = z - CAMERA_BACK;
-    const camY = CAMERA_HEIGHT + Math.abs(laneBody.vx) * 0.02 + jumpHeight() * 0.35;
+    const camZ = z - (CAMERA_BACK + camBackOffset);
+    const camY = CAMERA_HEIGHT + Math.abs(laneBody.vx) * 0.02 + jumpHeight() * 0.35 + camDip;
     const shakeX = (Math.random() - 0.5) * shake;
     const shakeY = (Math.random() - 0.5) * shake * 0.5;
 
     camera.position.set(camX + shakeX, camY + shakeY, camZ);
     camera.up.set(0, 1, 0);
     const lookX = trackOffset(z + CAMERA_LOOK_AHEAD) + laneBody.x * 0.2;
-    camera.lookAt(lookX, CAMERA_LOOK_Y + jumpHeight() * 0.2, z + CAMERA_LOOK_AHEAD);
+    camera.lookAt(
+      lookX,
+      CAMERA_LOOK_Y + jumpHeight() * 0.2 + camDip * 0.45,
+      z + CAMERA_LOOK_AHEAD,
+    );
     _camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
     if (_camUp.y < 0) {
       camera.rotateZ(Math.PI);
     }
     camera.rotateZ(camRoll);
 
-    // Dynamic camera FOV warp interpolation for high-speed immersion
-    const targetFov =
+    // Dynamic camera FOV warp interpolation scaling smoothly with speed, actions, and near-miss punch
+    const sustainedFov = Math.min(
+      78.5,
       62 +
-      (boostT > 0 ? 8 : 0) +
-      (dashT > 0 ? 9 : 0) +
-      (overdriveT > 0 ? 11 : 0) +
-      (slipstreaming ? 3 : 0) +
-      (isFever(score.combo) ? 4 : 0);
-    if (Math.abs(camera.fov - targetFov) > 0.05) {
-      camera.fov += (targetFov - camera.fov) * Math.min(1, 12 * dt);
+        speedFrac * 6.5 +
+        (overdriveT > 0 ? 9.5 : 0) +
+        (boostT > 0 ? 4.5 : 0) +
+        (dashT > 0 ? 5.5 : 0) +
+        (slipstreaming ? 2 : 0) +
+        (isFever(score.combo) ? 2 : 0),
+    );
+    const targetFov = Math.min(81, sustainedFov + score.nearMissFlash * 2.5);
+    if (Math.abs(camera.fov - targetFov) > 0.04) {
+      camera.fov += (targetFov - camera.fov) * Math.min(1, 10 * dt);
       camera.updateProjectionMatrix();
     }
 
@@ -1517,6 +1591,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
       // Pressing dash mid-jump cancels float into a fast-fall air-slam shockwave
       jumpT = 0;
       superJump = false;
+      camDipVel = Math.min(camDipVel, -11.4);
       spawnEmpRing(0xa3e635, 0.4);
       const laneRange = chassis.slamAdjacent ? 1 : 0;
       let slammed = 0;
@@ -1596,7 +1671,10 @@ export function createGameWorld(config: RunConfig): GameWorld {
     if (shieldFlashT > 0) shieldFlashT = Math.max(0, shieldFlashT - dt);
     if (jumpT > 0) {
       jumpT = Math.max(0, jumpT - dt);
-      if (jumpT <= 0) superJump = false;
+      if (jumpT <= 0) {
+        camDipVel = Math.min(camDipVel, superJump ? -8.4 : -5.4);
+        superJump = false;
+      }
     }
     if (dashT > 0) dashT = Math.max(0, dashT - dt);
     if (dashCd > 0) dashCd = Math.max(0, dashCd - dt);
@@ -1752,6 +1830,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
         slowmo: slowmoT > 0,
         paused: phase !== 'running',
       });
+      updateSkyBackdrop(phase === 'paused' ? 0 : dt);
       updateCamera(dt);
       emitHud();
       renderer.render(scene, camera);
@@ -1777,6 +1856,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
       resize();
       resizeObserver.observe(el);
       updateCar(0);
+      updateSkyBackdrop(0);
       updateCamera(0);
       if (!raf && typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(tick);
     },
@@ -1810,6 +1890,7 @@ export function createGameWorld(config: RunConfig): GameWorld {
       scene.remove(airstrikeReticle);
       disposeObject(airstrikeReticle);
       if (skyline) disposeObject(skyline.group);
+      skyBackdrop?.dispose();
       renderer.dispose();
     },
     start() {

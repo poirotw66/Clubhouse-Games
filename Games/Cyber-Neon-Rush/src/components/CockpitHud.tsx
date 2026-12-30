@@ -43,6 +43,7 @@ export function CockpitHud({
 
   const kmh = Math.round(hud.speed * 3.6);
   const flash = hud.nearMissFlash > 0.05;
+  const empFlash = hud.toast === 'emp' && flash;
   const boosting = hud.boostT > 0.05;
   const overdriveActive = hud.overdriveT > 0;
   const powers = hud.powers;
@@ -52,15 +53,17 @@ export function CockpitHud({
   const speedRatio = Math.max(0, Math.min(1, kmh / 300));
 
   // LED gauge color
-  const arcColor = overdriveActive
-    ? '#fbbf24'
-    : hud.fever
-      ? '#f472b6'
-      : boosting || kmh >= 240
-        ? '#facc15'
-        : kmh >= 180
-          ? '#a3e635'
-          : '#22d3ee';
+  const arcColor = empFlash
+    ? '#67e8f9'
+    : overdriveActive
+      ? '#fbbf24'
+      : hud.fever
+        ? '#f472b6'
+        : boosting || kmh >= 240
+          ? '#facc15'
+          : kmh >= 180
+            ? '#a3e635'
+            : '#22d3ee';
 
   // Zone banner metadata
   const zoneIndex = Math.max(0, ZONES.findIndex((z) => z.id === hud.zoneId));
@@ -107,7 +110,7 @@ export function CockpitHud({
 
       {/* Main Cockpit HUD overlay */}
       <div
-        className={`scoreboard ${hud.fever ? 'fever' : ''} ${overdriveActive ? 'overdrive' : ''} ${flash ? 'near-flash' : ''}`}
+        className={`scoreboard ${hud.fever ? 'fever' : ''} ${overdriveActive ? 'overdrive' : ''} ${empFlash ? 'emp-flash' : ''} ${flash ? 'near-flash' : ''}`}
         aria-live="polite"
         aria-label="動態計分板與賽博儀表板"
       >
@@ -276,7 +279,7 @@ export function CockpitHud({
 
         {/* Center: Digital Curved Speedometer & Tachometer */}
         <div
-          className={`speedometer-cluster ${overdriveActive ? 'is-overdrive' : ''}`}
+          className={`speedometer-cluster ${overdriveActive ? 'is-overdrive' : ''} ${empFlash ? 'is-emp' : ''}`}
           aria-hidden="true"
         >
           <svg
