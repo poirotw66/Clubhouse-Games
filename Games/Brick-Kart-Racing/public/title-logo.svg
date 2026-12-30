@@ -1,44 +1,198 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 190">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 190" role="img" aria-label="Brick Kart Racing">
   <defs>
-    <rect id="brick" width="80" height="30" rx="4" />
-    <circle id="stud" r="8" />
+    <!-- Glossy plastic brick gradients -->
+    <linearGradient id="brickRed" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff6654"/>
+      <stop offset="45%" stop-color="#e12d24"/>
+      <stop offset="100%" stop-color="#9e1612"/>
+    </linearGradient>
+    <linearGradient id="brickGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff08a"/>
+      <stop offset="45%" stop-color="#f7be1e"/>
+      <stop offset="100%" stop-color="#c47a06"/>
+    </linearGradient>
+    <linearGradient id="brickBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#69b7ff"/>
+      <stop offset="45%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#17388e"/>
+    </linearGradient>
+    <linearGradient id="brickGreen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6ee77b"/>
+      <stop offset="45%" stop-color="#22a146"/>
+      <stop offset="100%" stop-color="#126029"/>
+    </linearGradient>
+
+    <!-- Stud top shine -->
+    <linearGradient id="studShine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.7"/>
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.28"/>
+    </linearGradient>
+
+    <!-- Emblem badge & typography gradients -->
+    <linearGradient id="shieldBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b2b48"/>
+      <stop offset="55%" stop-color="#0d182d"/>
+      <stop offset="100%" stop-color="#070e1d"/>
+    </linearGradient>
+    <linearGradient id="goldTrim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="35%" stop-color="#facc15"/>
+      <stop offset="70%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+    <linearGradient id="titleMetal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="48%" stop-color="#f8fafc"/>
+      <stop offset="52%" stop-color="#dbeafe"/>
+      <stop offset="100%" stop-color="#93c5fd"/>
+    </linearGradient>
+    <linearGradient id="racingRibbon" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#b91c1c"/>
+      <stop offset="18%" stop-color="#ef4444"/>
+      <stop offset="50%" stop-color="#dc2626"/>
+      <stop offset="82%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#991b1b"/>
+    </linearGradient>
+    <linearGradient id="glossSweep" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="emblemShadow" x="-8%" y="-12%" width="116%" height="132%">
+      <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#020617" flood-opacity="0.72"/>
+    </filter>
+    <filter id="textExtrude" x="-6%" y="-10%" width="112%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="0" flood-color="#091122" flood-opacity="1"/>
+      <feDropShadow dx="0" dy="7" stdDeviation="3.5" flood-color="#020617" flood-opacity="0.65"/>
+    </filter>
+
+    <!-- Reusable glossy brick block (width 84, height 30) -->
+    <g id="brickBody">
+      <rect x="0" y="0" width="84" height="30" rx="5"/>
+      <rect x="3" y="2.5" width="78" height="7" rx="3.5" fill="url(#glossSweep)"/>
+      <rect x="1" y="24" width="82" height="5" rx="2.5" fill="#000000" fill-opacity="0.22"/>
+    </g>
+    <g id="brickStuds">
+      <rect x="11" y="-8" width="14" height="9" rx="3"/>
+      <rect x="35" y="-8" width="14" height="9" rx="3"/>
+      <rect x="59" y="-8" width="14" height="9" rx="3"/>
+      <rect x="11" y="-8" width="14" height="9" rx="3" fill="url(#studShine)"/>
+      <rect x="35" y="-8" width="14" height="9" rx="3" fill="url(#studShine)"/>
+      <rect x="59" y="-8" width="14" height="9" rx="3" fill="url(#studShine)"/>
+    </g>
+
+    <clipPath id="checkBarClip">
+      <rect x="26" y="170" width="588" height="12" rx="6"/>
+    </clipPath>
   </defs>
 
-  <g transform="translate(10, 40)">
-    <use href="#brick" fill="#d8352a" x="0" y="60" />
-    <circle fill="#d8352a" cx="15" cy="60" r="8" />
-    <circle fill="#d8352a" cx="40" cy="60" r="8" />
-    <circle fill="#d8352a" cx="65" cy="60" r="8" />
-    <use href="#brick" fill="#f4c024" x="0" y="25" />
-    <circle fill="#f4c024" cx="15" cy="25" r="8" />
-    <circle fill="#f4c024" cx="40" cy="25" r="8" />
-    <circle fill="#f4c024" cx="65" cy="25" r="8" />
-    <use href="#brick" fill="#2f6fd8" x="0" y="-10" />
-    <circle fill="#2f6fd8" cx="15" cy="-10" r="8" />
-    <circle fill="#2f6fd8" cx="40" cy="-10" r="8" />
-    <circle fill="#2f6fd8" cx="65" cy="-10" r="8" />
+  <!-- Subtle speed streak accents behind emblem -->
+  <g opacity="0.72">
+    <path d="M18 68 L96 68 L84 76 L6 76 Z" fill="#38bdf8"/>
+    <path d="M4 86 L82 86 L72 93 L0 93 Z" fill="#facc15"/>
+    <path d="M544 68 L622 68 L634 76 L556 76 Z" fill="#38bdf8"/>
+    <path d="M558 86 L636 86 L640 93 L568 93 Z" fill="#facc15"/>
   </g>
 
-  <g transform="translate(558, 40)">
-    <use href="#brick" fill="#2fa04a" x="0" y="60" />
-    <circle fill="#2fa04a" cx="15" cy="60" r="8" />
-    <circle fill="#2fa04a" cx="40" cy="60" r="8" />
-    <circle fill="#2fa04a" cx="65" cy="60" r="8" />
-    <use href="#brick" fill="#d8352a" x="0" y="25" />
-    <circle fill="#d8352a" cx="15" cy="25" r="8" />
-    <circle fill="#d8352a" cx="40" cy="25" r="8" />
-    <circle fill="#d8352a" cx="65" cy="25" r="8" />
-    <use href="#brick" fill="#f4c024" x="0" y="-10" />
-    <circle fill="#f4c024" cx="15" cy="-10" r="8" />
-    <circle fill="#f4c024" cx="40" cy="-10" r="8" />
-    <circle fill="#f4c024" cx="65" cy="-10" r="8" />
+  <!-- Left glossy brick stack -->
+  <g transform="translate(14, 46) rotate(-5 42 50)" filter="url(#emblemShadow)">
+    <g transform="translate(0, 62)">
+      <use href="#brickStuds" fill="url(#brickRed)"/>
+      <use href="#brickBody" fill="url(#brickRed)"/>
+    </g>
+    <g transform="translate(4, 30)">
+      <use href="#brickStuds" fill="url(#brickGold)"/>
+      <use href="#brickBody" fill="url(#brickGold)"/>
+    </g>
+    <g transform="translate(-2, -2)">
+      <use href="#brickStuds" fill="url(#brickBlue)"/>
+      <use href="#brickBody" fill="url(#brickBlue)"/>
+    </g>
   </g>
 
-  <text x="320" y="88" font-family="system-ui, sans-serif" font-weight="900" font-size="72" text-anchor="middle" fill="#ffffff" stroke="#0b1120" stroke-width="7" paint-order="stroke fill">BRICK KART</text>
-  <text x="320" y="132" font-family="system-ui, sans-serif" font-weight="900" font-size="30" text-anchor="middle" letter-spacing="14" fill="#f4c024">RACING</text>
-
-  <g transform="translate(0, 178)">
-    <rect width="640" height="12" fill="#fff"/>
-    <path d="M0 0h12v12H0z M24 0h12v12H24z M48 0h12v12H48z M72 0h12v12H72z M96 0h12v12H96z M120 0h12v12H120z M144 0h12v12H144z M168 0h12v12H168z M192 0h12v12H192z M216 0h12v12H216z M240 0h12v12H240z M264 0h12v12H264z M288 0h12v12H288z M312 0h12v12H312z M336 0h12v12H336z M360 0h12v12H360z M384 0h12v12H384z M408 0h12v12H408z M432 0h12v12H432z M456 0h12v12H456z M480 0h12v12H480z M504 0h12v12H504z M528 0h12v12H528z M552 0h12v12H552z M576 0h12v12H576z M600 0h12v12H600z M624 0h12v12H624z" fill="#000"/>
+  <!-- Right glossy brick stack -->
+  <g transform="translate(542, 46) rotate(5 42 50)" filter="url(#emblemShadow)">
+    <g transform="translate(0, 62)">
+      <use href="#brickStuds" fill="url(#brickGreen)"/>
+      <use href="#brickBody" fill="url(#brickGreen)"/>
+    </g>
+    <g transform="translate(-4, 30)">
+      <use href="#brickStuds" fill="url(#brickRed)"/>
+      <use href="#brickBody" fill="url(#brickRed)"/>
+    </g>
+    <g transform="translate(2, -2)">
+      <use href="#brickStuds" fill="url(#brickGold)"/>
+      <use href="#brickBody" fill="url(#brickGold)"/>
+    </g>
   </g>
+
+  <!-- Central motorsport crest plate -->
+  <g filter="url(#emblemShadow)">
+    <path d="M108 24 L532 24 L554 58 L538 144 L320 162 L102 144 L86 58 Z"
+          fill="url(#shieldBg)" stroke="url(#goldTrim)" stroke-width="5" stroke-linejoin="round"/>
+    <!-- Inner specular rim -->
+    <path d="M114 30 L526 30 L545 59 L531 138 L320 155 L109 138 L95 59 Z"
+          fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.5"/>
+    <!-- Top glossy glass reflection -->
+    <path d="M114 30 L526 30 L541 55 C460 72 180 72 99 55 Z" fill="url(#glossSweep)"/>
+    <!-- Twin mini brick studs crowning the crest -->
+    <rect x="276" y="13" width="22" height="10" rx="3.5" fill="url(#brickGold)" stroke="#92400e" stroke-width="1.5"/>
+    <rect x="309" y="13" width="22" height="10" rx="3.5" fill="url(#brickRed)" stroke="#7f1d1d" stroke-width="1.5"/>
+    <rect x="342" y="13" width="22" height="10" rx="3.5" fill="url(#brickBlue)" stroke="#1e3a8a" stroke-width="1.5"/>
+  </g>
+
+  <!-- Main BRICK KART arcade typography -->
+  <g transform="skewX(-8)" filter="url(#textExtrude)">
+    <text x="334" y="101"
+          font-family="system-ui, -apple-system, 'Segoe UI', sans-serif"
+          font-weight="900"
+          font-size="64"
+          letter-spacing="2"
+          text-anchor="middle"
+          fill="url(#titleMetal)"
+          stroke="#071126"
+          stroke-width="10"
+          stroke-linejoin="round"
+          paint-order="stroke fill">BRICK KART</text>
+    <!-- Crisp gold highlight rim inside stroke -->
+    <text x="334" y="101"
+          font-family="system-ui, -apple-system, 'Segoe UI', sans-serif"
+          font-weight="900"
+          font-size="64"
+          letter-spacing="2"
+          text-anchor="middle"
+          fill="none"
+          stroke="#facc15"
+          stroke-width="2"
+          stroke-opacity="0.72">BRICK KART</text>
+  </g>
+
+  <!-- Glossy crimson RACING ribbon banner -->
+  <g filter="url(#emblemShadow)">
+    <path d="M188 117 L452 117 L440 151 L200 151 Z"
+          fill="url(#racingRibbon)" stroke="url(#goldTrim)" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M192 120 L448 120 L444 132 L196 132 Z" fill="url(#glossSweep)"/>
+    <text x="320" y="142"
+          font-family="system-ui, -apple-system, 'Segoe UI', sans-serif"
+          font-weight="900"
+          font-size="24"
+          letter-spacing="12"
+          text-anchor="middle"
+          fill="#fef08a"
+          stroke="#450a0a"
+          stroke-width="4"
+          paint-order="stroke fill">RACING</text>
+  </g>
+
+  <!-- Glossy checkered finish-line baseline bar -->
+  <g clip-path="url(#checkBarClip)">
+    <rect x="26" y="170" width="588" height="12" fill="#f8fafc"/>
+    <g fill="#0f172a">
+      <rect x="26" y="170" width="14" height="6"/><rect x="54" y="170" width="14" height="6"/><rect x="82" y="170" width="14" height="6"/><rect x="110" y="170" width="14" height="6"/><rect x="138" y="170" width="14" height="6"/><rect x="166" y="170" width="14" height="6"/><rect x="194" y="170" width="14" height="6"/><rect x="222" y="170" width="14" height="6"/><rect x="250" y="170" width="14" height="6"/><rect x="278" y="170" width="14" height="6"/><rect x="306" y="170" width="14" height="6"/><rect x="334" y="170" width="14" height="6"/><rect x="362" y="170" width="14" height="6"/><rect x="390" y="170" width="14" height="6"/><rect x="418" y="170" width="14" height="6"/><rect x="446" y="170" width="14" height="6"/><rect x="474" y="170" width="14" height="6"/><rect x="502" y="170" width="14" height="6"/><rect x="530" y="170" width="14" height="6"/><rect x="558" y="170" width="14" height="6"/><rect x="586" y="170" width="14" height="6"/>
+      <rect x="40" y="176" width="14" height="6"/><rect x="68" y="176" width="14" height="6"/><rect x="96" y="176" width="14" height="6"/><rect x="124" y="176" width="14" height="6"/><rect x="152" y="176" width="14" height="6"/><rect x="180" y="176" width="14" height="6"/><rect x="208" y="176" width="14" height="6"/><rect x="236" y="176" width="14" height="6"/><rect x="264" y="176" width="14" height="6"/><rect x="292" y="176" width="14" height="6"/><rect x="320" y="176" width="14" height="6"/><rect x="348" y="176" width="14" height="6"/><rect x="376" y="176" width="14" height="6"/><rect x="404" y="176" width="14" height="6"/><rect x="432" y="176" width="14" height="6"/><rect x="460" y="176" width="14" height="6"/><rect x="488" y="176" width="14" height="6"/><rect x="516" y="176" width="14" height="6"/><rect x="544" y="176" width="14" height="6"/><rect x="572" y="176" width="14" height="6"/><rect x="600" y="176" width="14" height="6"/>
+    </g>
+    <rect x="26" y="170" width="588" height="4" fill="#ffffff" fill-opacity="0.28"/>
+  </g>
+  <rect x="26" y="170" width="588" height="12" rx="6" fill="none" stroke="url(#goldTrim)" stroke-width="1.5"/>
 </svg>

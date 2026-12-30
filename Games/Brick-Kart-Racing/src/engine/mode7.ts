@@ -9,6 +9,16 @@ export interface Camera {
   /** Screen row of the horizon line. */
   horizon: number;
   focal: number;
+  /** Smooth 0..1 boost camera intensity for FOV punch & pullback. */
+  boostBlend?: number;
+  /** Smooth 0..1 ultra/rocket boost intensity for heightened FOV punch. */
+  ultraBlend?: number;
+  /** Decaying launch impulse on boost activation. */
+  punch?: number;
+  /** Smoothed lateral drift swing for dynamic corner framing. */
+  driftBank?: number;
+  /** Previous frame boost state to detect onset punch. */
+  wasBoosting?: boolean;
 }
 
 /** First screen row that `renderGround` fills; rows above it belong to the sky. */

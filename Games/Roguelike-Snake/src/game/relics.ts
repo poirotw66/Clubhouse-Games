@@ -116,10 +116,14 @@ export const RARITY_LABEL: Record<Rarity, string> = {
 };
 
 export const RARITY_CLASS: Record<Rarity, string> = {
-  common: 'border-slate-600 bg-slate-800/80 text-slate-200',
-  rare: 'border-sky-500/70 bg-sky-950/60 text-sky-100',
-  legendary: 'border-amber-400/80 bg-amber-950/50 text-amber-100',
-  consumable: 'border-emerald-600/70 bg-emerald-950/50 text-emerald-100',
+  common:
+    'border-amber-200/30 bg-gradient-to-b from-slate-800/90 via-slate-900/95 to-slate-950/95 text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_28px_rgba(0,0,0,0.55)]',
+  rare:
+    'border-sky-400/75 bg-gradient-to-b from-sky-950/85 via-slate-900/95 to-indigo-950/90 text-sky-100 shadow-[inset_0_1px_0_rgba(125,211,252,0.22),0_0_24px_rgba(14,165,233,0.22)]',
+  legendary:
+    'border-amber-400/90 bg-gradient-to-b from-amber-950/80 via-stone-950/95 to-amber-950/80 text-amber-100 shadow-[inset_0_1px_0_rgba(253,224,71,0.32),0_0_32px_rgba(245,158,11,0.32)]',
+  consumable:
+    'border-emerald-400/75 bg-gradient-to-b from-emerald-950/85 via-slate-900/95 to-teal-950/90 text-emerald-100 shadow-[inset_0_1px_0_rgba(110,231,183,0.22),0_0_24px_rgba(16,185,129,0.22)]',
 };
 
 /**

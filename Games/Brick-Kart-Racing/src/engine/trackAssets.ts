@@ -115,32 +115,47 @@ function tracePath(ctx: CanvasRenderingContext2D, pts: Vec2[], step = 1): void {
   ctx.closePath();
 }
 
-/** A repeating stud tile that reads as a LEGO baseplate over any base colour. */
+/** A repeating glossy stud tile that reads as a LEGO baseplate over any base colour. */
 function studPattern(ctx: CanvasRenderingContext2D): CanvasPattern {
   const tile = makeCanvas(STUD_PX, STUD_PX);
   const t = tile.getContext('2d')!;
   const c = STUD_PX / 2;
-  const r = STUD_PX * 0.3;
+  const r = STUD_PX * 0.31;
 
-  t.strokeStyle = 'rgba(0,0,0,0.08)';
+  t.strokeStyle = 'rgba(0,0,0,0.09)';
   t.lineWidth = 1;
   t.strokeRect(0.5, 0.5, STUD_PX - 1, STUD_PX - 1);
 
+  // Subtle drop shadow behind stud
   t.beginPath();
-  t.arc(c, c, r, 0, Math.PI * 2);
-  t.fillStyle = 'rgba(255,255,255,0.09)';
+  t.arc(c + 0.8, c + 0.9, r, 0, Math.PI * 2);
+  t.fillStyle = 'rgba(0,0,0,0.16)';
   t.fill();
 
-  t.lineWidth = STUD_PX * 0.13;
+  // Stud body tint
   t.beginPath();
-  t.arc(c, c, r, Math.PI * 0.75, Math.PI * 1.75);
-  t.strokeStyle = 'rgba(255,255,255,0.3)';
+  t.arc(c, c, r, 0, Math.PI * 2);
+  t.fillStyle = 'rgba(255,255,255,0.11)';
+  t.fill();
+
+  // Glossy upper-left specular rim
+  t.lineWidth = STUD_PX * 0.12;
+  t.beginPath();
+  t.arc(c, c, r, Math.PI * 0.8, Math.PI * 1.72);
+  t.strokeStyle = 'rgba(255,255,255,0.38)';
   t.stroke();
 
+  // Crisp lower-right shade rim
   t.beginPath();
-  t.arc(c, c, r, Math.PI * -0.25, Math.PI * 0.75);
-  t.strokeStyle = 'rgba(0,0,0,0.2)';
+  t.arc(c, c, r, Math.PI * -0.22, Math.PI * 0.72);
+  t.strokeStyle = 'rgba(0,0,0,0.24)';
   t.stroke();
+
+  // Tiny plastic specular catchlight dot
+  t.beginPath();
+  t.arc(c - r * 0.34, c - r * 0.34, Math.max(0.9, r * 0.24), 0, Math.PI * 2);
+  t.fillStyle = 'rgba(255,255,255,0.36)';
+  t.fill();
 
   return ctx.createPattern(tile, 'repeat')!;
 }
@@ -156,16 +171,34 @@ function drawBoostPad(ctx: CanvasRenderingContext2D, line: Centerline, idx: numb
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(angle);
-  ctx.fillStyle = '#f2c027';
+
+  // Recessed dark motorsport housing
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-len / 2 - 5, -wide / 2 - 5, len + 10, wide + 10);
+
+  // Vibrant glowing amber-gold to cyan boost bed
+  const padGrad = ctx.createLinearGradient(-len / 2, 0, len / 2, 0);
+  padGrad.addColorStop(0, '#f59e0b');
+  padGrad.addColorStop(0.5, '#facc15');
+  padGrad.addColorStop(1, '#38bdf8');
+  ctx.fillStyle = padGrad;
   ctx.fillRect(-len / 2, -wide / 2, len, wide);
-  ctx.fillStyle = '#ffffff';
+
+  // Glossy side rails
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.fillRect(-len / 2, -wide / 2, len, 4);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(-len / 2, wide / 2 - 4, len, 4);
+
+  // Layered high-contrast speed chevrons
   for (let i = 0; i < 3; i++) {
-    const ox = -len / 2 + 18 + i * 42;
+    const ox = -len / 2 + 16 + i * 42;
+    ctx.fillStyle = i === 2 ? '#e0f2fe' : '#ffffff';
     ctx.beginPath();
-    ctx.moveTo(ox, -wide / 2 + 10);
-    ctx.lineTo(ox + 26, 0);
-    ctx.lineTo(ox, wide / 2 - 10);
-    ctx.lineTo(ox + 10, 0);
+    ctx.moveTo(ox, -wide / 2 + 9);
+    ctx.lineTo(ox + 28, 0);
+    ctx.lineTo(ox, wide / 2 - 9);
+    ctx.lineTo(ox + 12, 0);
     ctx.closePath();
     ctx.fill();
   }
@@ -183,9 +216,14 @@ function drawStartLine(ctx: CanvasRenderingContext2D, line: Centerline): void {
   ctx.translate(p.x, p.y);
   ctx.rotate(angle);
   const half = ROAD_WIDTH / 2;
+
+  // Crisp gold-white framing borders along front/back of start line
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(-depth / 2 - 4, -half - 2, depth + 8, ROAD_WIDTH + 4);
+
   for (let row = 0; row * cell < depth; row++) {
     for (let col = 0; col * cell < ROAD_WIDTH; col++) {
-      ctx.fillStyle = (row + col) % 2 === 0 ? '#f5f6f8' : '#23262d';
+      ctx.fillStyle = (row + col) % 2 === 0 ? '#f8fafc' : '#111827';
       ctx.fillRect(-depth / 2 + row * cell, -half + col * cell, cell, cell);
     }
   }
@@ -204,14 +242,14 @@ function buildTexture(def: TrackDef, line: Centerline, roadWidth: number): HTMLC
   const albedo = def.hasPhotoArt === false ? null : getTrackAlbedo(def.id);
   if (albedo && albedo.complete && albedo.naturalWidth > 0) {
     ctx.save();
-    ctx.globalAlpha = 0.72;
+    ctx.globalAlpha = 0.84;
     ctx.drawImage(albedo, 0, 0, WORLD_SIZE, WORLD_SIZE);
     ctx.restore();
   }
 
   // Loose patches so the ground is not a flat slab of colour.
   ctx.fillStyle = th.groundAlt;
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = albedo && albedo.complete && albedo.naturalWidth > 0 ? 0.28 : 0.55;
   for (let i = 0; i < 160; i++) {
     const x = rand() * WORLD_SIZE;
     const y = rand() * WORLD_SIZE;
@@ -267,28 +305,53 @@ function buildTexture(def: TrackDef, line: Centerline, roadWidth: number): HTMLC
   ctx.stroke();
   ctx.restore();
 
-  // Curb band, then the alternating stripe, then the road on top.
+  // Crisp ambient occlusion bevel under the curb border so the track pops off terrain.
+  tracePath(ctx, line.points, 2);
+  ctx.lineWidth = roadWidth + CURB_WIDTH * 2 + 10;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+  ctx.stroke();
+
+  // Curb band, then the alternating stripe, then crisp white racing shoulders, then the road.
   tracePath(ctx, line.points, 2);
   ctx.lineWidth = roadWidth + CURB_WIDTH * 2;
   ctx.strokeStyle = th.curbA;
   ctx.stroke();
 
   ctx.save();
-  ctx.setLineDash([44, 44]);
+  ctx.setLineDash([42, 42]);
   ctx.strokeStyle = th.curbB;
   ctx.stroke();
   ctx.restore();
+
+  // Crisp inner white shoulder trim separating curbs from asphalt
+  tracePath(ctx, line.points, 2);
+  ctx.lineWidth = roadWidth + 5;
+  ctx.strokeStyle = def.id === 'neon-city' ? 'rgba(56, 189, 248, 0.65)' : 'rgba(255, 255, 255, 0.62)';
+  ctx.stroke();
 
   tracePath(ctx, line.points, 2);
   ctx.lineWidth = roadWidth;
   ctx.strokeStyle = th.road;
   ctx.stroke();
 
-  // Worn racing line down the middle of the road.
+  // Worn racing groove down the middle of the road.
   ctx.save();
-  ctx.globalAlpha = 0.5;
+  ctx.globalAlpha = 0.54;
   ctx.lineWidth = roadWidth * 0.52;
   ctx.strokeStyle = th.roadAlt;
+  ctx.stroke();
+  ctx.restore();
+
+  // Crisp motorsport centre dashed guide line
+  ctx.save();
+  ctx.setLineDash([24, 34]);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle =
+    def.id === 'neon-city'
+      ? 'rgba(0, 224, 255, 0.34)'
+      : def.id === 'volcano-foundry'
+        ? 'rgba(251, 146, 60, 0.3)'
+        : 'rgba(255, 255, 255, 0.24)';
   ctx.stroke();
   ctx.restore();
 
@@ -296,7 +359,7 @@ function buildTexture(def: TrackDef, line: Centerline, roadWidth: number): HTMLC
   for (const frac of def.boostPads) drawBoostPad(ctx, line, Math.floor(frac * n) % n);
   drawStartLine(ctx, line);
 
-  // Baseplate studs over everything so road and ground share the brick look.
+  // Glossy baseplate studs over everything so road and ground share the brick look.
   ctx.fillStyle = studPattern(ctx);
   ctx.fillRect(0, 0, WORLD_SIZE, WORLD_SIZE);
 

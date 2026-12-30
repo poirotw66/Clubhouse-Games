@@ -1,10 +1,25 @@
 import { useState } from 'react';
-import { BookOpen, Box, Flame, Info, Skull, Sparkles, Swords } from 'lucide-react';
-import { enemyImageUrl } from '../artUrls';
+import { BookOpen, Box, Skull } from 'lucide-react';
+import { enemyImageUrl, enemySpriteUrl, type EnemyArtKind } from '../artUrls';
 import { FLOOR_MUTATOR_BY_ID } from '../game/mutators';
 import { RELIC_BY_ID } from '../game/relics';
 import type { FloorMutatorId, RelicId } from '../game/types';
 import { RelicIcon } from './RelicIcon';
+
+function EnemyThumb({ kind, alt, className }: { kind: EnemyArtKind; alt: string; className: string }) {
+  const [useFallback, setUseFallback] = useState(false);
+  return (
+    <img
+      src={useFallback ? enemyImageUrl(kind) : enemySpriteUrl(kind)}
+      alt={alt}
+      className={className}
+      draggable={false}
+      onError={() => {
+        if (!useFallback) setUseFallback(true);
+      }}
+    />
+  );
+}
 
 interface CockpitRightWingProps {
   floor: number;
@@ -60,8 +75,8 @@ export function CockpitRightWing({
   return (
     <aside className="w-full lg:w-72 flex flex-col gap-3 font-sans">
       {/* Relic Matrix Card */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 backdrop-blur-md shadow-lg">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-2 mb-2.5">
+      <div className="rounded-2xl border border-amber-500/25 bg-slate-900/85 p-3.5 backdrop-blur-md shadow-lg">
+        <div className="flex items-center justify-between border-b border-amber-500/15 pb-2 mb-2.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-amber-300 uppercase">
             <Box className="w-4 h-4 text-amber-400" />
             <span>天賦遺物聖物箱</span>
@@ -70,9 +85,9 @@ export function CockpitRightWing({
         </div>
 
         {/* Build Archetype Banner */}
-        <div className="flex items-center justify-between rounded-xl border border-sky-500/30 bg-sky-950/30 px-2.5 py-1.5 mb-2.5">
-          <div className="text-xs font-bold text-sky-200">{archetypeName}</div>
-          <span className="text-[10px] font-mono rounded bg-sky-900/60 px-1.5 py-0.5 text-sky-300">
+        <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-2.5 py-1.5 mb-2.5">
+          <div className="text-xs font-bold text-emerald-200">{archetypeName}</div>
+          <span className="text-[10px] font-mono rounded bg-emerald-900/60 px-1.5 py-0.5 text-emerald-300">
             {archetypeBadge}
           </span>
         </div>
@@ -90,22 +105,22 @@ export function CockpitRightWing({
               const isInspected = inspectedRelic === id;
               const rarityColor =
                 def?.rarity === 'legendary'
-                  ? 'border-amber-400 text-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.3)]'
+                  ? 'border-amber-400/80 text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.28)]'
                   : def?.rarity === 'rare'
-                    ? 'border-purple-400 text-purple-200'
-                    : 'border-slate-700 text-slate-200';
+                    ? 'border-sky-400/70 text-sky-200'
+                    : 'border-amber-200/25 text-slate-200';
 
               return (
                 <button
                   key={id}
                   type="button"
                   onClick={() => setInspectedRelic(isInspected ? null : id)}
-                  className={`group flex items-center gap-1 rounded-lg border bg-slate-950/80 px-2 py-1 text-xs transition-all ${rarityColor} ${
-                    isInspected ? 'ring-2 ring-cyan-400' : 'hover:border-slate-500'
+                  className={`group flex items-center gap-1.5 rounded-lg border bg-slate-950/85 px-2 py-1 text-xs transition-all ${rarityColor} ${
+                    isInspected ? 'ring-2 ring-amber-400' : 'hover:border-amber-300/60'
                   }`}
                   title={def?.text}
                 >
-                  <RelicIcon id={id} className="w-4 h-4 rounded object-cover" fallbackClassName="text-[10px]" />
+                  <RelicIcon id={id} className="w-5 h-5 rounded-md object-cover border border-amber-300/30" fallbackClassName="text-[10px]" />
                   <span className="text-[11px] font-medium">{def?.name}</span>
                 </button>
               );
@@ -114,25 +129,34 @@ export function CockpitRightWing({
         )}
 
         {/* Inspected Relic Lore Card */}
-        {selectedRelicDef && (
-          <div className="mt-2.5 rounded-xl border border-cyan-500/40 bg-slate-950/90 p-2.5 text-xs animate-fadeIn">
-            <div className="flex items-center justify-between mb-1">
-              <span className="font-bold text-cyan-200">{selectedRelicDef.name}</span>
-              <span className="text-[10px] text-slate-400 uppercase font-mono">
-                {selectedRelicDef.rarity === 'legendary'
-                  ? '傳說'
-                  : selectedRelicDef.rarity === 'rare'
-                    ? '稀有'
-                    : '普通'}
-              </span>
+        {selectedRelicDef && inspectedRelic && (
+          <div className="mt-2.5 flex items-start gap-2.5 rounded-xl border border-amber-400/35 bg-slate-950/95 p-2.5 text-xs shadow-inner">
+            <RelicIcon
+              id={inspectedRelic}
+              framed
+              rarity={selectedRelicDef.rarity}
+              className="w-10 h-10 rounded-[10px] object-cover"
+              fallbackClassName="text-lg"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-bold text-amber-200">{selectedRelicDef.name}</span>
+                <span className="text-[10px] text-slate-400 uppercase font-mono">
+                  {selectedRelicDef.rarity === 'legendary'
+                    ? '傳說'
+                    : selectedRelicDef.rarity === 'rare'
+                      ? '稀有'
+                      : '普通'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">{selectedRelicDef.text}</p>
             </div>
-            <p className="text-[11px] text-slate-300 leading-relaxed">{selectedRelicDef.text}</p>
           </div>
         )}
       </div>
 
       {/* Boss Dossier & Scouting Report */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 backdrop-blur-md shadow-lg">
+      <div className="rounded-2xl border border-rose-500/20 bg-slate-900/85 p-3.5 backdrop-blur-md shadow-lg">
         <div className="flex items-center justify-between border-b border-slate-800 pb-2 mb-2.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-rose-300 uppercase">
             <Skull className="w-4 h-4 text-rose-400" />
@@ -148,14 +172,16 @@ export function CockpitRightWing({
         </div>
 
         {/* Boss Status */}
-        <div className="rounded-xl border border-rose-900/50 bg-rose-950/20 p-2.5 mb-2.5">
+        <div className="rounded-xl border border-rose-900/60 bg-rose-950/25 p-2.5 mb-2.5">
           <div className="flex items-center justify-between mb-1.5">
-            <div className="flex items-center gap-1.5">
-              <img
-                src={enemyImageUrl('boss')}
-                alt="首領"
-                className="w-5 h-5 rounded object-cover border border-rose-500/50"
-              />
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg border border-rose-400/50 bg-slate-950/90 flex items-center justify-center overflow-hidden shadow-[0_0_12px_rgba(244,63,94,0.3)]">
+                <EnemyThumb
+                  kind="boss"
+                  alt="首領"
+                  className="w-7 h-7 object-contain"
+                />
+              </div>
               <span className="text-xs font-bold text-rose-200">腐化核心</span>
             </div>
             <span className="text-[10px] text-rose-300 font-mono">
@@ -179,15 +205,18 @@ export function CockpitRightWing({
         <div className="space-y-1.5 text-xs">
           <div className="text-[11px] text-slate-400 font-semibold mb-1">本層異種威脅監測</div>
           <div className="grid grid-cols-3 gap-1.5 text-center text-[10px]">
-            <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-1">
-              <span className="text-slate-300 block font-medium">遊魂</span>
+            <div className="rounded-lg border border-slate-800 bg-slate-950/65 p-1.5 flex flex-col items-center">
+              <EnemyThumb kind="wisp" alt="遊魂" className="w-7 h-7 object-contain mb-0.5" />
+              <span className="text-sky-200 block font-medium">遊魂</span>
               <span className="text-slate-500 text-[9px]">隨機漫遊</span>
             </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-1">
+            <div className="rounded-lg border border-slate-800 bg-slate-950/65 p-1.5 flex flex-col items-center">
+              <EnemyThumb kind="stalker" alt="追獵者" className="w-7 h-7 object-contain mb-0.5" />
               <span className="text-orange-300 block font-medium">追獵者</span>
               <span className="text-slate-500 text-[9px]">鎖定蛇頭</span>
             </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-1">
+            <div className="rounded-lg border border-slate-800 bg-slate-950/65 p-1.5 flex flex-col items-center">
+              <EnemyThumb kind="spitter" alt="吐酸者" className="w-7 h-7 object-contain mb-0.5" />
               <span className="text-lime-300 block font-medium">吐酸者</span>
               <span className="text-slate-500 text-[9px]">噴射毒彈</span>
             </div>
@@ -196,7 +225,7 @@ export function CockpitRightWing({
       </div>
 
       {/* Devourer's Codex */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 backdrop-blur-md shadow-lg">
+      <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/85 p-3.5 backdrop-blur-md shadow-lg">
         <div className="flex items-center gap-1.5 border-b border-slate-800 pb-2 mb-2 text-xs font-semibold tracking-wider text-emerald-300 uppercase">
           <BookOpen className="w-4 h-4 text-emerald-400" />
           <span>吞噬者大師錦囊</span>

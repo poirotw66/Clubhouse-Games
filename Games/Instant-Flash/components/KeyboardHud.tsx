@@ -42,27 +42,27 @@ export const KeyboardHud: React.FC<KeyboardHudProps> = ({
   if (isVersus) {
     return (
       <div
-        className={`flex items-center justify-center gap-3 px-3 py-1.5 rounded-full bg-slate-950/70 border border-slate-800 text-[11px] font-display backdrop-blur pointer-events-none select-none ${className}`}
+        className={`flex items-center justify-center gap-3 px-4 py-1.5 rounded-full bg-[#140e0b]/85 border border-amber-500/30 text-[11px] font-display backdrop-blur pointer-events-none select-none shadow-lg ${className}`}
       >
         <span className="flex items-center gap-1.5">
           <kbd
             className={`px-1.5 py-0.5 rounded border text-[10px] font-mono transition-colors ${
               activeKeys.has('KeyA') || activeKeys.has('KeyS')
-                ? 'bg-cyan-400 text-slate-950 border-cyan-300 font-bold'
-                : 'bg-slate-900 text-cyan-300 border-cyan-500/40'
+                ? 'bg-cyan-400 text-stone-950 border-cyan-300 font-bold'
+                : 'bg-[#1f1611] text-cyan-300 border-cyan-500/40'
             }`}
           >
             A
           </kbd>
           <span className="text-cyan-300 font-bold">P1 出刀</span>
         </span>
-        <span className="text-slate-600">|</span>
+        <span className="text-amber-500/40">|</span>
         <span className="flex items-center gap-1.5">
           <kbd
             className={`px-1.5 py-0.5 rounded border text-[10px] font-mono transition-colors ${
               activeKeys.has('KeyL') || activeKeys.has('ArrowRight')
-                ? 'bg-amber-400 text-slate-950 border-amber-300 font-bold'
-                : 'bg-slate-900 text-amber-300 border-amber-500/40'
+                ? 'bg-amber-400 text-stone-950 border-amber-300 font-bold'
+                : 'bg-[#1f1611] text-amber-300 border-amber-500/40'
             }`}
           >
             L
@@ -75,14 +75,14 @@ export const KeyboardHud: React.FC<KeyboardHudProps> = ({
 
   return (
     <div
-      className={`flex flex-wrap items-center justify-center gap-2 md:gap-3 px-3 py-1.5 rounded-xl md:rounded-full bg-slate-950/75 border border-slate-800 text-[11px] font-display backdrop-blur pointer-events-none select-none shadow-lg ${className}`}
+      className={`flex flex-wrap items-center justify-center gap-2 md:gap-3 px-4 py-1.5 rounded-xl md:rounded-full bg-[#140e0b]/85 border border-amber-500/30 text-[11px] font-display backdrop-blur pointer-events-none select-none shadow-lg ${className}`}
     >
       <span className="flex items-center gap-1">
         <kbd
           className={`px-1.5 py-0.5 rounded border text-[10px] font-mono transition-all ${
             isLeftActive
-              ? 'bg-cyan-400 text-slate-950 border-cyan-300 font-bold shadow-[0_0_8px_#22d3ee]'
-              : 'bg-slate-900 text-cyan-300 border-cyan-500/40'
+              ? 'bg-cyan-400 text-stone-950 border-cyan-300 font-bold shadow-[0_0_8px_#22d3ee]'
+              : 'bg-[#1f1611] text-cyan-300 border-cyan-500/40'
           }`}
         >
           A / ←
@@ -90,14 +90,14 @@ export const KeyboardHud: React.FC<KeyboardHudProps> = ({
         <span className="text-cyan-300 font-semibold">左斬</span>
       </span>
 
-      <span className="text-slate-700 hidden sm:inline">•</span>
+      <span className="text-amber-500/40 hidden sm:inline">•</span>
 
       <span className="flex items-center gap-1">
         <kbd
           className={`px-1.5 py-0.5 rounded border text-[10px] font-mono transition-all ${
             isRightActive
-              ? 'bg-amber-400 text-slate-950 border-amber-300 font-bold shadow-[0_0_8px_#fbbf24]'
-              : 'bg-slate-900 text-amber-300 border-amber-500/40'
+              ? 'bg-amber-400 text-stone-950 border-amber-300 font-bold shadow-[0_0_8px_#fbbf24]'
+              : 'bg-[#1f1611] text-amber-300 border-amber-500/40'
           }`}
         >
           D / →
@@ -105,34 +105,34 @@ export const KeyboardHud: React.FC<KeyboardHudProps> = ({
         <span className="text-amber-300 font-semibold">右斬</span>
       </span>
 
-      <span className="text-slate-700 hidden sm:inline">•</span>
+      <span className="text-amber-500/40 hidden sm:inline">•</span>
 
       <span className="flex items-center gap-1">
         <kbd
           className={`px-1.5 py-0.5 rounded border text-[10px] font-mono transition-all ${
             isQuickActive
-              ? 'bg-slate-300 text-slate-950 border-slate-200 font-bold'
-              : 'bg-slate-900 text-slate-300 border-slate-600/60'
+              ? 'bg-amber-100 text-stone-950 border-amber-50 font-bold'
+              : 'bg-[#1f1611] text-stone-300 border-amber-500/30'
           }`}
         >
           Space / J
         </kbd>
-        <span className="text-slate-300 font-semibold">中立格擋</span>
+        <span className="text-stone-300 font-semibold">中立格擋</span>
       </span>
 
-      <span className="text-slate-700 hidden sm:inline">•</span>
+      <span className="text-amber-500/40 hidden sm:inline">•</span>
 
       <span className="flex items-center gap-1">
         <kbd
           className={`px-1.5 py-0.5 rounded border text-[10px] font-mono transition-all ${
             isRematchActive
-              ? 'bg-rose-400 text-slate-950 border-rose-300 font-bold'
-              : 'bg-slate-900 text-slate-400 border-slate-700'
+              ? 'bg-rose-400 text-stone-950 border-rose-300 font-bold'
+              : 'bg-[#1f1611] text-stone-400 border-stone-700'
           }`}
         >
           R
         </kbd>
-        <span className="text-slate-400">再戰</span>
+        <span className="text-stone-400">再戰</span>
       </span>
     </div>
   );

@@ -32,17 +32,17 @@ export const ZenFlowWaveform: React.FC<ZenFlowWaveformProps> = ({
       ctx.clearRect(0, 0, width, height);
 
       // Color scheme based on combo & rank
-      let strokeColor = '#10b981'; // emerald
-      let glowColor = 'rgba(16, 185, 129, 0.4)';
+      let strokeColor = '#d97706'; // warm antique gold
+      let glowColor = 'rgba(217, 119, 6, 0.45)';
       if (reactionRank === 'S' || combo >= 10) {
-        strokeColor = '#fbbf24'; // amber gold
-        glowColor = 'rgba(251, 191, 36, 0.6)';
+        strokeColor = '#fbbf24'; // blazing gold
+        glowColor = 'rgba(251, 191, 36, 0.68)';
       } else if (combo >= 6) {
-        strokeColor = '#a855f7'; // purple
-        glowColor = 'rgba(168, 85, 247, 0.5)';
+        strokeColor = '#ef4444'; // vermilion crimson
+        glowColor = 'rgba(239, 68, 68, 0.55)';
       } else if (combo >= 3 || isSheathed) {
-        strokeColor = '#06b6d4'; // cyan
-        glowColor = 'rgba(6, 182, 212, 0.5)';
+        strokeColor = '#38bdf8'; // focused jade-cyan
+        glowColor = 'rgba(56, 189, 248, 0.5)';
       }
 
       const midY = height / 2;
@@ -53,7 +53,7 @@ export const ZenFlowWaveform: React.FC<ZenFlowWaveformProps> = ({
       const freq = isSheathed ? 0.06 : 0.035 + Math.min(0.04, combo * 0.005);
 
       // Draw faint background grid line
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.12)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, midY);
@@ -110,15 +110,17 @@ export const ZenFlowWaveform: React.FC<ZenFlowWaveformProps> = ({
   }, [combo, isSheathed, isSlashing, reactionRank]);
 
   return (
-    <div className={`relative w-full overflow-hidden ${className}`}>
+    <div
+      className={`ukiyo-scroll-card relative w-full rounded-xl px-2 py-1 overflow-hidden backdrop-blur-md ${className}`}
+    >
       <canvas
         ref={canvasRef}
         width={260}
         height={56}
         className="w-full h-14 block"
       />
-      <div className="absolute top-1 right-2 text-[10px] font-display uppercase tracking-widest text-slate-400 pointer-events-none">
-        {isSlashing ? '一閃拔刀' : isSheathed ? '蓄力凝神' : combo > 0 ? `心流 x${combo}` : '心流平靜'}
+      <div className="absolute top-1.5 right-2.5 text-[10px] font-calligraphy tracking-widest text-amber-200/80 pointer-events-none">
+        {isSlashing ? '一閃拔刀' : isSheathed ? '蓄力凝神' : combo > 0 ? `心流 ×${combo}` : '心流平靜'}
       </div>
     </div>
   );

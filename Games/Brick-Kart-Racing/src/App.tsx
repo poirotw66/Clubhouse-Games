@@ -405,7 +405,9 @@ export default function App() {
 
         for (const ev of state.events) {
           if (ev === 'lap') {
-            lapFlashRef.current = 1.4;
+            const isFinal = player.lap === state.laps && state.laps > 1;
+            lapFlashRef.current = isFinal ? 1.65 : 1.4;
+            if (isFinal) haptic('tap');
             const lastLap = player.lapTimes[player.lapTimes.length - 1] ?? 0;
             const stored = loadBestTimes()[recordKey] ?? 0;
             const sessionBest = player.lapTimes.slice(0, -1).filter((t) => t > 0);

@@ -145,14 +145,30 @@ export interface LightningBolt {
   maxLife: number;
 }
 
+export type ParticleKind = 'square' | 'spark' | 'flame' | 'star' | 'ring';
+
 export interface Particle {
   x: number;
   y: number;
   z: number;
+  vx?: number;
+  vy?: number;
   vz: number;
   life: number;
   maxLife: number;
   size: number;
+  color: string;
+  kind?: ParticleKind;
+}
+
+export interface SkidMark {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  life: number;
+  maxLife: number;
+  width: number;
   color: string;
 }
 
@@ -168,6 +184,8 @@ export interface RaceState {
   /** Screen flash intensity (seconds remaining) after a Lightning Storm strike. */
   lightningFlash: number;
   particles: Particle[];
+  /** Ground tire skid marks left during drifts, slips, and hard braking. */
+  skidMarks: SkidMark[];
   /** Respawn timer per item brick spot; 0 means available. */
   itemRespawn: number[];
   phase: RacePhase;
@@ -355,6 +373,7 @@ export function createRace(
     lightningBolts: [],
     lightningFlash: 0,
     particles: [],
+    skidMarks: [],
     itemRespawn: new Array(assets.itemSpots.length).fill(0),
     phase: 'countdown',
     countdown: 3.6,
@@ -422,8 +441,14 @@ export function rollItem(place: number): ItemId {
 }
 
 function spawnParticle(state: RaceState, p: Particle): void {
-  if (state.particles.length > 260) state.particles.shift();
+  if (state.particles.length > 360) state.particles.shift();
   state.particles.push(p);
+}
+
+function spawnSkidMark(state: RaceState, s: SkidMark): void {
+  if (!state.skidMarks) state.skidMarks = [];
+  if (state.skidMarks.length > 260) state.skidMarks.shift();
+  state.skidMarks.push(s);
 }
 
 function dropCoinsOnHit(state: RaceState, r: Racer, amount = 2): void {
@@ -691,20 +716,55 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
       if (level > 0) {
         const boostDur = DRIFT_LEVELS[level - 1].boost;
         r.boostTime = Math.max(r.boostTime, boostDur);
+        const burstPalette =
+          level === 3
+            ? ['#c084fc', '#f472b6', '#38bdf8', '#facc15', '#ffffff']
+            : level === 2
+              ? ['#fb923c', '#facc15', '#ffffff']
+              : ['#38bdf8', '#7dd3fc', '#ffffff'];
+        const burstCount = level === 3 ? 18 : level === 2 ? 12 : 8;
         if (level === 3) {
           r.ultraBoostTime = Math.max(r.ultraBoostTime, boostDur);
-          for (let i = 0; i < 14; i++) {
-            spawnParticle(state, {
-              x: r.x - Math.cos(r.angle) * 24 + (Math.random() - 0.5) * 22,
-              y: r.y - Math.sin(r.angle) * 24 + (Math.random() - 0.5) * 22,
-              z: 10 + Math.random() * 14,
-              vz: 38 + Math.random() * 24,
-              life: 0.52,
-              maxLife: 0.52,
-              size: 10,
-              color: i % 2 === 0 ? '#c084fc' : '#f5d0fe',
-            });
-          }
+          spawnParticle(state, {
+            x: r.x,
+            y: r.y,
+            z: 8,
+            vz: 4,
+            life: 0.42,
+            maxLife: 0.42,
+            size: 56,
+            color: '#e879f9',
+            kind: 'ring',
+          });
+        } else if (level === 2) {
+          spawnParticle(state, {
+            x: r.x,
+            y: r.y,
+            z: 7,
+            vz: 4,
+            life: 0.34,
+            maxLife: 0.34,
+            size: 42,
+            color: '#fb923c',
+            kind: 'ring',
+          });
+        }
+        for (let i = 0; i < burstCount; i++) {
+          const ang = r.angle + Math.PI + (Math.random() - 0.5) * 1.4;
+          const spd = 70 + Math.random() * (level === 3 ? 150 : 95);
+          spawnParticle(state, {
+            x: r.x - Math.cos(r.angle) * 22 + (Math.random() - 0.5) * 18,
+            y: r.y - Math.sin(r.angle) * 22 + (Math.random() - 0.5) * 18,
+            z: 8 + Math.random() * 14,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            vz: 38 + Math.random() * 34,
+            life: level === 3 ? 0.54 : 0.4,
+            maxLife: level === 3 ? 0.54 : 0.4,
+            size: level === 3 ? 11 : 9,
+            color: burstPalette[i % burstPalette.length],
+            kind: i % 3 === 0 ? 'star' : 'spark',
+          });
         }
         state.events.push(r.isPlayer ? `mini-turbo-${level}` : 'boost-cpu');
       }
@@ -898,26 +958,32 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
   }
 
   // --- Trail effects --------------------------------------------------------
-  if (r.boostTime > 0 && Math.random() < dt * 65) {
-    const boostColor =
-      r.ultraBoostTime > 0
+  if (r.boostTime > 0 && Math.random() < dt * 85) {
+    const isUltra = r.ultraBoostTime > 0;
+    const isRocket = r.rocketBoostTime > 0;
+    const ultraColors = ['#c084fc', '#f472b6', '#38bdf8', '#fde047'];
+    const boostColor = isUltra
+      ? ultraColors[Math.floor(state.time * 24 + Math.random() * 4) % ultraColors.length]
+      : isRocket
         ? Math.random() < 0.5
-          ? '#c084fc'
-          : '#f5d0fe'
-        : r.rocketBoostTime > 0
-          ? Math.random() < 0.5
-            ? '#fde047'
-            : '#f59e0b'
-          : '#ffb020';
+          ? '#fde047'
+          : '#fb923c'
+        : Math.random() < 0.45
+          ? '#fde047'
+          : '#ff7b1a';
+    const sidePipe = Math.random() < 0.5 ? -8 : 8;
     spawnParticle(state, {
-      x: r.x - fx * 32 + (Math.random() - 0.5) * 16,
-      y: r.y - fy * 32 + (Math.random() - 0.5) * 16,
-      z: 8 + Math.random() * 10,
-      vz: 28,
-      life: 0.42,
-      maxLife: 0.42,
-      size: r.ultraBoostTime > 0 || r.rocketBoostTime > 0 ? 11 : 9,
+      x: r.x - fx * 26 + rx * sidePipe + (Math.random() - 0.5) * 6,
+      y: r.y - fy * 26 + ry * sidePipe + (Math.random() - 0.5) * 6,
+      z: 7 + Math.random() * 6,
+      vx: -fx * (55 + Math.random() * 45) + (Math.random() - 0.5) * 24,
+      vy: -fy * (55 + Math.random() * 45) + (Math.random() - 0.5) * 24,
+      vz: 18 + Math.random() * 14,
+      life: 0.34,
+      maxLife: 0.34,
+      size: isUltra || isRocket ? 12 : 10,
       color: boostColor,
+      kind: 'flame',
     });
   }
   if (r.magnetTime > 0 && Math.random() < dt * 36) {
@@ -931,32 +997,83 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
       maxLife: 0.35,
       size: 7,
       color: Math.random() < 0.5 ? '#22d3ee' : '#a5f3fc',
+      kind: 'star',
     });
   }
-  if (r.drifting && Math.random() < dt * 45) {
-    const level = driftLevel(r.driftCharge);
-    const colors = ['#dcdcdc', '#4fc3ff', '#ff9a2e', '#c084fc'];
-    spawnParticle(state, {
-      x: r.x - fx * 20 - rx * r.driftDir * 14,
-      y: r.y - fy * 20 - ry * r.driftDir * 14,
-      z: 5,
-      vz: 34,
-      life: 0.35,
-      maxLife: 0.35,
-      size: level === 3 ? 9 : 7,
-      color: colors[level],
-    });
-    if (level === 3) {
-      spawnParticle(state, {
-        x: r.x - fx * 22 + rx * r.driftDir * 14,
-        y: r.y - fy * 22 + ry * r.driftDir * 14,
-        z: 7,
-        vz: 42,
-        life: 0.3,
-        maxLife: 0.3,
-        size: 8,
-        color: '#f5d0fe',
+
+  // Ground tire skid marks on asphalt, sand, snow, or neon track during drifts & slips
+  const skidding = (r.drifting && Math.abs(r.speed) > 85) || r.slipTime > 0;
+  if (skidding && dt > 0) {
+    const trackId = state.assets.def?.id;
+    const dLvl = r.drifting ? driftLevel(r.driftCharge) : 0;
+    const segLen = Math.max(5, Math.min(24, Math.abs(r.speed) * dt * 1.15));
+    const skidColor = !onRoad
+      ? trackId === 'desert-yard'
+        ? 'rgba(138, 86, 32, 0.52)'
+        : trackId === 'glacier-loop'
+          ? 'rgba(186, 230, 253, 0.62)'
+          : 'rgba(42, 62, 28, 0.45)'
+      : trackId === 'desert-yard'
+        ? 'rgba(92, 64, 38, 0.5)'
+        : trackId === 'glacier-loop'
+          ? 'rgba(224, 242, 254, 0.62)'
+          : trackId === 'neon-city' && dLvl >= 2
+            ? dLvl === 3
+              ? 'rgba(192, 132, 252, 0.56)'
+              : 'rgba(251, 146, 60, 0.48)'
+            : dLvl === 3
+              ? 'rgba(88, 28, 135, 0.55)'
+              : 'rgba(15, 18, 26, 0.52)';
+    const vxDir = Math.abs(r.speed) > 1 ? r.vx / Math.hypot(r.vx, r.vy || 1) : fx;
+    const vyDir = Math.abs(r.speed) > 1 ? r.vy / Math.hypot(r.vx, r.vy || 1) : fy;
+    for (const side of [-12, 12]) {
+      const wx = r.x - fx * 17 + rx * side;
+      const wy = r.y - fy * 17 + ry * side;
+      spawnSkidMark(state, {
+        x1: wx - vxDir * segLen,
+        y1: wy - vyDir * segLen,
+        x2: wx,
+        y2: wy,
+        life: 3.4,
+        maxLife: 3.4,
+        width: dLvl >= 2 ? 4.4 : 3.4,
+        color: skidColor,
       });
+    }
+  }
+
+  // Crisp 3-tier glowing drift sparks (Tier 1 Blue -> Tier 2 Orange -> Tier 3 Rainbow/Purple Ultra Drift!)
+  if (r.drifting && Math.abs(r.speed) > 80) {
+    const level = driftLevel(r.driftCharge);
+    const spawnRate = level === 3 ? 110 : level === 2 ? 85 : level === 1 ? 68 : 44;
+    if (Math.random() < dt * spawnRate) {
+      const rainbow = ['#c084fc', '#f472b6', '#38bdf8', '#facc15', '#a855f7', '#ffffff'];
+      const tierColors = [
+        ['#e2e8f0', '#cbd5e1'],
+        ['#38bdf8', '#7dd3fc', '#ffffff'],
+        ['#fb923c', '#facc15', '#ffffff'],
+        rainbow,
+      ][level];
+      const sparkCount = level === 3 ? 2 : 1;
+      for (let s = 0; s < sparkCount; s++) {
+        const wheelSide = s === 0 ? -r.driftDir * 13 : r.driftDir * 13;
+        const outDir = -r.driftDir;
+        const jitter = (Math.random() - 0.5) * 32;
+        const col = tierColors[Math.floor(Math.random() * tierColors.length)];
+        spawnParticle(state, {
+          x: r.x - fx * 19 + rx * wheelSide,
+          y: r.y - fy * 19 + ry * wheelSide,
+          z: 4 + Math.random() * 4,
+          vx: -fx * (50 + Math.random() * 65) + rx * (outDir * (45 + level * 22) + jitter),
+          vy: -fy * (50 + Math.random() * 65) + ry * (outDir * (45 + level * 22) + jitter),
+          vz: 36 + level * 14 + Math.random() * 24,
+          life: level === 3 ? 0.38 : 0.32,
+          maxLife: level === 3 ? 0.38 : 0.32,
+          size: level === 3 ? 10 : level === 2 ? 8.5 : 7.5,
+          color: col,
+          kind: level === 3 && Math.random() < 0.3 ? 'star' : 'spark',
+        });
+      }
     }
   }
   if (!onRoad && Math.abs(r.speed) > 60 && Math.random() < dt * 40) {
@@ -965,16 +1082,21 @@ function stepRacer(state: RaceState, r: Racer, input: RaceInput, dt: number): vo
         ? '#e0f2fe'
         : state.assets.def?.id === 'volcano-foundry'
           ? '#fb923c'
-          : '#d8cba0';
+          : state.assets.def?.id === 'desert-yard'
+            ? '#eab364'
+            : '#d8cba0';
     spawnParticle(state, {
-      x: r.x - fx * 22,
-      y: r.y - fy * 22,
+      x: r.x - fx * 22 + (Math.random() - 0.5) * 16,
+      y: r.y - fy * 22 + (Math.random() - 0.5) * 16,
       z: 4,
-      vz: 30,
-      life: 0.5,
-      maxLife: 0.5,
+      vx: -fx * 24 + (Math.random() - 0.5) * 28,
+      vy: -fy * 24 + (Math.random() - 0.5) * 28,
+      vz: 32,
+      life: 0.48,
+      maxLife: 0.48,
       size: 8,
       color: dustColor,
+      kind: 'square',
     });
   }
 }
@@ -1167,6 +1289,36 @@ function stepItemBricks(state: RaceState, dt: number): void {
       r.itemRoll = 0.75;
       state.itemRespawn[i] = 3.5;
       state.events.push(r.isPlayer ? 'item-get' : 'item-get-cpu');
+      // Vibrant item pickup starburst & shockwave ring
+      spawnParticle(state, {
+        x: s.x,
+        y: s.y,
+        z: 14,
+        vz: 6,
+        life: 0.42,
+        maxLife: 0.42,
+        size: 48,
+        color: '#fde047',
+        kind: 'ring',
+      });
+      const starColors = ['#fef08a', '#38bdf8', '#f472b6', '#ffffff', '#facc15'];
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const spd = 65 + Math.random() * 55;
+        spawnParticle(state, {
+          x: s.x,
+          y: s.y,
+          z: 14 + Math.random() * 8,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          vz: 40 + Math.random() * 30,
+          life: 0.5,
+          maxLife: 0.5,
+          size: 10,
+          color: starColors[k % starColors.length],
+          kind: 'star',
+        });
+      }
       break;
     }
   }
@@ -1206,16 +1358,20 @@ function stepCoins(state: RaceState, dt: number): void {
       coin.x = coin.baseX;
       coin.y = coin.baseY;
       state.events.push(r.isPlayer ? 'coin' : 'coin-cpu');
-      for (let k = 0; k < 5; k++) {
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
         spawnParticle(state, {
-          x: r.x + (Math.random() - 0.5) * 18,
-          y: r.y + (Math.random() - 0.5) * 18,
+          x: r.x + Math.cos(a) * 10,
+          y: r.y + Math.sin(a) * 10,
           z: 14 + Math.random() * 12,
-          vz: 36 + Math.random() * 18,
-          life: 0.42,
-          maxLife: 0.42,
-          size: 7,
+          vx: Math.cos(a) * 45,
+          vy: Math.sin(a) * 45,
+          vz: 42 + Math.random() * 18,
+          life: 0.44,
+          maxLife: 0.44,
+          size: 8.5,
           color: k % 2 === 0 ? '#fde047' : '#ffffff',
+          kind: 'star',
         });
       }
       break;
@@ -1338,9 +1494,18 @@ export function stepRace(state: RaceState, playerInput: RaceInput, dt: number): 
   for (let i = state.particles.length - 1; i >= 0; i--) {
     const p = state.particles[i];
     p.life -= dt;
-    p.z += p.vz * dt;
-    p.vz -= 60 * dt;
+    if (p.vx) p.x += p.vx * dt;
+    if (p.vy) p.y += p.vy * dt;
+    p.z = Math.max(1, p.z + p.vz * dt);
+    p.vz -= (p.kind === 'flame' ? 20 : 85) * dt;
     if (p.life <= 0) state.particles.splice(i, 1);
+  }
+
+  if (state.skidMarks) {
+    for (let i = state.skidMarks.length - 1; i >= 0; i--) {
+      state.skidMarks[i].life -= dt;
+      if (state.skidMarks[i].life <= 0) state.skidMarks.splice(i, 1);
+    }
   }
 
   // Draft trail particles for the player when slipstreaming.

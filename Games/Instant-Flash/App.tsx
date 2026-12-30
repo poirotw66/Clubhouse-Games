@@ -36,8 +36,20 @@ import { RANK_LABELS } from './ranks';
 import { Sword, Info, Users, Calendar, Swords, Award } from 'lucide-react';
 import { computeDanRankStatus } from './danRank';
 import { DanRankBadge } from './components/DanRankBadge';
+import { SumieVfxCanvas } from './components/SumieVfxCanvas';
 
 type MenuView = 'home' | 'ladder' | 'practice' | 'dan';
+
+const OPPONENT_SEALS: Record<string, string> = {
+  ronin: '浪',
+  bait: '影',
+  twin: '雙',
+  delay: '遲',
+  surge: '鴉',
+  mirror: '幻',
+  chaos: '亂',
+  master: '宗',
+};
 
 export default function App() {
   const [gameState, setGameState] = useState<GameState>(GameState.MENU);
@@ -284,7 +296,7 @@ export default function App() {
   }, [gameState, lastStats, resultPrimary]);
 
   return (
-    <div className="w-full h-dvh bg-slate-950 flex flex-col overflow-hidden font-sans text-slate-200 select-none">
+    <div className="w-full h-dvh bg-[#110c0a] flex flex-col overflow-hidden font-sans text-amber-50 select-none">
       <BackToMenu
         onBackToTitle={
           gameState !== GameState.MENU
@@ -296,27 +308,39 @@ export default function App() {
             : undefined
         }
       />
-      <div className="fixed inset-0 crt-overlay z-50 pointer-events-none opacity-20" />
+      <div className="fixed inset-0 crt-overlay z-50 pointer-events-none opacity-35" />
 
       {gameState === GameState.MENU && (
         <div className="absolute inset-0 flex items-start justify-center z-40 overflow-y-auto">
           <div
-            className="fixed inset-0 bg-[#12182a] bg-cover bg-center"
+            className="fixed inset-0 bg-[#140e0b] bg-cover bg-center"
             style={{ backgroundImage: `url(${import.meta.env.BASE_URL}dojo.webp)` }}
           />
-          <div className="fixed inset-0 bg-slate-950/55" />
-          <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_top,_#3d4f6f55_0%,_transparent_55%)]" />
-          <div className="fixed bottom-0 w-full h-1/2 bg-gradient-to-t from-slate-950 via-slate-950/70 to-transparent" />
+          <div className="fixed inset-0 shoji-sunbeam pointer-events-none" />
+          <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_50%_32%,rgba(251,191,36,0.08)_0%,rgba(14,10,8,0.44)_58%,rgba(9,6,5,0.88)_100%)] pointer-events-none" />
+          <div className="fixed bottom-0 w-full h-1/2 bg-gradient-to-t from-[#0d0907] via-[#0d0907]/65 to-transparent pointer-events-none" />
+          <SumieVfxCanvas ambientOnly className="fixed inset-0 w-full h-full z-[5]" />
 
-          <div className="relative z-10 text-center max-w-lg w-full p-6 md:p-8 animate-fade-in my-8">
-            <div className="mb-4 inline-block p-4 rounded-full bg-slate-800/70 border border-emerald-500/40 shadow-2xl shadow-emerald-900/40">
-              <Sword size={48} className="text-emerald-400" />
+          <div className="relative z-10 text-center max-w-lg w-full p-6 md:p-8 animate-fade-in my-6">
+            {/* Crimson Sun & Katana Emblem */}
+            <div className="mb-3 inline-flex items-center justify-center relative">
+              <div className="w-16 h-16 rounded-full bg-gradient-to-br from-red-600 via-red-700 to-red-950 border-2 border-amber-400/60 shadow-[0_0_32px_rgba(220,38,38,0.5)] flex items-center justify-center">
+                <Sword size={34} className="text-amber-100 drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]" />
+              </div>
             </div>
 
-            <h1 className="text-5xl md:text-6xl font-display font-black text-transparent bg-clip-text bg-gradient-to-br from-emerald-300 to-cyan-500 mb-2 drop-shadow-sm">
-              剎那一閃
-            </h1>
-            <p className="text-slate-300 font-display tracking-[0.3em] mb-4 text-sm">
+            <div className="flex items-center justify-center gap-2.5 mb-1.5">
+              <h1 className="text-5xl md:text-6xl font-calligraphy font-black text-transparent bg-clip-text bg-gradient-to-b from-amber-50 via-amber-200 to-amber-500 drop-shadow-[0_4px_18px_rgba(0,0,0,0.75)] tracking-wider">
+                剎那一閃
+              </h1>
+              <span
+                className="hanko-seal w-7 h-7 md:w-8 md:h-8 rounded-[4px] text-xs md:text-sm writing-vertical-rl self-start mt-1"
+                aria-hidden="true"
+              >
+                一閃
+              </span>
+            </div>
+            <p className="text-amber-200/85 font-calligraphy tracking-[0.38em] mb-4 text-sm drop-shadow">
               武士反應訓練
             </p>
 
@@ -336,39 +360,39 @@ export default function App() {
             </div>
 
             {(best.highScore > 0 || best.maxCombo > 0 || streak > 0) && (
-              <p className="mb-4 text-xs text-slate-400 font-display tracking-wider">
+              <p className="mb-4 text-xs text-stone-300 font-display tracking-wider bg-[#140e0b]/75 inline-block px-3.5 py-1 rounded-full border border-amber-500/25 backdrop-blur-sm">
                 個人最佳{' '}
-                <span className="text-emerald-400 tabular-nums">
+                <span className="text-amber-300 tabular-nums font-bold">
                   {best.highScore.toLocaleString()}
                 </span>
                 {' · '}
                 連段{' '}
-                <span className="text-amber-400 tabular-nums">{best.maxCombo}</span>
+                <span className="text-amber-400 tabular-nums font-bold">{best.maxCombo}</span>
                 {streak > 0 && (
                   <>
                     {' · '}
                     每日連勝{' '}
-                    <span className="text-cyan-300 tabular-nums">{streak}</span>
+                    <span className="text-cyan-300 tabular-nums font-bold">{streak}</span>
                   </>
                 )}
               </p>
             )}
 
             {menuView === 'home' && (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <button
                   type="button"
                   onClick={() => setMenuView('ladder')}
-                  className="w-full group relative px-8 py-4 bg-slate-100 text-slate-900 font-black font-display text-xl tracking-wider hover:bg-emerald-400 transition-colors flex items-center justify-center gap-2"
+                  className="w-full group relative px-8 py-4 rounded-lg bg-gradient-to-r from-red-800 via-red-700 to-amber-700 hover:from-red-700 hover:to-amber-500 text-amber-50 font-black font-calligraphy text-xl tracking-[0.2em] border border-amber-300/60 shadow-[0_8px_28px_rgba(185,28,28,0.45)] transition-all flex items-center justify-center gap-2.5"
                 >
-                  <Swords size={22} />
+                  <Swords size={22} className="text-amber-200" />
                   對決階梯
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setMenuView('dan')}
-                  className="w-full px-8 py-3 bg-slate-800/90 text-amber-300 font-display font-bold text-lg tracking-wider border border-amber-500/40 hover:bg-slate-700/90 transition-colors flex items-center justify-center gap-2"
+                  className="w-full px-8 py-3 rounded-lg bg-[#18110d]/90 text-amber-300 font-display font-bold text-lg tracking-wider border border-amber-500/45 hover:bg-[#261b14]/95 transition-colors flex items-center justify-center gap-2 shadow-md backdrop-blur-sm"
                 >
                   <Award size={18} />
                   九段拔刀段位
@@ -377,12 +401,12 @@ export default function App() {
                 <button
                   type="button"
                   onClick={startDaily}
-                  className="w-full px-8 py-3 bg-slate-800/90 text-cyan-200 font-display font-bold text-lg tracking-wider border border-cyan-500/40 hover:bg-slate-700/90 transition-colors flex items-center justify-center gap-2"
+                  className="w-full px-8 py-3 rounded-lg bg-[#18110d]/90 text-cyan-200 font-display font-bold text-lg tracking-wider border border-cyan-500/40 hover:bg-[#241b16]/95 transition-colors flex items-center justify-center gap-2 shadow-md backdrop-blur-sm"
                 >
                   <Calendar size={18} />
                   每日對決
                   {dailyOpp && (
-                    <span className="text-xs font-normal text-slate-400">
+                    <span className="text-xs font-normal text-stone-300">
                       · {dailyOpp.name}
                       {todayDaily?.won ? ' ✓' : ''}
                     </span>
@@ -392,7 +416,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={startVersus}
-                  className="w-full px-8 py-3 bg-slate-800/90 text-amber-200 font-display font-bold text-lg tracking-wider border border-amber-500/40 hover:bg-slate-700/90 transition-colors flex items-center justify-center gap-2"
+                  className="w-full px-8 py-3 rounded-lg bg-[#18110d]/90 text-amber-200 font-display font-bold text-lg tracking-wider border border-amber-500/35 hover:bg-[#261b14]/95 transition-colors flex items-center justify-center gap-2 shadow-md backdrop-blur-sm"
                 >
                   <Users size={18} />
                   雙人拔刀
@@ -401,7 +425,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={startChallenge}
-                  className="w-full px-8 py-3 bg-slate-800/90 text-slate-100 font-display font-bold text-lg tracking-wider border border-slate-500/50 hover:bg-slate-700/90 transition-colors"
+                  className="w-full px-8 py-3 rounded-lg bg-[#18110d]/90 text-amber-50 font-display font-bold text-lg tracking-wider border border-stone-500/45 hover:bg-[#261b14]/95 transition-colors shadow-md backdrop-blur-sm"
                 >
                   挑戰模式（無盡）
                 </button>
@@ -409,7 +433,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setMenuView('practice')}
-                  className="w-full px-8 py-3 bg-slate-800/90 text-emerald-300 font-display font-bold text-lg tracking-wider border border-emerald-500/40 hover:bg-slate-700/90 transition-colors min-h-[44px] touch-manipulation"
+                  className="w-full px-8 py-3 rounded-lg bg-[#18110d]/90 text-emerald-300 font-display font-bold text-lg tracking-wider border border-emerald-500/40 hover:bg-[#241c17]/95 transition-colors min-h-[44px] touch-manipulation shadow-md backdrop-blur-sm"
                 >
                   練習設定
                 </button>
@@ -417,7 +441,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowLore(true)}
-                  className="w-full px-8 py-3 bg-emerald-950/70 text-emerald-200 font-display font-bold text-base tracking-wider border border-emerald-400/50 hover:bg-emerald-900/80 transition-colors min-h-[44px] touch-manipulation flex items-center justify-center gap-2"
+                  className="w-full px-8 py-3 rounded-lg bg-red-950/70 text-amber-100 font-display font-bold text-base tracking-wider border border-amber-500/45 hover:bg-red-900/80 transition-colors min-h-[44px] touch-manipulation flex items-center justify-center gap-2 shadow-md backdrop-blur-sm"
                   aria-label="由來與決策心法"
                 >
                   <span>📜</span>
@@ -427,44 +451,45 @@ export default function App() {
             )}
 
             {menuView === 'ladder' && (
-              <div className="space-y-3 text-left">
+              <div className="ukiyo-scroll-card rounded-xl p-4 space-y-3 text-left backdrop-blur-md">
                 <button
                   type="button"
                   onClick={() => setMenuView('home')}
-                  className="text-sm text-slate-400 hover:text-slate-200 font-display tracking-wider"
+                  className="text-sm text-amber-200/80 hover:text-amber-100 font-display tracking-wider"
                 >
                   ← 返回
                 </button>
-                <p className="text-slate-400 text-xs font-display tracking-wider">
+                <p className="text-stone-400 text-xs font-display tracking-wider">
                   擊敗對手解鎖下一位 · 頭目戰為最終關
                 </p>
-                <div className="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
+                <div className="space-y-2 max-h-[50vh] overflow-y-auto pr-1 cockpit-scroll">
                   {OPPONENTS.map((op, index) => {
                     const unlocked = isOpponentUnlocked(index, ladder.clearedCount);
                     const cleared = Boolean(ladder.cleared[op.id]);
                     const ob = ladder.opponentBests[op.id];
+                    const seal = OPPONENT_SEALS[op.id] ?? '刃';
                     return (
                       <div
                         key={op.id}
-                        className={`rounded-lg border p-3 ${
+                        className={`rounded-lg border p-3 transition-colors ${
                           unlocked
-                            ? 'bg-slate-900/80 border-slate-600'
-                            : 'bg-slate-950/60 border-slate-800 opacity-60'
+                            ? 'bg-[#1a130f]/90 border-amber-500/35'
+                            : 'bg-[#110c0a]/75 border-stone-800 opacity-60'
                         }`}
-                        style={unlocked ? { borderColor: op.accent } : undefined}
+                        style={unlocked ? { borderColor: `${op.accent}88` } : undefined}
                       >
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div
-                              className={`relative w-12 h-12 rounded-lg overflow-hidden border-2 flex-shrink-0 bg-slate-950 ${
+                              className={`relative w-13 h-13 rounded-lg overflow-hidden border-2 flex-shrink-0 bg-[#1f1712] ${
                                 unlocked ? 'shadow-md' : 'grayscale opacity-50'
                               }`}
-                              style={{ borderColor: unlocked ? op.accent : '#334155' }}
+                              style={{ borderColor: unlocked ? op.accent : '#44403c' }}
                             >
                               <img
                                 src={`${import.meta.env.BASE_URL}${opponentAvatar(op)}`}
                                 alt={op.name}
-                                className="w-full h-full object-cover"
+                                className="w-full h-full object-cover object-top"
                               />
                               {cleared && (
                                 <div className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px] font-bold shadow">
@@ -474,22 +499,30 @@ export default function App() {
                             </div>
                             <div className="min-w-0">
                               <div
-                                className="font-display font-bold text-base flex items-center gap-1.5"
-                                style={{ color: unlocked ? op.accent : '#94a3b8' }}
+                                className="font-calligraphy font-bold text-base flex items-center gap-1.5"
+                                style={{ color: unlocked ? op.accent : '#a8a29e' }}
                               >
-                                <span>{index + 1}. {op.name}</span>
+                                <span
+                                  className="hanko-seal w-4 h-4 rounded-[2px] text-[9px] shrink-0"
+                                  aria-hidden="true"
+                                >
+                                  {seal}
+                                </span>
+                                <span className="truncate">
+                                  {index + 1}. {op.name}
+                                </span>
                                 {op.isBoss && (
-                                  <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-600/50">
+                                  <span className="hanko-seal text-[10px] px-1.5 py-0.5 rounded-[3px] shrink-0">
                                     頭目
                                   </span>
                                 )}
                               </div>
-                              <div className="text-xs text-slate-400 truncate mt-0.5">{op.tagline}</div>
-                              <div className="text-[11px] text-slate-500 mt-0.5 leading-snug line-clamp-1">
+                              <div className="text-xs text-stone-300 truncate mt-0.5">{op.tagline}</div>
+                              <div className="text-[11px] text-stone-400 mt-0.5 leading-snug line-clamp-1">
                                 {op.blurb}
                               </div>
                               {ob && (
-                                <div className="text-[11px] text-slate-400 mt-1 font-display">
+                                <div className="text-[11px] text-amber-200/80 mt-1 font-display">
                                   {ob.rank ? RANK_LABELS[ob.rank] : '—'}
                                   {ob.bestReactionMs != null && (
                                     <> · 最快 {ob.bestReactionMs}ms</>
@@ -506,8 +539,8 @@ export default function App() {
                             onClick={() => startDuel(index)}
                             className={`min-h-[44px] min-w-[72px] px-3 py-2 text-sm font-display font-bold tracking-wider border rounded-md transition-colors flex-shrink-0 ${
                               unlocked
-                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-100 hover:bg-emerald-500/30'
-                                : 'bg-slate-800 border-slate-700 text-slate-500'
+                                ? 'bg-red-900/50 border-amber-400/70 text-amber-100 hover:bg-red-800/70'
+                                : 'bg-stone-900 border-stone-700 text-stone-500'
                             }`}
                           >
                             {unlocked ? '挑戰' : '鎖定'}
@@ -521,15 +554,15 @@ export default function App() {
             )}
 
             {menuView === 'practice' && (
-              <div className="rounded-lg border border-emerald-500/30 bg-slate-900/70 p-3 space-y-2 text-left">
+              <div className="ukiyo-scroll-card rounded-xl p-4 space-y-2.5 text-left backdrop-blur-md">
                 <button
                   type="button"
                   onClick={() => setMenuView('home')}
-                  className="text-sm text-slate-400 hover:text-slate-200 font-display tracking-wider"
+                  className="text-sm text-amber-200/80 hover:text-amber-100 font-display tracking-wider"
                 >
                   ← 返回
                 </button>
-                <p className="text-slate-400 text-xs font-display tracking-wider">練習劇本</p>
+                <p className="text-stone-400 text-xs font-display tracking-wider">練習劇本</p>
                 <div className="grid grid-cols-2 gap-2" role="group" aria-label="練習劇本">
                   {SCENARIO_IDS.map((id) => {
                     const selected = practiceScenario === id;
@@ -539,21 +572,21 @@ export default function App() {
                         type="button"
                         onClick={() => selectScenario(id)}
                         aria-pressed={selected}
-                        className={`min-h-[44px] px-2 py-2 text-left text-sm font-display font-bold tracking-wider border transition-colors ${
+                        className={`min-h-[44px] px-2.5 py-2 rounded-lg text-left text-sm font-display font-bold tracking-wider border transition-colors ${
                           selected
-                            ? 'bg-cyan-500/20 border-cyan-400 text-cyan-100'
-                            : 'bg-slate-800/80 border-slate-600 text-slate-400 hover:bg-slate-700/80'
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-100'
+                            : 'bg-[#1a130f]/85 border-stone-700 text-stone-400 hover:bg-[#261c16]'
                         }`}
                       >
                         <span className="block">{SCENARIO_LABELS[id]}</span>
-                        <span className="block text-[10px] font-normal text-slate-500 mt-0.5 leading-tight">
+                        <span className="block text-[10px] font-normal text-stone-400 mt-0.5 leading-tight">
                           {SCENARIO_BLURBS[id]}
                         </span>
                       </button>
                     );
                   })}
                 </div>
-                <p className="text-slate-400 text-xs font-display tracking-wider pt-1">
+                <p className="text-stone-400 text-xs font-display tracking-wider pt-1">
                   練習強度
                 </p>
                 <div className="flex gap-2 justify-center" role="group" aria-label="練習強度">
@@ -565,10 +598,10 @@ export default function App() {
                         type="button"
                         onClick={() => setPracticeIntensity(tier)}
                         aria-pressed={selected}
-                        className={`flex-1 min-h-[44px] px-2 py-2 text-sm font-display font-bold tracking-wider border transition-colors ${
+                        className={`flex-1 min-h-[44px] px-2 py-2 rounded-lg text-sm font-display font-bold tracking-wider border transition-colors ${
                           selected
-                            ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
-                            : 'bg-slate-800/80 border-slate-600 text-slate-400 hover:bg-slate-700/80'
+                            ? 'bg-red-900/50 border-amber-400 text-amber-100'
+                            : 'bg-[#1a130f]/85 border-stone-700 text-stone-400 hover:bg-[#261c16]'
                         }`}
                       >
                         {INTENSITY_LABELS[tier]}
@@ -579,7 +612,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={startPractice}
-                  className="w-full px-8 py-3 bg-slate-800/90 text-emerald-300 font-display font-bold text-lg tracking-wider border border-emerald-500/40 hover:bg-slate-700/90 transition-colors"
+                  className="w-full px-8 py-3 rounded-lg bg-gradient-to-r from-red-800 to-amber-700 hover:from-red-700 hover:to-amber-600 text-amber-50 font-display font-bold text-lg tracking-wider border border-amber-400/50 transition-colors"
                 >
                   開始練習
                 </button>
@@ -587,27 +620,27 @@ export default function App() {
             )}
 
             {menuView === 'dan' && (
-              <div className="space-y-3 text-left">
+              <div className="ukiyo-scroll-card rounded-xl p-4 space-y-3 text-left backdrop-blur-md">
                 <button
                   type="button"
                   onClick={() => setMenuView('home')}
-                  className="text-sm text-slate-400 hover:text-slate-200 font-display tracking-wider"
+                  className="text-sm text-amber-200/80 hover:text-amber-100 font-display tracking-wider"
                 >
                   ← 返回
                 </button>
-                <div className="flex items-center justify-between pb-1 border-b border-slate-800">
+                <div className="flex items-center justify-between pb-2 border-b border-amber-500/20">
                   <div>
-                    <h2 className="text-base font-bold font-display text-white">
+                    <h2 className="text-base font-bold font-calligraphy text-amber-50 tracking-wider">
                       九段拔刀段位晉階榜
                     </h2>
-                    <p className="text-slate-400 text-[11px] font-display tracking-wider">
+                    <p className="text-stone-400 text-[11px] font-display tracking-wider">
                       初段青竹至皆傳神速，以反應與劍技證道
                     </p>
                   </div>
                   <div className="text-right">
-                    <span className="text-[10px] text-slate-400 font-display">當前段位</span>
+                    <span className="text-[10px] text-stone-400 font-display">當前段位</span>
                     <div
-                      className="text-sm font-bold font-display"
+                      className="text-sm font-bold font-calligraphy"
                       style={{ color: danRankStatus.currentRank.accent }}
                     >
                       {danRankStatus.currentRank.name}
@@ -621,8 +654,8 @@ export default function App() {
                       key={r.level}
                       className={`rounded-lg border p-3 transition-all ${
                         r.unlocked
-                          ? 'bg-slate-900/80 border-slate-700'
-                          : 'bg-slate-950/60 border-slate-800/80 opacity-60'
+                          ? 'bg-[#1a130f]/90 border-amber-500/35'
+                          : 'bg-[#110c0a]/75 border-stone-800/80 opacity-60'
                       }`}
                       style={r.unlocked ? { borderColor: `${r.accent}66` } : undefined}
                     >
@@ -630,29 +663,29 @@ export default function App() {
                         <div className="flex items-center gap-2">
                           <span
                             className="w-2.5 h-2.5 rounded-full"
-                            style={{ backgroundColor: r.unlocked ? r.accent : '#475569' }}
+                            style={{ backgroundColor: r.unlocked ? r.accent : '#57534e' }}
                           />
                           <span
-                            className="font-display font-bold text-sm md:text-base"
-                            style={{ color: r.unlocked ? r.accent : '#94a3b8' }}
+                            className="font-calligraphy font-bold text-sm md:text-base"
+                            style={{ color: r.unlocked ? r.accent : '#a8a29e' }}
                           >
                             {r.name}
                           </span>
-                          <span className="text-xs text-slate-400 font-display hidden sm:inline">
+                          <span className="text-xs text-stone-400 font-display hidden sm:inline">
                             【{r.title}】
                           </span>
                         </div>
                         <span
                           className={`text-[10px] font-display font-bold px-1.5 py-0.5 rounded border ${
                             r.unlocked
-                              ? 'border-emerald-500/50 text-emerald-300 bg-emerald-950/50'
-                              : 'border-slate-800 text-slate-500 bg-slate-900/50'
+                              ? 'border-amber-400/60 text-amber-200 bg-amber-950/60'
+                              : 'border-stone-800 text-stone-500 bg-stone-900/50'
                           }`}
                         >
                           {r.unlocked ? '已達成' : '未解鎖'}
                         </span>
                       </div>
-                      <div className="text-xs text-slate-300 leading-snug">
+                      <div className="text-xs text-stone-300 leading-snug">
                         {r.requirement}
                       </div>
                     </div>
@@ -661,30 +694,36 @@ export default function App() {
               </div>
             )}
 
-            <div className="mt-8 text-left bg-slate-900/85 p-5 rounded-lg border border-slate-600/60 text-sm text-slate-300 leading-relaxed shadow-xl">
-              <div className="flex items-center gap-2 mb-2 text-emerald-400 font-bold uppercase">
+            <div className="mt-6 text-left ukiyo-scroll-card p-5 rounded-xl text-sm text-stone-200 leading-relaxed backdrop-blur-md">
+              <div className="flex items-center gap-2 mb-2 text-amber-300 font-bold uppercase font-calligraphy tracking-widest">
                 <Info size={16} /> 玩法說明
               </div>
-              <ol className="list-decimal pl-5 space-y-2">
+              <ol className="list-decimal pl-5 space-y-2 text-stone-300">
                 <li>
                   按住 <strong className="text-cyan-300">左半／A（←）</strong> 或{' '}
                   <strong className="text-amber-300">右半／D（→）</strong> 進入拔刀待機（
-                  <strong className="text-slate-300">Space／J</strong> 僅為中立格擋，無法反擊回血或破敵）。
+                  <strong className="text-stone-200">Space／J</strong> 僅為中立格擋，無法反擊回血或破敵）。
                 </li>
                 <li>
                   看敵人暗器路線：<span className="text-cyan-300">上偏＝左斬</span>、
                   <span className="text-amber-300">下偏＝右斬</span>。
                 </li>
                 <li>
-                  攻擊命中瞬間 <strong className="text-white">放開對應側</strong> 反擊。
+                  攻擊命中瞬間 <strong className="text-amber-100">放開對應側</strong> 反擊。
                 </li>
                 <li>
                   <strong className="text-rose-300">佯攻</strong>
                   ：紅閃後暗器消失——不要放開，看破得分。
                 </li>
-                <li>太早放開／錯邊＝受罰；太晚＝受傷。按 <kbd className="px-1 py-0.5 rounded bg-slate-800 text-slate-300 text-xs font-mono">R</kbd> 可快速再戰。</li>
+                <li>
+                  太早放開／錯邊＝受罰；太晚＝受傷。按{' '}
+                  <kbd className="px-1 py-0.5 rounded bg-stone-900 border border-amber-500/30 text-amber-200 text-xs font-mono">
+                    R
+                  </kbd>{' '}
+                  可快速再戰。
+                </li>
               </ol>
-              <p className="md:hidden text-emerald-400/90 text-xs mt-4 text-center">
+              <p className="md:hidden text-amber-300/90 text-xs mt-4 text-center">
                 觸控：按住左或右半螢幕待機，放開即反擊
               </p>
               <div className="mt-4">

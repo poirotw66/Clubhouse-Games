@@ -7,9 +7,10 @@
 :root {
   color-scheme: dark;
   --sr-emerald: #34d399;
+  --sr-cyan: #38bdf8;
   --sr-amber: #fbbf24;
-  --sr-deep: #05090a;
-  --sr-panel: rgba(8, 16, 12, 0.82);
+  --sr-deep: #04090e;
+  --sr-panel: rgba(6, 14, 20, 0.84);
 }
 
 html,
@@ -22,8 +23,8 @@ body,
 }
 
 body {
-  background: radial-gradient(1100px 560px at 50% -8%, #142317 0%, transparent 60%), var(--sr-deep);
-  color: #e6f1ea;
+  background: radial-gradient(1100px 560px at 50% -8%, #0d242a 0%, transparent 60%), var(--sr-deep);
+  color: #e6f4f1;
   font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
   overflow: hidden;
   touch-action: none;
@@ -36,8 +37,9 @@ body {
 
 .sr-glow-title {
   text-shadow:
-    0 0 18px rgba(52, 211, 153, 0.5),
-    0 0 40px rgba(251, 191, 36, 0.18);
+    0 0 20px rgba(52, 211, 153, 0.62),
+    0 0 42px rgba(56, 189, 248, 0.28),
+    0 2px 10px rgba(0, 0, 0, 0.75);
 }
 
 /* The body captures game gestures. Keep the full dispatch list scrollable by touch. */
@@ -46,60 +48,66 @@ body {
   touch-action: pan-y;
   overscroll-behavior-y: contain;
   background-color: var(--sr-deep);
-  background-position: center;
+  background-position: center top;
   background-repeat: no-repeat;
   background-size: cover;
 }
 
 .sr-title-hero {
   padding: 1.25rem 1.5rem;
-  border: 1px solid rgba(52, 211, 153, 0.28);
+  border: 1px solid rgba(52, 211, 153, 0.34);
   border-radius: 1.5rem;
-  background: linear-gradient(rgba(20, 48, 32, 0.55), rgba(20, 48, 32, 0.22));
-  backdrop-filter: blur(4px);
-  box-shadow: 0 0 40px rgba(52, 211, 153, 0.12);
+  background: linear-gradient(180deg, rgba(6, 22, 28, 0.62), rgba(4, 12, 18, 0.72));
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 0 44px rgba(16, 185, 129, 0.16),
+    inset 0 1px 0 rgba(103, 232, 249, 0.22);
 }
 
 .sr-panel {
   background: var(--sr-panel);
-  border: 1px solid rgba(74, 222, 128, 0.28);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(52, 211, 153, 0.26);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 10px 34px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(148, 163, 184, 0.08);
 }
 
 .sr-cta {
-  background: linear-gradient(120deg, #059669, #0d9488 55%, #ca8a04);
-  box-shadow: 0 0 24px rgba(5, 150, 105, 0.35);
+  background: linear-gradient(120deg, #059669, #0891b2 55%, #d97706);
+  box-shadow: 0 0 24px rgba(6, 182, 212, 0.34);
   transition: transform 120ms ease, box-shadow 120ms ease;
 }
 
 .sr-cta:hover {
   transform: translateY(-1px);
-  box-shadow: 0 0 32px rgba(5, 150, 105, 0.5);
+  box-shadow: 0 0 34px rgba(52, 211, 153, 0.52);
 }
 
 .sr-hud {
-  background: linear-gradient(180deg, rgba(5, 9, 10, 0.72), rgba(5, 9, 10, 0.28));
-  border-bottom: 1px solid rgba(52, 211, 153, 0.18);
-  backdrop-filter: blur(6px);
+  background: linear-gradient(180deg, rgba(3, 9, 14, 0.9), rgba(4, 11, 18, 0.72));
+  border-bottom: 1px solid rgba(52, 211, 153, 0.24);
+  backdrop-filter: blur(8px);
 }
 
 .sr-hud-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.2rem 0.55rem;
+  gap: 0.3rem;
+  padding: 0.22rem 0.6rem;
   border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(103, 232, 249, 0.22);
+  background: rgba(8, 18, 28, 0.78);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .sr-buffer {
   height: 0.65rem;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(10, 18, 28, 0.9);
+  border: 1px solid rgba(103, 232, 249, 0.22);
   overflow: hidden;
-  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.55);
 }
 
 .sr-buffer-fill {

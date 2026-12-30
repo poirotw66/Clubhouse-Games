@@ -117,21 +117,54 @@ export function riftArt(c: CanvasRenderingContext2D, g: Rift, reduced: boolean) 
     const a = project(z, direction),
       b = project(z + 3, direction);
     const danger = direction > 0;
-    const trim = danger ? '#ffb644' : '#72fdea';
+    const isChosen = !g.open || direction === g.selected || direction === 0;
+    const trim = danger ? '#ffb644' : '#34d399';
+    const railGlow = danger ? '#fbbf24' : '#67e8f9';
     const gate = g.gates.find((v) => Math.abs(v.at - g.metres - z) < 1.51);
     const hole = g.gates.some((v) => v.kind === 'jump' && Math.abs(v.at - g.metres - z) < 5);
     function stripe(l: number, r: number, color: string) {
       poly(color, a.x + a.k * l, a.y, a.x + a.k * r, a.y, b.x + b.k * r, b.y, b.x + b.k * l, b.y);
     }
     if (!hole) {
-      stripe(-65, 65, '#1a1b33');
-      box('#634259', a.x - 71 * a.k, a.y - 3 * a.k, 142 * a.k, 5 * a.k);
-      for (const d of [-1, 1]) {
-        stripe(39 * d, 49 * d, '#797493');
-        stripe(39 * d, 43 * d, '#fff3c2');
-        stripe(61 * d, 65 * d, trim);
+      // Dark night railbed & metallic sleeper tie
+      stripe(-67, 67, '#0d1426');
+      box('#3a334a', a.x - 71 * a.k, a.y - 3 * a.k, 142 * a.k, 5 * a.k);
+      box('#94a3b844', a.x - 52 * a.k, a.y - 3 * a.k, 104 * a.k, 1.4 * a.k);
+
+      // Active illuminated lane wash
+      if (isChosen) {
+        stripe(-36, 36, danger ? '#fbbf2418' : '#34d3991c');
       }
-      stripe(-1, 1, '#f4b65f');
+
+      // Metallic steel rails + glowing active rail crowns
+      for (const d of [-1, 1]) {
+        stripe(38 * d, 50 * d, '#64748b');
+        stripe(39 * d, 44 * d, isChosen ? '#f8fafc' : '#cbd5e1');
+        stripe(60 * d, 66 * d, isChosen ? trim : '#475569');
+        if (isChosen) {
+          stripe(43 * d, 46 * d, railGlow + 'cc');
+        }
+      }
+
+      // Animated directional chevron pulses along the currently switched path
+      const chevBucket = Math.floor((g.metres + z - t * 34) / 15);
+      if (isChosen && !reduced && Math.abs(((g.metres + z - t * 34) % 15 + 15) % 15) < 3.2 && chevBucket % 2 === 0) {
+        const w = 18 * a.k;
+        const h = 8 * a.k;
+        poly(
+          railGlow + 'bb',
+          a.x - w,
+          a.y,
+          a.x,
+          a.y - h,
+          a.x + w,
+          a.y,
+          a.x,
+          a.y - h * 0.45,
+        );
+      } else {
+        stripe(-1.2, 1.2, isChosen ? railGlow + '99' : '#f4b65f44');
+      }
     }
     if (!gate || gate.done) return;
     const k = a.k;
@@ -148,14 +181,14 @@ export function riftArt(c: CanvasRenderingContext2D, g: Rift, reduced: boolean) 
         poly('#ffe574', x - 17 * k, y, x, y - 21 * k, x + 17 * k, y, x, y - 10 * k);
       }
     } else {
-      for (const d of [-1, 1]) box('#24192f', a.x + (d * 67 - 6) * k, a.y - 116 * k, 12 * k, 116 * k);
+      for (const d of [-1, 1]) box('#1e1b33', a.x + (d * 67 - 6) * k, a.y - 116 * k, 12 * k, 116 * k);
       const bottom = a.y - (25 + Math.min(60, Math.max(0, z - 8) * 1.5)) * k;
-      box('#310f32', a.x - 79 * k, bottom - 46 * k, 158 * k, 46 * k);
-      box('#ff4470', a.x - 79 * k, bottom - 5 * k, 158 * k, 5 * k);
+      box('#2a0d2e', a.x - 79 * k, bottom - 46 * k, 158 * k, 46 * k);
+      box('#f43f5e', a.x - 79 * k, bottom - 5 * k, 158 * k, 5 * k);
       for (let i = -2; i <= 2; i++) {
         const x = a.x + i * 28 * k;
         poly(
-          '#ff7794',
+          '#fb7185',
           x - 13 * k,
           bottom - 35 * k,
           x,
@@ -182,47 +215,79 @@ export function riftArt(c: CanvasRenderingContext2D, g: Rift, reduced: boolean) 
     } else route(z, g.routes[leg] ?? 0);
   }
   if (g.open) {
-    // Highlight the selected rail before the two branches diverge.
-    const { x, y } = project(Math.max(0, LOCK - g.offset), g.selected);
-    poly('#fff3b1', x - 12, y - 30, x + 12, y - 30, x, y - 12);
+    // Glowing interlocking switch signal beacons before the two branches diverge
+    const lockZ = Math.max(0, LOCK - g.offset);
+    const selPt = project(lockZ, g.selected);
+    const altPt = project(lockZ, -g.selected);
+    const beaconPulse = reduced ? 1 : 0.75 + 0.25 * sin(t * 14);
+    circle(`rgba(52, 211, 153, ${0.3 * beaconPulse})`, selPt.x, selPt.y - 24, 18);
+    poly('#6ee7b7', selPt.x - 13, selPt.y - 34, selPt.x + 13, selPt.y - 34, selPt.x, selPt.y - 12);
+    circle('#fb718566', altPt.x, altPt.y - 22, 9);
+    circle('#fecdd3', altPt.x, altPt.y - 22, 3.5);
   }
   if (g.speed >= 38 && !reduced)
     for (let i = 0; i < 24; i++) {
       const u = (i / 24 + t * 1.6) % 1;
       const d = (i % 2 ? 1 : -1) * (85 + ((i * 131) % 300));
       const y = horizon + 390 * u;
-      poly('#ffefb47e', half + d * u, y, half + d * u + 2, y, half + d * (u + 0.1), y + 39);
+      poly('#67e8f970', half + d * u, y, half + d * u + 2, y, half + d * (u + 0.1), y + 39);
     }
   const bounce = sin((g.animation / 0.78) * PI);
   const jump = g.pose === 'jump' ? bounce * 82 : 0;
+
+  // Volumetric headlight cone projecting onto the night rails ahead of the locomotive
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  const beamOriginY = feet - jump - 26;
+  const coneGrad = c.createLinearGradient(half, beamOriginY, half, horizon + 44);
+  coneGrad.addColorStop(0, 'rgba(254, 249, 195, 0.34)');
+  coneGrad.addColorStop(0.45, g.branch === 1 ? 'rgba(251, 191, 36, 0.14)' : 'rgba(103, 232, 249, 0.16)');
+  coneGrad.addColorStop(1, 'rgba(103, 232, 249, 0)');
+  c.fillStyle = coneGrad;
+  c.beginPath();
+  c.moveTo(half - 16, beamOriginY);
+  c.lineTo(half + 16, beamOriginY);
+  c.lineTo(half + 92, horizon + 44);
+  c.lineTo(half - 92, horizon + 44);
+  c.closePath();
+  c.fill();
+  c.restore();
+
   if (g.eta > 0.13) {
-    c.fillStyle = '#0e0a25bb';
+    c.fillStyle = '#0a081fbb';
     c.beginPath();
-    c.ellipse(half, feet, 39, 11, 0, 0, PI * 2);
+    c.ellipse(half, feet, 41, 11, 0, 0, PI * 2);
     c.fill();
   }
   c.save();
   c.translate(half, feet - jump + sin(t * 25) * 1.1);
   if (g.pose === 'duck') c.scale(1.2, 1 - 0.56 * bounce);
-  const accent = g.branch === 1 ? '#ffad45' : '#66fde2';
-  // Racing capsule, pilot, retractable side fins and exhaust.
-  poly('#14213c', -35, -11, -25, -35, 25, -35, 35, -11, 23, 0, -23, 0);
-  poly('#ff7752', -29, -17, -19, -37, 19, -37, 29, -17, 21, -7, -21, -7);
-  circle('#fce4ad', 0, -43, 16);
-  circle('#243357', 0, -45, 14);
+  const accent = g.branch === 1 ? '#fbbf24' : '#34d399';
+  // High-speed night rail capsule, illuminated pilot visor, fins, and crimson taillight streaks
+  poly('#0f172a', -37, -11, -26, -36, 26, -36, 37, -11, 24, 0, -24, 0);
+  poly('#1e293b', -31, -17, -20, -38, 20, -38, 31, -17, 22, -7, -22, -7);
+  circle('#e0f2fe', 0, -43, 16);
+  circle('#0f172a', 0, -45, 14);
   box(accent, -13, -49, 26, 5);
-  box('#152042', -14, -24, 28, 14);
+  box('#091326', -14, -24, 28, 14);
   for (const d of [-1, 1]) {
-    poly(accent, d * 19, -20, d * 43, -31, d * 32, -6, d * 22, -3);
-    circle('#121127', d * 22, -9, 8);
-    circle('#ffead1', d * 22, -9, 5);
-    poly(accent + 'bd', d * 16, -6, d * 28, -6, d * 22, 26 + sin(t * 40) * 8);
+    poly(accent, d * 19, -20, d * 44, -31, d * 32, -6, d * 22, -3);
+    circle('#0f172a', d * 22, -9, 8.5);
+    // Glowing crimson taillight emitters + twin streak plasma trails
+    circle('#f43f5e', d * 22, -9, 5.5);
+    circle('#ffe4e6', d * 22, -9, 2.5);
+    poly('#f43f5ecc', d * 17, -6, d * 27, -6, d * 22, 34 + sin(t * 44) * 9);
+    poly(accent + '99', d * 19, -6, d * 25, -6, d * 22, 22 + sin(t * 36) * 6);
   }
-  box('#ffe792', -10, -18, 20, 4);
+  box('#fef08a', -11, -18, 22, 4);
   c.restore();
-  if (g.damage && !reduced) {
-    c.strokeStyle = '#ff4b7277';
-    c.lineWidth = 20;
+
+  // Pulsing crimson warning strobe on damage or imminent hazard
+  const imminentHazard = g.eta <= 0.48 && g.eta >= 0.08 && g.pose !== g.next?.kind;
+  if ((g.damage || imminentHazard) && !reduced) {
+    const pulse = g.damage ? 0.55 : 0.22 + 0.22 * Math.abs(sin(t * 16));
+    c.strokeStyle = `rgba(244, 63, 94, ${pulse})`;
+    c.lineWidth = g.damage ? 22 : 12;
     c.strokeRect(0, 0, width, height);
   }
 }

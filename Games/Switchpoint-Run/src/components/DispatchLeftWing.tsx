@@ -53,14 +53,16 @@ export const DispatchLeftWing: React.FC<Props> = ({ state: s }) => {
         </p>
 
         {/* Runner Tactical Badge */}
-        <div className="mt-2.5 flex items-center gap-2.5 rounded-lg border border-emerald-500/25 bg-emerald-950/20 p-2">
-          <img
-            src={`${import.meta.env.BASE_URL}runners/${runner.id}.jpg`}
-            alt={runner.name}
-            className="h-10 w-10 shrink-0 rounded-md border border-emerald-400/40 object-cover shadow"
-          />
-          <div className="flex flex-col text-left">
-            <span className="text-xs font-bold text-emerald-200">{runner.name}</span>
+        <div className="mt-2.5 flex items-center gap-2.5 rounded-lg border border-emerald-400/30 bg-emerald-950/25 p-2">
+          <div className="relative h-11 w-16 shrink-0 overflow-hidden rounded-md border border-emerald-400/45 bg-slate-950 shadow">
+            <img
+              src={`${import.meta.env.BASE_URL}runners/${runner.id}.jpg`}
+              alt={runner.name}
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <div className="flex flex-col text-left min-w-0">
+            <span className="text-xs font-bold text-emerald-200 truncate">{runner.name}</span>
             <span className="text-[10px] text-slate-400 line-clamp-1">{runner.blurb}</span>
           </div>
         </div>

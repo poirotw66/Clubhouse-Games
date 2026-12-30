@@ -98,10 +98,11 @@ export function CockpitHud({
       <SpeedWarpCanvas
         speed={hud.speed}
         boosting={boosting}
-        dashing={hud.dashCd > 2.5}
+        dashing={hud.toast === 'dash' || hud.dashCd > 2.2}
         fever={hud.fever}
         overdrive={overdriveActive}
         slipstreaming={hud.slipstreaming}
+        nearMiss={flash}
         active={visible}
       />
 

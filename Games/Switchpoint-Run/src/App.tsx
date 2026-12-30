@@ -44,8 +44,10 @@ import { createRun, finalScore, step } from './game/engine';
 import {
   createFx,
   prefersReducedMotion,
+  triggerBranchClear,
   triggerCombo,
   triggerHit,
+  triggerLaneSwitch,
   triggerNearMiss,
   triggerPickup,
   triggerSwitch,
@@ -156,6 +158,8 @@ export default function App(): React.ReactElement {
     buffer: number;
     active: boolean;
     resolvedObs: number;
+    lane: number;
+    routeScore: number;
   } | null>(null);
 
   useEffect(() => {
@@ -474,8 +478,14 @@ export default function App(): React.ReactElement {
         buffer: next.buffer,
         active: Boolean(next.activeBranch),
         resolvedObs,
+        lane: next.lane,
+        routeScore: next.routeScore,
       };
       return;
+    }
+
+    if (next.lane !== prev.lane && next.hitsTotal === prev.hits) {
+      triggerLaneSwitch(fx, px, py, '#34d399');
     }
 
     if (next.hitsTotal > prev.hits) {
@@ -489,8 +499,16 @@ export default function App(): React.ReactElement {
       );
     }
     if (next.branchesCleared > prev.branches) {
+      const gained = Math.max(12, next.routeScore - prev.routeScore);
+      const clean = next.hitsTotal === prev.hits && gained > 12;
+      triggerBranchClear(fx, px, py, gained, clean);
       playScore();
       haptic('success', 0.7);
+      addLog(
+        clean ? `支線無傷通關！路線評價 +${gained}` : `支線通過！路線評價 +${gained}`,
+        'score',
+        next.elapsed,
+      );
     }
     if (!prev.active && next.activeBranch) {
       triggerSwitch(fx, px, py - 40, '#34d399');
@@ -545,6 +563,8 @@ export default function App(): React.ReactElement {
       buffer: next.buffer,
       active: Boolean(next.activeBranch),
       resolvedObs,
+      lane: next.lane,
+      routeScore: next.routeScore,
     };
   }, [addLog]);
 
@@ -585,6 +605,8 @@ export default function App(): React.ReactElement {
             resolvedObs: before.activeBranch
               ? before.activeBranch.obstacles.filter((o) => o.resolved).length
               : 0,
+            lane: before.lane,
+            routeScore: before.routeScore,
           },
           next,
         );
@@ -702,10 +724,10 @@ export default function App(): React.ReactElement {
   if (screen === 'menu') {
     return (
       <div
-        className="sr-title-shell h-dvh flex flex-col items-center justify-start gap-4 p-4 sm:p-6 text-center overflow-y-auto"
+        className="sr-title-shell h-dvh flex flex-col items-center justify-start gap-4 p-4 sm:p-6 text-center overflow-y-auto overflow-x-hidden"
         style={{
           backgroundImage: [
-            'linear-gradient(rgba(5, 9, 10, 0.65), rgba(5, 9, 10, 0.94))',
+            'linear-gradient(180deg, rgba(4, 10, 15, 0.40) 0%, rgba(4, 10, 15, 0.74) 44%, rgba(3, 7, 12, 0.95) 100%)',
             `url(${import.meta.env.BASE_URL}title-bg.jpg)`,
           ].join(', '),
         }}
@@ -714,27 +736,29 @@ export default function App(): React.ReactElement {
 
         {/* Dispatch Operations Center Header */}
         <header className="sr-title-hero w-full max-w-3xl mt-12 sm:mt-8">
-          <div className="flex items-center justify-between border-b border-emerald-500/20 pb-2 mb-3">
-            <div className="flex items-center gap-2">
-              <span className="relative flex h-2 w-2">
+          <div className="flex items-center justify-between gap-2 border-b border-emerald-400/25 pb-2 mb-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400 shadow-[0_0_8px_#34d399]" />
               </span>
-              <span className="text-[11px] font-mono tracking-widest text-emerald-300 uppercase">
-                中央鐵道調度所 · 即時運轉監控中心
+              <span className="text-[11px] font-mono tracking-widest text-emerald-300 uppercase truncate">
+                中央鐵道調度所 · 夜間高速運轉監控中心
               </span>
             </div>
-            <span className="text-[10px] font-mono text-slate-400">DISPATCH-HQ</span>
+            <span className="shrink-0 text-[10px] font-mono tracking-widest text-cyan-300/80 px-2 py-0.5 rounded border border-cyan-400/25 bg-cyan-950/40">
+              DISPATCH-HQ
+            </span>
           </div>
 
-          <h1 className="sr-display sr-glow-title text-3xl sm:text-5xl font-black tracking-wider text-emerald-200">
+          <h1 className="sr-display sr-glow-title text-3xl sm:text-5xl font-black tracking-wider text-emerald-100">
             岔道疾走
           </h1>
-          <p className="mt-1 text-slate-400 text-xs sm:text-sm font-sans tracking-wide">
-            SWITCHPOINT RUN · 鐵道路線抉擇與追越逃逸系統
+          <p className="mt-1.5 text-slate-300 text-xs sm:text-sm font-sans tracking-wide">
+            SWITCHPOINT RUN · 夜間高速鐵道路線抉擇與追越逃逸系統
           </p>
           <div className="mt-3 flex justify-center">
-            <span className="text-xs text-emerald-300/90 font-medium bg-emerald-950/60 border border-emerald-500/30 rounded-full py-1 px-4 shadow-[0_0_12px_rgba(52,211,153,0.15)]">
+            <span className="text-xs text-emerald-200 font-medium bg-emerald-950/75 border border-emerald-400/35 rounded-full py-1 px-4 shadow-[0_0_16px_rgba(52,211,153,0.2)]">
               「距離不是靠跑，是靠選對路線。」
             </span>
           </div>
@@ -751,44 +775,108 @@ export default function App(): React.ReactElement {
           <button type="button" onClick={() => setScreen('pursuit')}>開始車距演練 <span aria-hidden="true">→</span></button>
         </section>
 
-        {/* Fleet & Resource Telemetry Bar */}
-        <div className="sr-panel rounded-2xl px-5 py-3.5 w-full max-w-3xl flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-4 sm:gap-6">
-            <div>
-              <span className="text-slate-400 text-[10px] block">儲備鐵道螺栓</span>
-              <span className="font-mono font-bold text-amber-300 text-base">
-                {meta.bolts.toLocaleString('zh-Hant')}{' '}
-                <span className="text-xs text-amber-400/80">螺栓</span>
-              </span>
+        {/* Fleet & Resource Telemetry Bar + 4-Locomotive Showcase */}
+        <div className="sr-panel rounded-2xl p-4 sm:p-5 w-full max-w-3xl flex flex-col gap-3.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-4 sm:gap-6 text-left">
+              <div>
+                <span className="text-slate-400 text-[10px] block">儲備鐵道螺栓</span>
+                <span className="font-mono font-bold text-amber-300 text-base tabular-nums">
+                  {meta.bolts.toLocaleString('zh-Hant')}{' '}
+                  <span className="text-xs text-amber-400/80">螺栓</span>
+                </span>
+              </div>
+              <div className="border-l border-white/10 pl-4 sm:pl-6">
+                <span className="text-slate-400 text-[10px] block">自由最佳紀錄</span>
+                <span className="font-mono text-slate-200 tabular-nums">
+                  {bestDistance > 0 || bestScore > 0 ? (
+                    <>
+                      <b className="text-emerald-400">{bestDistance.toLocaleString('zh-Hant')}m</b>
+                      {' / '}
+                      <b className="text-sky-300">{bestScore.toLocaleString('zh-Hant')}分</b>
+                    </>
+                  ) : (
+                    '尚未發車'
+                  )}
+                </span>
+              </div>
             </div>
-            <div className="border-l border-white/10 pl-4 sm:pl-6">
-              <span className="text-slate-400 text-[10px] block">自由最佳紀錄</span>
-              <span className="font-mono text-slate-200">
-                {bestDistance > 0 || bestScore > 0 ? (
-                  <>
-                    <b className="text-emerald-400">{bestDistance.toLocaleString('zh-Hant')}m</b>
-                    {' / '}
-                    <b className="text-sky-300">{bestScore.toLocaleString('zh-Hant')}分</b>
-                  </>
-                ) : (
-                  '尚未發車'
-                )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 text-[11px] font-semibold">
+                編組：{selectedRunner.name}
               </span>
+              <span className="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/35 text-sky-200 text-[11px] font-semibold">
+                路線：{selectedTheme.name}
+              </span>
+              {meta.equippedModifiers.length > 0 && (
+                <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/35 text-amber-200 text-[11px] font-semibold">
+                  修飾：{meta.equippedModifiers.length} 項
+                </span>
+              )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold">
-              車輛：{selectedRunner.name}
-            </span>
-            <span className="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[11px] font-semibold">
-              主題：{selectedTheme.name}
-            </span>
-            {meta.equippedModifiers.length > 0 && (
-              <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-semibold">
-                修飾：{meta.equippedModifiers.length} 項作用中
-              </span>
-            )}
+          {/* Sleek 4-Locomotive Fleet Preview Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-white/10">
+            {RUNNERS.map((runner) => {
+              const unlocked = meta.unlockedRunners.includes(runner.id);
+              const selected = meta.selectedRunnerId === runner.id;
+              return (
+                <button
+                  key={runner.id}
+                  type="button"
+                  onClick={() => {
+                    if (unlocked) {
+                      const next = selectRunner(meta, runner.id);
+                      if (next) {
+                        setMeta(next);
+                        playMove();
+                      }
+                    } else {
+                      setShowGarage(true);
+                    }
+                  }}
+                  className={`group relative flex flex-col overflow-hidden rounded-xl border text-left transition-all cursor-pointer ${
+                    selected
+                      ? 'border-emerald-400/80 bg-emerald-950/45 shadow-[0_0_16px_rgba(52,211,153,0.22)]'
+                      : unlocked
+                        ? 'border-white/15 bg-slate-900/65 hover:border-cyan-400/50'
+                        : 'border-white/10 bg-slate-950/60 opacity-80 hover:opacity-100 hover:border-amber-400/45'
+                  }`}
+                >
+                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-950">
+                    <img
+                      src={`${import.meta.env.BASE_URL}runners/${runner.id}.jpg`}
+                      alt={runner.name}
+                      className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 ${
+                        unlocked ? '' : 'grayscale-[35%] brightness-75'
+                      }`}
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent" />
+                    <span
+                      className={`absolute top-1.5 right-1.5 rounded px-1.5 py-0.5 text-[9px] font-mono font-bold tracking-wide ${
+                        selected
+                          ? 'bg-emerald-500/90 text-slate-950'
+                          : unlocked
+                            ? 'bg-slate-900/85 text-cyan-200 border border-cyan-400/35'
+                            : 'bg-slate-950/85 text-amber-300 border border-amber-400/40'
+                      }`}
+                    >
+                      {selected ? '出勤中' : unlocked ? '待機' : `${runner.cost} 螺栓`}
+                    </span>
+                  </div>
+                  <div className="px-2 py-1.5 min-w-0">
+                    <div className="text-[11px] font-bold text-slate-100 truncate">
+                      {runner.name}
+                    </div>
+                    <div className="text-[9.5px] font-mono text-slate-400 truncate">
+                      速×{runner.speedMul.toFixed(2)} · 緩×{runner.maxBufferMul.toFixed(2)}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -1193,16 +1281,21 @@ export default function App(): React.ReactElement {
       )}
 
       {/* Top HUD Command Strip */}
-      <div className="sr-hud shrink-0 px-3 pt-16 pb-2 max-[641px]:pt-3 flex items-center justify-between text-xs sm:text-sm text-slate-300">
-        <div className="flex gap-2 flex-wrap items-center">
+      <div className="sr-hud shrink-0 px-3 pt-16 pb-2 max-[641px]:pt-3 flex items-center justify-between gap-2 text-xs sm:text-sm text-slate-300">
+        <div className="flex gap-1.5 sm:gap-2 flex-wrap items-center min-w-0">
           <span className="sr-hud-chip">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                isEmergency ? 'bg-rose-400 animate-ping' : 'bg-emerald-400 shadow-[0_0_6px_#34d399]'
+              }`}
+            />
             距離{' '}
-            <b className="text-slate-100 tabular-nums">{Math.round(s?.distance ?? 0)}m</b>
+            <b className="text-slate-100 font-mono tabular-nums">{Math.round(s?.distance ?? 0)}m</b>
           </span>
           <span className="sr-hud-chip">
-            分數 <b className="text-emerald-300 tabular-nums">{s ? finalScore(s) : 0}</b>
+            分數 <b className="text-emerald-300 font-mono tabular-nums">{s ? finalScore(s) : 0}</b>
           </span>
-          <span className="sr-hud-chip text-slate-400">{modeLabel}</span>
+          <span className="sr-hud-chip text-cyan-200/80 border-cyan-500/25">{modeLabel}</span>
           {activeChallenge && (
             <span className="sr-hud-chip text-sky-200">
               {activeChallenge.name}
@@ -1210,14 +1303,14 @@ export default function App(): React.ReactElement {
             </span>
           )}
         </div>
-        <div className="flex gap-2 flex-wrap justify-end items-center">
+        <div className="flex gap-1.5 sm:gap-2 flex-wrap justify-end items-center shrink-0">
           <span className="sr-hud-chip">
-            倍率 <b className="text-amber-300">×{(s?.scoreMult ?? 1).toFixed(2)}</b>
+            倍率 <b className="text-amber-300 font-mono tabular-nums">×{(s?.scoreMult ?? 1).toFixed(2)}</b>
           </span>
           <span className={`sr-hud-chip${comboFlash > 0 ? ' sr-combo-pop' : ''}`}>
-            連擊 <b className="text-sky-300 tabular-nums">{s?.noHitStreak ?? 0}</b>
+            連擊 <b className="text-sky-300 font-mono tabular-nums">{s?.noHitStreak ?? 0}</b>
           </span>
-          <span className="sr-hud-chip hidden sm:inline-flex text-amber-300 font-mono">
+          <span className="sr-hud-chip hidden sm:inline-flex text-amber-300 font-mono tabular-nums">
             +{estBolts} 螺栓
           </span>
           <button
@@ -1233,13 +1326,29 @@ export default function App(): React.ReactElement {
       </div>
 
       {/* Top Buffer Indicator Bar */}
-      <div className="shrink-0 px-3 pb-1.5 bg-slate-950/70">
-        <div className="mb-0.5 flex justify-between text-[10px] text-slate-400">
-          <span className="font-semibold">列車間隔</span>
-          {s && <span className="text-xs font-bold text-amber-200">
-            第 {s.lane + 1} 股道 {upcomingAction(s)}
-          </span>}
-          <span className={bufferTone}>{Math.round(bufferPct)}%</span>
+      <div className="shrink-0 px-3 pb-1.5 bg-slate-950/85 border-b border-emerald-500/15">
+        <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px] text-slate-400">
+          <span className="font-semibold tracking-wider text-slate-300">列車追越間隔</span>
+          {s && (() => {
+            const actionHint = upcomingAction(s);
+            const isClosedWarn = actionHint === obstacleHints.closed;
+            return (
+              <span
+                className={`text-xs font-bold tracking-wide truncate ${
+                  isClosedWarn
+                    ? 'text-rose-300 animate-pulse'
+                    : actionHint
+                      ? 'text-amber-200'
+                      : 'text-emerald-200'
+                }`}
+              >
+                第 {s.lane + 1} 股道 {actionHint ? `· ${actionHint}` : '· 暢通'}
+              </span>
+            );
+          })()}
+          <span className={`font-mono font-bold tabular-nums ${bufferTone}`}>
+            {Math.round(bufferPct)}%
+          </span>
         </div>
         <div className="sr-buffer">
           <div

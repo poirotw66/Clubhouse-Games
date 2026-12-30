@@ -92,15 +92,28 @@ function collect(bricks: Brick[], yaw: number, scale: number): Drawable[] {
       if (camY <= 0.001) continue;
 
       const lambert = Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
-      const brightness = 0.62 + 0.5 * lambert;
+      const brightness = 0.62 + 0.52 * lambert;
+      const isTop = face.n[2] === 1;
       const fill = shade(b.color, brightness);
+      const fillHi = shade(b.color, brightness * (isTop ? 1.18 : 1.1));
+      const fillLo = shade(b.color, brightness * 0.88);
+      const edgeStroke = shade(b.color, brightness * 0.72);
+      const specAlpha = isTop ? 0.34 : lambert > 0.38 ? 0.2 : 0;
 
       const pts: Projected[] = [];
       let depth = 0;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
       for (const c of face.corners) {
         const p = project(b.x + c[0] * hw, b.y + c[1] * hd, b.z + c[2] * hh, cy, sy);
         pts.push(p);
         depth += p.depth;
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
       }
       depth /= 4;
 
@@ -111,11 +124,38 @@ function collect(bricks: Brick[], yaw: number, scale: number): Drawable[] {
           ctx.moveTo(pts[0].x * scale, pts[0].y * scale);
           for (let i = 1; i < 4; i++) ctx.lineTo(pts[i].x * scale, pts[i].y * scale);
           ctx.closePath();
-          ctx.fillStyle = fill;
+
+          if (maxX - minX > 0.05 || maxY - minY > 0.05) {
+            const grad = ctx.createLinearGradient(
+              minX * scale,
+              minY * scale,
+              maxX * scale,
+              maxY * scale,
+            );
+            grad.addColorStop(0, fillHi);
+            grad.addColorStop(0.55, fill);
+            grad.addColorStop(1, fillLo);
+            ctx.fillStyle = grad;
+          } else {
+            ctx.fillStyle = fill;
+          }
           ctx.fill();
-          ctx.strokeStyle = shade(b.color, brightness * 0.78);
+
+          ctx.strokeStyle = edgeStroke;
           ctx.lineWidth = Math.max(0.6, scale * 0.045);
           ctx.stroke();
+
+          // Glossy molded-plastic bevel catchlight along the lit upper edge.
+          if (specAlpha > 0) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x * scale, pts[0].y * scale);
+            ctx.lineTo(pts[1].x * scale, pts[1].y * scale);
+            ctx.strokeStyle = `rgba(255, 255, 255, ${specAlpha})`;
+            ctx.lineWidth = Math.max(0.5, scale * 0.055);
+            ctx.stroke();
+            ctx.restore();
+          }
         },
       });
     }
@@ -137,21 +177,57 @@ function collect(bricks: Brick[], yaw: number, scale: number): Drawable[] {
         const by = base.y * scale;
         const tx = top.x * scale;
         const ty = top.y * scale;
+        const studDark = shade(b.color, 0.68);
+        const studMid = shade(b.color, 1.06);
+        const studRight = shade(b.color, 0.78);
+        const studTop = shade(b.color, 1.24);
+        const studRim = shade(b.color, 0.82);
         out.push({
           depth: top.depth + 0.01,
           paint: (ctx) => {
-            ctx.fillStyle = shade(b.color, 0.78);
+            // Subtle contact shadow ring at the stud base.
+            ctx.beginPath();
+            ctx.ellipse(bx, by + ry * 0.12, rx * 1.08, ry * 1.15, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+            ctx.fill();
+
+            // Cylindrical stud wall with 3-stop plastic specular wrap.
+            const wallGrad = ctx.createLinearGradient(bx - rx, by, bx + rx, by);
+            wallGrad.addColorStop(0, studDark);
+            wallGrad.addColorStop(0.32, studMid);
+            wallGrad.addColorStop(1, studRight);
+            ctx.fillStyle = wallGrad;
             ctx.beginPath();
             ctx.moveTo(bx - rx, by);
-            ctx.lineTo(bx + rx, by);
+            ctx.ellipse(bx, by, rx, ry, 0, Math.PI, 0, true);
             ctx.lineTo(tx + rx, ty);
             ctx.lineTo(tx - rx, ty);
             ctx.closePath();
             ctx.fill();
+
+            // Glossy stud cap with subtle rim & specular highlight dot.
             ctx.beginPath();
             ctx.ellipse(tx, ty, rx, ry, 0, 0, Math.PI * 2);
-            ctx.fillStyle = shade(b.color, 1.18);
+            ctx.fillStyle = studTop;
             ctx.fill();
+            ctx.strokeStyle = studRim;
+            ctx.lineWidth = Math.max(0.45, scale * 0.03);
+            ctx.stroke();
+
+            if (rx >= 1.5) {
+              ctx.beginPath();
+              ctx.ellipse(
+                tx - rx * 0.24,
+                ty - ry * 0.18,
+                rx * 0.34,
+                Math.max(0.45, ry * 0.34),
+                0,
+                0,
+                Math.PI * 2,
+              );
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+              ctx.fill();
+            }
           },
         });
       }

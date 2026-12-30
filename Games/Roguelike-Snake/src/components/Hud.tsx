@@ -207,11 +207,11 @@ export function Hud({ hud, seedLabel, onOpenLore }: HudProps) {
             <span
               key={id}
               title={RELIC_BY_ID[id].text}
-              className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-800/70 px-2 py-0.5 text-xs"
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-slate-900/85 px-2 py-0.5 text-xs"
             >
               <RelicIcon
                 id={id}
-                className="w-4 h-4 rounded object-cover"
+                className="w-4 h-4 rounded-sm object-cover border border-amber-300/35"
                 fallbackClassName="text-[10px]"
               />
               {RELIC_BY_ID[id].name}

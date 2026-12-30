@@ -91,12 +91,34 @@ function ItemSlot({
   }, [item, roll, spinning]);
 
   const bricks = useMemo(() => itemIconBricks(shown), [shown]);
+  const slotRef = useRef<HTMLDivElement>(null);
+  const prevSettled = useRef(false);
+
+  useEffect(() => {
+    const settled = Boolean(item && !spinning);
+    if (settled && !prevSettled.current && slotRef.current) {
+      slotRef.current.animate(
+        [
+          {transform: 'scale(1.22)', boxShadow: '0 0 32px rgba(250,204,21,0.95)'},
+          {transform: 'scale(0.96)', boxShadow: '0 0 18px rgba(250,204,21,0.55)'},
+          {transform: 'scale(1)', boxShadow: '0 0 14px rgba(250,204,21,0.35)'},
+        ],
+        {duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)'},
+      );
+    }
+    prevSettled.current = settled;
+  }, [item, spinning]);
 
   return (
     <div className="flex flex-col items-center">
       <div
-        className={`relative grid h-20 w-20 place-items-center rounded-2xl border-2 bg-slate-900/70 backdrop-blur-sm ${
-          item && !spinning ? 'border-amber-400' : 'border-white/25'
+        ref={slotRef}
+        className={`relative grid h-20 w-20 place-items-center rounded-2xl border-2 bg-slate-900/75 backdrop-blur-sm transition-colors ${
+          item && !spinning
+            ? 'border-amber-400 shadow-[0_0_16px_rgba(250,204,21,0.4)]'
+            : spinning
+              ? 'border-sky-300/80 shadow-[0_0_14px_rgba(56,189,248,0.45)]'
+              : 'border-white/25'
         }`}
       >
         {item || spinning ? (
@@ -110,7 +132,7 @@ function ItemSlot({
           </span>
         )}
       </div>
-      <span className="mt-1 text-[11px] font-bold text-white/80 drop-shadow">
+      <span className="mt-1 text-[11px] font-bold text-white/85 drop-shadow">
         {item && !spinning ? ITEM_LABEL[item] : '道具'}
       </span>
     </div>
@@ -132,19 +154,22 @@ export function Hud({
   minimapRef: React.RefObject<HTMLCanvasElement | null>;
 }) {
   const lapFlashRef = useRef<HTMLDivElement>(null);
+  const lapActive = snap.lapFlash > 0;
+  const isFinalLap = snap.lap === snap.laps && snap.laps > 1;
 
   useEffect(() => {
     const el = lapFlashRef.current;
-    if (!el || snap.lapFlash <= 0) return;
+    if (!el || !lapActive) return;
     el.animate(
       [
-        {opacity: 0, transform: 'scale(0.8)'},
-        {opacity: 1, transform: 'scale(1)'},
-        {opacity: 0, transform: 'scale(1.1)'},
+        {opacity: 0, transform: 'scale(0.76) translateY(8px)'},
+        {opacity: 1, transform: 'scale(1.04) translateY(0)'},
+        {opacity: 1, transform: 'scale(1) translateY(0)', offset: 0.72},
+        {opacity: 0, transform: 'scale(1.08) translateY(-6px)'},
       ],
-      {duration: 1200, easing: 'ease-out'},
+      {duration: 1350, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards'},
     );
-  }, [snap.lapFlash]);
+  }, [lapActive, snap.lap]);
 
   return (
     <div className="pointer-events-none absolute inset-0 select-none">
@@ -272,19 +297,27 @@ export function Hud({
       {snap.driftFill > 0 && (
         <div className="kart-charge absolute bottom-16 left-1/2 w-48 -translate-x-1/2">
           <p
-            className="mb-1 text-center text-xs font-black tracking-wider drop-shadow"
+            className="mb-1 text-center text-xs font-black tracking-wider drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
             style={{color: DRIFT_COLOR[snap.driftLevel] ?? '#94a3b8'}}
           >
             {DRIFT_LABEL[snap.driftLevel] ?? '蓄力'}
             {snap.driftLevel >= 3 ? ' MAX' : ''}
           </p>
-          <div className="h-3 overflow-hidden rounded-full border border-white/20 bg-slate-950/60">
+          <div className="h-3 overflow-hidden rounded-full border border-white/25 bg-slate-950/70 p-[1px]">
             <div
               className="h-full rounded-full transition-[width] duration-75"
               style={{
                 width: `${Math.max(6, snap.driftFill * 100)}%`,
-                background: DRIFT_COLOR[snap.driftLevel] ?? '#94a3b8',
-                boxShadow: snap.driftLevel > 0 ? `0 0 10px ${DRIFT_COLOR[snap.driftLevel]}` : undefined,
+                background:
+                  snap.driftLevel >= 3
+                    ? 'linear-gradient(90deg, #a855f7, #ec4899, #facc15, #38bdf8, #c084fc)'
+                    : DRIFT_COLOR[snap.driftLevel] ?? '#94a3b8',
+                boxShadow:
+                  snap.driftLevel >= 3
+                    ? '0 0 14px rgba(232, 121, 249, 0.95)'
+                    : snap.driftLevel > 0
+                      ? `0 0 10px ${DRIFT_COLOR[snap.driftLevel]}`
+                      : undefined,
               }}
             />
           </div>
@@ -295,7 +328,19 @@ export function Hud({
       {snap.phase === 'countdown' && (
         <div className="absolute inset-0 grid place-items-center">
           <div className="text-center">
-            <p className="text-8xl font-black text-white drop-shadow-[0_4px_0_rgba(0,0,0,0.4)]">
+            <p
+              className={`text-8xl font-black italic tracking-tight drop-shadow-[0_6px_0_rgba(2,6,23,0.75)] ${
+                snap.countdown > 3
+                  ? 'text-white'
+                  : snap.countdown > 2
+                    ? 'text-rose-400'
+                    : snap.countdown > 1
+                      ? 'text-amber-300'
+                      : snap.countdown > 0
+                        ? 'text-yellow-200'
+                        : 'text-emerald-300'
+              }`}
+            >
               {snap.countdown > 3
                 ? '準備'
                 : snap.countdown > 0
@@ -303,7 +348,7 @@ export function Hud({
                   : 'GO!'}
             </p>
             {snap.countdown > 0 && snap.countdown <= 0.95 && (
-              <p className="mt-1 rounded-full bg-amber-400/90 px-3 py-0.5 text-xs font-black tracking-wider text-slate-950 shadow">
+              <p className="mt-2 inline-block rounded-full border border-amber-200 bg-amber-400/95 px-3.5 py-1 text-xs font-black tracking-wider text-slate-950 shadow-[0_0_20px_rgba(250,204,21,0.8)]">
                 ⚡ 現在按住油門可觸發完美起跑！
               </p>
             )}
@@ -311,14 +356,55 @@ export function Hud({
         </div>
       )}
 
-      {/* Lap banner */}
-      {snap.lapFlash > 0 && (
-        <div ref={lapFlashRef} className="absolute inset-x-0 top-1/3 grid place-items-center">
-          <div className="rounded-xl bg-amber-400/90 px-6 py-2 text-center">
-            <p className="text-3xl font-black text-slate-950">第 {snap.lap} 圈</p>
+      {/* Crisp Lap / Final-Lap checkered flash banner */}
+      {lapActive && (
+        <div ref={lapFlashRef} className="absolute inset-x-0 top-[26%] z-20 grid place-items-center px-4">
+          <div
+            className={`relative overflow-hidden rounded-2xl border-2 px-7 py-2.5 text-center backdrop-blur-md ${
+              isFinalLap
+                ? 'border-amber-200 bg-gradient-to-r from-rose-700/95 via-red-600/95 to-amber-500/95 shadow-[0_0_34px_rgba(244,63,94,0.85)]'
+                : 'border-amber-200/90 bg-gradient-to-r from-amber-500/95 via-yellow-400/95 to-amber-400/95 shadow-[0_0_28px_rgba(250,204,21,0.7)]'
+            }`}
+          >
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-1.5 opacity-85"
+              style={{
+                backgroundImage:
+                  'repeating-linear-gradient(90deg, #ffffff 0 10px, #0f172a 10px 20px)',
+              }}
+            />
+            <p
+              className={`text-[11px] font-black tracking-[0.28em] uppercase ${
+                isFinalLap ? 'text-amber-200' : 'text-amber-950/80'
+              }`}
+            >
+              {isFinalLap ? '🏁 FINAL LAP 🏁' : `LAP ${snap.lap} / ${snap.laps}`}
+            </p>
+            <p
+              className={`text-3xl font-black italic tracking-tight drop-shadow ${
+                isFinalLap ? 'text-white' : 'text-slate-950'
+              }`}
+            >
+              {isFinalLap ? '最後一圈！' : `第 ${snap.lap} 圈`}
+            </p>
             {snap.lapNote ? (
-              <p className="text-sm font-bold text-emerald-900">{snap.lapNote}</p>
+              <p
+                className={`mt-0.5 text-xs font-extrabold ${
+                  isFinalLap ? 'text-amber-100' : 'text-emerald-950'
+                }`}
+              >
+                {snap.lapNote}
+              </p>
             ) : null}
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-1.5 opacity-85"
+              style={{
+                backgroundImage:
+                  'repeating-linear-gradient(90deg, #0f172a 0 10px, #ffffff 10px 20px)',
+              }}
+            />
           </div>
         </div>
       )}

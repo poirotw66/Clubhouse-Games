@@ -219,7 +219,7 @@ function addScore(state: GameState, base: number, scaled = true): void {
 
 function addEffect(
   state: GameState,
-  kind: 'ring' | 'burst' | 'slash',
+  kind: 'ring' | 'burst' | 'slash' | 'coilSigil' | 'grazeSigil',
   pos: Vec,
   color: string,
   radius = 1,
@@ -632,6 +632,7 @@ function strikeEnemy(state: GameState, index: number, pierceShield = false, boun
   const enemy = state.enemies[index];
   if (enemy && enemy.shield && enemy.shield > 0 && !pierceShield) {
     enemy.shield = 0;
+    enemy.hitFlashUntil = state.time + 360;
     addEffect(state, 'ring', enemy.pos, '#facc15', 2, 420);
     addEffect(state, 'burst', enemy.pos, '#38bdf8', 1.4, 340);
     state.events.push({ type: 'eliteBreak', text: '🛡️ 菁英破甲！再補一擊！' });
@@ -710,10 +711,15 @@ export function checkCoilCrush(state: GameState): number {
   for (let i = state.enemies.length - 1; i >= 0; i--) {
     const foe = state.enemies[i];
     if (!crushIds.has(foe.id)) continue;
-    addEffect(state, 'ring', foe.pos, '#34d399', 2.4, 520);
+    addEffect(state, 'coilSigil', foe.pos, '#34d399', 2.8, 660);
+    addEffect(state, 'ring', foe.pos, '#fde047', 2.4, 520);
     removeEnemy(state, i, true, 2);
     state.energy = Math.min(state.maxEnergy, state.energy + COIL_CRUSH_ENERGY);
     crushed += 1;
+  }
+
+  if (state.snake[0]) {
+    addEffect(state, 'coilSigil', state.snake[0], '#facc15', 1.9, 520);
   }
 
   // Also purge any projectiles trapped inside the crushed coil
@@ -747,7 +753,8 @@ function checkGraze(state: GameState): void {
       state.grazes += 1;
       state.energy = Math.min(state.maxEnergy, state.energy + GRAZE_ENERGY);
       addScore(state, GRAZE_SCORE);
-      addEffect(state, 'ring', head, '#38bdf8', 1.35, 260);
+      addEffect(state, 'grazeSigil', head, '#fde047', 1.65, 380);
+      addEffect(state, 'ring', head, '#34d399', 1.35, 280);
       state.events.push({ type: 'graze', text: `⚡ 擦彈 +${GRAZE_ENERGY} 能量` });
     }
   }

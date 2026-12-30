@@ -25,6 +25,7 @@ import type { MetaProgress } from '../game/storage';
 import type { RelicId } from '../game/types';
 
 import { EclipseGate } from './Eclipse';
+import { RelicIcon } from './RelicIcon';
 import type { Path } from '../game/eclipse';
 
 export interface StartOptions {
@@ -108,14 +109,54 @@ export function TitleScreen({
   };
 
   return (
-    <div className="w-full max-w-lg mx-auto text-center">
-      <p className="text-xs tracking-[0.3em] text-emerald-400 mb-2">肉鴿貪食蛇</p>
-      <h1 className="text-4xl sm:text-5xl font-black tracking-tight mb-2">蛇窟迴廊</h1>
-      <p className="text-slate-400 text-sm mb-6">
+    <div className="relative w-full max-w-lg mx-auto text-center rounded-3xl border border-amber-500/30 bg-slate-950/78 backdrop-blur-md px-5 py-6 sm:px-7 sm:py-7 shadow-[0_24px_70px_rgba(0,0,0,0.8),0_0_40px_rgba(16,185,129,0.12)]">
+      {/* Gilded dark-fantasy corner flourishes */}
+      <span className="pointer-events-none absolute top-2 left-2 w-4 h-4 border-t-2 border-l-2 border-amber-400/75 rounded-tl-md" />
+      <span className="pointer-events-none absolute top-2 right-2 w-4 h-4 border-t-2 border-r-2 border-amber-400/75 rounded-tr-md" />
+      <span className="pointer-events-none absolute bottom-2 left-2 w-4 h-4 border-b-2 border-l-2 border-amber-400/75 rounded-bl-md" />
+      <span className="pointer-events-none absolute bottom-2 right-2 w-4 h-4 border-b-2 border-r-2 border-amber-400/75 rounded-br-md" />
+
+      {/* Emerald-Serpent Dungeon Crest */}
+      <div className="mx-auto mb-3 inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-amber-400/70 bg-gradient-to-b from-emerald-950 via-slate-950 to-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.38)]" aria-hidden="true">
+        <svg viewBox="0 0 64 64" className="h-10 w-10">
+          <defs>
+            <linearGradient id="crestJade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#6ee7b7" />
+              <stop offset="55%" stopColor="#10b981" />
+              <stop offset="100%" stopColor="#065f46" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M17 48c5 5 20 6 26-2 5-6 1-12-8-13-7-1-11-5-7-11 3-5 11-5 16-1"
+            fill="none"
+            stroke="url(#crestJade)"
+            strokeWidth="7.5"
+            strokeLinecap="round"
+          />
+          <path
+            d="M17 48c5 5 20 6 26-2 5-6 1-12-8-13-7-1-11-5-7-11 3-5 11-5 16-1"
+            fill="none"
+            stroke="#a7f3d0"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeDasharray="2 5"
+          />
+          <path d="M40 13l11 4-3 10-10-3z" fill="url(#crestJade)" stroke="#052e16" strokeWidth="1.2" />
+          <path d="M50 17l7-2m-2 1l4 3m-4-3l3-4" stroke="#fb7185" strokeWidth="1.7" strokeLinecap="round" fill="none" />
+          <ellipse cx="44.5" cy="17.8" rx="2" ry="1.3" fill="#fef08a" />
+          <rect x="44.1" y="16.6" width="0.8" height="2.4" fill="#052e16" />
+        </svg>
+      </div>
+
+      <p className="text-xs font-semibold tracking-[0.34em] text-amber-300/90 mb-1.5">✦ 肉鴿貪食蛇 ✦</p>
+      <h1 className="text-4xl sm:text-5xl font-black tracking-tight mb-2 bg-gradient-to-b from-amber-100 via-emerald-200 to-emerald-400 bg-clip-text text-transparent drop-shadow-[0_2px_12px_rgba(16,185,129,0.28)]">
+        蛇窟迴廊
+      </h1>
+      <p className="text-slate-300/85 text-sm mb-6">
         深入 {MAX_FLOOR} 層地窟，一路構築你的蛇。死亡即結束，但每一局都不一樣。
       </p>
 
-      <label className="block text-left text-xs text-slate-400 mb-1" htmlFor="seed-input">
+      <label className="block text-left text-xs text-amber-200/75 mb-1" htmlFor="seed-input">
         種子（可留空隨機；相同種子＝相同地窟）
       </label>
       <div className="flex gap-2 mb-2">
@@ -124,12 +165,12 @@ export function TitleScreen({
           value={seed}
           onChange={(event) => setSeed(event.target.value)}
           placeholder="例如 20260727 或 clubhouse"
-          className="flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+          className="flex-1 rounded-xl border border-amber-500/30 bg-slate-900/90 px-3 py-2 text-sm outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400/40"
         />
         <button
           type="button"
           onClick={() => setSeed('')}
-          className="rounded-xl border border-slate-700 bg-slate-800 px-3 text-sm hover:bg-slate-700"
+          className="rounded-xl border border-slate-700 bg-slate-800/90 px-3 text-sm hover:bg-slate-700"
         >
           清除
         </button>
@@ -138,7 +179,7 @@ export function TitleScreen({
         <button
           type="button"
           onClick={() => setSeed(today)}
-          className="flex-1 min-h-[44px] rounded-xl border border-slate-600 bg-slate-800/80 px-3 text-sm text-slate-200 hover:bg-slate-700"
+          className="flex-1 min-h-[44px] rounded-xl border border-amber-400/30 bg-slate-900/85 px-3 text-sm text-amber-100/90 hover:bg-slate-800/90 transition-colors"
         >
           填入今日種子
         </button>
@@ -147,19 +188,19 @@ export function TitleScreen({
       <button
         type="button"
         onClick={() => onStart({ seedInput: seed })}
-        className="inline-flex mb-2 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-6 py-3 text-lg font-bold hover:bg-emerald-500 transition-colors"
+        className="inline-flex mb-2 w-full items-center justify-center gap-2 rounded-2xl border border-emerald-300/50 bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 px-6 py-3.5 text-lg font-black text-white shadow-[0_0_26px_rgba(16,185,129,0.38)] hover:brightness-110 transition-all"
       >
         <Play className="w-5 h-5" />
         開始探索
       </button>
 
-      <p className="mb-5 text-sm text-emerald-200">
+      <p className="mb-5 text-sm text-emerald-200/95">
         {selectedBuild?.name} · {selectedBuild?.blurb}
       </p>
 
       <EclipseGate start={eclipse => onStart({ seedInput:seed, eclipse })} />
       <section className="mb-5 text-left" aria-labelledby="build-picker-title">
-        <h2 id="build-picker-title" className="text-xs text-slate-400 mb-2">
+        <h2 id="build-picker-title" className="text-xs font-semibold uppercase tracking-wider text-amber-200/80 mb-2">
           起始身分
         </h2>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -172,10 +213,10 @@ export function TitleScreen({
                 type="button"
                 disabled={!unlocked}
                 onClick={() => unlocked && onSelectBuild(build.id)}
-                className={`rounded-xl border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`rounded-xl border px-3 py-2.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-45 ${
                   selected
-                    ? 'border-emerald-500/70 bg-emerald-950/50'
-                    : 'border-slate-700 bg-slate-900/70 hover:border-slate-500'
+                    ? 'border-amber-400/75 bg-gradient-to-b from-emerald-950/75 to-slate-950/90 shadow-[0_0_18px_rgba(251,191,36,0.16)]'
+                    : 'border-slate-700/80 bg-slate-900/75 hover:border-amber-400/45'
                 }`}
                 aria-pressed={selected}
                 aria-label={`${build.name}${unlocked ? '' : '（未解鎖）'}`}
@@ -184,19 +225,37 @@ export function TitleScreen({
                   <span className="text-sm font-bold text-slate-100">
                     {unlocked ? build.name : '？？？'}
                   </span>
-                  <span className="text-[10px] font-semibold text-slate-400">
-                    {!unlocked ? '未解鎖' : selected ? '已選' : '可選'}
+                  <span
+                    className={`text-[10px] font-semibold ${
+                      selected ? 'text-amber-300' : 'text-slate-400'
+                    }`}
+                  >
+                    {!unlocked ? '未解鎖' : selected ? '✦ 已選' : '可選'}
                   </span>
                 </span>
                 <span className="mt-1 block text-[11px] leading-snug text-slate-400">
                   {unlocked ? build.blurb : buildUnlockHint(build)}
                 </span>
                 {unlocked && (
-                  <span className="mt-1 block font-mono text-[10px] text-slate-500">
-                    HP {build.startHp} · 能量 {build.startEnergy}
-                    {build.startCoins ? ` · 金幣 ${build.startCoins}` : ''}
-                    {' · '}
-                    {startingRelicLabel(build.startingRelics)}
+                  <span className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-400">
+                    {build.startingRelics.length > 0 && (
+                      <span className="inline-flex items-center gap-1">
+                        {build.startingRelics.map((rid) => (
+                          <RelicIcon
+                            key={rid}
+                            id={rid}
+                            className="w-5 h-5 rounded-md object-cover border border-amber-400/45"
+                            fallbackClassName="text-[10px]"
+                          />
+                        ))}
+                      </span>
+                    )}
+                    <span>
+                      HP {build.startHp} · 能量 {build.startEnergy}
+                      {build.startCoins ? ` · 金幣 ${build.startCoins}` : ''}
+                      {' · '}
+                      {startingRelicLabel(build.startingRelics)}
+                    </span>
                   </span>
                 )}
               </button>
@@ -206,17 +265,17 @@ export function TitleScreen({
       </section>
 
       <section
-        className="mb-5 rounded-2xl border border-emerald-700/50 bg-emerald-950/35 p-3 text-left"
+        className="mb-5 rounded-2xl border border-amber-500/35 bg-gradient-to-b from-emerald-950/45 to-slate-950/75 p-3.5 text-left shadow-inner"
         aria-labelledby="daily-challenge-title"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 id="daily-challenge-title" className="text-sm font-bold text-emerald-100">
+            <h2 id="daily-challenge-title" className="text-sm font-bold text-amber-200">
               每日挑戰
             </h2>
             <p className="mt-0.5 font-mono text-[11px] text-emerald-200/80">種子 {today}</p>
           </div>
-          <span className="shrink-0 rounded-lg border border-emerald-600/40 bg-emerald-900/50 px-2 py-1 text-[11px] font-semibold text-emerald-100">
+          <span className="shrink-0 rounded-lg border border-amber-400/40 bg-amber-950/50 px-2 py-1 text-[11px] font-semibold text-amber-200">
             連勝 {dailyStreak}
           </span>
         </div>
@@ -231,7 +290,7 @@ export function TitleScreen({
           <button
             type="button"
             onClick={() => onStart({ seedInput: today, daily: true })}
-            className="flex-1 min-h-[44px] rounded-xl border border-emerald-500 bg-emerald-600/70 px-3 text-sm font-bold text-emerald-50 hover:bg-emerald-500/80"
+            className="flex-1 min-h-[44px] rounded-xl border border-emerald-400/70 bg-emerald-600/80 px-3 text-sm font-bold text-emerald-50 hover:bg-emerald-500/85"
           >
             開始今日挑戰
           </button>
@@ -239,7 +298,7 @@ export function TitleScreen({
             type="button"
             disabled={!todayRecord}
             onClick={() => void handleCopyDailyShare()}
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-700/60 bg-emerald-950/60 px-3 text-sm font-semibold text-emerald-100 hover:bg-emerald-900/70 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-500/35 bg-slate-900/70 px-3 text-sm font-semibold text-amber-100 hover:bg-slate-800/80 disabled:cursor-not-allowed disabled:opacity-40"
             aria-label="複製每日挑戰分享文案"
           >
             <Copy className="h-4 w-4" />
@@ -252,7 +311,7 @@ export function TitleScreen({
         <button
           type="button"
           onClick={onOpenLore}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-emerald-400/50 bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-200 text-xs font-bold transition-all shadow-md touch-manipulation min-h-[44px]"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-amber-400/45 bg-gradient-to-r from-emerald-950/85 via-slate-900/90 to-amber-950/75 hover:brightness-115 text-amber-100 text-xs font-bold transition-all shadow-md touch-manipulation min-h-[44px]"
           aria-label="地牢由來與聖物圖鑑"
         >
           <span>📜</span>
@@ -264,9 +323,9 @@ export function TitleScreen({
         {RULES.map(([title, text]) => (
           <div
             key={title}
-            className="flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2"
+            className="flex items-start gap-3 rounded-xl border border-amber-500/15 bg-slate-900/75 px-3 py-2"
           >
-            <span className="text-sm font-semibold whitespace-nowrap">{title}</span>
+            <span className="text-sm font-semibold text-amber-100/95 whitespace-nowrap">{title}</span>
             <span className="text-sm text-slate-400">{text}</span>
           </div>
         ))}
@@ -275,7 +334,7 @@ export function TitleScreen({
       <button
         type="button"
         onClick={() => setShowIronsnakeWarn(true)}
-        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-500/60 bg-rose-950/40 px-6 py-3 text-base font-bold text-rose-100 hover:bg-rose-900/50 transition-colors"
+        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-500/60 bg-rose-950/45 px-6 py-3 text-base font-bold text-rose-100 hover:bg-rose-900/55 transition-colors"
         aria-label="開啟 Ironsnake 硬派模式警告"
       >
         <Zap className="w-5 h-5" />
@@ -291,7 +350,7 @@ export function TitleScreen({
       <button
         type="button"
         onClick={() => setShowChallenges(true)}
-        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-sky-500/50 bg-sky-500/15 px-6 py-3 text-base font-bold text-sky-100 hover:bg-sky-500/25 transition-colors"
+        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-sky-500/50 bg-sky-950/45 px-6 py-3 text-base font-bold text-sky-100 hover:bg-sky-900/55 transition-colors"
         aria-label={`開啟挑戰種子包。${packSubtitle}`}
       >
         <Target className="w-5 h-5" />
@@ -302,7 +361,7 @@ export function TitleScreen({
       <button
         type="button"
         onClick={() => setShowAchievements(true)}
-        className="mt-3 text-xs text-amber-200/80 underline-offset-2 hover:underline"
+        className="mt-3 text-xs text-amber-200/85 underline-offset-2 hover:underline"
       >
         成就 {unlockedAchievementCount}/{ACHIEVEMENTS.length}
       </button>

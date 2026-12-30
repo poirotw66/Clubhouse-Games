@@ -23,6 +23,8 @@ export interface Enemy {
   /** Elite foes carry a shield layer and drop rich rewards on defeat. */
   elite?: boolean;
   shield?: number;
+  /** Timestamp until which an enemy flashes white/gold after a shield break or impact. */
+  hitFlashUntil?: number;
 }
 
 export interface Projectile {
@@ -55,7 +57,7 @@ export type FloorEventId = 'blood_pact' | 'feast_pact' | 'gilded_pact';
 
 export type FloorMutatorId = 'golden_tide' | 'volatile_veins' | 'blood_moon' | 'overgrowth';
 
-export type EffectKind = 'ring' | 'burst' | 'slash';
+export type EffectKind = 'ring' | 'burst' | 'slash' | 'coilSigil' | 'grazeSigil';
 
 export interface Effect {
   kind: EffectKind;

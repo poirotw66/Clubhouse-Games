@@ -782,12 +782,13 @@ export default function App() {
   if (screen === 'title' || !hud) {
     return (
       <div
-        className="min-h-screen text-slate-50 flex flex-col items-center justify-center p-4 pt-16 bg-cover bg-center"
+        className="min-h-screen text-slate-50 flex flex-col items-center justify-center p-4 pt-16 bg-center"
         style={{
           backgroundColor: '#020617',
-          backgroundSize: 'cover, 480px',
+          backgroundSize: 'cover, cover, 420px',
           backgroundImage: [
-            'radial-gradient(ellipse 80% 550px at 50% 0%, rgba(6, 62, 54, 0.8), rgba(2, 6, 23, 0.95))',
+            'radial-gradient(ellipse 75% 420px at 50% 0%, rgba(16, 185, 129, 0.22), rgba(2, 6, 23, 0.88))',
+            'radial-gradient(circle at 50% 100%, rgba(217, 119, 6, 0.14), rgba(2, 6, 23, 0.72) 65%)',
             `url(${import.meta.env.BASE_URL}dungeon-floor.jpg)`,
           ].join(', '),
         }}

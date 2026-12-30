@@ -60,10 +60,10 @@ export const BushidoScrolls: React.FC<{ className?: string }> = ({ className = '
 
   return (
     <div
-      className={`rounded-xl border border-emerald-500/20 bg-slate-950/80 p-3.5 backdrop-blur-md shadow-lg ${className}`}
+      className={`ukiyo-scroll-card rounded-xl p-3.5 backdrop-blur-md ${className}`}
     >
-      <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
-        <div className="flex items-center gap-1.5 text-emerald-400">
+      <div className="flex items-center justify-between pb-2 mb-2 border-b border-amber-500/20">
+        <div className="flex items-center gap-1.5 text-amber-300">
           <Scroll size={15} />
           <span className="font-display text-xs font-bold tracking-widest uppercase">
             心法大師錦囊
@@ -73,18 +73,18 @@ export const BushidoScrolls: React.FC<{ className?: string }> = ({ className = '
           <button
             type="button"
             onClick={prev}
-            className="w-5 h-5 flex items-center justify-center rounded hover:bg-slate-800 text-slate-400 hover:text-white"
+            className="w-5 h-5 flex items-center justify-center rounded hover:bg-amber-950/60 text-stone-400 hover:text-amber-100"
             aria-label="上一條心法"
           >
             <ChevronLeft size={13} />
           </button>
-          <span className="text-[10px] text-slate-400 font-display">
+          <span className="text-[10px] text-stone-400 font-display">
             {index + 1}/{BUSHIDO_SCROLLS.length}
           </span>
           <button
             type="button"
             onClick={next}
-            className="w-5 h-5 flex items-center justify-center rounded hover:bg-slate-800 text-slate-400 hover:text-white"
+            className="w-5 h-5 flex items-center justify-center rounded hover:bg-amber-950/60 text-stone-400 hover:text-amber-100"
             aria-label="下一條心法"
           >
             <ChevronRight size={13} />
@@ -93,19 +93,19 @@ export const BushidoScrolls: React.FC<{ className?: string }> = ({ className = '
       </div>
 
       <div className="mb-1 flex items-center gap-2">
-        <span className="text-sm font-bold text-emerald-300 font-display">
+        <span className="text-sm font-bold text-amber-200 font-calligraphy tracking-wide">
           「{current.name}」
         </span>
-        <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-950/70 text-emerald-400 border border-emerald-500/30">
+        <span className="hanko-seal text-[10px] px-1.5 py-0.5 rounded-[3px]">
           {current.tag}
         </span>
       </div>
 
-      <div className="text-xs font-semibold text-slate-200 mb-1">
+      <div className="text-xs font-semibold text-amber-50 mb-1">
         {current.summary}
       </div>
 
-      <p className="text-[11px] text-slate-400 leading-relaxed italic border-l-2 border-emerald-500/50 pl-2">
+      <p className="text-[11px] text-stone-300/90 leading-relaxed italic border-l-2 border-red-600/75 pl-2 font-calligraphy">
         {current.quote}
       </p>
     </div>
