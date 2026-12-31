@@ -62,39 +62,46 @@ export function isRapidRetryKey(event: {
 }
 
 /**
- * Play pentatonic chime tone with warm melodic overtones.
+ * Play pentatonic chime tone with crystalline cosmic overtones.
  */
 export function playPentatonicChime(frequency: number): void {
-  playTone(frequency, 'sine', 0.2, 0, 0.09);
-  playTone(frequency * 1.5, 'triangle', 0.16, 0.02, 0.06);
-  playTone(frequency * 2, 'sine', 0.12, 0.04, 0.04);
+  playTone(frequency, 'sine', 0.24, 0, 0.085);
+  playTone(frequency * 1.5, 'triangle', 0.19, 0.025, 0.055);
+  playTone(frequency * 2, 'sine', 0.18, 0.05, 0.042);
+  playTone(frequency * 3, 'sine', 0.12, 0.08, 0.02);
 }
 
 /**
- * Play triumphant major triad chime fanfare:
+ * Play triumphant major triad chime fanfare with shimmering cosmic octave bloom:
  * C5 (523.25 Hz), E5 (659.25 Hz), G5 (783.99 Hz), C6 (1046.50 Hz).
  */
 export function playMajorTriadFanfare(): void {
-  playTone(523.25, 'triangle', 0.22, 0, 0.1);
-  playTone(1046.5, 'sine', 0.22, 0, 0.05);
+  playTone(523.25, 'triangle', 0.24, 0, 0.095);
+  playTone(1046.5, 'sine', 0.24, 0, 0.05);
 
-  playTone(659.25, 'triangle', 0.22, 0.07, 0.1);
-  playTone(1318.5, 'sine', 0.22, 0.07, 0.05);
+  playTone(659.25, 'triangle', 0.24, 0.065, 0.095);
+  playTone(1318.5, 'sine', 0.24, 0.065, 0.05);
 
-  playTone(783.99, 'triangle', 0.25, 0.14, 0.11);
-  playTone(1567.98, 'sine', 0.25, 0.14, 0.05);
+  playTone(783.99, 'triangle', 0.28, 0.13, 0.105);
+  playTone(1567.98, 'sine', 0.28, 0.13, 0.05);
 
-  playTone(1046.5, 'triangle', 0.45, 0.21, 0.12);
-  playTone(2093.0, 'sine', 0.45, 0.21, 0.06);
+  playTone(1046.5, 'triangle', 0.48, 0.195, 0.115);
+  playTone(1567.98, 'sine', 0.44, 0.21, 0.045);
+  playTone(2093.0, 'sine', 0.48, 0.22, 0.055);
 }
 
 /**
  * Sakurai coordinate-audio-visual-priority:
- * Replace flat playScore() with pentatonic pitch escalation or major triad fanfare.
+ * Replace flat playScore() with pentatonic pitch escalation or major triad fanfare,
+ * plus an ethereal Back-to-Back / Perfect Clear shimmer harmonic.
  */
 export function playClearFeedback(breakdown: ScoreBreakdown): void {
   if (isFanfareClear(breakdown)) {
     playMajorTriadFanfare();
+    if (breakdown.isBackToBack || breakdown.perfectClearScore > 0) {
+      playTone(1318.5, 'sine', 0.42, 0.28, 0.042);
+      playTone(2637.0, 'sine', 0.36, 0.31, 0.024);
+    }
     return;
   }
   const combo = breakdown.combo ?? breakdown.nextCombo ?? 1;

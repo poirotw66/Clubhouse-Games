@@ -335,14 +335,16 @@ class Tower {
       for (let j = 0; j < d.jumps[lvl] && cur; j++) {
         hit.push(cur); const to = [cur.x, cur.y + cur.hitH, cur.z];
         fxBolt(from, to, .26 - j * .015, [.5, .78, 1.6], .1 - j * .008);
-        fxSparks(to[0], to[1], to[2], 5, 3.5, 1.2, 2, 4, { grav: 3, size: .06 }); fxTimed(2, to[0], to[1], to[2], 1.6, 1.6, .5, .9, 2, .7, .16);
+        fxSparks(to[0], to[1], to[2], j === 0 ? 8 : 6, 4.0, 1.3, 2.2, 4.2, { grav: 3, size: .065 });
+        fxTimed(2, to[0], to[1], to[2], 1.85, 1.85, .55, .95, 2.2, .78, .18);
+        if (j === 0) fxTimed(4, cur.x, cur.y + .12, cur.z, 2.8, 2.8, .65, 1.25, 2.6, .68, .28, { ground: true });
         const cx = cur.x, cz = cur.z; slowMonster(cur, d.slow[lvl], d.slowT[lvl]); hitMonster(cur, dmg, 'bolt', 0, 0, this);
         dmg *= .86; from = to; let nb = null, nd = 3.0 * 3.0;
         for (const m of G.mons) { if (m.dead || m.hp <= 0 || !m.vis || hit.includes(m)) continue; const dd = dist2(cx, cz, m.x, m.z); if (dd < nd) { nd = dd; nb = m; } }
         cur = nb;
       }
-      lightFlash(tgt.x, tgt.y + 1.2, tgt.z, 0x9fd0ff, 520, .22, 16); lightFlash(cp.x, cp.y, cp.z, 0x9fd0ff, 300, .18, 12);
-      sfx('zap', this.x, this.z, 1, lvl / 2); FX.shake = Math.min(1, FX.shake + .08);
+      lightFlash(tgt.x, tgt.y + 1.2, tgt.z, 0x9fd0ff, 580, .24, 17); lightFlash(cp.x, cp.y, cp.z, 0x9fd0ff, 340, .18, 12);
+      sfx('zap', this.x, this.z, 1, lvl / 2); FX.shake = Math.min(1, FX.shake + .09);
     }
   }
   updGuard(dt, d, lvl) {
@@ -369,18 +371,20 @@ function updateProjectiles(dt) {
     a.lx = a.x; a.ly = a.y; a.lz = a.z;
     KIT.arrow.put(arrowMatrix(a.x, a.y, a.z, a.dx, a.dy, a.dz), 0, null);
     const hx = a.x + a.dx * .25, hy = a.y + a.dy * .25, hz = a.z + a.dz * .25;
-    FX.segs.push(hx, hy, hz, .055, hx - a.dx * .95, hy - a.dy * .95, hz - a.dz * .95, .0, 2.6, 1.05, .25, .85);
-    FX.add.push(hx, hy, hz, .3, .3, 0, 0, 3.6, 1.9, .5, 1, 0, 0, 0, 0); FX.add.push(hx, hy, hz, 1.0, 1.0, 0, 0, 1, .45, .12, .22, 2, 0, 0, 0);
-    a.ember += dt * 26; while (a.ember > 1) { a.ember -= 1; fxPart(hx, hy, hz, rr(-.4, .4), rr(-.1, .6), rr(-.4, .4), rr(.25, .6), .05, 2.6, 1.1, .2, { drag: 1.5, rise: .6 }); }
+    FX.segs.push(hx, hy, hz, .062, hx - a.dx * 1.15, hy - a.dy * 1.15, hz - a.dz * 1.15, .0, 3.0, 1.25, .28, .92);
+    FX.add.push(hx, hy, hz, .34, .34, 0, 0, 3.8, 2.0, .55, 1, 0, 0, 0, 0); FX.add.push(hx, hy, hz, 1.15, 1.15, 0, 0, 1.1, .5, .14, .26, 2, 0, 0, 0);
+    a.ember += dt * 30; while (a.ember > 1) { a.ember -= 1; fxPart(hx, hy, hz, rr(-.4, .4), rr(-.1, .65), rr(-.4, .4), rr(.25, .62), .055, 2.8, 1.2, .22, { drag: 1.4, rise: .65 }); }
     if (u >= 1) {
       a.alive = false; swapRemove(A, i);
       if (m && !m.dead && m.hp > 0 && dist2(a.tx, a.tz, m.x, m.z) < 1.0) {
-        fxSparks(a.x, a.y, a.z, 5, 3, 3, 1.5, .4, { size: .055, grav: 6 }); fxTimed(2, a.x, a.y, a.z, .9, .9, 1.6, .8, .25, .8, .12);
+        fxSparks(a.x, a.y, a.z, 7, 3.6, 3.4, 1.75, .45, { size: .062, grav: 6 });
+        fxTimed(2, a.x, a.y, a.z, 1.15, 1.15, 2.0, 1.0, .3, .88, .14);
+        fxTimed(4, a.x, a.y, a.z, 1.4, 1.4, 2.2, 1.2, .35, .55, .2);
         sfx('arrowHit', a.x, a.z, .55, rnd()); hitMonster(m, a.dmg, 'arrow', a.dx, a.dz, a.tower);
       } else if (!m || !m.fly) {
         const gy = B.heightAt(a.x, a.z);
         G.stuck.push({ x: a.x, y: gy + .12, z: a.z, dx: a.dx, dy: Math.min(-.5, a.dy), dz: a.dz, life: 3.2 });
-        fxSparks(a.x, gy + .1, a.z, 3, 2, 3, 1.5, .4, { size: .05 });
+        fxSparks(a.x, gy + .1, a.z, 4, 2.4, 3.2, 1.6, .42, { size: .055 });
       }
     }
   }
@@ -393,10 +397,14 @@ function updateProjectiles(dt) {
   const Sh = G.shells;
   for (let i = Sh.length - 1; i >= 0; i--) {
     const s = Sh[i]; s.t += dt; const u = Math.min(1, s.t / s.T);
+    const px = s.x, py = s.y, pz = s.z;
     s.x = lerp(s.x0, s.tx, u); s.z = lerp(s.z0, s.tz, u); s.y = lerp(s.y0, s.ty, u) + s.arc * 4 * u * (1 - u);
+    const dx = s.x - px, dy = s.y - py, dz = s.z - pz, l = Math.hypot(dx, dy, dz) || 1;
     _tm.compose(_tv.set(s.x, s.y, s.z), _tq.setFromAxisAngle(_tz, s.t * 9), _ts.set(1, 1, 1)); KIT.shell.put(_tm, 0, null);
-    FX.add.push(s.x, s.y + .1, s.z, .3, .3, 0, 0, 3.2, 1.5, .3, 1, 0, 0, 0, 0);
-    s.sm += dt * 30; while (s.sm > 1) { s.sm -= 1; fxSmoke(s.x, s.y, s.z, rr(-.1, .1), rr(0, .2), rr(-.1, .1), rr(.5, .9), .16, .3, .26, .25, .25, .32, { drag: 1 }); if (rnd() < .5) fxPart(s.x, s.y, s.z, rr(-.5, .5), rr(-.2, .5), rr(-.5, .5), .4, .05, 2.5, 1.1, .2, { grav: 2 }); }
+    FX.segs.push(s.x, s.y + .08, s.z, .12, s.x - (dx / l) * 1.45, s.y + .08 - (dy / l) * 1.45, s.z - (dz / l) * 1.45, .01, 3.4, 1.35, .26, .9);
+    FX.add.push(s.x, s.y + .1, s.z, .44, .44, 0, 0, 4.0, 2.1, .45, 1, 0, 0, 0, 0);
+    FX.add.push(s.x, s.y + .1, s.z, 1.45, 1.45, 0, 0, 1.3, .52, .12, .32, 2, 0, 0, 0);
+    s.sm += dt * 34; while (s.sm > 1) { s.sm -= 1; fxSmoke(s.x, s.y, s.z, rr(-.1, .1), rr(0, .24), rr(-.1, .1), rr(.5, .95), .18, .34, .24, .22, .23, .35, { drag: 1 }); if (rnd() < .72) fxPart(s.x, s.y, s.z, rr(-.6, .6), rr(-.2, .65), rr(-.6, .6), .46, .06, 3.0, 1.3, .25, { grav: 2, wob: 1 }); }
     if (u >= 1) { swapRemove(Sh, i); explodeAt(s.tx, s.ty, s.tz, s.dmg, s.splash, s.tower); }
   }
 }

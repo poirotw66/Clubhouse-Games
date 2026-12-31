@@ -170,17 +170,25 @@ function playHref(game) {
   return '';
 }
 
+const S_TIER_FOLDERS = new Set([
+  'Kuang-Zhan', 'Toy-Boxing', 'Baseball-Life', 'Danmaku-Abyss', 'Switchpoint-Run',
+  'Puyo-Puyo', 'Cyber-Neon-Rush', 'Toy-Baseball', 'Coin-Cascade', 'Brick-Kart-Racing',
+  'Roguelike-Snake', 'Block-the-smash', 'Clockwork-Keep', 'Cinder-Keep', 'Clip-Clop',
+  'Wall-Flip', 'Tetris', 'Instant-Flash',
+]);
+
 function generateSpotlightHtml() {
   const features = BOUTIQUE_TITLES.filter((item) => item.spotlight);
   const slides = features.map(({ name, en, href, alternate, folder, spotlight }, index) => {
     const art = `assets/spotlight/${spotlight.art}`;
+    const tierBadge = S_TIER_FOLDERS.has(folder) ? '<span class="spotlight-tier">S-TIER</span>' : '';
     return `        <div class="spotlight-slide" data-folder="${folder}"${index ? ' hidden' : ''}>
           <picture class="spotlight-art">
             <source media="(max-width: 700px)" srcset="${art}-mobile.webp" />
             <img src="${art}.webp" width="1983" height="793" alt="" ${index ? 'loading="lazy"' : 'fetchpriority="high"'} />
           </picture>
           <div class="spotlight-copy hall-width">
-            <p class="spotlight-label"><svg aria-hidden="true"><use href="#laurel" /></svg>本期精選</p>
+            <p class="spotlight-label"><svg aria-hidden="true"><use href="#laurel" /></svg>本期精選${tierBadge}</p>
             <h1>${escapeHtml(name)}</h1>
             <p class="spotlight-en" lang="en">${escapeHtml(en)}</p>
             <p class="spotlight-description">${spotlight.lines.map(escapeHtml).join('<br />')}</p>
@@ -238,13 +246,16 @@ function generateReel() {
 function generateBoutiqueShowcaseHtml() {
   return BOUTIQUE_TITLES.map((item, index) => {
     const name = escapeHtml(item.name);
-    return `        <article class="flagship-card" data-edition="${Math.ceil((BOUTIQUE_TITLES.length - index) / 6)}" data-flagship="${item.folder}" data-preview="${item.folder}" data-still="${item.image}.webp" role="listitem">
+    const isSTier = S_TIER_FOLDERS.has(item.folder);
+    const tierAttr = isSTier ? ' data-tier="S"' : '';
+    const tierPill = isSTier ? '\n            <span class="flagship-tier">S-TIER</span>' : '';
+    return `        <article class="flagship-card" data-edition="${Math.ceil((BOUTIQUE_TITLES.length - index) / 6)}"${tierAttr} data-flagship="${item.folder}" data-preview="${item.folder}" data-still="${item.image}.webp" role="listitem">
           <button type="button" class="flagship-media" aria-label="預覽${name}實機畫面" aria-haspopup="dialog">
             <picture>
               <source type="image/webp" srcset="assets/covers/optimized/${item.folder}-640.webp" />
               <img src="assets/covers/optimized/${item.folder}-640.jpg" alt="${name}封面" width="640" height="360" loading="lazy" decoding="async" />
             </picture>
-            <span class="flagship-genre">${escapeHtml(item.genre)}</span>
+            <span class="flagship-genre">${escapeHtml(item.genre)}</span>${tierPill}
             <svg aria-hidden="true"><use href="#expand" /></svg>
           </button>
           ${favoriteButton(item.folder, name)}

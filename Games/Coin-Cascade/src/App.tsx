@@ -165,7 +165,12 @@ export default function App(): React.ReactElement {
   const [special, setSpecial] = useState<Special>('normal');
   const [hud, setHud] = useState<RunState | null>(null);
   const [fever, setFever] = useState<FeverState>(INITIAL_FEVER_STATE);
-  const [banner, setBanner] = useState<{ text: string; key: number } | null>(null);
+  const [banner, setBanner] = useState<{
+    text: string;
+    key: number;
+    tone: 'fever' | 'jackpot' | 'avalanche' | 'cascade' | 'perfect';
+  } | null>(null);
+  const [rimPulseKey, setRimPulseKey] = useState(0);
   const [earnToast, setEarnToast] = useState<string | null>(null);
   const [fiendPush, setFiendPush] = useState(false);
   const fiendPushRef = useRef(false);
@@ -222,7 +227,8 @@ export default function App(): React.ReactElement {
       feverRef.current = activateFever(feverRef.current);
       feverAudio.playFeverFanfare();
       feverAudio.startFeverMusic();
-      setBanner({ text: '⚡ 狂熱超頻啟動！2X 雙倍狂潮 ⚡', key: performance.now() });
+      setBanner({ text: '⚡ 狂熱超頻啟動！2X 雙倍狂潮 ⚡', key: performance.now(), tone: 'fever' });
+      setRimPulseKey((k) => k + 1);
       setFever({ ...feverRef.current });
     }
   }, [paused]);
@@ -278,6 +284,7 @@ export default function App(): React.ReactElement {
     lastRef.current = performance.now();
     setPaused(false);
     setBanner(null);
+    setRimPulseKey(0);
     setEarnToast(null);
     setMenuPanel(null);
     setScreen('playing');
@@ -499,7 +506,11 @@ export default function App(): React.ReactElement {
               ? `${cascadeLabel(ev.cascadeFinalized)} (狂熱 2X)`
               : cascadeLabel(ev.cascadeFinalized),
             key: next.tick,
+            tone: ev.cascadeFinalized >= 5 ? 'avalanche' : 'cascade',
           });
+          if (ev.cascadeFinalized >= 4) {
+            setRimPulseKey((k) => k + 1);
+          }
         }
         if (ev.jackpotBurst > 0) {
           audio.playJackpot(ev.jackpotTideBonus);
@@ -509,12 +520,18 @@ export default function App(): React.ReactElement {
               ? `潮湧彩池！+${Math.round(ev.jackpotBurst)}`
               : `彩池爆開！+${Math.round(ev.jackpotBurst)}`,
             key: next.tick + 0.5,
+            tone: 'jackpot',
           });
+          setRimPulseKey((k) => k + 1);
         }
         if (ev.timingBonuses > 0) {
           audio.playBonus();
           feverRef.current = addFeverCharge(feverRef.current, 10 * chargeMult);
-          setBanner({ text: `完美時機 ${ev.timingBonuses} 枚`, key: next.tick + 0.25 });
+          setBanner({
+            text: `完美時機 ${ev.timingBonuses} 枚`,
+            key: next.tick + 0.25,
+            tone: 'perfect',
+          });
         }
         if (ev.shook) audio.playShake();
         if (ev.rejectedDrop) audio.playReject();
@@ -528,7 +545,12 @@ export default function App(): React.ReactElement {
           feverRef.current = activateFever(feverRef.current);
           feverAudio.playFeverFanfare();
           feverAudio.startFeverMusic();
-          setBanner({ text: '⚡ 狂熱超頻啟動！2X 雙倍狂潮 ⚡', key: next.tick + 0.75 });
+          setBanner({
+            text: '⚡ 狂熱超頻啟動！2X 雙倍狂潮 ⚡',
+            key: next.tick + 0.75,
+            tone: 'fever',
+          });
+          setRimPulseKey((k) => k + 1);
         }
 
         if (feverRef.current.active) {
@@ -743,8 +765,12 @@ export default function App(): React.ReactElement {
         <div className="cc-title-inner flex w-full flex-col">
           <header className="cc-hero">
             <div className="cc-hero__type">
+              <div className="cc-hero__eyebrow">
+                <span className="cc-hero__eyebrow-dot" aria-hidden="true" />
+                <span>NEON ARCADE · COIN CASCADE</span>
+              </div>
               <h1 className="cc-display cc-glow-title cc-hero__title">幣潮</h1>
-              <p className="cc-hero__sub">Coin Cascade・點擊檯面投幣・←→／空白・特殊幣 1–4</p>
+              <p className="cc-hero__sub">點擊檯面瞄準投幣・←→／空白鍵・特殊幣 1–4</p>
             </div>
             <div className="cc-hero__sticker" aria-hidden="true">
               <img src={stickerSrc} alt="" />
@@ -760,11 +786,18 @@ export default function App(): React.ReactElement {
           <div className="cc-stats">
             {best > 0 && (
               <span className="cc-stat">
-                自由最佳 {best.toLocaleString('zh-Hant')}・連鎖 {bestCascade}
+                自由最佳 <b className="cc-mono text-amber-200">{best.toLocaleString('zh-Hant')}</b>・連鎖{' '}
+                <b className="cc-mono text-sky-300">{bestCascade}</b>
               </span>
             )}
-            <span className="cc-stat">潮幣 {meta.tokens}</span>
-            {streak > 0 && <span className="cc-stat cc-stat--teal">每日連勝 {streak}</span>}
+            <span className="cc-stat">
+              潮幣 <b className="cc-mono text-amber-200">{meta.tokens}</b>
+            </span>
+            {streak > 0 && (
+              <span className="cc-stat cc-stat--teal">
+                每日連勝 <b className="cc-mono">{streak}</b>
+              </span>
+            )}
             <span className="cc-stat cc-stat--pink">
               {selectedTableDef.name}・{selectedTableDef.mechanicLabel}
             </span>
@@ -774,7 +807,7 @@ export default function App(): React.ReactElement {
             <button
               type="button"
               onClick={startRun}
-              className="cc-cta min-h-[52px] w-full rounded-[0.35rem] px-8 py-3.5 text-lg font-black tracking-wide"
+              className="cc-cta min-h-[54px] w-full px-8 py-3.5 text-lg font-black tracking-wide"
             >
               投幣開始
             </button>
@@ -805,7 +838,7 @@ export default function App(): React.ReactElement {
             <button
               type="button"
               onClick={() => setShowLore(true)}
-              className="min-h-[44px] w-full rounded-xl border border-amber-400/50 bg-amber-950/60 hover:bg-amber-900/70 px-4 py-2 text-xs font-bold text-amber-200 inline-flex items-center justify-center gap-1.5 transition-colors touch-manipulation shadow-md"
+              className="cc-lore-btn min-h-[44px] w-full rounded-xl px-4 py-2 text-xs font-bold inline-flex items-center justify-center gap-1.5 touch-manipulation cursor-pointer"
               aria-label="由來與決策心法"
             >
               <span>📜</span>
@@ -1095,28 +1128,41 @@ export default function App(): React.ReactElement {
   const liveRtp = s && s.creditsSpent > 0 ? ((s.coinsRecovered / s.creditsSpent) * 100).toFixed(0) : '100';
 
   return (
-    <div className="cc-play h-screen w-screen flex flex-col">
+    <div
+      className={`cc-play h-screen w-screen flex flex-col ${
+        fever.active ? 'is-fever' : fiendPush ? 'is-fiend' : ''
+      }`}
+    >
       {!ended && <BackToMenu onBackToTitle={() => setScreen('menu')} />}
 
-      <div className="cc-hud shrink-0 px-3 pt-14 pb-2 flex items-center justify-between text-xs sm:text-sm text-amber-50 flex-wrap gap-1">
-        <div className="flex gap-2 flex-wrap">
-          {tableDef && <span className="cc-hud-chip text-amber-100">{tableDef.name}</span>}
+      <div className="cc-hud shrink-0 px-3 pt-14 xl:pt-2.5 xl:pl-[252px] pb-2 flex items-center justify-between text-xs sm:text-sm text-amber-50 flex-wrap gap-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {tableDef && (
+            <span className="cc-hud-chip text-amber-100/95">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-300 shadow-[0_0_6px_rgba(253,224,71,0.9)]" />
+              {tableDef.name}
+            </span>
+          )}
           {activeMode && <span className="cc-hud-chip text-amber-100">{activeMode.name}</span>}
-          {isDaily && <span className="cc-hud-chip text-teal-200">每日</span>}
+          {isDaily && <span className="cc-hud-chip text-cyan-200 border-cyan-400/40">每日</span>}
           <span className="cc-hud-chip">
-            投幣 <b className="text-amber-200">{s?.creditsRemaining ?? 0}</b>
+            <span className="cc-hud-chip__label">投幣</span>
+            <b className="cc-hud-chip__val text-amber-200">{s?.creditsRemaining ?? 0}</b>
           </span>
           <span className="cc-hud-chip cc-hud-chip--pot">
-            彩池 <b className="text-fuchsia-300">{Math.round(s?.pot ?? 0)}</b>
+            <span className="cc-hud-chip__label">彩池</span>
+            <b className="cc-hud-chip__val text-fuchsia-300">{Math.round(s?.pot ?? 0)}</b>
           </span>
           <span className="cc-hud-chip cc-hud-chip--cascade">
-            連鎖 <b className="text-sky-300">{s?.longestCascade ?? 0}</b>
+            <span className="cc-hud-chip__label">連鎖</span>
+            <b className="cc-hud-chip__val text-sky-300">{s?.longestCascade ?? 0}</b>
             {activeMode?.goal.kind === 'cascade' ? (
-              <span className="opacity-70">/{activeMode.goal.min}</span>
+              <span className="cc-mono text-[11px] opacity-70">/{activeMode.goal.min}</span>
             ) : null}
           </span>
           {/* Fever Chip */}
-          <div
+          <button
+            type="button"
             className={`cc-hud-chip cc-fever-chip flex items-center gap-1.5 cursor-pointer select-none transition-all ${
               fever.active ? 'is-active animate-pulse' : ''
             }`}
@@ -1127,13 +1173,13 @@ export default function App(): React.ReactElement {
                 : '狂熱能量槽：蓄滿觸發 2X 狂潮'
             }
           >
-            <span className="text-[10px] font-bold text-amber-200">狂熱</span>
-            <div className="w-12 h-2 rounded-full bg-slate-800 overflow-hidden relative">
+            <span className="text-[10px] font-bold text-amber-200">⚡ 狂熱</span>
+            <div className="w-12 h-2 rounded-full bg-slate-900/90 border border-white/10 overflow-hidden relative">
               <div
                 className={`h-full transition-all duration-150 ${
                   fever.active
-                    ? 'bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400'
-                    : 'bg-amber-400'
+                    ? 'bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-300'
+                    : 'bg-gradient-to-r from-amber-500 to-yellow-300'
                 }`}
                 style={{
                   width: `${
@@ -1142,21 +1188,22 @@ export default function App(): React.ReactElement {
                 }}
               />
             </div>
-            <span className="font-mono text-xs font-bold text-amber-300">
+            <span className="cc-hud-chip__val text-[11px] text-amber-200">
               {fever.active
                 ? `${fever.remainingSec.toFixed(1)}s`
                 : `${Math.round(fever.charge)}%`}
             </span>
-          </div>
+          </button>
           {/* Fiend's Push High-Stakes Double Bet Mode */}
           <button
             type="button"
             disabled={(s?.creditsRemaining ?? 0) < 20}
             onClick={toggleFiendsPush}
+            aria-label="雙倍激進推板 (Fiend's Push)"
             className={`cc-hud-chip cc-fiend-chip flex items-center gap-1.5 transition-all select-none cursor-pointer ${
               fiendPush
-                ? 'is-active bg-red-950/80 border-rose-500/80 text-rose-200 shadow-[0_0_12px_rgba(244,63,94,0.4)] animate-pulse'
-                : 'bg-slate-900/60 border-slate-700/50 text-slate-300 hover:border-amber-500/40'
+                ? 'is-active bg-rose-950/85 border-rose-400/85 text-rose-100 shadow-[0_0_16px_rgba(244,63,94,0.45)] animate-pulse'
+                : 'text-slate-200/90 border-slate-600/45 hover:border-amber-400/50'
             } disabled:opacity-40 disabled:cursor-not-allowed`}
             title={
               (s?.creditsRemaining ?? 0) < 20
@@ -1166,92 +1213,89 @@ export default function App(): React.ReactElement {
                   : '點擊切換雙倍激進推板（惡魔之釜高額下注雙倍收益與激進推板）'
             }
           >
-            <span className="text-[10px] font-black text-rose-300 flex items-center gap-1">
+            <span className="text-[11px] font-extrabold text-rose-200 flex items-center gap-1">
               <span>🔥</span>
-              <span>雙倍激進推板 (Fiend's Push)</span>
+              <span>2X 激進</span>
             </span>
             <span
-              className={`font-mono text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                fiendPush ? 'bg-rose-500/30 text-rose-300 border border-rose-500/40' : 'bg-slate-800 text-slate-400'
+              className={`cc-mono text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                fiendPush
+                  ? 'bg-rose-500/35 text-rose-200 border border-rose-400/50'
+                  : 'bg-slate-800/90 text-slate-400'
               }`}
             >
               {fiendPush ? 'ON' : 'OFF'}
             </span>
           </button>
           {timeLeftSec !== null && (
-            <span className={`cc-hud-chip ${timeLeftSec <= 10 ? 'text-rose-300' : ''}`}>
-              剩餘 <b>{formatClock(timeLeftSec)}</b>
+            <span className={`cc-hud-chip ${timeLeftSec <= 10 ? 'text-rose-300 border-rose-400/55' : ''}`}>
+              <span className="cc-hud-chip__label">剩餘</span>
+              <b className="cc-hud-chip__val">{formatClock(timeLeftSec)}</b>
             </span>
           )}
           {strokeActive && (
             <span className="cc-hud-chip cc-stroke-meter">
-              本推程 <b className="text-emerald-300">+{s?.strokeFallen ?? 0}</b>
+              <span className="cc-hud-chip__label">本推程</span>
+              <b className="cc-hud-chip__val text-emerald-300">+{s?.strokeFallen ?? 0}</b>
             </span>
           )}
-          {winding && <span className="cc-hud-chip text-emerald-200">結算中…</span>}
+          {winding && <span className="cc-hud-chip text-emerald-200 border-emerald-400/45">結算中…</span>}
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setShowLore(true)}
-            className="min-h-[44px] px-3 py-1.5 rounded-xl border border-amber-400/45 bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 text-xs font-bold inline-flex items-center gap-1 transition-colors touch-manipulation"
+            className="cc-lore-btn min-h-[38px] px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 touch-manipulation cursor-pointer"
             aria-label="由來與決策心法"
             title="由來與決策心法"
           >
             <span>📜</span>
-            <span>心法圖鑑</span>
+            <span className="hidden sm:inline">心法圖鑑</span>
           </button>
-          <div className="cc-hud-chip cc-hud-chip--score cc-display tabular-nums text-lg font-extrabold text-amber-200">
-          {(s?.score ?? 0).toLocaleString('zh-Hant')}
-          {activeMode?.goal.kind === 'score' ? (
-            <span className="ml-1 text-xs font-normal opacity-70">/{activeMode.goal.min}</span>
-          ) : null}
+          <div className="cc-hud-chip cc-hud-chip--score cc-mono text-base sm:text-lg font-extrabold text-amber-200">
+            <span>{(s?.score ?? 0).toLocaleString('zh-Hant')}</span>
+            {activeMode?.goal.kind === 'score' ? (
+              <span className="ml-0.5 text-xs font-normal opacity-70">/{activeMode.goal.min}</span>
+            ) : null}
             {isDaily && activeDaily ? (
-              <span className="ml-1 text-xs font-normal opacity-70">/{activeDaily.targetScore}</span>
+              <span className="ml-0.5 text-xs font-normal opacity-70">/{activeDaily.targetScore}</span>
             ) : null}
           </div>
         </div>
       </div>
 
       {(activeMode || isDaily) && !ended && (
-        <div className="shrink-0 px-3 pb-1 text-[11px] text-amber-200/80">
+        <div className="shrink-0 px-3 py-0.5 text-[11px] text-amber-200/85 text-center bg-slate-950/40">
           目標：{activeMode ? activeMode.goalLabel : activeDaily?.goalLabel}
         </div>
       )}
 
       {s && !ended && physics && (
-        <div className="cc-cycle-row shrink-0 px-3 pb-1 flex items-center gap-2 text-[10px] sm:text-xs text-amber-100/90">
-          <span className="shrink-0 opacity-80">推板</span>
-          <div className="cc-cycle-track flex-1 relative h-2 rounded-full overflow-hidden">
-            <div
-              className="cc-cycle-sweet"
-              style={{ width: `${(TIMING_WAVE_MAX * 100).toFixed(1)}%` }}
-              aria-hidden
-            />
-            <div
-              className={`cc-cycle-marker ${timing === 'perfect' ? 'is-perfect' : ''}`}
-              style={{ left: `${(pusherWave * 100).toFixed(1)}%` }}
-              aria-hidden
+        <div className="cc-cycle-row shrink-0 px-3 py-1 flex items-center justify-center">
+          <div className="w-full max-w-lg flex items-center gap-2.5 text-[10px] sm:text-xs text-amber-100/90">
+            <span className="shrink-0 text-[10px] font-bold tracking-wider text-cyan-200/80">推板節奏</span>
+            <div className="cc-cycle-track flex-1 relative h-2 rounded-full overflow-hidden">
+              <div
+                className="cc-cycle-sweet"
+                style={{ width: `${(TIMING_WAVE_MAX * 100).toFixed(1)}%` }}
+                aria-hidden
+              />
+              <div
+                className={`cc-cycle-marker ${timing === 'perfect' ? 'is-perfect' : ''}`}
+                style={{ left: `${(pusherWave * 100).toFixed(1)}%` }}
+                aria-hidden
+              />
+            </div>
+            <span
+              className={`cc-timing-label shrink-0 min-w-[3.4rem] text-right ${timing === 'perfect' ? 'is-perfect' : timing === 'good' ? 'is-good' : ''}`}
+            >
+              {timingHint(currentPusherTick, physics)}
+            </span>
+            <span
+              className={`cc-cooldown-dot shrink-0 ${cooldownPct >= 1 ? 'is-ready' : ''}`}
+              title={cooldownPct >= 1 ? '可投幣' : '冷卻中'}
             />
           </div>
-          <span
-            className={`cc-timing-label shrink-0 ${timing === 'perfect' ? 'is-perfect' : timing === 'good' ? 'is-good' : ''}`}
-          >
-            {timingHint(currentPusherTick, physics)}
-          </span>
-          <span
-            className={`cc-cooldown-dot shrink-0 ${cooldownPct >= 1 ? 'is-ready' : ''}`}
-            title={cooldownPct >= 1 ? '可投幣' : '冷卻中'}
-          />
-        </div>
-      )}
-
-      {banner && (
-        <div
-          key={banner.key}
-          className="cc-cascade-banner shrink-0 px-3 pb-1 text-center text-sm font-semibold text-amber-200"
-        >
-          {banner.text}
         </div>
       )}
 
@@ -1439,12 +1483,32 @@ export default function App(): React.ReactElement {
         {/* Center Cabinet Playfield */}
         <div
           ref={surfaceRef}
-          className="flex-1 h-full max-w-lg min-w-0 relative flex items-center justify-center touch-none"
+          className={`cc-cabinet-stage flex-1 h-full max-w-lg min-w-0 relative flex items-center justify-center touch-none overflow-hidden ${
+            fever.active ? 'is-fever' : fiendPush ? 'is-fiend' : ''
+          }`}
           onPointerMove={onPointerMove}
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerCancel}
         >
+          {rimPulseKey > 0 && (
+            <div
+              key={rimPulseKey}
+              className="cc-cabinet-stage is-pulse pointer-events-none absolute inset-0 rounded-[1.15rem] z-10"
+              aria-hidden="true"
+            />
+          )}
+
+          {banner && (
+            <div
+              key={banner.key}
+              className={`cc-combo-banner is-${banner.tone}`}
+              aria-live="polite"
+            >
+              {banner.text}
+            </div>
+          )}
+
           <GameCanvas
             stateRef={stateRef}
             chuteXRef={chuteXRef}
@@ -1658,7 +1722,7 @@ export default function App(): React.ReactElement {
         </aside>
       </div>
 
-      <div className="cc-special-bar shrink-0 flex justify-center gap-2 px-3 py-2.5 flex-wrap">
+      <div className="cc-special-bar shrink-0 flex justify-center items-center gap-2 px-3 py-2 flex-wrap">
         {specialButtons.map((k, i) => {
           const specialCost = COST[k] * (fiendPush ? 2 : 1);
           return (
@@ -1671,12 +1735,15 @@ export default function App(): React.ReactElement {
                 specialRef.current = next;
                 setSpecial(next);
               }}
-              className={`cc-special min-h-[44px] min-w-[84px] px-3 rounded-xl font-bold text-sm disabled:opacity-40 disabled:cursor-not-allowed ${
+              className={`cc-special min-h-[42px] px-3.5 py-1.5 font-bold text-xs sm:text-sm disabled:opacity-40 disabled:cursor-not-allowed ${
                 special === k ? 'is-on' : ''
               }`}
             >
-              {i + 1}．{SPECIAL_LABEL[k]}
-              <span className="block text-[10px] font-semibold opacity-80">{specialCost} 幣</span>
+              <span className="cc-special__key" aria-hidden="true">
+                {i + 1}
+              </span>
+              <span>{SPECIAL_LABEL[k]}</span>
+              <span className="cc-mono text-[10px] font-bold opacity-80">{specialCost} 幣</span>
             </button>
           );
         })}

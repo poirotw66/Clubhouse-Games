@@ -50,7 +50,7 @@ export function FirstRunGuide({ onClose }: Props): ReactElement {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#070d17]/90 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#040812]/82 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="baseball-life-first-run-title"
@@ -58,31 +58,31 @@ export function FirstRunGuide({ onClose }: Props): ReactElement {
     >
       <div
         ref={panel}
-        className="w-full max-w-sm rounded-2xl border border-amber-900/40 bg-[#0c1420] p-6 shadow-2xl"
+        className="bl-card bl-card-gold w-full max-w-sm p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <p className="text-center text-xs font-bold tracking-[0.3em] text-amber-400">首局引導</p>
-        <h2 id="baseball-life-first-run-title" className="mt-1 text-center text-2xl font-bold text-amber-50">
+        <p className="text-center text-[10px] font-black tracking-[0.28em] text-amber-400">FIRST INNING GUIDE · 首局引導</p>
+        <h2 id="baseball-life-first-run-title" className="mt-1.5 text-center text-2xl font-black text-amber-50">
           三步上手
         </h2>
-        <p className="mt-2 text-center text-sm text-amber-200/60">先記住這三件事，就能走進棒球部開打</p>
+        <p className="mt-1.5 text-center text-xs text-slate-300">先記住這三件事，就能走進棒球部開打</p>
 
-        <ul className="mt-5 space-y-3 text-sm text-amber-50">
-          <li className="rounded-xl border border-amber-900/40 bg-black/30 px-3 py-2.5">
-            <p className="font-bold text-amber-300">種子決定命運</p>
-            <p className="mt-0.5 text-amber-200/60">
+        <ul className="mt-5 space-y-2.5 text-sm text-amber-50">
+          <li className="rounded-xl border border-amber-400/25 bg-[#060c18]/75 px-3.5 py-3">
+            <p className="font-extrabold text-amber-300">01 · 種子決定命運</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-300">
               世界種子碼決定天賦與骰運；相同種子＋相同選擇＝相同人生。接著選位置與出身即可開打。
             </p>
           </li>
-          <li className="rounded-xl border border-amber-900/40 bg-black/30 px-3 py-2.5">
-            <p className="font-bold text-amber-300">主課＋副課</p>
-            <p className="mt-0.5 text-amber-200/60">
+          <li className="rounded-xl border border-amber-400/25 bg-[#060c18]/75 px-3.5 py-3">
+            <p className="font-extrabold text-amber-300">02 · 主課＋副課</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-300">
               高中每回合先選主課、再排副課或恢復。疲勞與動機會影響骰子——硬練有風險，休息不是廢招。
             </p>
           </li>
-          <li className="rounded-xl border border-amber-900/40 bg-black/30 px-3 py-2.5">
-            <p className="font-bold text-amber-300">圖鑑、遺產與職業成長</p>
-            <p className="mt-0.5 text-amber-200/60">
+          <li className="rounded-xl border border-amber-400/25 bg-[#060c18]/75 px-3.5 py-3">
+            <p className="font-extrabold text-amber-300">03 · 圖鑑、遺產與職業成長</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-300">
               特殊能力寫進圖鑑；引退可把師承／血脈傳給下一局。職業春訓仍有成長空間。天命可強行完美訓練骰。
             </p>
           </li>
@@ -91,9 +91,9 @@ export function FirstRunGuide({ onClose }: Props): ReactElement {
         <button
           type="button"
           onClick={dismiss}
-          className="mt-6 w-full rounded-xl bg-amber-500 py-3 font-bold text-slate-950 transition hover:bg-amber-400 min-h-[44px] touch-manipulation"
+          className="bl-career-cta mt-6 w-full min-h-[48px] text-sm touch-manipulation"
         >
-          知道了
+          知道了，踏上球場 →
         </button>
       </div>
     </div>

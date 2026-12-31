@@ -33,7 +33,13 @@ void main(){
   vCol = vec4(cp.rgb * mix(vec3(1.0), L, cp.a), al.x * tw * ef * uFade); vAdd = 1.0 - cp.a; vUv = position.xy;
 }`,
     fragmentShader: `precision highp float; varying vec4 vCol; varying vec2 vUv; varying float vAdd;
-void main(){ float a = smoothstep(1.0, 0.25, length(vUv)) * vCol.a; gl_FragColor = vec4(vCol.rgb * a, a * (1.0 - vAdd)); }`,
+void main(){
+  float r = length(vUv);
+  float a = (1.0 - smoothstep(0.22, 1.0, r)) * vCol.a;
+  float core = (1.0 - smoothstep(0.0, 0.52, r)) * vAdd;
+  vec3 col = vCol.rgb * (1.0 + core * 0.55) + vec3(0.42, 0.28, 0.08) * core;
+  gl_FragColor = vec4(col * a, a * (1.0 - vAdd));
+}`,
   });
   WX.mesh = new THREE.Mesh(g, m); WX.mesh.frustumCulled = false; WX.mesh.renderOrder = 4; R.scene.add(WX.mesh);
 }

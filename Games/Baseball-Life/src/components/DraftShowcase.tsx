@@ -75,7 +75,7 @@ export function DraftShowcase({ state, onDismiss }: DraftShowcaseProps): React.R
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md transition-all duration-300"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#040812]/85 p-4 backdrop-blur-md transition-all duration-300"
       role="dialog"
       aria-modal="true"
       aria-label="選秀指名大會現場實況"
@@ -85,22 +85,22 @@ export function DraftShowcase({ state, onDismiss }: DraftShowcaseProps): React.R
         <div className="pointer-events-none absolute inset-0 z-50 bg-white/75 transition-opacity duration-200" />
       )}
 
-      <div className="relative w-full max-w-2xl overflow-hidden rounded-3xl border border-amber-500/40 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 shadow-2xl">
+      <div className="bl-card bl-card-gold relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl p-0 shadow-2xl">
         {/* Top Broadcast Ticker Header */}
-        <div className="flex items-center justify-between border-b border-amber-500/20 bg-amber-500/10 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 bg-[#060c18]/85 px-5 py-3 backdrop-blur-md">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-2.5 w-2.5 rounded-full bg-rose-500 animate-pulse" />
+            <span className="flex h-2.5 w-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e] animate-pulse" />
             <span className="font-mono text-xs font-black tracking-widest text-amber-300">
               CPBL DRAFT LIVE · 年度新人球員選拔會
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 rounded-lg border border-slate-700/70 bg-slate-950/75 p-0.5">
             <button
               type="button"
               onClick={() => setActiveTab('card')}
-              className={`rounded px-2.5 py-1 text-xs font-bold transition ${
+              className={`rounded-md px-3 py-1 text-xs font-bold transition ${
                 activeTab === 'card'
-                  ? 'bg-amber-500 text-slate-950'
+                  ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -109,9 +109,9 @@ export function DraftShowcase({ state, onDismiss }: DraftShowcaseProps): React.R
             <button
               type="button"
               onClick={() => setActiveTab('board')}
-              className={`rounded px-2.5 py-1 text-xs font-bold transition ${
+              className={`rounded-md px-3 py-1 text-xs font-bold transition ${
                 activeTab === 'board'
-                  ? 'bg-amber-500 text-slate-950'
+                  ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -121,50 +121,54 @@ export function DraftShowcase({ state, onDismiss }: DraftShowcaseProps): React.R
         </div>
 
         {/* Draft Broadcast Stage Art Banner */}
-        <div className="relative h-28 w-full overflow-hidden border-b border-amber-500/20 sm:h-36">
+        <div className="relative h-36 w-full overflow-hidden border-b border-amber-400/25 sm:h-44">
           <img
             src={`${import.meta.env.BASE_URL}chapter-draft.jpg`}
             alt="中華職棒年度新人球員選拔會現場實況"
-            className="h-full w-full object-cover object-center filter brightness-90 contrast-110"
+            className="h-full w-full object-cover object-center transition-transform duration-700 hover:scale-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
-          <div className="absolute bottom-2 left-4 right-4 flex items-end justify-between">
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060c18] via-[#060c18]/40 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060c18]/65 via-transparent to-transparent" />
+          <div className="absolute bottom-3 left-5 right-5 flex items-end justify-between gap-2">
             <div>
-              <span className="rounded bg-rose-600/90 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-white shadow">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-rose-600/95 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-white shadow">
+                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
                 Live Broadcast
               </span>
-              <p className="mt-1 text-sm font-black text-amber-200 drop-shadow">
+              <p className="mt-1.5 text-sm font-black text-amber-100 drop-shadow sm:text-base">
                 中華職棒年度新人球員選拔會・現場簽約實況
               </p>
             </div>
-            <span className="font-mono text-[11px] text-slate-300 drop-shadow">
-              ROUND 1 - 9
+            <span className="bl-num rounded-md border border-slate-400/25 bg-[#060c18]/80 px-2.5 py-0.5 font-mono text-[11px] font-bold text-slate-200 backdrop-blur-md">
+              ROUND 1 – 9
             </span>
           </div>
         </div>
 
         {/* Content Body */}
-        <div className="p-6">
+        <div className="p-5 sm:p-6">
           {activeTab === 'card' ? (
             <div>
               {/* Draft Envelope & Announcement Card */}
               <div
-                className="relative overflow-hidden rounded-2xl border p-6 text-center shadow-lg transition-all"
+                className={`relative overflow-hidden rounded-2xl border p-6 text-center shadow-xl transition-all duration-500 ${
+                  revealed ? 'opacity-100 translate-y-0' : 'opacity-60 translate-y-1'
+                }`}
                 style={{
-                  borderColor: isDrafted ? theme.primary : '#64748b',
+                  borderColor: isDrafted ? `${theme.primary}cc` : 'rgba(148,163,184,0.35)',
                   background: isDrafted
-                    ? `radial-gradient(ellipse at top, ${theme.primary}25 0%, #090e17 80%)`
-                    : 'rgba(30, 41, 59, 0.4)',
+                    ? `radial-gradient(ellipse at top, ${theme.primary}30 0%, rgba(7,13,26,0.92) 78%)`
+                    : 'rgba(10, 18, 34, 0.72)',
                 }}
               >
                 {/* Team Badge Glow */}
-                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-amber-400/50 bg-slate-900/90 text-4xl shadow-md">
+                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-amber-400/55 bg-[#060c18]/90 text-4xl shadow-[0_0_24px_rgba(251,191,36,0.18)]">
                   {isDrafted ? theme.badge : '📋'}
                 </div>
 
                 <div className="mt-4">
                   <span
-                    className="inline-block rounded-full px-3 py-1 font-mono text-xs font-black tracking-wider shadow-sm"
+                    className="inline-block rounded-full px-3.5 py-1 font-mono text-xs font-black tracking-wider shadow-md"
                     style={{
                       background: isDrafted ? theme.primary : '#475569',
                       color: '#ffffff',
@@ -174,41 +178,41 @@ export function DraftShowcase({ state, onDismiss }: DraftShowcaseProps): React.R
                   </span>
                 </div>
 
-                <h2 className="mt-3 text-3xl font-black text-slate-100 sm:text-4xl">
+                <h2 className="mt-3 text-3xl font-black text-slate-50 sm:text-4xl">
                   {state.name}
-                  <span className="ml-2 text-lg font-bold text-amber-300">
+                  <span className="bl-num ml-2 text-lg font-bold text-amber-300">
                     {state.age} 歲 · {state.position}
                   </span>
                 </h2>
 
                 <p className="mt-2 text-sm text-slate-300">
                   {state.originLabel} 出身 · 綜合評價{' '}
-                  <span className="font-mono font-bold" style={{ color: gradeColor(rating) }}>
+                  <span className="bl-num font-mono font-black" style={{ color: gradeColor(rating) }}>
                     {grade(rating)} ({rating.toFixed(0)})
                   </span>
                 </p>
 
                 {/* Draft Result Details Banner */}
                 {isDrafted ? (
-                  <div className="mt-6 rounded-xl border border-amber-500/30 bg-slate-900/70 p-4">
+                  <div className="mt-6 rounded-2xl border border-amber-400/35 bg-[#060c18]/80 p-4 backdrop-blur-md">
                     <div className="flex flex-wrap items-center justify-around gap-4 text-center">
                       <div>
-                        <p className="text-[11px] text-slate-400">指名球團</p>
-                        <p className="text-base font-bold text-amber-200">
+                        <p className="text-[10px] font-bold tracking-wider text-slate-400">指名球團</p>
+                        <p className="mt-0.5 text-base font-black text-amber-200">
                           {state.team} ({theme.city})
                         </p>
                       </div>
-                      <div className="h-8 w-px bg-slate-700/60" />
+                      <div className="hidden h-8 w-px bg-slate-700/60 sm:block" />
                       <div>
-                        <p className="text-[11px] text-slate-400">指名順位</p>
-                        <p className="text-base font-bold text-sky-300">{rankLabel}</p>
+                        <p className="text-[10px] font-bold tracking-wider text-slate-400">指名順位</p>
+                        <p className="mt-0.5 text-base font-black text-sky-300">{rankLabel}</p>
                       </div>
                       {income > 0 && (
                         <>
-                          <div className="h-8 w-px bg-slate-700/60" />
+                          <div className="hidden h-8 w-px bg-slate-700/60 sm:block" />
                           <div>
-                            <p className="text-[11px] text-slate-400">簽約金</p>
-                            <p className="font-mono text-base font-black text-emerald-300">
+                            <p className="text-[10px] font-bold tracking-wider text-slate-400">簽約金</p>
+                            <p className="bl-num mt-0.5 font-mono text-base font-black text-emerald-300">
                               {formatMoney(income)}
                             </p>
                           </div>
@@ -216,7 +220,7 @@ export function DraftShowcase({ state, onDismiss }: DraftShowcaseProps): React.R
                       )}
                     </div>
 
-                    <div className="mt-4 border-t border-slate-800 pt-3 text-xs leading-relaxed text-slate-300">
+                    <div className="mt-4 border-t border-slate-800/90 pt-3 text-xs leading-relaxed text-slate-300">
                       {state.report?.lines.map((line, idx) => (
                         <p key={idx} className="mt-1">
                           {line}
@@ -225,8 +229,8 @@ export function DraftShowcase({ state, onDismiss }: DraftShowcaseProps): React.R
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-6 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-left">
-                    <h3 className="font-bold text-rose-300">名字未被唱名</h3>
+                  <div className="mt-6 rounded-2xl border border-rose-500/35 bg-rose-500/12 p-4 text-left">
+                    <h3 className="font-black text-rose-300">名字未被唱名</h3>
                     <p className="mt-1 text-xs leading-relaxed text-slate-300">
                       從第一輪坐到最後一輪，舞台上的鎂光燈始終沒有落在你身上。
                       但這不是棒球路的終點——前往業餘社會人或大學隊伍持續鍛鍊，下一次選秀見真章！
@@ -237,13 +241,13 @@ export function DraftShowcase({ state, onDismiss }: DraftShowcaseProps): React.R
             </div>
           ) : (
             /* Six Teams Draft Matrix Board */
-            <div className="overflow-hidden rounded-2xl border border-slate-700 bg-slate-900/70 p-4">
-              <h3 className="text-sm font-bold text-amber-300">中華職棒各球團指名總覽</h3>
+            <div className="overflow-hidden rounded-2xl border border-slate-700/70 bg-[#060c18]/75 p-4">
+              <h3 className="text-sm font-black text-amber-300">中華職棒各球團指名總覽</h3>
               <p className="mt-1 text-xs text-slate-400">
                 本屆新人選拔會各輪次各球團名單
               </p>
 
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 {TEAMS.cpbl.map((teamName) => {
                   const t = getTeamTheme(teamName);
                   const isPlayerTeam = state.team === teamName && isDrafted;
@@ -252,20 +256,20 @@ export function DraftShowcase({ state, onDismiss }: DraftShowcaseProps): React.R
                       key={teamName}
                       className={`rounded-xl border p-3 transition ${
                         isPlayerTeam
-                          ? 'border-amber-400 bg-amber-500/15 ring-2 ring-amber-400/40 shadow-lg'
-                          : 'border-slate-800 bg-slate-950/60'
+                          ? 'border-amber-400 bg-amber-500/15 ring-2 ring-amber-400/35 shadow-lg'
+                          : 'border-slate-800/90 bg-slate-950/65'
                       }`}
                     >
                       <div className="flex items-center gap-2">
                         <span className="text-xl">{t.badge}</span>
                         <div>
-                          <p className="text-xs font-bold text-slate-200">{teamName}</p>
+                          <p className="text-xs font-bold text-slate-100">{teamName}</p>
                           <p className="text-[10px] text-slate-500">{t.city}</p>
                         </div>
                       </div>
                       <div className="mt-2 border-t border-slate-800/80 pt-1.5 text-[11px]">
                         {isPlayerTeam ? (
-                          <p className="font-bold text-amber-300">
+                          <p className="font-extrabold text-amber-300">
                             ★ {rankLabel.split('（')[0]}：{state.name}
                           </p>
                         ) : (
@@ -284,7 +288,7 @@ export function DraftShowcase({ state, onDismiss }: DraftShowcaseProps): React.R
             <button
               type="button"
               onClick={handleReveal}
-              className="rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-xs font-semibold text-slate-300 transition hover:bg-slate-700 hover:text-white"
+              className="bl-career-secondary px-4 text-xs"
             >
               📸 重溫現場鎂光燈
             </button>
@@ -293,7 +297,7 @@ export function DraftShowcase({ state, onDismiss }: DraftShowcaseProps): React.R
               label={isDrafted ? '穿上球衣，展開職業球季！' : '收拾球具，前往下一個戰場！'}
               ariaLabel="繼續遊戲"
               onClick={onDismiss}
-              className="rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-6 py-3 text-sm font-black text-slate-950 shadow-lg hover:from-amber-400 hover:to-amber-500"
+              className="bl-career-cta w-auto flex-1 sm:flex-none px-6 text-sm"
             />
           </div>
         </div>

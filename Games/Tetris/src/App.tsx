@@ -11,7 +11,14 @@ import { TouchButton, touchControlsWrapClass } from '@clubhouse/shared/TouchButt
 import { RefreshCw, Pause, Play, CircleHelp, X, BarChart3, ChevronDown, BookOpen, Orbit, ArrowLeft, ArrowRight, ArrowDown, RotateCcw, RotateCw, ArrowDownToLine } from 'lucide-react';
 import { OrbitPuzzles } from './components/OrbitPuzzles';
 import { loadOrbitRecord } from './utils/orbit';
-import { BoardWell } from './components/BoardWell';
+import {
+  BoardWell,
+  type ClearBurstState,
+  type ClearBurstTier,
+  type CosmicEnergyTier,
+  type HardDropTrail,
+  type LockFlashState,
+} from './components/BoardWell';
 import { LeftPedestal, MobileSummaryStrip, RightPedestal } from './components/CabinetPedestals';
 import { TabletopDrawer, type DrawerTab } from './components/TabletopDrawer';
 import { TabletopMenu } from './components/TabletopMenu';
@@ -36,6 +43,7 @@ import {
   cancelGarbage,
   collides,
   formatClearCallouts,
+  getCellsForActive,
   isDailyMode,
   isGoalMet,
   isPracticeMode,
@@ -265,6 +273,10 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('stats');
   const [dropFlashKey, setDropFlashKey] = useState(0);
+  const [dropTrail, setDropTrail] = useState<HardDropTrail | null>(null);
+  const [lockFlash, setLockFlash] = useState<LockFlashState | null>(null);
+  const [clearBurst, setClearBurst] = useState<ClearBurstState | null>(null);
+  const fxTimerRef = useRef<{ trail?: number; lock?: number; burst?: number }>({});
   const [showLore, setShowLore] = useState(false);
   const [flash, setFlash] = useState<{
     text: string;
@@ -326,34 +338,118 @@ export default function App() {
   const activePuzzle: TSpinPuzzle = TSPIN_PUZZLES[puzzleIndex] ?? TSPIN_PUZZLES[0];
   const preset = applyCpuStyle(difficulty, versusMeta.style);
 
+  useEffect(() => {
+    const timers = fxTimerRef.current;
+    return () => {
+      if (timers.trail) window.clearTimeout(timers.trail);
+      if (timers.lock) window.clearTimeout(timers.lock);
+      if (timers.burst) window.clearTimeout(timers.burst);
+    };
+  }, []);
+
+  const triggerLockVisuals = useCallback(
+    (
+      landed: NonNullable<FieldState['active']>,
+      origin?: NonNullable<FieldState['active']>,
+    ) => {
+      const nowKey = Date.now();
+      const landedCells = getCellsForActive(landed);
+      const cellSet = new Set(landedCells.map((p) => `${p.row},${p.col}`));
+      setLockFlash({ key: nowKey, cells: cellSet });
+      if (fxTimerRef.current.lock) window.clearTimeout(fxTimerRef.current.lock);
+      fxTimerRef.current.lock = window.setTimeout(() => setLockFlash(null), 260);
+
+      if (origin && landed.position.row > origin.position.row) {
+        const originCells = getCellsForActive(origin);
+        const minCol = Math.min(...landedCells.map((c) => c.col));
+        const maxCol = Math.max(...landedCells.map((c) => c.col));
+        const startRow = Math.min(...originCells.map((c) => c.row));
+        const endRow = Math.max(...landedCells.map((c) => c.row));
+        setDropTrail({
+          key: nowKey,
+          minCol,
+          maxCol,
+          startRow,
+          endRow,
+          type: landed.type,
+        });
+        if (fxTimerRef.current.trail) window.clearTimeout(fxTimerRef.current.trail);
+        fxTimerRef.current.trail = window.setTimeout(() => setDropTrail(null), 240);
+      }
+    },
+    [],
+  );
+
   // Keep the timers independent of the frequent score and gravity renders.
   const dismissPlayerFlash = useCallback(() => setFlash(null), []);
   const dismissCpuFlash = useCallback(() => setCpuFlash(null), []);
-  const showPlayerFlash = useCallback((breakdown: ScoreBreakdown) => {
-    const callouts = formatClearCallouts(breakdown);
-    if (callouts.length === 0 && breakdown.total <= 0) return;
-    const text =
-      callouts.length > 0 ? callouts.join(' · ') : `+${breakdown.total}`;
-    queueMicrotask(() => {
-      playClearFeedback(breakdown);
-      const el = boardShellRef.current;
-      const strength = clearJuiceStrength(breakdown);
-      haptic('combo', strength);
-      particles('burst', { el, strength });
-      if (breakdown.label.includes('TETRIS')) {
-        particles('confetti', { el, strength: Math.max(1, strength) });
-      }
-      if (isFanfareClear(breakdown)) {
-        particles('sparkle', {
+  const showPlayerFlash = useCallback(
+    (breakdown: ScoreBreakdown, clearedRows?: number[] | null) => {
+      const callouts = formatClearCallouts(breakdown);
+      if (callouts.length === 0 && breakdown.total <= 0) return;
+      const text =
+        callouts.length > 0 ? callouts.join(' · ') : `+${breakdown.total}`;
+      const isTetris = breakdown.label.includes('TETRIS');
+      const isTSpin = breakdown.label.includes('T-SPIN');
+      const isPerfectClear = breakdown.perfectClearScore > 0;
+      const tier: ClearBurstTier = isPerfectClear
+        ? 'perfect'
+        : breakdown.isBackToBack
+          ? 'b2b'
+          : isTetris
+            ? 'tetris'
+            : isTSpin
+              ? 'tspin'
+              : 'normal';
+      const centerRow =
+        clearedRows && clearedRows.length > 0
+          ? clearedRows.reduce((acc, r) => acc + r, 0) / clearedRows.length
+          : 14;
+
+      queueMicrotask(() => {
+        playClearFeedback(breakdown);
+        const el = boardShellRef.current;
+        const strength = clearJuiceStrength(breakdown);
+        haptic('combo', strength);
+
+        const cosmicColors = isTSpin
+          ? ['#c084fc', '#e879f9', '#38f2ff', '#ffffff']
+          : isTetris || breakdown.isBackToBack || isPerfectClear
+            ? ['#ffd166', '#38f2ff', '#c084fc', '#fef08a', '#ffffff']
+            : ['#38f2ff', '#7dd3fc', '#b77bff', '#e0f2fe'];
+
+        particles('burst', {
           el,
-          strength: Math.max(1.2, strength * 1.2),
-          colors: ['#fbbf24', '#f59e0b', '#fef08a', '#ffffff'],
-          count: 24,
+          strength,
+          colors: cosmicColors,
+          count: Math.min(36, Math.round(14 + strength * 14)),
         });
-      }
-      setFlash({ text, tone: flashTone(breakdown), key: Date.now() });
-    });
-  }, []);
+
+        if (isTetris || isPerfectClear || breakdown.nextCombo >= 3) {
+          particles('confetti', {
+            el,
+            strength: Math.max(1.05, strength),
+            colors: ['#38f2ff', '#ffd166', '#c084fc', '#34f5c5', '#ffffff'],
+          });
+        }
+        if (isFanfareClear(breakdown) || breakdown.isBackToBack || breakdown.nextCombo >= 2) {
+          particles('sparkle', {
+            el,
+            strength: Math.max(1.2, strength * 1.25),
+            colors: cosmicColors,
+            count: isTetris || isPerfectClear ? 32 : 22,
+          });
+        }
+
+        const key = Date.now();
+        setClearBurst({ key, centerRow, tier });
+        if (fxTimerRef.current.burst) window.clearTimeout(fxTimerRef.current.burst);
+        fxTimerRef.current.burst = window.setTimeout(() => setClearBurst(null), 540);
+        setFlash({ text, tone: flashTone(breakdown), key });
+      });
+    },
+    [],
+  );
 
   const showCpuFlash = useCallback((breakdown: ScoreBreakdown) => {
     const callouts = formatClearCallouts(breakdown);
@@ -409,6 +505,9 @@ export default function App() {
       setDifficulty(nextDifficulty);
       setFlash(null);
       setCpuFlash(null);
+      setDropTrail(null);
+      setLockFlash(null);
+      setClearBurst(null);
       setVersusWinner(null);
       setShareCopied(false);
       setLastStars(0);
@@ -781,6 +880,7 @@ export default function App() {
     setPlayer((prev) => {
       if (!prev.active || prev.gameOver || prev.paused || prev.clearing) return prev;
       if (isVersus && versusWinner) return prev;
+      const origin = prev.active;
       let piece = prev.active;
       let rows = 0;
       for (;;) {
@@ -791,6 +891,8 @@ export default function App() {
       }
       const soft = softDropRowsRef.current;
       resetLock();
+      const landedPiece = piece;
+      queueMicrotask(() => triggerLockVisuals(landedPiece, origin));
       const outcome = lockPiece(
         { ...prev, active: piece, lastAction: 'drop' },
         mode,
@@ -801,7 +903,7 @@ export default function App() {
         shake(boardRef.current, 2.2);
       }
       if (outcome.breakdown && outcome.linesCleared > 0) {
-        showPlayerFlash(outcome.breakdown);
+        showPlayerFlash(outcome.breakdown, outcome.field.clearing);
         setClearStats((prevStats) =>
           recordClearStats(
             prevStats,
@@ -827,6 +929,7 @@ export default function App() {
     player.clearing,
     mode,
     resetLock,
+    triggerLockVisuals,
     showPlayerFlash,
     deliverAttack,
     isVersus,
@@ -1112,9 +1215,11 @@ export default function App() {
           lastDropTimeRef.current = now;
           const soft = softDropRowsRef.current;
           softDropRowsRef.current = 0;
+          const landedPiece = prev.active;
+          queueMicrotask(() => triggerLockVisuals(landedPiece));
           const outcome = lockPiece(prev, mode, 0, soft);
           if (outcome.breakdown && outcome.linesCleared > 0) {
-            showPlayerFlash(outcome.breakdown);
+            showPlayerFlash(outcome.breakdown, outcome.field.clearing);
             setClearStats((prevStats) =>
               recordClearStats(
                 prevStats,
@@ -1150,6 +1255,7 @@ export default function App() {
     suspended,
     mode,
     applyMove,
+    triggerLockVisuals,
     showPlayerFlash,
     deliverAttack,
     isVersus,
@@ -1561,8 +1667,37 @@ export default function App() {
     cpu.clearing && (isFanfareClear(cpu.pendingBreakdown) || cpu.clearing.length === 4),
   );
 
+  const playerEnergy = Math.min(
+    1,
+    Math.max(0, (player.level - 1) * 0.08) +
+      Math.min(0.45, player.combo * 0.12) +
+      (player.backToBackReady ? 0.22 : 0),
+  );
+  const playerEnergyTier: CosmicEnergyTier =
+    player.combo >= 4 || (player.backToBackReady && player.combo >= 2) || playerEnergy >= 0.78
+      ? 'overdrive'
+      : player.combo >= 2 || player.backToBackReady || player.level >= 7
+        ? 'surge'
+        : player.level >= 3 || player.combo >= 1
+          ? 'flow'
+          : 'calm';
+
+  const cpuEnergy = Math.min(
+    1,
+    Math.max(0, (cpu.level - 1) * 0.08) +
+      Math.min(0.4, cpu.combo * 0.11) +
+      (cpu.backToBackReady ? 0.2 : 0),
+  );
+  const cpuEnergyTier: CosmicEnergyTier =
+    cpu.combo >= 3 || cpu.backToBackReady ? 'surge' : cpu.level >= 3 ? 'flow' : 'calm';
+
   return (
-    <div data-effects={effects} data-chain={player.combo >= 2 || undefined} className="tetris-studio orbital-play h-[100dvh] md:h-auto md:min-h-screen overflow-hidden md:overflow-visible flex flex-col items-center pt-3 pb-0 md:pb-4 min-w-0">
+    <div
+      data-effects={effects}
+      data-chain={player.combo >= 2 || undefined}
+      data-energy-tier={playerEnergyTier}
+      className="tetris-studio orbital-play h-[100dvh] md:h-auto md:min-h-screen overflow-hidden md:overflow-visible flex flex-col items-center pt-3 pb-0 md:pb-4 min-w-0"
+    >
       {!drawerOpen && !gameOver && <BackToMenu
         onBackToTitle={() => {
           setPlayer((p) => ({ ...p, paused: true }));
@@ -1577,18 +1712,18 @@ export default function App() {
         <div className="flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span className="hidden lg:inline">{!drawerOpen && !gameOver && orbitButton}</span>
-            <h1 className="text-sm sm:text-lg font-bold tracking-tight text-[#2b221a] whitespace-nowrap">
+            <h1 className="text-sm sm:text-lg font-extrabold tracking-wide whitespace-nowrap">
               俄羅斯方塊
             </h1>
             <button
               type="button"
               onClick={() => openDrawer('modes')}
-              className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3 py-1 rounded-full border border-[#c7a257]/60 bg-[#f7f2e8] hover:bg-[#efe6d6] text-[#4a3121] text-[11px] sm:text-xs font-semibold inline-flex items-center gap-0.5 sm:gap-1 transition-colors touch-manipulation cursor-pointer shadow-xs whitespace-nowrap"
+              className="cosmic-pill-btn min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 transition-all touch-manipulation cursor-pointer whitespace-nowrap"
               aria-label={`切換模式（目前：${MODES[mode].label}）`}
               title={MODES[mode].blurb}
             >
               <span>{MODES[mode].label}</span>
-              <ChevronDown className="w-3.5 h-3.5 text-[#8c6626]" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#7ef4ff]" />
             </button>
           </div>
 
@@ -1598,9 +1733,9 @@ export default function App() {
               onClick={() => openDrawer('stats')}
               aria-expanded={drawerOpen}
               aria-label="牌局統計"
-              className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1 rounded-xl bg-[#f7f2e8] hover:bg-[#ece2d0] border border-[#cfc0a8] text-[#3a2b1e] font-semibold touch-manipulation cursor-pointer"
+              className="cosmic-pill-btn inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3 py-1 rounded-xl font-semibold touch-manipulation cursor-pointer"
             >
-              <BarChart3 className="w-3.5 h-3.5 text-[#8c6626]" />
+              <BarChart3 className="w-3.5 h-3.5 text-[#7ef4ff]" />
               <span className="hidden sm:inline">本局統計</span>
             </button>
             <button
@@ -1608,11 +1743,7 @@ export default function App() {
               onClick={coachOpen ? dismissCoach : openCoach}
               aria-pressed={coachOpen}
               aria-label="技巧"
-              className={`inline-flex items-center gap-1 min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1 rounded-xl border font-semibold touch-manipulation cursor-pointer transition-colors ${
-                coachOpen
-                  ? 'bg-[#4a3121] text-[#faf6ee] border-[#c7a257]'
-                  : 'bg-[#f7f2e8] hover:bg-[#ece2d0] border-[#cfc0a8] text-[#3a2b1e]'
-              }`}
+              className="cosmic-pill-btn inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3 py-1 rounded-xl font-semibold touch-manipulation cursor-pointer transition-all"
             >
               <CircleHelp className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">技巧</span>
@@ -1621,16 +1752,16 @@ export default function App() {
               type="button"
               onClick={handleTogglePause}
               aria-label={player.paused ? '繼續遊戲' : '暫停遊戲'}
-              className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1 rounded-xl bg-[#f7f2e8] hover:bg-[#ece2d0] border border-[#cfc0a8] text-[#3a2b1e] font-semibold touch-manipulation cursor-pointer"
+              className="cosmic-pill-btn inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3 py-1 rounded-xl font-semibold touch-manipulation cursor-pointer"
             >
-              {player.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+              {player.paused ? <Play className="w-3.5 h-3.5 text-[#ffd479]" /> : <Pause className="w-3.5 h-3.5" />}
               <span className="hidden sm:inline">{player.paused ? '繼續' : '暫停'}</span>
             </button>
             <button
               type="button"
               onClick={handleRestart}
               aria-label="重新開始"
-              className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1 rounded-xl bg-[#f7f2e8] hover:bg-[#ece2d0] border border-[#cfc0a8] text-[#3a2b1e] font-semibold touch-manipulation cursor-pointer"
+              className="cosmic-pill-btn inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3 py-1 rounded-xl font-semibold touch-manipulation cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">重新開始</span>
@@ -1641,11 +1772,11 @@ export default function App() {
                 setPlayer((p) => (p.paused ? p : { ...p, paused: true }));
                 setShowLore(true);
               }}
-              className="hidden lg:inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-xl bg-[#efe7d8] hover:bg-[#e5d8c2] border border-[#c7a257]/55 text-[#4a3121] font-semibold touch-manipulation cursor-pointer"
+              className="cosmic-pill-btn hidden lg:inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl font-semibold touch-manipulation cursor-pointer"
               aria-label="由來與決策心法"
               title="由來與決策心法"
             >
-              <BookOpen className="w-3.5 h-3.5 text-[#8c6626]" />
+              <BookOpen className="w-3.5 h-3.5 text-[#ffd479]" />
               <span>由來</span>
             </button>
           </div>
@@ -1664,11 +1795,7 @@ export default function App() {
                   onClick={() => startRun('tspin', difficulty, { puzzleIndex: index })}
                   aria-pressed={selected}
                   title={puzzle.blurb}
-                  className={`text-[11px] min-h-[34px] px-2.5 py-1 rounded-full border transition-colors touch-manipulation cursor-pointer ${
-                    selected
-                      ? 'bg-[#684370] text-[#faf6ee] border-[#c492cc] font-semibold'
-                      : 'bg-[#f7f2e8] text-[#4a3121] border-[#d6c8b2] hover:bg-[#efe6d6]'
-                  }`}
+                  className="text-[11px] min-h-[34px] px-2.5 py-1 rounded-full border transition-all touch-manipulation cursor-pointer"
                 >
                   {puzzle.name}
                   {bestStars > 0 ? ` ${starsLabel(bestStars)}` : ''}
@@ -1689,11 +1816,7 @@ export default function App() {
                     type="button"
                     onClick={() => startRun('versus', id)}
                     aria-pressed={selected}
-                    className={`text-[11px] min-h-[34px] px-2.5 py-1 rounded-full border transition-colors touch-manipulation cursor-pointer ${
-                      selected
-                        ? 'bg-[#4a3121] text-[#faf6ee] border-[#c7a257] font-semibold'
-                        : 'bg-[#f7f2e8] text-[#4a3121] border-[#d6c8b2] hover:bg-[#efe6d6]'
-                    }`}
+                    className="text-[11px] min-h-[34px] px-2.5 py-1 rounded-full border transition-all touch-manipulation cursor-pointer"
                   >
                     {DIFFICULTY_PRESETS[id].label}
                   </button>
@@ -1704,11 +1827,7 @@ export default function App() {
               type="button"
               onClick={() => setBo3(!versusMeta.bo3)}
               aria-pressed={versusMeta.bo3}
-              className={`text-[11px] min-h-[34px] px-2.5 py-1 rounded-full border transition-colors touch-manipulation cursor-pointer ${
-                versusMeta.bo3
-                  ? 'bg-[#a93c31] text-[#faf6ee] border-[#e28177] font-semibold'
-                  : 'bg-[#f7f2e8] text-[#4a3121] border-[#d6c8b2]'
-              }`}
+              className="text-[11px] min-h-[34px] px-2.5 py-1 rounded-full border transition-all touch-manipulation cursor-pointer"
             >
               BO3
             </button>
@@ -1731,12 +1850,8 @@ export default function App() {
                         ? CPU_STYLES[id].blurb
                         : `勝場 ${CPU_STYLES[id].unlockWins} 解鎖`
                     }
-                    className={`text-[11px] min-h-[34px] px-2.5 py-1 rounded-full border transition-colors touch-manipulation ${
-                      !unlocked
-                        ? 'bg-[#eae3d6] text-[#9e9081] border-[#dfd4c2] cursor-not-allowed'
-                        : selected
-                          ? 'bg-[#4a3121] text-[#faf6ee] border-[#c7a257] font-semibold cursor-pointer'
-                          : 'bg-[#f7f2e8] text-[#4a3121] border-[#d6c8b2] hover:bg-[#efe6d6] cursor-pointer'
+                    className={`text-[11px] min-h-[34px] px-2.5 py-1 rounded-full border transition-all touch-manipulation ${
+                      unlocked ? 'cursor-pointer' : 'cursor-not-allowed'
                     }`}
                   >
                     {unlocked ? CPU_STYLES[id].label : `${CPU_STYLES[id].label}（鎖）`}
@@ -1748,7 +1863,7 @@ export default function App() {
         )}
       </header>
 
-      {/* Centerpiece Tabletop Cabinet Composition */}
+      {/* Centerpiece Cosmic Glass Cabinet Composition */}
       <div data-versus={isVersus || undefined} className="orbit-stage-layout w-full max-w-5xl px-2.5 sm:px-6 flex-1 min-h-0 md:flex-none flex flex-col md:flex-row items-center md:items-start justify-center gap-1.5 md:gap-5 md:my-auto">
         {/* Compact Mobile Hold / Score / Next Tray */}
         <MobileSummaryStrip
@@ -1825,15 +1940,21 @@ export default function App() {
             <div
               ref={boardRef}
               data-tetris-board="1"
+              data-energy-tier={playerEnergyTier}
               tabIndex={-1}
-              className={`tetris-cabinet-frame relative inline-block rounded-2xl p-1.5 sm:p-3 transition-shadow duration-200 ${
-                isPlayerGoldenClear
-                  ? 'ring-2 ring-[#dfc181] shadow-[0_0_28px_rgba(212,160,44,0.45)]'
-                  : ''
+              className={`tetris-cabinet-frame relative inline-block rounded-2xl p-1.5 sm:p-3 transition-all duration-300 ${
+                isPlayerGoldenClear ? 'tetris-cabinet-frame--golden' : ''
               }`}
             >
-              <div className="flex items-center justify-between px-1 mb-1 sm:mb-1.5 text-[10px] sm:text-[11px] leading-tight text-[#e6d5bc]">
-                <span className="font-semibold tracking-wide truncate max-w-[210px]">
+              <div className="flex items-center justify-between px-1.5 mb-1 sm:mb-1.5 text-[10px] sm:text-[11px] leading-tight text-[#d4e7ff]">
+                <span className="font-semibold tracking-wide truncate max-w-[210px] flex items-center gap-1.5">
+                  <span
+                    className={`inline-block w-1.5 h-1.5 rounded-full ${
+                      player.combo >= 2 || player.backToBackReady
+                        ? 'bg-[#ffd479] shadow-[0_0_8px_#ffd479]'
+                        : 'bg-[#5ceeff] shadow-[0_0_8px_#5ceeff]'
+                    }`}
+                  />
                   {isVersus
                     ? '玩家陣地'
                     : player.paused
@@ -1844,15 +1965,19 @@ export default function App() {
                           ? `挖掉 ${CHEESE_DEFAULT.lineGoal} 行垃圾`
                           : isDaily
                             ? `每日挑戰 · 連勝 ${dailyStreak} 天`
-                            : player.combo >= 2 ? `連消 × ${player.combo}` : '星軌機台'}
+                            : player.combo >= 2
+                              ? `連消共振 × ${player.combo}`
+                              : player.backToBackReady
+                                ? 'B2B 蓄能中'
+                                : '星軌機台'}
                 </span>
                 {player.incomingGarbage > 0 ? (
-                  <span className="text-[#f7c5be] bg-[#a93c31]/55 px-1.5 py-0.5 rounded text-[10px] font-mono">
+                  <span className="text-[#ffd4dc] bg-[#ff476c]/35 border border-[#ff6b8b]/50 px-1.5 py-0.5 rounded-md text-[10px] font-mono tabular-nums">
                     ↓ 垃圾 {player.incomingGarbage}
                   </span>
                 ) : (
-                  <span className="text-[10px] font-mono text-[#c7a257]/90 tracking-widest">
-                    10×20
+                  <span className="text-[10px] font-mono tabular-nums text-[#8ceeff]/80 tracking-widest">
+                    LV.{player.level} · 10×20
                   </span>
                 )}
               </div>
@@ -1866,7 +1991,7 @@ export default function App() {
                 />
               )}
 
-              <div className="tetris-brass-inlay rounded-[9px] p-[2px]">
+              <div className="tetris-brass-inlay rounded-[12px] p-[2px]">
                 <BoardWell
                   board={player.board}
                   active={player.active}
@@ -1877,18 +2002,23 @@ export default function App() {
                   isGoldenClear={isPlayerGoldenClear}
                   dropFlashKey={dropFlashKey}
                   targetGhost={mode === 'tspin' ? activePuzzle.targetGhost : null}
+                  energy={playerEnergy}
+                  energyTier={playerEnergyTier}
+                  dropTrail={dropTrail}
+                  lockFlash={lockFlash}
+                  clearBurst={clearBurst}
                 />
               </div>
 
               {player.paused && !gameOver && (
-                <div className="absolute inset-0 rounded-2xl bg-[#1a1410]/65 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 z-20">
-                  <span className="text-base font-bold tracking-widest text-[#faf6ee]">
+                <div className="absolute inset-0 rounded-2xl bg-[#050a1c]/78 backdrop-blur-md flex flex-col items-center justify-center gap-3 z-20 border border-[#6ceeff]/25">
+                  <span className="text-base font-extrabold tracking-[0.22em] text-[#eef7ff] drop-shadow-[0_0_12px_rgba(110,231,255,0.45)]">
                     {statusText}
                   </span>
                   <button
                     type="button"
                     onClick={handleTogglePause}
-                    className="min-h-[42px] px-5 py-2 rounded-xl bg-[#faf6ee] text-[#3d271a] border border-[#c7a257] text-xs font-bold shadow cursor-pointer"
+                    className="cosmic-cta-btn min-h-[42px] px-6 py-2 rounded-xl text-xs font-bold cursor-pointer"
                   >
                     繼續遊玩
                   </button>
@@ -1898,20 +2028,22 @@ export default function App() {
 
             {isVersus && (
               <div
-                className={`tetris-cabinet-frame relative inline-block rounded-2xl p-1.5 sm:p-3 transition-shadow duration-200 ${
-                  isCpuGoldenClear
-                    ? 'ring-2 ring-[#dfc181] shadow-[0_0_28px_rgba(212,160,44,0.45)]'
-                    : ''
+                data-energy-tier={cpuEnergyTier}
+                className={`tetris-cabinet-frame relative inline-block rounded-2xl p-1.5 sm:p-3 transition-all duration-300 ${
+                  isCpuGoldenClear ? 'tetris-cabinet-frame--golden' : ''
                 }`}
               >
-                <div className="flex items-center justify-between px-1 mb-1 sm:mb-1.5 text-[10px] sm:text-[11px] leading-tight text-[#e6d5bc]">
-                  <span className="font-semibold">CPU · {preset.label}</span>
+                <div className="flex items-center justify-between px-1.5 mb-1 sm:mb-1.5 text-[10px] sm:text-[11px] leading-tight text-[#d4e7ff]">
+                  <span className="font-semibold flex items-center gap-1.5">
+                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#c084fc] shadow-[0_0_8px_#c084fc]" />
+                    CPU · {preset.label}
+                  </span>
                   {cpu.incomingGarbage > 0 ? (
-                    <span className="text-[#f7c5be] bg-[#a93c31]/55 px-1.5 py-0.5 rounded text-[10px] font-mono">
+                    <span className="text-[#ffd4dc] bg-[#ff476c]/35 border border-[#ff6b8b]/50 px-1.5 py-0.5 rounded-md text-[10px] font-mono tabular-nums">
                       ↓ 垃圾 {cpu.incomingGarbage}
                     </span>
                   ) : (
-                    <span className="text-[10px] font-mono text-[#c7a257]/90">
+                    <span className="text-[10px] font-mono tabular-nums text-[#d3a4ff]/85">
                       {cpu.lines} 行
                     </span>
                   )}
@@ -1926,7 +2058,7 @@ export default function App() {
                   />
                 )}
 
-                <div className="tetris-brass-inlay rounded-[9px] p-[2px]">
+                <div className="tetris-brass-inlay rounded-[12px] p-[2px]">
                   <BoardWell
                     board={cpu.board}
                     active={cpu.active}
@@ -1936,6 +2068,8 @@ export default function App() {
                     dangerZone={cpuTelemetry.dangerZone}
                     showDangerLine={true}
                     isGoldenClear={isCpuGoldenClear}
+                    energy={cpuEnergy}
+                    energyTier={cpuEnergyTier}
                   />
                 </div>
               </div>
@@ -1957,23 +2091,23 @@ export default function App() {
       {coachOpen && (
         <div className="orbit-coach w-full max-w-[740px] px-2.5 sm:px-6 md:px-0 shrink-0 mt-1 md:mt-3">
           <section
-            className="w-full tetris-pedestal rounded-xl md:rounded-2xl px-2 py-1 md:px-4 md:py-2.5 text-xs text-[#3a2b1e] relative"
+            className="w-full tetris-pedestal rounded-xl md:rounded-2xl px-2.5 py-1 md:px-4 md:py-2.5 text-xs text-[#c7daf5] relative"
             role="region"
             aria-label="技巧說明"
           >
             <button
               type="button"
               onClick={dismissCoach}
-              className="absolute top-1 right-1 md:top-1.5 md:right-1.5 min-h-[32px] min-w-[32px] md:min-h-[38px] md:min-w-[38px] inline-flex items-center justify-center rounded-lg text-[#7a6958] hover:text-[#2b221a] hover:bg-[#e8decb] touch-manipulation cursor-pointer"
+              className="absolute top-1 right-1 md:top-1.5 md:right-1.5 min-h-[32px] min-w-[32px] md:min-h-[38px] md:min-w-[38px] inline-flex items-center justify-center rounded-lg text-[#9bb8de] hover:text-white hover:bg-white/10 touch-manipulation cursor-pointer"
               aria-label="關閉技巧說明"
             >
               <X className="w-3.5 h-3.5 md:w-4 md:h-4" />
             </button>
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 md:gap-2.5 pr-8 md:pr-9">
-              <div className="hidden md:block space-y-0.5 leading-snug text-xs text-[#c4d6ec]">
-                <p className="font-bold text-[#f7d295]">計分與對戰要訣</p>
-                <p>連續消行能累加分數。對戰時，攻擊會先抵消待落的垃圾，每次最多落下 {PLAYER_GARBAGE_DROP_CAP} 行。</p>
+              <div className="hidden md:block space-y-0.5 leading-snug text-xs text-[#b2cae9]">
+                <p className="font-bold text-[#ffd479]">計分與對戰要訣</p>
+                <p>連續消行能累加共振分數。對戰時，攻擊會先抵消待落的垃圾，每次最多落下 {PLAYER_GARBAGE_DROP_CAP} 行。</p>
               </div>
               <div className="shrink-0">
                 <JuiceSettingsPanel compact hideLegend />
@@ -1986,7 +2120,7 @@ export default function App() {
       {/* In-flow Mobile Touch Control Dock (never overlaps the 10x20 cabinet frame) */}
       <div
         data-tetris-touch-dock="1"
-        className={`${touchControlsWrapClass} !mt-2 shrink-0 w-full bg-[#f2ebde]/95 backdrop-blur-md px-3 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] border-t border-[#cbb99b] shadow-[0_-6px_18px_rgba(45,28,15,0.1)] !max-w-none !gap-1.5`}
+        className={`${touchControlsWrapClass} !mt-2 shrink-0 w-full backdrop-blur-xl px-3 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] !max-w-none !gap-1.5`}
       >
         <div className="flex gap-2 w-full max-w-sm justify-center">
           <TouchButton

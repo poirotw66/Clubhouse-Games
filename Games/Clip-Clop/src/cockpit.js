@@ -119,11 +119,11 @@ export class CockpitManager {
         </div>
 
         <!-- Champion Steed Avatar Badge -->
-        <div class="steed-badge" style="display:flex;align-items:center;gap:10px;padding:8px;background:rgba(27,67,50,0.06);border:1.5px solid #c99a3b;border-radius:12px;">
-          <img src="./portraits/thunder.jpg" alt="疾風" style="width:40px;height:40px;border-radius:8px;border:1.5px solid #c99a3b;object-fit:cover;" />
-          <div style="text-align:left;">
-            <div style="font-size:12px;font-weight:900;color:#1b4332;">王牌戰駒「疾風」</div>
-            <div style="font-size:10px;color:#5c4b37;">純血錦標賽認證 · 步態校準</div>
+        <div class="steed-badge">
+          <img id="cockpitSteedImg" src="./portraits/thunder.jpg" alt="Thunder" class="steed-badge-img" />
+          <div class="steed-badge-copy">
+            <div id="cockpitSteedName" class="steed-badge-name">王牌戰駒「疾風」</div>
+            <div id="cockpitSteedMeta" class="steed-badge-meta">#01 · 純血錦標賽認證</div>
           </div>
         </div>
 
@@ -529,6 +529,19 @@ export class CockpitManager {
       drawerToggleBtn.classList.remove('active');
       drawerToggleBtn.setAttribute('aria-expanded', 'false');
     }
+  }
+
+  setSteed(info) {
+    if (!info) return;
+    const img = document.getElementById('cockpitSteedImg');
+    const name = document.getElementById('cockpitSteedName');
+    const meta = document.getElementById('cockpitSteedMeta');
+    if (img && info.portrait) {
+      img.src = info.portrait;
+      img.alt = info.name || '';
+    }
+    if (name && info.name) name.textContent = info.name;
+    if (meta && info.meta) meta.textContent = info.meta;
   }
 
   reset() {

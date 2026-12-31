@@ -6,25 +6,79 @@ const UI = (() => {
     touch: false, ptrs: new Map(), gest: null, lastTap: { t: -9, x: 0, y: 0 }, waveRect: null, followRect: null, menuRect: null, statsRect: null, wake: null, panning: false,
     hud: [], tips: [], tip: null, keys: new Set(), sndArmed: false, vvT: 0, vvN: 0, dom: null,
   };
-  const COLR = { bg: 'rgba(9,11,17,0.86)', bg2: 'rgba(24,27,38,0.94)', bd: '#5d4c35', bdHi: '#e8b04a', tx: '#efe4cd', dim: '#a79e8a', amber: '#e8b04a', ember: '#ff8a3c', cold: '#8fc7ff', red: '#e5553c', dark: '#0b0d14', ok: '#9fd08a' };
+  const COLR = {
+    bg: 'rgba(13,11,18,0.90)', bgTop: 'rgba(26,21,29,0.92)', bgBot: 'rgba(10,9,15,0.95)',
+    bg2: 'rgba(34,25,29,0.96)', bg2Top: 'rgba(46,32,33,0.96)', bg2Bot: 'rgba(18,14,22,0.97)',
+    bd: '#9b7543', bdHi: '#f4c062', bdDim: '#473c32',
+    tx: '#f5ead6', dim: '#afa391', amber: '#f4c266', ember: '#ff782c', crimson: '#ff4824',
+    cold: '#8fc7ff', red: '#eb563c', dark: '#09080e', ok: '#a6dc8d', brass: '#d99e46',
+  };
   const _pv = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
   function proj(x, y, z) { _pv.set(x, y, z).project(R.cam); return { x: (_pv.x * .5 + .5) * R.dw, y: (1 - (_pv.y * .5 + .5)) * R.dh }; }
   U.proj = proj;
   U.playerActive = () => U.manual;
   U.setManual = on => { U.manual = !!on; if (!on) { U.menu = null; U.armed = null; } };
   U.banner = (text, dur, big) => { U.msg = { text, t: 0, dur, big }; };
-  U.ping = (x, y, z, byPlayer) => { fxTimed(4, x, y + .12, z, 5, 5, byPlayer ? 1.0 : 1.5, byPlayer ? 1.4 : 1.1, byPlayer ? 1.8 : .5, .7, .55, { ground: true }); };
+  U.ping = (x, y, z, byPlayer) => {
+    fxTimed(4, x, y + .12, z, 5.4, 5.4, byPlayer ? 1.1 : 1.7, byPlayer ? 1.55 : 1.15, byPlayer ? 2.0 : .48, .82, .58, { ground: true });
+    fxTimed(4, x, y + .14, z, 3.0, 3.0, byPlayer ? 1.6 : 2.2, byPlayer ? 2.0 : 1.5, byPlayer ? 2.4 : .7, .7, .32, { ground: true });
+    fxEmbers(x, y + .25, z, byPlayer ? 8 : 5, .75, byPlayer ? .7 : 1.1, byPlayer ? .85 : .55, byPlayer ? 1.2 : .16);
+  };
   U.closeMenu = () => { U.menu = null; U.armed = null; };
   U.coinFrom = (x, y, z, value) => {
     if (U.coins.length > 70) { U.goldShown += value; return; }
     const p = proj(x, y, z); U.coins.push({ sx: p.x, sy: p.y, t: 0, T: rr(.55, .8), value, cx: p.x + rr(-60, 60) * U.s, cy: p.y - rr(30, 70) * U.s });
   };
 
+  function glowDot(cx, cy, r, col0, col1) {
+    const c = U.ctx, g = c.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, col0);
+    g.addColorStop(1, col1 || 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
   function plate(x, y, w, h, o = {}) {
     const c = U.ctx, s = U.s; x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
-    c.fillStyle = o.bd || COLR.bd; c.fillRect(x + s, y, w - 2 * s, h); c.fillRect(x, y + s, w, h - 2 * s);
-    c.fillStyle = o.bg || COLR.bg; c.fillRect(x + 2 * s, y + s, w - 4 * s, h - 2 * s); c.fillRect(x + s, y + 2 * s, w - 2 * s, h - 4 * s);
-    if (o.hi) { c.fillStyle = o.hi; c.fillRect(x + 2 * s, y + s, w - 4 * s, s); }
+    // Soft grounded drop shadow
+    c.fillStyle = 'rgba(2,2,6,0.52)';
+    c.fillRect(x + s, y + 2 * s, w - s, h - s);
+    if (o.glow) {
+      c.save();
+      c.shadowColor = o.glow;
+      c.shadowBlur = Math.max(8, 5 * s);
+      c.fillStyle = o.bd || COLR.bd;
+      c.fillRect(x + s, y, w - 2 * s, h);
+      c.fillRect(x, y + s, w, h - 2 * s);
+      c.restore();
+    }
+    // Outer chamfered gilded brass border
+    c.fillStyle = o.bd || COLR.bd;
+    c.fillRect(x + s, y, w - 2 * s, h);
+    c.fillRect(x, y + s, w, h - 2 * s);
+    // Frosted volcanic obsidian vertical gradient body
+    if (o.bg) {
+      c.fillStyle = o.bg;
+    } else {
+      const grd = c.createLinearGradient(0, y + s, 0, y + h - s);
+      grd.addColorStop(0, o.hot ? COLR.bg2Top : COLR.bgTop);
+      grd.addColorStop(1, o.hot ? COLR.bg2Bot : COLR.bgBot);
+      c.fillStyle = grd;
+    }
+    c.fillRect(x + 2 * s, y + s, w - 4 * s, h - 2 * s);
+    c.fillRect(x + s, y + 2 * s, w - 2 * s, h - 4 * s);
+    // Top specular brass sheen & warm molten bottom rim
+    c.fillStyle = o.hi || (o.hot ? 'rgba(255,232,174,0.28)' : 'rgba(255,224,158,0.16)');
+    c.fillRect(x + 2 * s, y + s, w - 4 * s, s);
+    c.fillStyle = o.under || 'rgba(255,104,34,0.15)';
+    c.fillRect(x + 2 * s, y + h - 2 * s, w - 4 * s, s);
+    // Subtle forged brass corner rivets on medium+ plates
+    if (w >= 14 * s && h >= 10 * s && o.rivets !== false) {
+      c.fillStyle = o.bd === COLR.bdHi || o.hot ? 'rgba(255,234,178,0.72)' : 'rgba(232,176,74,0.45)';
+      c.fillRect(x + 2 * s, y + 2 * s, s, s);
+      c.fillRect(x + w - 3 * s, y + 2 * s, s, s);
+      c.fillRect(x + 2 * s, y + h - 3 * s, s, s);
+      c.fillRect(x + w - 3 * s, y + h - 3 * s, s, s);
+    }
   }
   function text(str, x, y, col, o) { return PX.text(U.ctx, str, x, y, U.s, col || COLR.tx, o); }
   const tw = str => PX.measure(str) * U.s;
@@ -369,28 +423,41 @@ const UI = (() => {
     const c = U.ctx, s = U.s, W = R.dw, H = R.dh, pad = 5 * s, LH = PX.LINE * s;
     c.clearRect(0, 0, W, H); U.btns.length = 0; let hot = null;
     const pix = Math.max(1, Math.round(R.dh / R.ih));
+    const pulseT = .5 + .5 * Math.sin(G.t * 4.2);
     for (const b of G.hbars) {
-      const p = proj(b.x, b.y, b.z), w = (b.boss ? 34 : b.man ? 8 : 9) * pix, h = (b.boss ? 2 : 1) * pix, x = Math.round(p.x - w / 2), y = Math.round(p.y);
+      const p = proj(b.x, b.y, b.z), w = (b.boss ? 36 : b.man ? 8 : 9) * pix, h = (b.boss ? 2.5 : 1) * pix, x = Math.round(p.x - w / 2), y = Math.round(p.y);
       if (x < -w || x > W || y < 0 || y > H) continue;
-      c.globalAlpha = b.f >= .999 ? .4 : .95;
-      c.fillStyle = COLR.dark; c.fillRect(x - pix, y - pix, w + 2 * pix, h + 2 * pix);
-      c.fillStyle = b.man ? '#7fb6ea' : (b.f > .5 ? '#d9a13c' : b.f > .25 ? '#e0762c' : '#e04a32'); c.fillRect(x, y, Math.max(pix, Math.round(w * b.f)), h);
+      c.globalAlpha = b.f >= .999 ? (b.boss ? .85 : .4) : .96;
+      if (b.boss) {
+        c.fillStyle = COLR.bdHi; c.fillRect(x - 2 * pix, y - 2 * pix, w + 4 * pix, h + 4 * pix);
+        c.fillStyle = COLR.dark; c.fillRect(x - pix, y - pix, w + 2 * pix, h + 2 * pix);
+        const fw = Math.max(pix, Math.round(w * b.f));
+        const bg = c.createLinearGradient(x, y, x + w, y);
+        bg.addColorStop(0, '#c42b1c'); bg.addColorStop(.55, '#ef6a24'); bg.addColorStop(1, '#f7c152');
+        c.fillStyle = bg; c.fillRect(x, y, fw, h);
+        c.fillStyle = 'rgba(255,240,196,0.45)'; c.fillRect(x, y, fw, Math.max(1, Math.round(pix * .6)));
+      } else {
+        c.fillStyle = COLR.dark; c.fillRect(x - pix, y - pix, w + 2 * pix, h + 2 * pix);
+        c.fillStyle = b.man ? '#7fb6ea' : (b.f > .5 ? '#e4ab44' : b.f > .25 ? '#ec772c' : '#eb4732'); c.fillRect(x, y, Math.max(pix, Math.round(w * b.f)), h);
+      }
       c.globalAlpha = 1;
-      if (b.boss) text(b.name, p.x, y - LH - 2 * pix, COLR.tx, { align: 'c', outline: COLR.dark });
+      if (b.boss) text(b.name, p.x, y - LH - 3 * pix, '#ffe6ac', { align: 'c', outline: COLR.dark });
     }
     // Make buildable sites obvious at phone scale before the first placement.
     if (G.expedition && !G.k && !G.towers.length && !U.menu) {
       c.save();
-      c.lineWidth = Math.max(1, R.dpr * 1.5);
+      c.lineWidth = Math.max(1, R.dpr * 1.6);
+      const rad = (9 + 1.4 * pulseT) * R.dpr;
       for (const site of G.B.pads) {
         const point = proj(site.x, site.y, site.z);
+        glowDot(point.x, point.y, rad * 1.8, 'rgba(255,152,52,0.30)');
         c.beginPath();
-        c.arc(point.x, point.y, 9 * R.dpr, 0, TAU);
-        c.fillStyle = '#ffca482a';
-        c.strokeStyle = '#ffdf85';
+        c.arc(point.x, point.y, rad, 0, TAU);
+        c.fillStyle = 'rgba(255,196,74,0.22)';
+        c.strokeStyle = '#ffe59c';
         c.fill();
         c.stroke();
-        c.fillStyle = '#ffe6a8';
+        c.fillStyle = '#fff0c4';
         c.fillRect(point.x - 4 * R.dpr, point.y - R.dpr, 8 * R.dpr, 2 * R.dpr);
         c.fillRect(point.x - R.dpr, point.y - 4 * R.dpr, 2 * R.dpr, 8 * R.dpr);
       }
@@ -402,17 +469,34 @@ const UI = (() => {
     const back = domRect('hub-back');
     if (G.expedition) Expedition.syncControls();
     const controls = domRect('ck-controls');
-    const stats = [['flame', '' + G.lives, U.hurt > 0 ? COLR.red : COLR.tx], ['coin', '' + Math.floor(U.goldShown), U.deny > 0 ? COLR.red : (U.goldBump > 0 ? '#ffe2a0' : COLR.tx)], ['skull', '' + G.slain, U.slainBump > .5 ? '#ffffff' : COLR.tx]];
+    const stats = [['flame', '' + G.lives, U.hurt > 0 ? COLR.red : '#ffe5ae'], ['coin', '' + Math.floor(U.goldShown), U.deny > 0 ? COLR.red : (U.goldBump > 0 ? '#fff2bc' : '#f7d58b')], ['skull', '' + G.slain, U.slainBump > .5 ? '#ffffff' : COLR.tx]];
     let wS = pad; for (const st of stats) wS += PX.iconSize(st[0])[0] * s + 2 * s + Math.max(tw(st[1]), tw('000')) + 6 * s; wS += pad - 6 * s;
     const hS = 10 * s + pad * 2 - 2 * s, x0 = Math.max(5 * s + iL, back ? Math.ceil(back.right + 8 * dpr) : 0), y0 = Math.max(5 * s + iT + U.insetTop, back ? Math.round(back.top + Math.max(0, (back.height - hS) / 2)) : 0);
     U.statsRect = { x: x0, y: y0, w: wS, h: hS };
-    plate(x0, y0, wS, hS, U.hurt > 0 ? { bd: COLR.red } : {});
+    plate(x0, y0, wS, hS, U.hurt > 0 ? { bd: COLR.red, glow: 'rgba(235,72,48,0.45)' } : U.goldBump > .25 ? { bd: COLR.bdHi } : {});
     let x = x0 + pad; const goldPos = { x: 0, y: 0 };
-    for (const st of stats) {
+    stats.forEach((st, idx) => {
       const [iw, ih] = PX.iconSize(st[0]); const iy = y0 + Math.round((hS - ih * s) / 2);
-      PX.icon(c, st[0], x, iy, s, st[0] === 'flame' ? .55 + .45 * (G.lives / G.maxLives) : 1); if (st[0] === 'coin') { goldPos.x = x + iw * s / 2; goldPos.y = iy + ih * s / 2; }
-      x += iw * s + 2 * s; text(st[1], x, y0 + Math.round((hS - LH) / 2) + s, st[2]); x += Math.max(tw(st[1]), tw('000')) + 6 * s;
-    }
+      const icx = x + iw * s / 2, icy = iy + ih * s / 2;
+      if (st[0] === 'flame') {
+        const lifeFrac = sat(G.lives / Math.max(1, G.maxLives));
+        glowDot(icx, icy, 8.5 * s, U.hurt > 0 ? 'rgba(255,66,34,0.52)' : `rgba(255,126,38,${(.22 + .18 * lifeFrac + .08 * pulseT).toFixed(2)})`);
+      } else if (st[0] === 'coin') {
+        goldPos.x = icx; goldPos.y = icy;
+        glowDot(icx, icy, (7.5 + 2.5 * U.goldBump) * s, `rgba(255,198,74,${(.18 + .32 * U.goldBump).toFixed(2)})`);
+      } else if (U.slainBump > .05) {
+        glowDot(icx, icy, 7.5 * s, `rgba(244,218,170,${(.28 * U.slainBump).toFixed(2)})`);
+      }
+      PX.icon(c, st[0], x, iy, s, st[0] === 'flame' ? .55 + .45 * (G.lives / G.maxLives) : 1);
+      x += iw * s + 2 * s; text(st[1], x, y0 + Math.round((hS - LH) / 2) + s, st[2]);
+      const colW = Math.max(tw(st[1]), tw('000'));
+      if (idx < stats.length - 1) {
+        const sx = Math.round(x + colW + 3 * s);
+        c.fillStyle = 'rgba(186,136,68,0.34)';
+        c.fillRect(sx, y0 + 4 * s, Math.max(1, Math.round(s * .6)), hS - 8 * s);
+      }
+      x += colW + 6 * s;
+    });
     const run = G.expedition;
     const wn = run ? '遠征 ' + Math.min(3, G.k + (G.spawning ? 0 : 1)) + ' / 3' : 'Wave ' + Math.max(1, waveNumber()), callable = G.phase === 'play' && !G.spawning && !G.bossWave && G.nextIn > .4;
     let sub, frac = -1;
@@ -429,23 +513,35 @@ const UI = (() => {
     if (xw < x0 + wS + g3 || (yc === y0 && xw + wW > xc - g3) || yc !== y0) yw = Math.max(row1Bottom, yc + (yc === y0 || xw + wW > xc - g3 ? hW : 0)) + g3;
     const topH = Math.max(row1Bottom, yc + hW, yw + hW) - y0; R.hudTop = y0 + topH;
     U.hud.length = 0; U.hudHot = false;
-    const hotW = callable && over(xw, yw, wW, hW); U.waveRect = callable ? { id: 'wave', x: xw, y: yw, w: wW, h: hW, hot: hotW, fn: callWave, hud: true } : null; if (callable) U.hud.push(U.waveRect); if (hotW) U.hudHot = true;
-    plate(xw, yw, wW, hW, hotW ? { bd: COLR.bdHi, bg: COLR.bg2 } : callable && tch ? { bd: '#8a6a3a' } : {});
+    const hotW = callable && over(xw, yw, wW, hW), bossActive = G.bossWave && G.phase === 'play';
+    U.waveRect = callable ? { id: 'wave', x: xw, y: yw, w: wW, h: hW, hot: hotW, fn: callWave, hud: true } : null; if (callable) U.hud.push(U.waveRect); if (hotW) U.hudHot = true;
+    plate(xw, yw, wW, hW, hotW ? { bd: COLR.bdHi, hot: true, glow: 'rgba(255,168,62,0.34)' } : bossActive ? { bd: COLR.ember, glow: `rgba(255,82,28,${(.22 + .2 * pulseT).toFixed(2)})`, under: 'rgba(255,72,24,0.34)' } : callable ? { bd: '#c6944b' } : {});
     const tx0 = Math.round(W / 2 - (bw + 3 * s + tw(wn)) / 2);
-    PX.icon(c, 'banner', tx0, yw + pad - s, s); text(wn, tx0 + bw + 3 * s, yw + pad, COLR.amber);
-    text(sub, W / 2, yw + pad + LH + s, callable && (tch || hotW) ? COLR.tx : COLR.dim, { align: 'c' });
-    if (frac >= 0) { c.fillStyle = '#2a2620'; c.fillRect(xw + 3 * s, yw + hW - 3 * s, wW - 6 * s, s); c.fillStyle = COLR.amber; c.fillRect(xw + 3 * s, yw + hW - 3 * s, Math.round((wW - 6 * s) * sat(frac)), s); }
+    if (bossActive) glowDot(tx0 + bw / 2, yw + pad + 3 * s, 7 * s, 'rgba(255,92,30,0.36)');
+    PX.icon(c, 'banner', tx0, yw + pad - s, s); text(wn, tx0 + bw + 3 * s, yw + pad, bossActive ? '#ffbe78' : COLR.amber);
+    text(sub, W / 2, yw + pad + LH + s, callable && (tch || hotW) ? '#fff0c8' : COLR.dim, { align: 'c' });
+    if (frac >= 0) {
+      const bx = xw + 3 * s, by = yw + hW - 3 * s, barW = wW - 6 * s, fillW = Math.round(barW * sat(frac));
+      c.fillStyle = '#1d171c'; c.fillRect(bx, by, barW, s);
+      if (fillW > 0) {
+        const bg = c.createLinearGradient(bx, by, bx + barW, by);
+        bg.addColorStop(0, '#d96920'); bg.addColorStop(.65, '#f2ad42'); bg.addColorStop(1, '#fff0b0');
+        c.fillStyle = bg; c.fillRect(bx, by, fillW, s);
+        c.fillStyle = '#fff8d8'; c.fillRect(bx + Math.max(0, fillW - s), by, s, s);
+      }
+    }
     const hotC = over(xc, yc, cW, hW); U.cmdRect = { id: 'cmd', x: xc, y: yc, w: cW, h: hW, hot: hotC, fn: toggleCommand, hud: true }; U.hud.push(U.cmdRect); if (hotC) U.hudHot = true;
-    plate(xc, yc, cW, hW, hotC ? { bd: COLR.bdHi, bg: COLR.bg2 } : you ? { bd: COLR.bdHi } : {});
+    plate(xc, yc, cW, hW, hotC ? { bd: COLR.bdHi, hot: true, glow: 'rgba(255,160,60,0.30)' } : you ? { bd: COLR.bdHi } : {});
+    if (you) glowDot(xc + pad + icw / 2, yc + pad + 3 * s, 6.5 * s, 'rgba(255,180,68,0.22)');
     PX.icon(c, ic, xc + pad, yc + pad - s, s); text(ct, xc + pad + icw + 3 * s, yc + pad, you ? COLR.amber : COLR.tx); text(cs, xc + pad, yc + pad + LH + s, COLR.dim);
     const hB = LH + pad * 2 - s, zb = tch ? Math.max(22 * s, Math.round(40 * dpr)) : hB, yB = Hb - zb - 5 * s; let tipB = null;
     const sq = (id, x, w, fn, tip, icon, on) => {
       const r = { id, x, y: yB, w, h: zb, fn, hud: true }, hot = over(x, yB, w, zb), down = U.press === id, dy = down ? s : 0; U.hud.push(r); if (hot) { U.hudHot = true; tipB = { x: x + w / 2, tip }; }
-      plate(x, yB + dy, w, zb, hot || down ? { bd: COLR.bdHi, bg: COLR.bg2 } : on ? { bd: '#8a6a3a' } : {}); icon(x, yB + dy, hot || down); return r;
+      plate(x, yB + dy, w, zb, hot || down ? { bd: COLR.bdHi, hot: true, glow: 'rgba(255,152,56,0.28)' } : on ? { bd: '#c6944b' } : {}); icon(x, yB + dy, hot || down); return r;
     };
     const glyph = (g, col) => (x, y) => { const k = Math.max(s, Math.floor(zb / 10)); PX.text(c, g, x + zb / 2, y + Math.round(zb / 2 - 3.5 * k), k, col, { align: 'c' }); };
     const label = (t, col) => (x, y) => { const k = Math.max(s, Math.floor(zb / 15)); PX.text(c, t, x + zb / 2, y + Math.round((zb - PX.LINE * k) / 2) + k, k, col, { align: 'c' }); };
-    const bars = (x, y) => { const u = zb / 18; c.fillStyle = COLR.tx; if (G.paused) { for (let i = 0; i < 4; i++) c.fillRect(Math.round(x + (6.5 + i * 1.5) * u), Math.round(y + (5 + i) * u), Math.ceil(1.5 * u), Math.round((8 - 2 * i) * u)); } else { c.fillRect(Math.round(x + 6 * u), Math.round(y + 5 * u), Math.round(2.2 * u), Math.round(8 * u)); c.fillRect(Math.round(x + 9.8 * u), Math.round(y + 5 * u), Math.round(2.2 * u), Math.round(8 * u)); } };
+    const bars = (x, y) => { const u = zb / 18; c.fillStyle = G.paused ? COLR.amber : COLR.tx; if (G.paused) { for (let i = 0; i < 4; i++) c.fillRect(Math.round(x + (6.5 + i * 1.5) * u), Math.round(y + (5 + i) * u), Math.ceil(1.5 * u), Math.round((8 - 2 * i) * u)); } else { c.fillRect(Math.round(x + 6 * u), Math.round(y + 5 * u), Math.round(2.2 * u), Math.round(8 * u)); c.fillRect(Math.round(x + 9.8 * u), Math.round(y + 5 * u), Math.round(2.2 * u), Math.round(8 * u)); } };
     const corners = (x, y) => { const u = Math.round(zb / 9), q = Math.round(zb / 5), f = isFull(); c.fillStyle = COLR.tx; for (const [ax, ay] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const cx = x + (ax ? zb - q - u : q), cy = y + (ay ? zb - q - u : q), ix = f ? (ax ? -1 : 1) : (ax ? 1 : -1), iy = f ? (ay ? -1 : 1) : (ay ? 1 : -1); c.fillRect(cx, cy, u, u); c.fillRect(cx - ix * u, cy, u, u); c.fillRect(cx, cy - iy * u, u, u); } };
     const play = G.phase === 'play' || G.phase === 'defeat', nR = (fullscreenOK() && tch ? 3 : 2), rightW = nR * zb + (nR - 1) * g3;
     const controlsOnBottomRow = controls && controls.bottom > yB;
@@ -464,7 +560,7 @@ const UI = (() => {
     let yUp = Math.min(yB - g3, controls ? Math.floor(controls.top) - g3 : yB - g3);
     if (CAM.man && play) {
       const lbl = 'Follow the fight', w = tw(lbl) + pad * 2, minX = controlsOnBottomRow ? Math.max(xl, controls.right + g3) : xl, fits = xr - g3 - w >= minX, xf2 = fits ? xr - g3 - w : Wr - w - 5 * s, yf = fits ? yB + Math.round((zb - hB) / 2) : yUp - hB, hotF = over(xf2, yf, w, hB);
-      plate(xf2, yf, w, hB, hotF ? { bd: COLR.bdHi, bg: COLR.bg2 } : { bd: '#8a6a3a' }); text(lbl, xf2 + pad, yf + pad - s, COLR.tx);
+      plate(xf2, yf, w, hB, hotF ? { bd: COLR.bdHi, hot: true } : { bd: '#c6944b' }); text(lbl, xf2 + pad, yf + pad - s, COLR.tx);
       U.followRect = { id: 'follow', x: xf2, y: yf, w, h: hB, hot: hotF, fn: () => { camReset(); sfx('uiClick', CAM.x, CAM.z, .6); }, hud: true }; U.hud.push(U.followRect); if (hotF) U.hudHot = true; if (!fits) yUp = yf - g3;
     } else U.followRect = null;
     if (tipB && !tch) { const w = tw(tipB.tip) + pad * 2, x = clamp(Math.round(tipB.x - w / 2), 4 * s + iL, Wr - w - 4 * s); plate(x, yB - g3 - hB, w, hB, { bd: COLR.bdHi }); text(tipB.tip, x + pad, yB - g3 - hB + pad - s, COLR.tx); yUp = Math.min(yUp, yB - g3 - hB - g3); }
@@ -484,11 +580,11 @@ const UI = (() => {
       return out;
     };
     const boxW = Wr - iL - 10 * s;
-    if (G.paused) { const k = s + 1, t1 = 'Paused', w = PX.measure(t1) * k + pad * 4, h = PX.LINE * k + pad * 2; plate(Math.round(W / 2 - w / 2), yUp - h, w, h, { bd: COLR.bdHi }); PX.text(c, t1, W / 2, yUp - h + pad, k, COLR.amber, { align: 'c' }); yUp -= h + g3; }
+    if (G.paused) { const k = s + 1, t1 = 'Paused', w = PX.measure(t1) * k + pad * 4, h = PX.LINE * k + pad * 2; plate(Math.round(W / 2 - w / 2), yUp - h, w, h, { bd: COLR.bdHi, glow: 'rgba(244,192,98,0.28)' }); PX.text(c, t1, W / 2, yUp - h + pad, k, COLR.amber, { align: 'c' }); yUp -= h + g3; }
     if (U.tip && !U.menu) {
       const d = MON[U.tip.type], a = sat(Math.min(U.tip.t * 4, (5.2 - U.tip.t) * 2)), head = (d.boss ? 'Boss: ' : 'New: ') + d.name, lines = wrap(d.tip, Math.min(boxW - pad * 2, 46 * 6 * s));
       let w = tw(head); for (const l of lines) w = Math.max(w, tw(l)); w += pad * 2; const h = LH * (lines.length + 1) + pad * 2 - s, x = Math.round((iL + Wr - w) / 2), y = yUp - h;
-      c.globalAlpha = a; plate(x, y, w, h, { bd: d.boss ? COLR.ember : '#8a6a3a' }); text(head, x + w / 2, y + pad - s, COLR.amber, { align: 'c' }); lines.forEach((l, k) => text(l, x + w / 2, y + pad - s + (k + 1) * LH, COLR.tx, { align: 'c' })); c.globalAlpha = 1; yUp = y - g3;
+      c.globalAlpha = a; plate(x, y, w, h, { bd: d.boss ? COLR.ember : '#c6944b', glow: d.boss ? 'rgba(255,96,30,0.34)' : null }); text(head, x + w / 2, y + pad - s, d.boss ? '#ffba6b' : COLR.amber, { align: 'c' }); lines.forEach((l, k) => text(l, x + w / 2, y + pad - s + (k + 1) * LH, COLR.tx, { align: 'c' })); c.globalAlpha = 1; yUp = y - g3;
     } else {
       const first = U.titleT < 16, a = tch ? sat(Math.min(U.titleT - 7.2, first ? 1 : 3 - U.moved, U.manual && !first ? 0 : 1, 62 - U.titleT)) : sat(Math.min(U.titleT - 7.2, 3 - Math.min(U.moved, U.idle > 20 ? U.moved : 0) + (U.titleT < 18 ? 8 : 0)));
       if (!run && a > .02 && !U.menu && !G.paused) {
@@ -501,12 +597,50 @@ const UI = (() => {
     for (let i = U.coins.length - 1; i >= 0; i--) {
       const q = U.coins[i]; q.t += R.frameDt; const u = sat(q.t / q.T), e = u * u * (3 - 2 * u), a = 1 - e;
       const px = a * a * q.sx + 2 * a * e * q.cx + e * e * goldPos.x, py = a * a * q.sy + 2 * a * e * q.cy + e * e * goldPos.y;
+      glowDot(px, py, 5 * s, 'rgba(255,204,76,0.34)');
       PX.icon(c, 'coin', Math.round(px - 4 * s * .75), Math.round(py - 4 * s * .75), Math.max(2, s - 1), 1);
       if (u >= 1) { U.goldShown = Math.min(G.gold, U.goldShown + q.value); U.goldBump = 1; sfx('coin', CAM.x, CAM.z, .35, rnd()); U.coins.splice(i, 1); }
     }
     if (U.msg) {
-      const m = U.msg; m.t += R.frameDt; const a = sat(Math.min(m.t * 3, (m.dur - m.t) * 2));
-      if (m.t >= m.dur) U.msg = null; else { let sc = s + (m.big ? 2 : 1); while (sc > 2 && PX.measure(m.text) * sc + pad * 4 > Wr - iL - 6 * s) sc--; const w = PX.measure(m.text) * sc + pad * 4, h = PX.LINE * sc + pad * 2; c.globalAlpha = a; const yb = Math.max(Math.round(H * .2), y0 + topH + 4 * s); plate(Math.round(W / 2 - w / 2), yb, w, h, { bd: m.big ? COLR.ember : COLR.bdHi }); PX.text(c, m.text, W / 2, yb + pad, sc, m.big ? '#ffd9a8' : COLR.tx, { align: 'c' }); c.globalAlpha = 1; }
+      const m = U.msg; m.t += R.frameDt; const a = sat(Math.min(m.t * 3.5, (m.dur - m.t) * 2.2));
+      if (m.t >= m.dur) U.msg = null; else {
+        let sc = s + (m.big ? 2 : 1);
+        const crestPad = m.big ? pad * 6 : pad * 5;
+        while (sc > 2 && PX.measure(m.text) * sc + crestPad > Wr - iL - 8 * s) sc--;
+        const w = PX.measure(m.text) * sc + crestPad, h = PX.LINE * sc + pad * 2 + (m.big ? 2 * s : 0);
+        const slide = Math.round((1 - easeOut(sat(m.t * 4.2))) * 8 * s);
+        const bx = Math.round(W / 2 - w / 2), yb = Math.max(Math.round(H * .19), y0 + topH + 5 * s) - slide;
+        c.globalAlpha = a;
+        // Dramatic volcanic ember aura + tapering gilded heraldic wings
+        const wingW = Math.min(Math.round(w * .36), Math.max(0, bx - iL - 6 * s));
+        if (m.big) glowDot(W / 2, yb + h / 2, Math.max(w * .45, 42 * s), 'rgba(255,78,24,0.34)');
+        else glowDot(W / 2, yb + h / 2, Math.max(w * .35, 32 * s), 'rgba(244,180,68,0.20)');
+        if (wingW > 4 * s) {
+          const wy = Math.round(yb + h / 2), lg = c.createLinearGradient(bx - wingW, wy, bx, wy), rg = c.createLinearGradient(bx + w, wy, bx + w + wingW, wy);
+          const wingCol = m.big ? 'rgba(255,122,42,0.88)' : 'rgba(242,190,98,0.78)';
+          lg.addColorStop(0, 'rgba(242,190,98,0)'); lg.addColorStop(1, wingCol);
+          rg.addColorStop(0, wingCol); rg.addColorStop(1, 'rgba(242,190,98,0)');
+          c.fillStyle = lg; c.fillRect(bx - wingW, wy - Math.max(1, Math.round(s * .5)), wingW, Math.max(2, s));
+          c.fillStyle = rg; c.fillRect(bx + w, wy - Math.max(1, Math.round(s * .5)), wingW, Math.max(2, s));
+        }
+        plate(bx, yb, w, h, {
+          bd: m.big ? COLR.ember : COLR.bdHi,
+          hot: !!m.big,
+          glow: m.big ? 'rgba(255,88,28,0.58)' : 'rgba(244,192,98,0.32)',
+          hi: m.big ? 'rgba(255,210,126,0.45)' : 'rgba(255,234,178,0.32)',
+          under: m.big ? 'rgba(255,72,22,0.42)' : 'rgba(255,134,42,0.24)',
+        });
+        // Flanking heraldic ember diamonds on boss / dramatic announcements
+        if (m.big) {
+          const dm = Math.max(3, 2 * s), my = Math.round(yb + h / 2);
+          c.fillStyle = '#ffd582';
+          for (const dx of [bx + Math.round(pad * 1.4), bx + w - Math.round(pad * 1.4)]) {
+            c.beginPath(); c.moveTo(dx, my - dm); c.lineTo(dx + dm, my); c.lineTo(dx, my + dm); c.lineTo(dx - dm, my); c.closePath(); c.fill();
+          }
+        }
+        PX.text(c, m.text, W / 2, yb + pad + (m.big ? s : 0), sc, m.big ? '#ffe7b3' : '#fff0cf', { align: 'c', outline: COLR.dark });
+        c.globalAlpha = 1;
+      }
     }
     U.menuRect = null;
     if (U.menu && G.phase === 'play') {
@@ -514,7 +648,15 @@ const UI = (() => {
       const button = (bx, by, bw2, bh2, id, enabled, fn, kind, on) => {
         const ov = over(bx, by, bw2, bh2) && !U.gp.active, focused = U.gp.active && U.btns.length === m.focus;
         const b = { id, fn, kind, x: bx, y: by, w: bw2, h: bh2 }; U.btns.push(b); if (ov) hot = b; const down = U.press === id, lit = ov || focused || on || down;
-        plate(bx, by + (down ? s : 0), bw2, bh2, { bg: lit ? COLR.bg2 : 'rgba(16,18,27,0.96)', bd: lit ? COLR.bdHi : (enabled ? COLR.bd : '#3a342c'), hi: lit ? 'rgba(232,176,74,0.18)' : null });
+        plate(bx, by + (down ? s : 0), bw2, bh2, {
+          hot: lit,
+          bg: lit ? null : 'rgba(15,13,21,0.95)',
+          bd: lit ? COLR.bdHi : (enabled ? '#8f6c3e' : '#3d342d'),
+          hi: lit ? 'rgba(255,224,148,0.34)' : 'rgba(255,220,156,0.10)',
+          under: lit ? 'rgba(255,112,34,0.32)' : 'rgba(255,98,32,0.08)',
+          glow: lit ? 'rgba(255,146,48,0.32)' : null,
+          rivets: false,
+        });
         return { lit, dy: down ? s : 0 };
       };
       const place = (wP, hP) => { const below = p.y - hP - 7 * s < y0 + topH + 2 * s && p.y + 26 * s + hP < Hb - 4 * s; return [clamp(Math.round(p.x - wP / 2), 4 * s + iL, Wr - wP - 4 * s), below ? Math.round(p.y + 26 * s) : clamp(Math.round(p.y - hP - 7 * s), Math.min(y0 + topH + 4 * s, Hb - hP - 4 * s), Hb - hP - 4 * s)]; };
@@ -526,19 +668,27 @@ const UI = (() => {
         let textW = tw('Tap again to build'); for (const k of [null].concat(TOWER_KINDS)) for (const l of lines(k)) textW = Math.max(textW, tw(l));
         const wP = Math.max(rowW, textW) + mp * 2, hP = mp * 2 + LH + 3 * s + bh + 4 * s + LH * 3 + 2 * s + (tch ? LH + s : 0), [px, py] = place(wP, hP);
         U.menuRect = { x: px, y: py, w: wP, h: hP };
-        plate(px, py, wP, hP); text('Build here', px + mp, py + mp - s, COLR.amber);
+        plate(px, py, wP, hP, { bd: COLR.bdHi, glow: 'rgba(255,134,42,0.18)' });
+        c.fillStyle = 'rgba(242,190,98,0.22)'; c.fillRect(px + mp, py + mp + LH + s, wP - mp * 2, Math.max(1, Math.round(s * .6)));
+        text('Build here', px + mp, py + mp - s, COLR.amber);
         const bx0 = px + Math.round((wP - rowW) / 2), by = py + mp + LH + 3 * s;
         TOWER_KINDS.forEach((kind, i) => {
           const d = TOWER[kind], can = G.gold >= d.cost[0], bx = bx0 + i * (bwid + gapb);
           const r = button(bx, by, bwid, bh, 'b' + kind, can, () => { if (U.touch && m.sel !== kind) { m.sel = kind; sfx('uiHover', m.pad.x, m.pad.z, .8); } else doBuild(m.pad, kind); }, kind, m.sel === kind);
-          const [iw, ih] = PX.iconSize(d.icon); PX.icon(c, d.icon, bx + Math.round((bwid - iw * s) / 2), by + 6 * s + r.dy, s, can ? 1 : .45);
-          if (!tch) text('' + (i + 1), bx + 3 * s, by + 2 * s + r.dy, COLR.dim);
+          const [iw, ih] = PX.iconSize(d.icon);
+          if (r.lit && can) glowDot(bx + bwid / 2, by + 6 * s + ih * s / 2 + r.dy, 11 * s, 'rgba(255,168,62,0.24)');
+          PX.icon(c, d.icon, bx + Math.round((bwid - iw * s) / 2), by + 6 * s + r.dy, s, can ? 1 : .45);
+          if (!tch) {
+            c.fillStyle = r.lit ? 'rgba(244,192,98,0.24)' : 'rgba(9,8,14,0.72)';
+            c.fillRect(bx + 2 * s, by + 2 * s + r.dy, 7 * s, 9 * s);
+            text('' + (i + 1), bx + 3 * s, by + 2 * s + r.dy, r.lit ? '#ffe6ac' : COLR.dim);
+          }
           const cw2 = 8 * s + 2 * s + tw('' + d.cost[0]), cx0 = bx + Math.round((bwid - cw2) / 2);
           PX.icon(c, 'coin', cx0, by + bh - LH - 3 * s + r.dy, s, can ? 1 : .5); text('' + d.cost[0], cx0 + 10 * s, by + bh - LH - 3 * s + r.dy, can ? COLR.amber : COLR.red);
           if (r.lit) lit = kind;
         });
         const ls = lines(lit || fk), ty = by + bh + 4 * s;
-        text(ls[0], px + mp, ty, lit || fk ? COLR.tx : COLR.dim); text(ls[1], px + mp, ty + LH + s, COLR.dim); if (ls[2]) text(ls[2], px + mp, ty + LH * 2 + s, COLR.dim);
+        text(ls[0], px + mp, ty, lit || fk ? '#ffebc2' : COLR.dim); text(ls[1], px + mp, ty + LH + s, COLR.dim); if (ls[2]) text(ls[2], px + mp, ty + LH * 2 + s, COLR.dim);
         if (tch && m.sel) { const can = G.gold >= TOWER[m.sel].cost[0]; text(can ? 'Tap again to build' : 'Not enough gold yet', px + mp, ty + LH * 3 + 2 * s, can ? COLR.amber : COLR.red); }
       } else {
         const t = m.tower, d = t.def, maxed = t.lvl >= 2, upc = maxed ? 0 : d.cost[t.lvl + 1], can = !maxed && G.gold >= upc && t.state === 'active', refund = Math.round(t.spent * .6), L1 = t.lvl + 1;
@@ -547,12 +697,18 @@ const UI = (() => {
         const nx = maxed ? t.kills + ' kills' : (t.kind === 'guard' ? 'Next: ' + d.n[L1] + ' footmen · ' + d.hp[L1] + ' health' : 'Next: range ' + d.range[L1].toFixed(1) + ' · damage ' + d.dmg[L1]);
         const wP = Math.max(bw3 * 2 + 3 * s, tw(d.name) + 26 * s, tw(st), tw(nx)) + mp * 2, hP = mp * 2 + LH * 3 + 6 * s + bh, [px, py] = place(wP, hP);
         U.menuRect = { x: px, y: py, w: wP, h: hP };
-        plate(px, py, wP, hP); text(d.name, px + mp, py + mp - s, COLR.amber);
-        for (let i = 0; i < 3; i++) PX.icon(c, i <= t.lvl ? 'star' : 'starEmpty', px + wP - mp - (3 - i) * 6 * s, py + mp, s);
+        plate(px, py, wP, hP, { bd: COLR.bdHi, glow: 'rgba(255,134,42,0.18)' });
+        c.fillStyle = 'rgba(242,190,98,0.22)'; c.fillRect(px + mp, py + mp + LH, wP - mp * 2, Math.max(1, Math.round(s * .6)));
+        text(d.name, px + mp, py + mp - s, COLR.amber);
+        for (let i = 0; i < 3; i++) {
+          const sx = px + wP - mp - (3 - i) * 6 * s, sy = py + mp;
+          if (i <= t.lvl) glowDot(sx + 2.5 * s, sy + 2.5 * s, 4.5 * s, 'rgba(255,196,72,0.32)');
+          PX.icon(c, i <= t.lvl ? 'star' : 'starEmpty', sx, sy, s);
+        }
         text(st, px + mp, py + mp + LH + s, COLR.tx); text(nx, px + mp, py + mp + LH * 2 + 2 * s, maxed ? COLR.dim : COLR.ok);
         const by = py + mp + LH * 3 + 6 * s, bwf = Math.floor((wP - mp * 2 - 3 * s) / 2);
         let r = button(px + mp, by, bwf, bh, 'up', can, () => doUpgrade(t), null, false);
-        PX.icon(c, 'upgrade', px + mp + 4 * s, by + by0 + r.dy, s, can ? 1 : .4); text(ul, px + mp + 4 * s + iw9 + 3 * s, by + by0 + r.dy, can ? COLR.tx : (maxed ? COLR.dim : COLR.red));
+        PX.icon(c, 'upgrade', px + mp + 4 * s, by + by0 + r.dy, s, can ? 1 : .4); text(ul, px + mp + 4 * s + iw9 + 3 * s, by + by0 + r.dy, can ? '#fff0c8' : (maxed ? COLR.dim : COLR.red));
         r = button(px + mp + bwf + 3 * s, by, bwf, bh, 'sell', true, () => { if (!m.sellArm) { m.sellArm = true; sfx('uiHover', t.x, t.z, .8); } else { buzz(16); doSell(t); } }, null, m.sellArm);
         PX.icon(c, 'sell', px + mp + bwf + 7 * s, by + by0 + r.dy, s); text(sl, px + mp + bwf + 7 * s + iw9 + 3 * s, by + by0 + r.dy, m.sellArm ? COLR.ember : COLR.tx);
       }
@@ -560,13 +716,19 @@ const UI = (() => {
     }
     if (hot !== U.hotBtn && hot) sfx('uiHover', CAM.x, CAM.z, .5);
     U.hotBtn = hot;
-    if (U.armed && mouse && G.phase === 'play') { const l = TOWER[U.armed].name + ': click a pad', w = tw(l) + pad * 2; const xx = clamp(U.mx + 10 * s, 2 * s, W - w - 2 * s), yy = clamp(U.my + 10 * s, 2 * s, H - LH - pad * 2); plate(xx, yy, w, LH + pad * 2 - s, { bd: COLR.bdHi }); text(l, xx + pad, yy + pad - s, COLR.tx); }
+    if (U.armed && mouse && G.phase === 'play') { const l = TOWER[U.armed].name + ': click a pad', w = tw(l) + pad * 2; const xx = clamp(U.mx + 10 * s, 2 * s, W - w - 2 * s), yy = clamp(U.my + 10 * s, 2 * s, H - LH - pad * 2); plate(xx, yy, w, LH + pad * 2 - s, { bd: COLR.bdHi, glow: 'rgba(255,152,54,0.28)' }); text(l, xx + pad, yy + pad - s, '#fff0c8'); }
     if (!run && U.titleT < 7 && !U.menu) {
       const a = sat(Math.min((U.titleT - .4) * 1.5, (6.6 - U.titleT) * 1.2));
       if (a > 0) {
         const sc = s * 2, t1 = 'Cinderwatch', full = G.B.bio.name + ' · The commander plays until you take over.', t2 = tw(full) + pad * 4 > Wr - iL - 6 * s ? [G.B.bio.name, 'The commander plays', 'until you take over.'] : [full]; if (G.best > 5) t2.push('Best run: wave ' + G.best);
         let w = PX.measure(t1) * sc; for (const l of t2) w = Math.max(w, tw(l)); w += pad * 4; const h = PX.LINE * sc + LH * t2.length + pad * 2 + 2 * s, yy = Math.min(Hb - h - 12 * s - zb, yUp - h - 4 * s);
-        c.globalAlpha = a; plate(Math.round(W / 2 - w / 2), yy, w, h); PX.text(c, t1, W / 2, yy + pad, sc, '#ffd9a8', { align: 'c' }); t2.forEach((l, k) => text(l, W / 2, yy + pad + PX.LINE * sc + s + k * LH, k === 0 && t2.length > 1 ? COLR.tx : COLR.dim, { align: 'c' })); c.globalAlpha = 1;
+        const tx = Math.round(W / 2 - w / 2);
+        c.globalAlpha = a;
+        plate(tx, yy, w, h, { bd: COLR.bdHi, glow: 'rgba(255,114,34,0.28)' });
+        c.fillStyle = 'rgba(244,192,98,0.28)'; c.fillRect(tx + pad * 2, yy + pad + PX.LINE * sc, w - pad * 4, Math.max(1, Math.round(s * .6)));
+        PX.text(c, t1, W / 2, yy + pad, sc, '#ffe5a8', { align: 'c', outline: COLR.dark });
+        t2.forEach((l, k) => text(l, W / 2, yy + pad + PX.LINE * sc + s + k * LH, k === 0 && t2.length > 1 ? COLR.tx : COLR.dim, { align: 'c' }));
+        c.globalAlpha = 1;
       }
     }
     if (HASH.fps) { text(R.fpsText || '', 6 * s + iL, Hb - 30 * s, COLR.ok, { outline: COLR.dark }); }

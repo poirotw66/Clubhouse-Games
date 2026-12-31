@@ -169,11 +169,11 @@ export function buildSculptedHorse(root, tiltGroup, opts = {}) {
   /* ----------------------------------------------------------------
      2. Heritage Saddle Pad, Contoured Racing Saddle & Stirrups
   ---------------------------------------------------------------- */
-  let padSideMat, padTex;
+  let padSideMat, padTex, padTrimMat;
   if (!ghost) {
     padTex = createSaddleClothTexture(raceNumber, '#faf3e5', silkAccent, silkPrimary);
     padSideMat = new THREE.MeshStandardMaterial({ map: padTex, roughness: 0.86 });
-    const padTrimMat = M(silkAccent, 0.85);
+    padTrimMat = M(silkAccent, 0.85);
 
     // Draped saddle cloth placed cleanly aft so the racing number sits behind the stirrup & boot
     const padTop = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.06, 0.46), padTrimMat);
@@ -461,16 +461,62 @@ export function buildSculptedHorse(root, tiltGroup, opts = {}) {
     const bootMat = M(0x231710, 0.42, 0.12);
     const skinMat = M(0xf0c6a4, 0.82);
     const helmetMat = M(silkPrimary, 0.24, 0.18);
+    let activeSilkPrimary = silkPrimary;
+    let activeSilkAccent = silkAccent;
+    let activeSilksTex = silksTex;
+    let activePadTex = padTex;
     let goldSilks, goldSaddle;
+    let goldEnabled = false;
+    const steedTexCache = new Map();
+
+    const applyActiveSilks = () => {
+      padSideMat.map = goldEnabled ? goldSaddle : activePadTex;
+      padSideMat.needsUpdate = true;
+      silksMat.map = goldEnabled ? goldSilks : activeSilksTex;
+      silksMat.needsUpdate = true;
+      helmetMat.color.set(goldEnabled ? '#ffd265' : activeSilkPrimary);
+      sleeveMat.color.set(goldEnabled ? '#652345' : activeSilkAccent);
+      if (padTrimMat) padTrimMat.color.set(goldEnabled ? '#302644' : activeSilkAccent);
+    };
+
     out.setGoldSilks = enabled => {
-      if (enabled) {
+      goldEnabled = !!enabled;
+      if (goldEnabled) {
         goldSilks ??= createSilksTexture('#ffce5f', '#282b51', '#993d56');
         goldSaddle ??= createSaddleClothTexture('★', '#302644', '#e7ae4b', '#ffdd8b');
       }
-      padSideMat.map = enabled ? goldSaddle : padTex;
-      silksMat.map = enabled ? goldSilks : silksTex;
-      helmetMat.color.set(enabled ? '#ffd265' : silkPrimary);
-      sleeveMat.color.set(enabled ? '#652345' : silkAccent);
+      applyActiveSilks();
+    };
+
+    out.setSteedAppearance = (spec = {}) => {
+      const nextCoat = spec.coat ?? coatHex;
+      const nextMane = spec.mane ?? maneHex;
+      const nextPrimary = spec.silkPrimary ?? silkPrimary;
+      const nextSecondary = spec.silkSecondary ?? silkSecondary;
+      const nextAccent = spec.silkAccent ?? silkAccent;
+      const nextNum = spec.number ?? raceNumber;
+
+      const c = new THREE.Color(nextCoat);
+      bodyMat.color.copy(c);
+      bodyMat.roughness = spec.roughness ?? 0.68;
+      legMat.color.copy(c).multiplyScalar(0.92);
+      muzzleMat.color.copy(c).lerp(new THREE.Color(0xd8c9bc), 0.36);
+      maneMat.color.setHex(nextMane);
+
+      const cacheKey = `${nextPrimary}|${nextSecondary}|${nextAccent}|${nextNum}`;
+      let cached = steedTexCache.get(cacheKey);
+      if (!cached) {
+        cached = {
+          silksTex: createSilksTexture(nextPrimary, nextSecondary, nextAccent),
+          padTex: createSaddleClothTexture(nextNum, '#faf3e5', nextAccent, nextPrimary),
+        };
+        steedTexCache.set(cacheKey, cached);
+      }
+      activeSilkPrimary = nextPrimary;
+      activeSilkAccent = nextAccent;
+      activeSilksTex = cached.silksTex;
+      activePadTex = cached.padTex;
+      applyActiveSilks();
     };
     const visorMat = M(0x1b2620, 0.35, 0.2);
     const goggleMat = M(0x2a4552, 0.14, 0.7);

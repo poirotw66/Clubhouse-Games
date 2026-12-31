@@ -290,8 +290,8 @@ export function ScoutRadar({
 
       {/* Interactive Vertex Tooltip */}
       {hoveredKey && (
-        <div className="mt-2 rounded-lg border border-sky-500/40 bg-slate-900/90 px-3 py-1.5 text-center text-xs shadow-md">
-          <p className="font-bold text-sky-200">
+        <div className="mt-2 rounded-xl border border-sky-400/40 bg-[#060c18]/92 px-3.5 py-2 text-center text-xs shadow-lg backdrop-blur-md">
+          <p className="bl-num font-extrabold text-sky-200">
             {ATTR_LABELS[hoveredKey]} · 數值 {attrs[hoveredKey] ?? 30} (評級 {grade(attrs[hoveredKey] ?? 30)})
           </p>
           <p className="mt-0.5 text-[11px] text-slate-300">{ATTR_IMPACTS[hoveredKey]}</p>

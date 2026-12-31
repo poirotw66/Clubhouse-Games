@@ -21,6 +21,8 @@ uniform vec3 uSunColor;
 uniform float uSunGlow;
 uniform float uCloudAlpha;
 uniform float uTime;
+uniform sampler2D uSkyTex;
+uniform float uSkyTexMix;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -65,22 +67,31 @@ void main() {
     sky = mix(uHorizon, uGround, smoothstep(0.0, -0.35, h));
   }
 
+  // Optional regenerated championship sky panorama blend above horizon
+  if (uSkyTexMix > 0.01 && h > -0.06) {
+    float az = atan(dir.z, dir.x) / 6.2831853 + 0.5;
+    float el = clamp(h * 1.32 + 0.04, 0.02, 0.98);
+    vec3 texSky = texture2D(uSkyTex, vec2(fract(az + uTime * 0.0018), el)).rgb;
+    float blendMask = smoothstep(-0.04, 0.14, h) * uSkyTexMix;
+    sky = mix(sky, texSky * mix(vec3(1.0), uSunColor, 0.18), blendMask);
+  }
+
   // Mie solar glow & crisp warm sun disc
   float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-  float mie = pow(sunDot, 7.0) * 0.34 * uSunGlow + pow(sunDot, 48.0) * 0.45 * uSunGlow;
-  float disc = smoothstep(0.9975, 0.9992, sunDot) * 1.15 * uSunGlow;
+  float mie = pow(sunDot, 6.0) * 0.38 * uSunGlow + pow(sunDot, 42.0) * 0.52 * uSunGlow;
+  float disc = smoothstep(0.9970, 0.9992, sunDot) * 1.25 * uSunGlow;
   sky += uSunColor * (mie + disc);
 
   // Subtle horizon golden mist band
-  float mistBand = exp(-abs(h) * 11.0);
-  sky = mix(sky, mix(uHorizon, uSunColor, 0.25), mistBand * 0.28);
+  float mistBand = exp(-abs(h) * 10.5);
+  sky = mix(sky, mix(uHorizon, uSunColor, 0.34), mistBand * 0.34);
 
   // Soft painted wispy sky clouds
   if (h > 0.04 && uCloudAlpha > 0.01) {
     vec2 cuv = dir.xz / (h + 0.18) * 1.45 + vec2(uTime * 0.012, uTime * 0.004);
     float c = fbm(cuv);
     float mask = smoothstep(0.50, 0.78, c) * smoothstep(0.04, 0.20, h) * (1.0 - smoothstep(0.65, 0.95, h));
-    vec3 cloudCol = mix(vec3(0.98, 0.96, 0.91), uSunColor, pow(sunDot, 3.0) * 0.45);
+    vec3 cloudCol = mix(vec3(0.99, 0.96, 0.90), uSunColor, pow(sunDot, 2.6) * 0.52);
     sky = mix(sky, cloudCol, mask * uCloudAlpha);
   }
 
@@ -90,49 +101,55 @@ void main() {
 
 export const WEATHER_PRESETS = {
   day: {
-    zenith: 0x3b8ad4,
-    mid: 0x8cc8ef,
-    horizon: 0xf7ecd4,
-    groundSky: 0x99b68a,
-    sunColor: 0xfff0c8,
-    sunGlow: 1.0,
-    cloudAlpha: 0.38,
-    fog: 0xdeebd9,
-    fogNear: 36,
-    fogFar: 138,
-    sunLight: 0xfff0d0,
-    sunIntensity: 3.1,
-    sunOffset: [16, 22, 14],
-    hemiSky: 0xd6eeff,
-    hemiGnd: 0x6f8c4f,
-    hemiIntensity: 1.18,
-    groundTint: 0x9bc46a,
-    trackTint: 0xd8b282,
-    trackRoughness: 0.9,
-    trackMetalness: 0.02,
+    zenith: 0x2c78c8,
+    mid: 0x7cbbe8,
+    horizon: 0xfbe7be,
+    groundSky: 0x86ab72,
+    sunColor: 0xffe4a8,
+    sunGlow: 1.18,
+    cloudAlpha: 0.36,
+    skyTexMix: 0.44,
+    fog: 0xe6ebd2,
+    fogNear: 38,
+    fogFar: 142,
+    sunLight: 0xffe9ba,
+    sunIntensity: 3.35,
+    sunOffset: [20, 17, 13],
+    rimLight: 0xffd27d,
+    rimIntensity: 1.45,
+    hemiSky: 0xdaf0ff,
+    hemiGnd: 0x5c7d42,
+    hemiIntensity: 1.12,
+    groundTint: 0x82b858,
+    trackTint: 0xd9aa72,
+    trackRoughness: 0.88,
+    trackMetalness: 0.03,
     rain: false,
   },
   dusk: {
-    zenith: 0x37477a,
-    mid: 0xc97b68,
-    horizon: 0xf6b974,
-    groundSky: 0x6e624d,
-    sunColor: 0xffb366,
-    sunGlow: 1.25,
-    cloudAlpha: 0.42,
-    fog: 0xe6b58c,
+    zenith: 0x2b3668,
+    mid: 0xc96b59,
+    horizon: 0xffb262,
+    groundSky: 0x625442,
+    sunColor: 0xffa64d,
+    sunGlow: 1.42,
+    cloudAlpha: 0.40,
+    skyTexMix: 0.32,
+    fog: 0xe8ae7d,
     fogNear: 32,
-    fogFar: 124,
-    sunLight: 0xffa662,
-    sunIntensity: 2.6,
-    sunOffset: [26, 11, 10],
-    hemiSky: 0xffcf9e,
-    hemiGnd: 0x5c5b43,
-    hemiIntensity: 1.05,
-    groundTint: 0x83a458,
-    trackTint: 0xc89a6c,
-    trackRoughness: 0.88,
-    trackMetalness: 0.03,
+    fogFar: 126,
+    sunLight: 0xff9d54,
+    sunIntensity: 2.95,
+    sunOffset: [28, 10, 9],
+    rimLight: 0xffb95e,
+    rimIntensity: 1.95,
+    hemiSky: 0xffcb94,
+    hemiGnd: 0x4f4e39,
+    hemiIntensity: 1.02,
+    groundTint: 0x72964a,
+    trackTint: 0xc9915d,
+    trackRoughness: 0.84,
+    trackMetalness: 0.05,
     rain: false,
   },
   rain: {
@@ -143,19 +160,22 @@ export const WEATHER_PRESETS = {
     sunColor: 0xd4e2ea,
     sunGlow: 0.25,
     cloudAlpha: 0.55,
+    skyTexMix: 0.08,
     fog: 0x9aaab2,
     fogNear: 24,
     fogFar: 92,
     sunLight: 0xcfdce6,
     sunIntensity: 1.45,
     sunOffset: [10, 20, 14],
+    rimLight: 0xa8cde0,
+    rimIntensity: 0.72,
     hemiSky: 0xb2c3cc,
     hemiGnd: 0x4e6449,
     hemiIntensity: 1.1,
-    groundTint: 0x6e8f54,
-    trackTint: 0x8f7458,
-    trackRoughness: 0.30,
-    trackMetalness: 0.16,
+    groundTint: 0x64874b,
+    trackTint: 0x876a4e,
+    trackRoughness: 0.28,
+    trackMetalness: 0.18,
     rain: true,
   },
   fen: {
@@ -166,19 +186,22 @@ export const WEATHER_PRESETS = {
     sunColor: 0xa6c4d9,
     sunGlow: 0.18,
     cloudAlpha: 0.62,
+    skyTexMix: 0.0,
     fog: 0x5c707d,
     fogNear: 18,
     fogFar: 76,
     sunLight: 0xaec6d8,
-    sunIntensity: 1.18,
+    sunIntensity: 1.22,
     sunOffset: [8, 19, 13],
+    rimLight: 0x8ab8d4,
+    rimIntensity: 0.85,
     hemiSky: 0x89a4b8,
     hemiGnd: 0x334636,
     hemiIntensity: 1.02,
-    groundTint: 0x506e42,
-    trackTint: 0x6d5640,
-    trackRoughness: 0.24,
-    trackMetalness: 0.22,
+    groundTint: 0x4a6b3d,
+    trackTint: 0x654c36,
+    trackRoughness: 0.22,
+    trackMetalness: 0.24,
     rain: true,
     cloudTint: 0x6b7c87,
   },
@@ -466,14 +489,18 @@ function createRollingHillLayer({
   return { mesh, mat };
 }
 
-export function createDerbyWorld(scene, sun, hemi) {
+export function createDerbyWorld(scene, sun, hemi, rimLight = null) {
   const rng = makeRng(20260501);
   const worldGroup = new THREE.Group();
   scene.add(worldGroup);
 
   /* ----------------------------------------------------------------
-     1. Procedural Gradient Sky Dome
+     1. Procedural Gradient Sky Dome + Optional Regenerated Sky Blend
   ---------------------------------------------------------------- */
+  const fallbackSkyTex = new THREE.DataTexture(new Uint8Array([255, 240, 210, 255]), 1, 1);
+  fallbackSkyTex.needsUpdate = true;
+  let skyTexLoaded = false;
+
   const skyUniforms = {
     uZenith: { value: new THREE.Color(WEATHER_PRESETS.day.zenith) },
     uMid: { value: new THREE.Color(WEATHER_PRESETS.day.mid) },
@@ -481,9 +508,11 @@ export function createDerbyWorld(scene, sun, hemi) {
     uGround: { value: new THREE.Color(WEATHER_PRESETS.day.groundSky) },
     uSunDir: { value: new THREE.Vector3(0.45, 0.45, -0.55).normalize() },
     uSunColor: { value: new THREE.Color(WEATHER_PRESETS.day.sunColor) },
-    uSunGlow: { value: 1.0 },
-    uCloudAlpha: { value: 0.38 },
+    uSunGlow: { value: 1.18 },
+    uCloudAlpha: { value: 0.36 },
     uTime: { value: 0 },
+    uSkyTex: { value: fallbackSkyTex },
+    uSkyTexMix: { value: 0.0 },
   };
   const skyMat = new THREE.ShaderMaterial({
     vertexShader: SKY_VERT,
@@ -504,9 +533,9 @@ export function createDerbyWorld(scene, sun, hemi) {
   const loamTex = createSandyLoamTexture();
 
   const groundMat = new THREE.MeshStandardMaterial({
-    color: 0x9bc46a,
+    color: 0x82b858,
     map: turfTex,
-    roughness: 0.94,
+    roughness: 0.92,
     metalness: 0.0,
   });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(460, 360), groundMat);
@@ -517,28 +546,68 @@ export function createDerbyWorld(scene, sun, hemi) {
 
   // Sandy-loam track bed
   const trackMat = new THREE.MeshStandardMaterial({
-    color: 0xd8b282,
+    color: 0xd9aa72,
     map: loamTex,
-    roughness: 0.9,
-    metalness: 0.02,
+    roughness: 0.88,
+    metalness: 0.03,
   });
   const track = new THREE.Mesh(new THREE.BoxGeometry(102, 0.06, 4.55), trackMat);
   track.position.set(25, 0.03, 0);
   track.receiveShadow = true;
   worldGroup.add(track);
 
-  // Raised lush turf curbs flanking both track edges
-  const curbMat = new THREE.MeshStandardMaterial({ color: 0x5c8f41, roughness: 0.92 });
-  const trimStoneMat = new THREE.MeshStandardMaterial({ color: 0xf4ecda, roughness: 0.85 });
+  let turfTexLoaded = false;
+  let dirtTexLoaded = false;
+  // Progressive enhancement with regenerated photographic turf, dirt & sky textures
+  if (typeof Image !== 'undefined') {
+    const texLoader = new THREE.TextureLoader();
+    texLoader.load('./textures/turf.jpg', (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(42, 34);
+      tex.anisotropy = 8;
+      groundMat.map = tex;
+      turfTexLoaded = true;
+      applyWeather(currentWeather);
+      groundMat.needsUpdate = true;
+    }, undefined, () => {});
+
+    texLoader.load('./textures/dirt.jpg', (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(22, 1.35);
+      tex.anisotropy = 8;
+      trackMat.map = tex;
+      dirtTexLoaded = true;
+      applyWeather(currentWeather);
+      trackMat.needsUpdate = true;
+    }, undefined, () => {});
+
+    texLoader.load('./textures/sky.jpg', (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      skyUniforms.uSkyTex.value = tex;
+      skyTexLoaded = true;
+      const p = WEATHER_PRESETS[currentWeather] || WEATHER_PRESETS.day;
+      skyUniforms.uSkyTexMix.value = p.skyTexMix ?? 0.35;
+    }, undefined, () => {});
+  }
+
+  // Raised lush emerald turf curbs + crisp white stadium edge coping
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0x3b7338, roughness: 0.90 });
+  const trimStoneMat = new THREE.MeshStandardMaterial({ color: 0xfbf6ea, roughness: 0.72 });
   for (const zs of [-2.42, 2.42]) {
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(102, 0.10, 0.36), curbMat);
-    curb.position.set(25, 0.05, zs);
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(102, 0.11, 0.38), curbMat);
+    curb.position.set(25, 0.055, zs);
     curb.receiveShadow = true;
     worldGroup.add(curb);
 
-    // Subtle crisp white inner turf lip
-    const lip = new THREE.Mesh(new THREE.BoxGeometry(102, 0.075, 0.07), trimStoneMat);
-    lip.position.set(25, 0.04, zs - Math.sign(zs) * 0.18);
+    // Crisp white inner turf coping strip for sharp track-to-meadow separation
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(102, 0.085, 0.085), trimStoneMat);
+    lip.position.set(25, 0.045, zs - Math.sign(zs) * 0.18);
     lip.receiveShadow = true;
     worldGroup.add(lip);
   }
@@ -893,6 +962,53 @@ export function createDerbyWorld(scene, sun, hemi) {
 
   buildGrandstand(17.5, 14.5);
   buildGrandstand(36.0, 15.5);
+
+  // Royal Ascot Championship Stadium Floodlight Pylons (emissive golden glow, zero GPU light overhead)
+  const stadiumHalos = [];
+  {
+    const pylonMetalMat = new THREE.MeshStandardMaterial({ color: 0x163326, roughness: 0.45, metalness: 0.55 });
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff3cc });
+    const haloTex = createDustSpriteTexture();
+    const haloMat = new THREE.SpriteMaterial({
+      map: haloTex,
+      color: 0xffdf8c,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+
+    for (const px of [8.5, 26.5, 44.5, 55.5]) {
+      const pylon = new THREE.Group();
+      pylon.position.set(px, 0, -11.8);
+
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.22, 11.2, 8), pylonMetalMat);
+      mast.position.y = 5.6;
+      pylon.add(mast);
+
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.28, 8), brassMat);
+      collar.position.y = 10.6;
+      pylon.add(collar);
+
+      const bankFrame = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.92, 0.26), pylonMetalMat);
+      bankFrame.position.set(0, 11.35, 0.28);
+      bankFrame.rotation.x = 0.28;
+      pylon.add(bankFrame);
+
+      const bankFace = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.68, 0.08), lampMat);
+      bankFace.position.set(0, 11.31, 0.41);
+      bankFace.rotation.x = 0.28;
+      pylon.add(bankFace);
+
+      const halo = new THREE.Sprite(haloMat.clone());
+      halo.position.set(0, 11.28, 0.58);
+      halo.scale.set(4.8, 2.8, 1);
+      pylon.add(halo);
+      stadiumHalos.push(halo);
+
+      worldGroup.add(pylon);
+    }
+  }
 
   // Judge's Clock Tower at 50m finish
   {
@@ -1421,6 +1537,7 @@ export function createDerbyWorld(scene, sun, hemi) {
     skyUniforms.uSunColor.value.setHex(p.sunColor);
     skyUniforms.uSunGlow.value = p.sunGlow;
     skyUniforms.uCloudAlpha.value = p.cloudAlpha;
+    skyUniforms.uSkyTexMix.value = skyTexLoaded ? (p.skyTexMix ?? 0.35) : 0.0;
     skyUniforms.uSunDir.value.set(p.sunOffset[0], p.sunOffset[1], -Math.abs(p.sunOffset[2]) - 8).normalize();
 
     if (scene.background && scene.background.setHex) scene.background.setHex(p.horizon);
@@ -1433,18 +1550,64 @@ export function createDerbyWorld(scene, sun, hemi) {
       sun.color.setHex(p.sunLight);
       sun.intensity = p.sunIntensity;
     }
+    if (rimLight) {
+      rimLight.color.setHex(p.rimLight || 0xffd27d);
+      rimLight.intensity = p.rimIntensity ?? 1.45;
+    }
     if (hemi) {
       hemi.color.setHex(p.hemiSky);
       hemi.groundColor.setHex(p.hemiGnd);
       hemi.intensity = p.hemiIntensity;
     }
-    groundMat.color.setHex(p.groundTint);
-    trackMat.color.setHex(p.trackTint);
+    // Preserve crisp photographic brightness when real textures are loaded, with weather-appropriate color balance
+    const texGroundTint = currentWeather === 'dusk' ? 0xd2c49c : currentWeather === 'fen' ? 0x7a967e : currentWeather === 'rain' ? 0x99b39c : 0xcfe8b5;
+    const texTrackTint = currentWeather === 'dusk' ? 0xe8c49a : currentWeather === 'fen' ? 0x8d7660 : currentWeather === 'rain' ? 0xb0967b : 0xf4dfc2;
+    groundMat.color.setHex(turfTexLoaded ? texGroundTint : p.groundTint);
+    trackMat.color.setHex(dirtTexLoaded ? texTrackTint : p.trackTint);
     trackMat.roughness = p.trackRoughness;
     trackMat.metalness = p.trackMetalness;
     puddleGroup.visible = !!p.rain;
     rainIM.visible = !!p.rain;
     cloudMat.color.setHex(p.cloudTint || (w === 'dusk' ? 0xffe1c2 : p.rain ? 0x9aa8b0 : 0xfffcf5));
+
+    const haloOpacity = currentWeather === 'dusk' ? 0.78 : currentWeather === 'fen' ? 0.65 : currentWeather === 'rain' ? 0.45 : 0.36;
+    for (const h of stadiumHalos) {
+      h.material.opacity = haloOpacity;
+      h.material.color.setHex(currentWeather === 'dusk' ? 0xffcf70 : p.rain ? 0xd6ecff : 0xffe59e);
+    }
+  }
+
+  function burstGoldenCelebration(x, z = 0, intensity = 1) {
+    const dustCount = intensity >= 1 ? 6 : 3;
+    for (let i = 0; i < dustCount; i++) {
+      const slot = dustPool.find(d => !d.sprite.visible);
+      if (!slot) break;
+      slot.sprite.visible = true;
+      slot.age = 0;
+      slot.life = 0.55 + Math.random() * 0.28;
+      slot.spark = true;
+      slot.vx = (Math.random() - 0.5) * 1.8 - 0.35;
+      slot.vy = 1.05 + Math.random() * 1.25;
+      slot.vz = (Math.random() - 0.5) * 2.2;
+      slot.sprite.position.set(x + (Math.random() - 0.5) * 0.5, 0.35 + Math.random() * 0.55, z + (Math.random() - 0.5) * 1.8);
+      slot.sprite.material.color.setHex(i % 2 === 0 ? 0xffe885 : 0xffbd4a);
+    }
+    const clodCount = intensity >= 1 ? 10 : 5;
+    for (let i = 0; i < clodCount; i++) {
+      const c = clodPool.find(p => !p.mesh.visible);
+      if (!c) break;
+      c.mesh.visible = true;
+      c.mesh.material = clodGoldMat;
+      c.age = 0;
+      c.life = 0.52 + Math.random() * 0.32;
+      c.mesh.position.set(x + (Math.random() - 0.5) * 0.45, 0.55 + Math.random() * 0.65, z + (Math.random() - 0.5) * 2.0);
+      c.vx = (Math.random() - 0.5) * 2.8;
+      c.vy = 2.4 + Math.random() * 2.8;
+      c.vz = (Math.random() - 0.5) * 2.8;
+      c.spin = 10 + Math.random() * 12;
+      const sc = 0.75 + Math.random() * 0.85;
+      c.mesh.scale.set(sc, sc, sc);
+    }
   }
 
   function resetStartGate(closed = true) {
@@ -1486,11 +1649,16 @@ export function createDerbyWorld(scene, sun, hemi) {
     skyUniforms.uTime.value = time;
     skyDome.position.x = focusX;
 
-    // Smooth sun follow so shadows stay razor-sharp around horse
+    // Smooth sun & golden-hour back-rim light follow so shadows & silhouette glow stay razor-sharp
     if (sun) {
       sun.position.set(focusX + sunOffset[0] * 0.35, sunOffset[1] * 0.52, sunOffset[2] * 0.55);
       sun.target.position.set(focusX, 0, 0);
       sun.target.updateMatrixWorld();
+    }
+    if (rimLight) {
+      rimLight.position.set(focusX - 9.5, 6.8, -8.5);
+      rimLight.target.position.set(focusX + 1.2, 0.9, 0);
+      rimLight.target.updateMatrixWorld();
     }
 
     // Starting gate swing animation (swings cleanly back behind the start posts)
@@ -1634,6 +1802,7 @@ export function createDerbyWorld(scene, sun, hemi) {
     resetFinishTape,
     triggerFinishTape,
     burstConfetti,
+    burstGoldenCelebration,
     addHoofprint,
     burstTurf,
     boostExcitement,

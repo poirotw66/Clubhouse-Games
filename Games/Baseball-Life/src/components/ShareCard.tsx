@@ -249,8 +249,11 @@ export function ShareCard({ state }: { state: GameState }): React.ReactElement {
   }, [state.seedCode]);
 
   return (
-    <section className="bl-card mt-4 p-4">
-      <h2 className="text-sm font-bold text-slate-200">分享卡</h2>
+    <section className="bl-card mt-4 p-5">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-extrabold text-slate-100">分享卡</h2>
+        <span className="text-[10px] font-bold tracking-widest text-slate-500">SHAREABLE CARD</span>
+      </div>
       <p className="mt-1 text-xs text-slate-400">
         存成圖片直接貼到社群，或長按／截圖也可以。
       </p>
@@ -260,13 +263,13 @@ export function ShareCard({ state }: { state: GameState }): React.ReactElement {
         height={HEIGHT}
         role="img"
         aria-label={`${state.name} 的生涯分享卡，結局為 ${state.summary?.verdict ?? ''}`}
-        className="mt-3 w-full rounded-xl border border-slate-700"
+        className="mt-3.5 w-full rounded-xl border border-amber-400/30 shadow-xl"
       />
       <TouchButton
-        label={status === 'saved' ? '已儲存' : status === 'failed' ? '請長按圖片儲存' : '下載分享卡'}
+        label={status === 'saved' ? '已儲存 ✓' : status === 'failed' ? '請長按圖片儲存' : '下載分享卡'}
         ariaLabel="下載分享卡圖片"
         onClick={download}
-        className="mt-3 w-full rounded-xl border border-slate-600 bg-slate-800 px-4 text-sm font-bold text-slate-100"
+        className="bl-career-secondary mt-3.5 w-full text-sm"
       />
     </section>
   );

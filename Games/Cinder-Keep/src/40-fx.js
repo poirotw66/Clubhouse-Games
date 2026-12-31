@@ -1,27 +1,27 @@
 
 const LT = {
   hemi: null, moon: null, fill: null, beacon: null, spots: [], towers: [], flashes: [], torches: [], env: [], envSrc: [], envK: 0,
-  beaconBase: 1500, beaconMul: 1, beaconLevel: 1, bp: new THREE.Vector3(), tick: 0, shadowsAt: -1, beaconGutter: 0, beaconOn: 1, cold: 0, emitters: [], spotTimer: 0,
+  beaconBase: 1750, beaconMul: 1, beaconLevel: 1, bp: new THREE.Vector3(), tick: 0, shadowsAt: -1, beaconGutter: 0, beaconOn: 1, cold: 0, emitters: [], spotTimer: 0,
 };
 function initLights() {
   const S = R.scene;
-  LT.hemi = new THREE.HemisphereLight(0x6d83bd, 0x1c1f2a, 1.15); S.add(LT.hemi);
+  LT.hemi = new THREE.HemisphereLight(0x6176b5, 0x171420, 1.12); S.add(LT.hemi);
   const sm = window.matchMedia && matchMedia('(pointer: coarse)').matches && !HASH.noscale ? .5 : 1;
-  const moon = LT.moon = new THREE.DirectionalLight(0xa9c0f6, 1.55); moon.castShadow = true; moon.shadow.mapSize.set(2048 * sm, 2048 * sm);
+  const moon = LT.moon = new THREE.DirectionalLight(0xb6ccff, 1.62); moon.castShadow = true; moon.shadow.mapSize.set(2048 * sm, 2048 * sm);
   const sc = moon.shadow.camera; sc.left = -31; sc.right = 31; sc.top = 31; sc.bottom = -31; sc.near = 5; sc.far = 130; moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.06;
   S.add(moon); S.add(moon.target);
-  LT.fill = new THREE.DirectionalLight(0x4a5f96, 0.3); LT.fill.position.set(30, 14, 34); S.add(LT.fill);
-  const b = LT.beacon = new THREE.PointLight(0xff8a3a, 0, 80, 2); b.castShadow = true; b.shadow.mapSize.set(1024 * sm, 1024 * sm);
-  b.shadow.camera.near = .5; b.shadow.camera.far = 80; b.shadow.bias = -0.004; b.shadow.normalBias = 0.05; S.add(b);
+  LT.fill = new THREE.DirectionalLight(0x824228, 0.38); LT.fill.position.set(30, 14, 34); S.add(LT.fill);
+  const b = LT.beacon = new THREE.PointLight(0xff7d2c, 0, 84, 2); b.castShadow = true; b.shadow.mapSize.set(1024 * sm, 1024 * sm);
+  b.shadow.camera.near = .5; b.shadow.camera.far = 84; b.shadow.bias = -0.004; b.shadow.normalBias = 0.05; S.add(b);
   for (let i = 0; i < 3; i++) {
-    const s = new THREE.SpotLight(0xff9646, 0, 17, 1.12, .85, 2); s.castShadow = true; s.shadow.mapSize.set(1024 * sm, 1024 * sm);
-    s.shadow.camera.near = .4; s.shadow.camera.far = 18; s.shadow.bias = -0.0025; s.shadow.normalBias = 0.04;
+    const s = new THREE.SpotLight(0xff9646, 0, 18, 1.12, .85, 2); s.castShadow = true; s.shadow.mapSize.set(1024 * sm, 1024 * sm);
+    s.shadow.camera.near = .4; s.shadow.camera.far = 19; s.shadow.bias = -0.0025; s.shadow.normalBias = 0.04;
     s.position.set(0, 4, 0); S.add(s); S.add(s.target); LT.spots.push({ l: s, owner: null, fade: 0, want: null });
   }
-  for (let i = 0; i < 12; i++) { const l = new THREE.PointLight(0xff9646, 0, 11, 2); S.add(l); LT.towers.push(l); }
-  for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffc070, 0, 22, 2); S.add(l); LT.flashes.push({ l, t: 1, dur: 1, i0: 0 }); }
-  for (let i = 0; i < 5; i++) { const l = new THREE.PointLight(0xff9a50, 0, 7, 2); S.add(l); LT.torches.push({ l, owner: null, cur: 0 }); }
-  for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(0xff5a1e, 0, 9, 2); S.add(l); LT.env.push(l); }
+  for (let i = 0; i < 12; i++) { const l = new THREE.PointLight(0xff9646, 0, 12, 2); S.add(l); LT.towers.push(l); }
+  for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffc070, 0, 24, 2); S.add(l); LT.flashes.push({ l, t: 1, dur: 1, i0: 0 }); }
+  for (let i = 0; i < 5; i++) { const l = new THREE.PointLight(0xff9a50, 0, 7.5, 2); S.add(l); LT.torches.push({ l, owner: null, cur: 0 }); }
+  for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(0xff5a1e, 0, 10, 2); S.add(l); LT.env.push(l); }
 }
 function scheduleShadows(busy) {
   const f = LT.tick = (LT.tick + 1) % 3, all = LT.shadowsAt < 0 || !R.opt; LT.shadowsAt = 0;
@@ -38,7 +38,7 @@ function lightFlash(x, y, z, color, intensity, dur, range = 24) {
 }
 function updateLights(dt, t, focusX, focusZ) {
   LT.beaconGutter = Math.max(0, LT.beaconGutter - dt * 1.6);
-  const flick = .86 + .1 * n1(t * 6.3, 1) + .06 * n1(t * 17, 2);
+  const flick = .85 + .11 * n1(t * 6.5, 1) + .07 * n1(t * 17, 2);
   const lvl = LT.beaconLevel * LT.beaconOn * (1 - .55 * LT.beaconGutter * (0.6 + .4 * Math.sin(t * 40)));
   LT.beacon.intensity = LT.beaconBase * LT.beaconMul * (.35 + .65 * lvl) * (lvl > 0.001 ? 1 : 0) * flick * LT.beaconOn;
   if (LT.beaconPos) LT.bp.set(LT.beaconPos.x + n1(t * 5, 3) * .1, LT.beaconPos.y + .5 + n1(t * 4, 4) * .08, LT.beaconPos.z + n1(t * 5, 5) * .1);
@@ -62,7 +62,7 @@ function updateLights(dt, t, focusX, focusZ) {
     if (e) {
       e._spot = s.fade;
       s.l.position.set(e.x, e.y + .25, e.z); s.l.target.position.set(e.x + (e.dx || 0) * 1.2, e.y - 3, e.z + (e.dz || 0) * 1.2);
-      s.l.color.setRGB(e.r, e.g, e.b); s.l.intensity = e.I * e.on * (e.fl || 1) * s.fade * 1.25;
+      s.l.color.setRGB(e.r, e.g, e.b); s.l.intensity = e.I * e.on * (e.fl || 1) * s.fade * 1.38;
     } else s.l.intensity = 0;
   }
   for (let i = 0; i < LT.env.length; i++) {
@@ -98,11 +98,11 @@ function updateTorchLights(dt, cands, focusX, focusZ) {
 }
 function collectMistLights() {
   let k = 0; const put = (l, gain) => { if (k >= R.NL) return; R.lightPos[k].copy(l.position); R.lightCol[k].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * gain); k++; };
-  put(LT.beacon, .05);
-  for (const f of LT.flashes) put(f.l, .06);
+  put(LT.beacon, .062);
+  for (const f of LT.flashes) put(f.l, .08);
   const tw = LT.towers.filter(l => l.intensity > 0).sort((a, b) => b.intensity - a.intensity);
-  for (const l of tw) put(l, .16);
-  for (const l of LT.env) if (l.intensity > 0) put(l, .1);
+  for (const l of tw) put(l, .19);
+  for (const l of LT.env) if (l.intensity > 0) put(l, .13);
   for (; k < R.NL; k++) R.lightCol[k].set(0, 0, 0);
 }
 
@@ -155,8 +155,12 @@ void main(){
     hot = mix(hot, vec3(1.1, 0.95, 0.7), smoothstep(0.42, 0.52, d));
     col *= hot * (1.0 - age * 0.55);
   }
-  else if (type == 4) { float R0 = 0.25 + 0.75 * sqrt(age); a = smoothstep(0.14, 0.0, abs(r - R0)) * (1.0 - age) * (1.0 - age); }
-  else if (type == 5) { float th = atan(p.y, p.x); a = pow(max(0.0, 1.0 - r), 1.6) * (0.25 + 0.75 * pow(abs(cos(th * 2.5 + seed)), 6.0)) * (1.0 - age); a += pow(max(0.0, 1.0 - r * 2.2), 2.0); }
+  else if (type == 4) {
+    float R0 = 0.22 + 0.78 * sqrt(age);
+    float ring = (1.0 - smoothstep(0.0, 0.13, abs(r - R0))) + (1.0 - smoothstep(0.0, 0.22, abs(r - R0 * 0.82))) * 0.35;
+    a = ring * (1.0 - age) * (1.0 - age * 0.7);
+  }
+  else if (type == 5) { float th = atan(p.y, p.x); a = pow(max(0.0, 1.0 - r), 1.55) * (0.28 + 0.72 * pow(abs(cos(th * 2.5 + seed)), 5.5)) * (1.0 - age); a += pow(max(0.0, 1.0 - r * 2.0), 2.0) * 1.15; }
   else if (type == 6) { a = smoothstep(1.0, 0.0, abs(p.y)) * smoothstep(1.0, 0.3, abs(p.x)); }
   else if (type == 7) {
     float th = atan(p.y, p.x), front = mix(-1.5, 1.5, smoothstep(0.0, 0.55, age));
@@ -285,11 +289,11 @@ const FX = {
   parts: [], smokes: [], flames: [], timed: [], bolts: [], shake: 0, shakeK: 1, shakeX: 0, shakeY: 0, groundAt: () => 0,
 };
 function initFX() {
-  FX.add = new SpriteBatch(2600, false); FX.alpha = new SpriteBatch(700, true); FX.segs = new SegBatch(600); FX.decals = new DecalBatch(40);
+  FX.add = new SpriteBatch(3200, false); FX.alpha = new SpriteBatch(700, true); FX.segs = new SegBatch(800); FX.decals = new DecalBatch(40);
   R.scene.add(FX.add.mesh, FX.alpha.mesh, FX.segs.mesh, FX.decals.mesh);
 }
 function fxPart(x, y, z, vx, vy, vz, life, size, r, g, b, o) {
-  if (FX.parts.length > 1700) return;
+  if (FX.parts.length > 1900) return;
   FX.parts.push({ x, y, z, vx, vy, vz, life, max: life, size, r, g, b, grav: o && o.grav || 0, drag: o && o.drag || 0, streak: o && o.streak || 0, rise: o && o.rise || 0, bounce: o && o.bounce || 0, seed: rnd() * 100, wob: o && o.wob || 0 });
 }
 function fxSmoke(x, y, z, vx, vy, vz, life, size, grow, r, g, b, a, o) {
@@ -313,14 +317,17 @@ function fxTimed(type, x, y, z, w, h, r, g, b, a, life, o = {}) {
   FX.timed.push({ type, x, y, z, w, h, r, g, b, a, life, max: life, rot: o.rot || 0, ground: o.ground ? 1 : 0, grow: o.grow || 0, seed: rnd() * 50, anchor: o.anchor || 0 });
 }
 function fxExplosion(x, y, z, sc = 1) {
-  lightFlash(x, y + 1.1, z, 0xffb060, 520 * sc * sc, .4, 20 + sc * 6);
-  fxTimed(3, x, y + .45 * sc, z, 2.6 * sc, 2.6 * sc, 5.0, 4.2, 3.2, 1, .42, { grow: 1.3 });
-  fxTimed(5, x, y + .4 * sc, z, 4.2 * sc, 4.2 * sc, 3.5, 2.4, 1.2, 1, .12);
-  fxTimed(4, x, y + .08, z, 5.4 * sc, 5.4 * sc, 1.6, 1.0, .5, .55, .4, { ground: true });
-  fxSparks(x, y + .2, z, Math.round(22 * sc), 7.5 * sc, 3.2, 1.7, .5, { size: .08 });
+  lightFlash(x, y + 1.1, z, 0xffaa4c, 640 * sc * sc, .44, 22 + sc * 7);
+  fxTimed(3, x, y + .45 * sc, z, 2.85 * sc, 2.85 * sc, 5.4, 4.4, 3.2, 1, .45, { grow: 1.35 });
+  fxTimed(5, x, y + .42 * sc, z, 4.6 * sc, 4.6 * sc, 4.0, 2.7, 1.3, 1, .14);
+  // Dual-stage volcanic shockwave rings: hot inner snap + wide blast ripple
+  fxTimed(4, x, y + .1, z, 3.4 * sc, 3.4 * sc, 3.0, 1.9, .75, .75, .24, { ground: true });
+  fxTimed(4, x, y + .08, z, 6.2 * sc, 6.2 * sc, 2.1, 1.15, .42, .68, .46, { ground: true });
+  fxSparks(x, y + .22, z, Math.round(28 * sc), 8.2 * sc, 3.6, 1.9, .55, { size: .085 });
+  fxEmbers(x, y + .3, z, Math.round(10 * sc), .75 * sc, 1.25, .58, .14);
   for (let i = 0; i < 9 * sc; i++) { const a = rnd() * TAU, s = rr(.4, 1.6) * sc; fxSmoke(x + Math.cos(a) * .3, y + rr(.2, .7), z + Math.sin(a) * .3, Math.cos(a) * s, rr(.6, 1.7), Math.sin(a) * s, rr(1.6, 3.4), rr(.7, 1.1) * sc, 1.5 * sc, .2, .19, .19, .62, { drag: 1.5, rise: .25 }); }
   fxDust(x, y, z, 6, .9 * sc, { speed: 2.6 });
-  FX.shake = Math.min(1.2, FX.shake + .32 * sc);
+  FX.shake = Math.min(1.2, FX.shake + .36 * sc);
 }
 function fxBolt(a, b, life = .22, col = [.55, .8, 1.6], width = .09) {
   FX.bolts.push({ a: a.slice(), b: b.slice(), life, max: life, col, width, seed: Math.floor(rnd() * 1000), re: 0, pts: null });

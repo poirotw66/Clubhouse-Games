@@ -548,12 +548,30 @@
     });
 
     const shelves = [...document.querySelectorAll('[data-shelf]')];
+    function selectShelf(shelf) {
+      if (!shelf) return;
+      clearMatrixFocus();
+      const target = shelf.dataset.shelf;
+      for (const tab of shelves) tab.setAttribute('aria-pressed', String(tab === shelf));
+      for (const card of cards) {
+        card.hidden = target === 's-tier'
+          ? card.dataset.tier !== 'S'
+          : target !== 'all' && card.dataset.edition !== target;
+      }
+      updateLuckyButtons();
+    }
     for (const shelf of shelves) {
-      shelf.addEventListener('click', () => {
-        clearMatrixFocus();
-        for (const tab of shelves) tab.setAttribute('aria-pressed', String(tab === shelf));
-        for (const card of cards) card.hidden = shelf.dataset.shelf !== 'all' && card.dataset.edition !== shelf.dataset.shelf;
-        updateLuckyButtons();
+      shelf.addEventListener('click', () => selectShelf(shelf));
+    }
+    const jumpStier = document.querySelector('[data-jump-stier]');
+    if (jumpStier) {
+      jumpStier.addEventListener('click', () => {
+        const stierTab = shelves.find((tab) => tab.dataset.shelf === 's-tier');
+        if (stierTab) selectShelf(stierTab);
+        document.getElementById('flagship-showcase')?.scrollIntoView({
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          block: 'start',
+        });
       });
     }
 

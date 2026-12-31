@@ -34,46 +34,96 @@ export class SteeplechaseManager {
   }
 
   createHurdles() {
-    const postMat = new THREE.MeshStandardMaterial({ color: 0xfaf3e5, roughness: 0.65 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.72 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd2a442, metalness: 0.75, roughness: 0.3 });
-    const brushMat = new THREE.MeshStandardMaterial({ color: 0x2d6435, roughness: 0.92 });
-    const brushTopMat = new THREE.MeshStandardMaterial({ color: 0x458042, roughness: 0.9 });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xfbf6ea, roughness: 0.55 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x123828, roughness: 0.62 });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xe8bc4c,
+      emissive: 0x6b4708,
+      emissiveIntensity: 0.28,
+      metalness: 0.78,
+      roughness: 0.24,
+    });
+    const brushMat = new THREE.MeshStandardMaterial({ color: 0x24592f, roughness: 0.90 });
+    const brushTopMat = new THREE.MeshStandardMaterial({ color: 0x3f7f3c, roughness: 0.86 });
+    const takeoffMat = new THREE.MeshBasicMaterial({
+      color: 0xf7d469,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+    });
+    const takeoffMarkerMat = new THREE.MeshStandardMaterial({
+      color: 0xf4c852,
+      emissive: 0x99650a,
+      emissiveIntensity: 0.35,
+      roughness: 0.35,
+      metalness: 0.5,
+    });
 
-    // Alternating crimson/cream striped bar texture
+    // High-contrast championship striped crossbar (progressively enriched by regenerated hurdle.jpg)
     const barTex = this.createStripedTexture(256, 32);
-    const barMat = new THREE.MeshStandardMaterial({ map: barTex, roughness: 0.65 });
+    const barMat = new THREE.MeshStandardMaterial({
+      map: barTex,
+      roughness: 0.52,
+      emissive: 0x261208,
+      emissiveIntensity: 0.14,
+    });
+    if (typeof Image !== 'undefined') {
+      const loader = new THREE.TextureLoader();
+      loader.load('./textures/hurdle.jpg', (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(3, 1);
+        barMat.map = tex;
+        barMat.color.setHex(0xffffff);
+        barMat.needsUpdate = true;
+      }, undefined, () => {});
+    }
+
+    const ringGeo = new THREE.RingGeometry(0.45, 0.72, 24);
 
     this.pool = SUNSET_FENCES.map((x, idx) => {
       const group = new THREE.Group();
       group.position.set(x, 0, 0);
 
-      // Two side wings at z = -2.08 and +2.08 with heritage green collar & brass finial
-      const postGeo = new THREE.CylinderGeometry(0.065, 0.078, 1.05, 10);
-      const collarGeo = new THREE.CylinderGeometry(0.082, 0.082, 0.14, 10);
-      const capGeo = new THREE.SphereGeometry(0.088, 10, 8);
+      // Subtle golden take-off sightline at -2.0m (center of the 1.2–2.8m perfect jump window)
+      const takeoffLine = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 4.18), takeoffMat.clone());
+      takeoffLine.rotation.x = -Math.PI / 2;
+      takeoffLine.position.set(-2.0, 0.068, 0);
+      group.add(takeoffLine);
+
+      for (const zs of [-2.22, 2.22]) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.24, 6), takeoffMarkerMat);
+        cone.position.set(-2.0, 0.14, zs);
+        group.add(cone);
+      }
+
+      // Two side wings at z = -2.08 and +2.08 with heritage emerald collar & gilded finial
+      const postGeo = new THREE.CylinderGeometry(0.072, 0.085, 1.12, 10);
+      const collarGeo = new THREE.CylinderGeometry(0.090, 0.090, 0.16, 10);
+      const capGeo = new THREE.SphereGeometry(0.098, 10, 8);
 
       [-2.08, 2.08].forEach(z => {
         const post = new THREE.Mesh(postGeo, postMat);
-        post.position.set(0, 0.525, z);
+        post.position.set(0, 0.56, z);
         post.castShadow = true;
         group.add(post);
 
         const collar = new THREE.Mesh(collarGeo, trimMat);
-        collar.position.set(0, 0.86, z);
+        collar.position.set(0, 0.90, z);
         group.add(collar);
 
         const cap = new THREE.Mesh(capGeo, goldMat);
-        cap.position.set(0, 1.08, z);
+        cap.position.set(0, 1.16, z);
         group.add(cap);
       });
 
       // Layered sculpted Derby brush hedge at the base
       const brush = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, 0.26, 4.05),
+        new THREE.BoxGeometry(0.44, 0.28, 4.08),
         brushMat
       );
-      brush.position.set(0, 0.13, 0);
+      brush.position.set(0, 0.14, 0);
       brush.castShadow = true;
       brush.receiveShadow = true;
       group.add(brush);
@@ -81,7 +131,7 @@ export class SteeplechaseManager {
       // Soft shrub crown tufts along the hedge
       for (let b = -1.6; b <= 1.61; b += 0.64) {
         const tuft = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), brushTopMat);
-        tuft.position.set(0, 0.25, b);
+        tuft.position.set(0, 0.26, b);
         tuft.scale.set(1.1, 0.72, 1.55);
         tuft.castShadow = true;
         group.add(tuft);
@@ -92,28 +142,51 @@ export class SteeplechaseManager {
       barPivot.position.set(0, this.hurdleHeight, 0);
 
       const crossbar = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, 0.15, 4.12),
+        new THREE.BoxGeometry(0.14, 0.18, 4.16),
         barMat
       );
       crossbar.castShadow = true;
       barPivot.add(crossbar);
 
-      // Center brass medallion
+      // Crisp upper ivory sightline rail for unmistakable clearance readability
+      const topRail = new THREE.Mesh(
+        new THREE.BoxGeometry(0.15, 0.036, 4.18),
+        postMat
+      );
+      topRail.position.y = 0.095;
+      barPivot.add(topRail);
+
+      // Center gilded championship medallion
       const plaque = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.12, 0.44),
+        new THREE.BoxGeometry(0.16, 0.16, 0.52),
         goldMat
       );
       barPivot.add(plaque);
 
       group.add(barPivot);
 
-      // Pennant flags atop the posts (Cream on left, terracotta on right)
+      // Expanding golden celebration halo ring on hurdle clear
+      const flashMat = new THREE.MeshBasicMaterial({
+        color: 0xffe47a,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const flashRing = new THREE.Mesh(ringGeo, flashMat);
+      flashRing.rotation.y = Math.PI / 2;
+      flashRing.position.set(0.05, 0.95, 0);
+      flashRing.visible = false;
+      group.add(flashRing);
+
+      // Pennant flags atop the posts (Cream/Gold on left, terracotta on right)
       const flagLeft = this.createFlagMesh(0xfaf3e5);
-      flagLeft.position.set(0, 1.0, -2.08);
+      flagLeft.position.set(0, 1.06, -2.08);
       group.add(flagLeft);
 
-      const flagRight = this.createFlagMesh(0xc85a2b);
-      flagRight.position.set(0, 1.0, 2.08);
+      const flagRight = this.createFlagMesh(0xd9622b);
+      flagRight.position.set(0, 1.06, 2.08);
       group.add(flagRight);
 
       this.scene.add(group);
@@ -123,6 +196,9 @@ export class SteeplechaseManager {
         x,
         group,
         barPivot,
+        takeoffLine,
+        flashRing,
+        flashAge: -1,
         cleared: false,
         hit: false,
         knockRot: 0,
@@ -394,12 +470,13 @@ export class SteeplechaseManager {
     this.particleGroup = new THREE.Group();
     this.scene.add(this.particleGroup);
 
-    // Pool of gold sparkles for perfect clearance
-    const pGeo = new THREE.SphereGeometry(0.045, 6, 6);
-    const pMat = new THREE.MeshBasicMaterial({ color: 0xffe259 });
+    // Dual-tone golden ember & diamond sparkle pool for hurdle clearances
+    const pGeo = new THREE.OctahedronGeometry(0.058, 0);
+    const pMatGold = new THREE.MeshBasicMaterial({ color: 0xffeb7a });
+    const pMatAmber = new THREE.MeshBasicMaterial({ color: 0xffb636 });
 
-    for (let i = 0; i < 40; i++) {
-      const mesh = new THREE.Mesh(pGeo, pMat);
+    for (let i = 0; i < 64; i++) {
+      const mesh = new THREE.Mesh(pGeo, i % 3 === 0 ? pMatAmber : pMatGold);
       mesh.visible = false;
       this.particleGroup.add(mesh);
       this.particles.push({
@@ -408,6 +485,7 @@ export class SteeplechaseManager {
         vx: 0,
         vy: 0,
         vz: 0,
+        spin: 8 + (i % 5) * 2.2,
         life: 0,
         maxLife: 1,
       });
@@ -415,7 +493,7 @@ export class SteeplechaseManager {
 
     // Shared pool for water splash, mud kick, and pickup boost particles
     const fGeo = new THREE.DodecahedronGeometry(0.055, 0);
-    const fMat = this.featureMats ? this.featureMats.water : pMat;
+    const fMat = this.featureMats ? this.featureMats.water : pMatGold;
     for (let i = 0; i < 48; i++) {
       const mesh = new THREE.Mesh(fGeo, fMat);
       mesh.visible = false;
@@ -449,8 +527,16 @@ export class SteeplechaseManager {
       h.hit = false;
       h.knockRot = 0;
       h.knockVel = 0;
+      h.flashAge = -1;
       h.barPivot.rotation.x = 0;
       h.barPivot.position.y = this.hurdleHeight;
+      if (h.flashRing) {
+        h.flashRing.visible = false;
+        h.flashRing.scale.set(1, 1, 1);
+      }
+      if (h.takeoffLine && h.takeoffLine.material) {
+        h.takeoffLine.material.opacity = 0.45;
+      }
     }
     for (const p of this.particles) {
       p.active = false;
@@ -569,12 +655,15 @@ export class SteeplechaseManager {
     if (dist >= 1.2 && dist <= 2.8) {
       next.cleared = true;
       next.grade = 'perfect';
-      this.burstGoldSparkles(next.x, horse.z || 0);
+      next.flashAge = 0;
+      this.burstGoldSparkles(next.x, horse.z || 0, 34);
       return { grade: 'perfect', boost: 0.9, hurdle: next };
     }
     if ((dist >= 0.4 && dist < 1.2) || (dist > 2.8 && dist <= 4.0)) {
       next.cleared = true;
       next.grade = 'great';
+      next.flashAge = 0.08;
+      this.burstGoldSparkles(next.x, horse.z || 0, 16);
       return { grade: 'great', boost: 0.4, hurdle: next };
     }
     return { grade: 'free' };
@@ -593,24 +682,31 @@ export class SteeplechaseManager {
           return { hit: true, hurdle: h };
         } else {
           h.cleared = true;
+          h.flashAge = 0.12;
+          this.burstGoldSparkles(h.x, horse.z || 0, 12);
+          return { cleared: true, hurdle: h };
         }
       }
     }
     return null;
   }
 
-  burstGoldSparkles(x, z) {
+  burstGoldSparkles(x, z, count = 28) {
     let spawned = 0;
     for (const p of this.particles) {
-      if (!p.active && spawned < 24) {
+      if (!p.active && spawned < count) {
         p.active = true;
         p.mesh.visible = true;
-        p.mesh.position.set(x + (Math.random() - 0.5) * 0.4, 0.7 + Math.random() * 0.8, z + (Math.random() - 0.5) * 2.2);
-        p.vx = (Math.random() - 0.5) * 2.5;
-        p.vy = 2.0 + Math.random() * 3.0;
-        p.vz = (Math.random() - 0.5) * 2.5;
+        p.mesh.position.set(
+          x + (Math.random() - 0.5) * 0.55,
+          0.65 + Math.random() * 0.9,
+          z + (Math.random() - 0.5) * 2.6
+        );
+        p.vx = (Math.random() - 0.5) * 3.0;
+        p.vy = 2.4 + Math.random() * 3.4;
+        p.vz = (Math.random() - 0.5) * 3.2;
         p.life = 0;
-        p.maxLife = 0.55 + Math.random() * 0.35;
+        p.maxLife = 0.62 + Math.random() * 0.40;
         spawned++;
       }
     }
@@ -620,12 +716,31 @@ export class SteeplechaseManager {
     this._animTime += dt;
     const t = this._animTime;
 
-    // Update knocked hurdles
+    // Update knocked hurdles, approach take-off shimmer & clearance golden halo rings
     for (const h of this.hurdles) {
       if (h.hit && h.knockRot < Math.PI * 0.48) {
         h.knockRot += h.knockVel * dt;
         h.barPivot.rotation.x = -h.knockRot;
         h.barPivot.position.y = Math.max(0.12, this.hurdleHeight - h.knockRot * 0.2);
+      }
+      if (h.takeoffLine && h.takeoffLine.material) {
+        h.takeoffLine.material.opacity = (h.cleared || h.hit)
+          ? 0.08
+          : 0.38 + Math.sin(t * 4.5 + h.id) * 0.14;
+      }
+      if (h.flashRing && h.flashAge >= 0) {
+        h.flashAge += dt;
+        const dur = 0.52;
+        if (h.flashAge >= dur) {
+          h.flashAge = -1;
+          h.flashRing.visible = false;
+        } else {
+          const k = h.flashAge / dur;
+          h.flashRing.visible = true;
+          const sc = 0.8 + k * 3.1;
+          h.flashRing.scale.set(sc, sc, 1);
+          h.flashRing.material.opacity = (1 - k) * 0.72;
+        }
       }
     }
 
@@ -672,11 +787,13 @@ export class SteeplechaseManager {
           p.active = false;
           p.mesh.visible = false;
         } else {
-          p.vy -= 9.8 * dt;
+          p.vy -= 7.4 * dt;
           p.mesh.position.x += p.vx * dt;
           p.mesh.position.y = Math.max(0.05, p.mesh.position.y + p.vy * dt);
           p.mesh.position.z += p.vz * dt;
-          const s = Math.max(0.1, 1 - p.life / p.maxLife);
+          p.mesh.rotation.x += (p.spin || 8) * dt;
+          p.mesh.rotation.y += (p.spin || 8) * 0.8 * dt;
+          const s = Math.max(0.12, (1 - p.life / p.maxLife) * 1.25);
           p.mesh.scale.set(s, s, s);
         }
       }

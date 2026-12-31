@@ -3,117 +3,712 @@
 /* Scan @clubhouse/shared via shared/tailwind-source.css (path-depth independent @source). */
 @import "../../../shared/tailwind-source.css";
 
+:root {
+  --tetris-menu-bg: url('../menu-bg.jpg');
+  --tetris-well-bg: url('../well-bg.jpg');
+  --cosmic-glass: linear-gradient(155deg, rgba(14, 24, 52, 0.72), rgba(7, 11, 27, 0.84));
+  --cosmic-glass-strong: linear-gradient(160deg, rgba(12, 20, 46, 0.84), rgba(5, 9, 22, 0.92));
+  --cosmic-border: 1px solid rgba(116, 212, 255, 0.22);
+  --cosmic-edge: inset 0 1px 0 rgba(214, 244, 255, 0.14), 0 12px 34px rgba(2, 5, 18, 0.56);
+  --cosmic-cyan: #38f2ff;
+  --cosmic-violet: #b77bff;
+  --cosmic-gold: #ffd166;
+}
+
 body {
   margin: 0;
-  background: #081125;
-  color: #2b221a;
+  background: #050816;
+  color: #eaf3ff;
   font-family: 'Noto Sans TC', 'PingFang TC', 'Hiragino Sans TC', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
+/* =========================================================================
+ * Cosmic Stage Backdrop (showcases regenerated public/menu-bg.jpg)
+ * ========================================================================= */
 .tetris-studio,
 .orbit-dialog::backdrop {
-  background: #071023 url('/orbital-sky.svg') center / cover no-repeat;
+  position: relative;
+  background-color: #050816;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(56, 242, 255, 0.12), transparent 65%),
+    radial-gradient(ellipse 70% 60% at 85% 85%, rgba(168, 85, 247, 0.14), transparent 65%),
+    linear-gradient(180deg, rgba(4, 7, 20, 0.54) 0%, rgba(5, 9, 24, 0.72) 100%),
+    var(--tetris-menu-bg);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
 }
+
+.cosmic-menu-stage {
+  background-image:
+    radial-gradient(ellipse 76% 50% at 50% 8%, rgba(56, 242, 255, 0.14), transparent 65%),
+    radial-gradient(ellipse 70% 55% at 82% 88%, rgba(183, 123, 255, 0.16), transparent 65%),
+    linear-gradient(180deg, rgba(4, 7, 20, 0.36) 0%, rgba(5, 9, 24, 0.66) 100%),
+    var(--tetris-menu-bg);
+}
+
 .orbital-play {
-  color: #e5effc;
-  --orbit-border: 1px solid #6587ab66;
-  --orbit-surface: linear-gradient(155deg, #203555fa, #0d1a30fa);
-  --orbit-edge: inset 0 1px #b3e1ff1f, 0 6px 24px #04081a44;
+  color: #eaf3ff;
+  --orbit-border: var(--cosmic-border);
+  --orbit-surface: var(--cosmic-glass);
+  --orbit-edge: var(--cosmic-edge);
 }
+
+/* =========================================================================
+ * Floating Smoked-Glass UI Modules (Menu, Pedestals, Drawer, Controls)
+ * ========================================================================= */
+.cosmic-glass-hero,
+.cosmic-glass-panel,
+.tetris-pedestal,
+.orbital-play .tetris-pedestal {
+  background: var(--cosmic-glass);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: var(--cosmic-border);
+  box-shadow: var(--cosmic-edge);
+  color: #e4f0ff;
+}
+
+.cosmic-glass-hero {
+  background: linear-gradient(140deg, rgba(16, 28, 60, 0.76), rgba(8, 13, 32, 0.86));
+  border-color: rgba(126, 224, 255, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(224, 248, 255, 0.18),
+    0 16px 46px rgba(2, 6, 22, 0.62),
+    0 0 36px rgba(56, 242, 255, 0.08);
+}
+
+.cosmic-emblem-well {
+  border-color: rgba(110, 231, 255, 0.35);
+  box-shadow:
+    inset 0 0 18px rgba(56, 242, 255, 0.16),
+    0 0 18px rgba(183, 123, 255, 0.18);
+}
+
+.cosmic-orbit-banner {
+  background: linear-gradient(90deg, rgba(255, 209, 102, 0.1), rgba(56, 242, 255, 0.08), rgba(183, 123, 255, 0.1));
+  border: 1px solid rgba(255, 214, 122, 0.28);
+}
+
+.cosmic-mode-card--idle {
+  background: rgba(10, 18, 40, 0.58);
+  border-color: rgba(148, 198, 255, 0.16);
+}
+.cosmic-mode-card--idle:hover {
+  background: rgba(18, 32, 68, 0.74);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(2, 6, 22, 0.45);
+}
+
+.cosmic-mode-card--cyan-active {
+  background: linear-gradient(145deg, rgba(20, 96, 134, 0.58), rgba(13, 30, 66, 0.85));
+  border-color: rgba(92, 238, 255, 0.72);
+  box-shadow: inset 0 1px 0 rgba(196, 250, 255, 0.24), 0 0 22px rgba(56, 242, 255, 0.2);
+}
+
+.cosmic-mode-card--emerald-active {
+  background: linear-gradient(145deg, rgba(16, 108, 86, 0.58), rgba(10, 32, 46, 0.85));
+  border-color: rgba(78, 242, 190, 0.72);
+  box-shadow: inset 0 1px 0 rgba(190, 255, 232, 0.24), 0 0 22px rgba(46, 242, 166, 0.2);
+}
+
+.cosmic-mode-card--violet-active {
+  background: linear-gradient(145deg, rgba(96, 46, 148, 0.6), rgba(20, 18, 56, 0.86));
+  border-color: rgba(203, 146, 255, 0.74);
+  box-shadow: inset 0 1px 0 rgba(236, 206, 255, 0.24), 0 0 22px rgba(183, 123, 255, 0.22);
+}
+
+.cosmic-pill-btn {
+  background: rgba(12, 22, 48, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(124, 204, 255, 0.24);
+  color: #e6f2ff;
+  box-shadow: inset 0 1px 0 rgba(220, 244, 255, 0.14), 0 4px 14px rgba(2, 6, 22, 0.35);
+}
+.cosmic-pill-btn:hover {
+  background: rgba(24, 42, 82, 0.85);
+  border-color: rgba(110, 231, 255, 0.56);
+  box-shadow: inset 0 1px 0 rgba(220, 244, 255, 0.2), 0 0 16px rgba(56, 242, 255, 0.18);
+}
+.cosmic-pill-btn[aria-pressed="true"] {
+  background: linear-gradient(145deg, rgba(32, 134, 174, 0.55), rgba(92, 54, 168, 0.55));
+  border-color: rgba(110, 231, 255, 0.72);
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(56, 242, 255, 0.24);
+}
+
+.cosmic-cta-btn {
+  background: linear-gradient(135deg, #ffe7a0 0%, #ffc14d 45%, #ff9d3b 100%);
+  border: 1px solid rgba(255, 242, 198, 0.85);
+  color: #150e08;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 6px 24px rgba(255, 193, 77, 0.32);
+}
+.cosmic-cta-btn:hover {
+  filter: brightness(1.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 8px 28px rgba(255, 193, 77, 0.45);
+}
+
+.cosmic-drawer {
+  background: var(--cosmic-glass-strong);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+}
+
+.cosmic-drawer-card {
+  background: rgba(11, 20, 44, 0.65);
+  border: 1px solid rgba(126, 206, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(214, 242, 255, 0.08);
+}
+
+/* =========================================================================
+ * Cosmic Obsidian Cabinet, Recessed Well & Dynamic Energy Aura
+ * ========================================================================= */
 .tetris-cabinet-frame {
-  background: linear-gradient(150deg, #354e74, #192e4a 28%, #13223b 70%, #324875);
-  border: 1px solid #84b1d9a6;
-  box-shadow: inset 0 1px #e5f8ff4f, inset 0 -4px 8px #020e27b3, 0 14px 42px #0208179c;
+  background: linear-gradient(155deg, rgba(16, 28, 60, 0.82), rgba(7, 12, 28, 0.9) 55%, rgba(18, 22, 54, 0.84));
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid rgba(110, 224, 255, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(220, 248, 255, 0.22),
+    inset 0 -4px 12px rgba(2, 6, 20, 0.8),
+    0 18px 50px rgba(1, 4, 16, 0.72),
+    0 0 28px rgba(56, 242, 255, 0.12);
 }
+
+.tetris-cabinet-frame[data-energy-tier="flow"] {
+  border-color: rgba(86, 234, 255, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(220, 248, 255, 0.26),
+    0 18px 50px rgba(1, 4, 16, 0.74),
+    0 0 34px rgba(56, 242, 255, 0.22);
+}
+
+.tetris-cabinet-frame[data-energy-tier="surge"] {
+  border-color: rgba(196, 134, 255, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(242, 224, 255, 0.28),
+    0 18px 52px rgba(1, 4, 16, 0.78),
+    0 0 38px rgba(183, 123, 255, 0.3),
+    0 0 16px rgba(56, 242, 255, 0.22);
+}
+
+.tetris-cabinet-frame[data-energy-tier="overdrive"] {
+  border-color: rgba(255, 214, 112, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 210, 0.34),
+    0 18px 56px rgba(1, 4, 16, 0.82),
+    0 0 44px rgba(255, 209, 102, 0.36),
+    0 0 24px rgba(183, 123, 255, 0.3);
+}
+
+.tetris-cabinet-frame--golden,
+.orbital-play[data-chain] [data-tetris-board] {
+  border-color: rgba(255, 215, 120, 0.86);
+  box-shadow:
+    inset 0 0 24px rgba(255, 205, 92, 0.24),
+    0 0 36px rgba(255, 209, 102, 0.42),
+    0 0 20px rgba(56, 242, 255, 0.28);
+}
+
 .tetris-brass-inlay {
-  border: 1px solid #f6d79994;
-  box-shadow: inset 0 1px #f6e3b438, 0 1px #fff2d624;
+  border: 1px solid rgba(132, 224, 255, 0.28);
+  background: linear-gradient(150deg, rgba(56, 242, 255, 0.12), rgba(183, 123, 255, 0.1), rgba(255, 209, 102, 0.1));
+  box-shadow: inset 0 1px 0 rgba(235, 250, 255, 0.16);
 }
+
+/* Well showcases regenerated public/well-bg.jpg beneath translucent cosmic grid */
 .tetris-well-pit {
-  background: #060e1d;
-  box-shadow: inset 0 6px 18px #040910b8;
+  background-color: #050a1a;
+  background-image:
+    radial-gradient(ellipse 90% 45% at 50% 0%, rgba(56, 242, 255, 0.12), transparent 65%),
+    radial-gradient(ellipse 85% 50% at 50% 100%, rgba(168, 85, 247, 0.16), transparent 65%),
+    linear-gradient(180deg, rgba(4, 8, 24, 0.72) 0%, rgba(6, 11, 30, 0.82) 100%),
+    var(--tetris-well-bg);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 8px 24px rgba(2, 5, 16, 0.84),
+    inset 0 0 18px rgba(56, 242, 255, 0.08);
 }
+
+.cosmic-well-aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(
+      circle at 50% 82%,
+      rgba(56, 242, 255, calc(0.06 + var(--well-energy, 0) * 0.16)),
+      transparent 68%
+    ),
+    radial-gradient(
+      circle at 50% 18%,
+      rgba(183, 123, 255, calc(0.04 + var(--well-energy, 0) * 0.14)),
+      transparent 65%
+    );
+  transition: opacity 320ms ease;
+}
+
+.tetris-well-pit[data-energy-tier="overdrive"] .cosmic-well-aura {
+  background:
+    radial-gradient(circle at 50% 80%, rgba(255, 209, 102, 0.22), transparent 68%),
+    radial-gradient(circle at 50% 18%, rgba(56, 242, 255, 0.18), transparent 65%);
+}
+
+/* Luminous translucent matrix grid slots */
 .orbit-well-slot {
-  background: #101e33;
-  border: 1px solid #d6e9ff07;
+  position: relative;
+  z-index: 1;
+  background: rgba(8, 16, 38, 0.42);
+  border: 1px solid rgba(126, 214, 255, 0.085);
 }
 .orbit-well-slot:nth-of-type(10n + 1),
 .orbit-well-slot:nth-of-type(10n + 2),
-.orbit-well-slot:nth-of-type(10n + 3) { background: #142541; }
-.orbital-play[data-chain] [data-tetris-board] {
-  border-color: #ffd783;
-  box-shadow: inset 0 0 20px #ffbc483d, 0 0 24px #f8c76850;
+.orbit-well-slot:nth-of-type(10n + 3) {
+  background: rgba(13, 26, 56, 0.46);
 }
 
-.tetris-pedestal {
-  background: linear-gradient(180deg, #faf6ee 0%, #f3ece0 100%);
-  border: 1px solid #d7b880;
-  box-shadow: 0 10px 26px -10px #04081a55;
-}
-.orbital-play .tetris-pedestal {
-  background: var(--orbit-surface);
-  border: var(--orbit-border);
-  box-shadow: var(--orbit-edge);
-  color: #d5e6ff;
-}
 .tetris-mini-well {
-  background: linear-gradient(180deg, #051122, #101f38);
-  border: 1px solid #81a5d345;
-  box-shadow: inset 0 2px 5px #03091588, 0 1px #bcdaff1c;
+  background: linear-gradient(180deg, rgba(4, 9, 24, 0.88), rgba(10, 19, 42, 0.84));
+  border: 1px solid rgba(122, 208, 255, 0.2);
+  box-shadow: inset 0 2px 8px rgba(2, 5, 16, 0.78), 0 1px 0 rgba(210, 240, 255, 0.08);
 }
+
+/* =========================================================================
+ * Crystal-Faceted Tetromino Blocks (showcasing public/blocks/*.jpg)
+ * ========================================================================= */
 .tetris-resin-cell {
   position: relative;
-  border-radius: 3px;
-  box-shadow: inset 1px 1px #fffef480, inset -1px -2px #04163459, 0 1px 2px #02050c61;
+  z-index: 1;
+  border-radius: 4px;
+  border: 1px solid var(--piece-rim, rgba(255, 255, 255, 0.48));
+  box-shadow:
+    inset 1px 1px 1px rgba(255, 255, 255, 0.62),
+    inset -1px -2px 3px rgba(3, 8, 26, 0.56),
+    0 0 calc(5px + var(--piece-energy, 0) * 8px) var(--piece-glow, rgba(56, 242, 255, 0.4)),
+    0 1px 3px rgba(2, 5, 16, 0.65);
+  filter: brightness(calc(1.02 + var(--piece-energy, 0) * 0.14))
+    saturate(calc(1.06 + var(--piece-energy, 0) * 0.16));
+  transition: filter 180ms ease, box-shadow 180ms ease;
 }
+
 .tetris-resin-cell::after {
   content: '';
   position: absolute;
-  inset: 12%;
+  inset: 10%;
   border-radius: 2px;
-  background: linear-gradient(150deg, #ffffff55, #fffbf405 48%, #020f3321 50%);
+  background: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.08) 42%,
+    transparent 52%,
+    rgba(4, 10, 30, 0.18) 100%
+  );
   pointer-events: none;
 }
+
+.tetris-active-cell {
+  z-index: 2;
+  border-color: rgba(255, 255, 255, 0.82);
+  box-shadow:
+    inset 1px 1px 2px rgba(255, 255, 255, 0.85),
+    inset -1px -2px 3px rgba(3, 8, 26, 0.42),
+    0 0 12px var(--piece-glow, rgba(56, 242, 255, 0.78)),
+    0 0 4px rgba(255, 255, 255, 0.45);
+  filter: brightness(1.16) saturate(1.18);
+}
+
+.tetris-garbage-cell {
+  filter: brightness(0.92) saturate(0.85);
+}
+
+/* Holographic ghost piece silhouette */
+.tetris-ghost-cell {
+  position: relative;
+  z-index: 1;
+  backdrop-filter: brightness(1.25);
+}
+.tetris-ghost-cell::after {
+  content: '';
+  position: absolute;
+  inset: 22%;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+}
+
+/* Newly locked crystalline flash */
+@keyframes tetris-lock-shimmer {
+  0% {
+    filter: brightness(2.15) saturate(1.45);
+    box-shadow:
+      inset 0 0 6px rgba(255, 255, 255, 0.95),
+      0 0 16px var(--piece-glow, rgba(126, 244, 255, 0.9));
+  }
+  100% {
+    filter: brightness(1.04) saturate(1.08);
+  }
+}
+
+.tetris-lock-flash {
+  animation: tetris-lock-shimmer 240ms ease-out;
+}
+
+/* Hard-drop luminous vertical warp trail */
+@keyframes cosmic-drop-beam {
+  0% {
+    opacity: 0.75;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0.55);
+  }
+}
+
+.cosmic-drop-trail {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  border-radius: 4px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    var(--trail-glow, rgba(56, 242, 255, 0.25)) 55%,
+    var(--trail-color, #38f2ff) 100%
+  );
+  filter: blur(1.5px);
+  transform-origin: bottom center;
+  animation: cosmic-drop-beam 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Hard-drop tactile cushion flash rim (overlay layer so grid never remounts) */
+@keyframes tetris-cushion-impact {
+  0% {
+    opacity: 1;
+    box-shadow:
+      inset 0 -10px 22px rgba(56, 242, 255, 0.55),
+      inset 0 0 16px rgba(255, 209, 102, 0.3),
+      inset 0 0 0 1.5px rgba(126, 244, 255, 0.85);
+  }
+  100% {
+    opacity: 0;
+    box-shadow:
+      inset 0 -2px 4px rgba(56, 242, 255, 0),
+      inset 0 0 0 rgba(255, 209, 102, 0),
+      inset 0 0 0 1px rgba(126, 244, 255, 0);
+  }
+}
+
+.tetris-cushion-flash-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 5;
+  animation: tetris-cushion-impact 200ms ease-out forwards;
+}
+
+/* =========================================================================
+ * Line Clear / Tetris / T-Spin / Back-to-Back Shockwaves & Sweeps
+ * ========================================================================= */
+@keyframes cosmic-shockwave-expand {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.18);
+  }
+  60% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.15);
+  }
+}
+
+.cosmic-shockwave {
+  position: absolute;
+  left: 50%;
+  width: 82%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 6;
+  border: 2.5px solid rgba(94, 244, 255, 0.9);
+  box-shadow:
+    0 0 24px rgba(56, 242, 255, 0.72),
+    inset 0 0 20px rgba(183, 123, 255, 0.45);
+  animation: cosmic-shockwave-expand 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.cosmic-shockwave[data-burst-tier="tspin"] {
+  border-color: rgba(216, 132, 255, 0.95);
+  box-shadow:
+    0 0 32px rgba(192, 132, 252, 0.85),
+    0 0 18px rgba(56, 242, 255, 0.65),
+    inset 0 0 26px rgba(232, 121, 249, 0.55);
+}
+
+.cosmic-shockwave[data-burst-tier="tetris"],
+.cosmic-shockwave[data-burst-tier="b2b"],
+.cosmic-shockwave[data-burst-tier="perfect"] {
+  border-width: 3px;
+  border-color: rgba(255, 219, 120, 0.98);
+  box-shadow:
+    0 0 40px rgba(255, 209, 102, 0.92),
+    0 0 24px rgba(56, 242, 255, 0.72),
+    inset 0 0 32px rgba(255, 242, 178, 0.65);
+}
+
+.cosmic-shockwave[data-burst-tier="tetris"]::after,
+.cosmic-shockwave[data-burst-tier="b2b"]::after,
+.cosmic-shockwave[data-burst-tier="perfect"]::after {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  border-radius: inherit;
+  border: 2px solid rgba(94, 244, 255, 0.82);
+  box-shadow: 0 0 22px rgba(183, 123, 255, 0.75);
+}
+
+/* Completed rows flash cyan-white before dissolving (timed to CLEAR_ANIM_MS = 220ms) */
+@keyframes tetris-row-clear {
+  0% {
+    transform: scaleY(1);
+    filter: brightness(1.25);
+  }
+  38% {
+    transform: scaleY(1.08);
+    filter: brightness(2.5) saturate(1.25);
+    box-shadow: 0 0 14px rgba(126, 244, 255, 0.95), 0 0 24px rgba(183, 123, 255, 0.65);
+  }
+  100% {
+    transform: scaleY(0.1);
+    filter: brightness(2.9) saturate(0.2);
+    opacity: 0.08;
+  }
+}
+
+.tetris-clearing {
+  animation: tetris-row-clear 220ms ease-out forwards;
+  z-index: 3;
+}
+
+/* Solar-prism supernova sweep for 4-line Tetris & T-Spin */
+@keyframes tetris-golden-clear {
+  0% {
+    transform: scaleY(1);
+    filter: brightness(1.3);
+    box-shadow: 0 0 14px rgba(255, 209, 102, 0.85);
+  }
+  38% {
+    transform: scaleY(1.14);
+    filter: brightness(2.8) saturate(1.7);
+    box-shadow:
+      0 0 24px rgba(255, 209, 102, 0.98),
+      0 0 38px rgba(56, 242, 255, 0.78);
+  }
+  100% {
+    transform: scaleY(0.08);
+    filter: brightness(3.2) saturate(1.5);
+    opacity: 0.08;
+  }
+}
+
+.tetris-clearing-golden {
+  animation: tetris-golden-clear 220ms ease-out forwards;
+  z-index: 4;
+}
+
+.orbit-sweep {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: calc(100% / 6);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(56, 242, 255, 0.85),
+    #ffffff,
+    rgba(196, 125, 255, 0.85),
+    transparent
+  );
+  box-shadow: 0 0 18px rgba(56, 242, 255, 0.75);
+  z-index: 5;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.orbit-sweep--golden {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(56, 242, 255, 0.9),
+    #fff7d1,
+    rgba(255, 209, 102, 0.98),
+    rgba(196, 125, 255, 0.85),
+    transparent
+  );
+  box-shadow: 0 0 26px rgba(255, 209, 102, 0.9);
+}
+
+[data-effects="full"] .orbit-sweep {
+  animation: orbit-clear 220ms ease-out;
+}
+[data-effects="full"] .orbit-win div {
+  animation: orbit-reveal 370ms ease-out;
+}
+
+@keyframes orbit-clear {
+  0% {
+    transform: scaleX(0.04);
+    opacity: 0;
+  }
+  42% {
+    transform: scaleX(1);
+    opacity: 0.98;
+  }
+  100% {
+    transform: scaleY(0.08);
+    opacity: 0;
+  }
+}
+
+@keyframes orbit-reveal {
+  from {
+    transform: scale(0.72) translateY(12px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes tetris-b2b-ready {
+  0%,
+  100% {
+    opacity: 0.82;
+    box-shadow: 0 0 10px rgba(196, 125, 255, 0.32);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 18px rgba(255, 209, 102, 0.56);
+  }
+}
+
+.tetris-b2b-ready {
+  animation: tetris-b2b-ready 1.5s ease-in-out infinite;
+}
+
+.tetris-daily-fill {
+  transition: width 200ms ease-out;
+}
+
+@keyframes tetris-danger-pulse {
+  0%,
+  100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.42;
+  }
+}
+
+.tetris-danger-pulse {
+  animation: tetris-danger-pulse 1s ease-in-out infinite;
+}
+
+@keyframes tetris-danger-glow {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 8px 22px rgba(2, 5, 16, 0.82),
+      0 0 0 2px rgba(255, 79, 114, 0.55),
+      0 0 18px rgba(255, 79, 114, 0.25);
+  }
+  50% {
+    box-shadow:
+      inset 0 8px 22px rgba(2, 5, 16, 0.82),
+      0 0 0 2px rgba(255, 79, 114, 0.95),
+      0 0 28px rgba(255, 79, 114, 0.55);
+  }
+}
+
+.tetris-danger-glow {
+  animation: tetris-danger-glow 1.3s ease-in-out infinite;
+}
+
+/* =========================================================================
+ * Header, Shared BackToMenu, Coach & Touch Dock Styling
+ * ========================================================================= */
 .tetris-studio .clubhouse-back-to-menu__btn {
   font-family: inherit !important;
   border-radius: 12px !important;
   font-weight: 600 !important;
-  background: #101f35f5 !important;
-  color: #e1ecff !important;
-  border: 1px solid #7895b55e !important;
-  box-shadow: inset 0 1px #b3e1ff1f !important;
+  background: rgba(10, 18, 42, 0.78) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  color: #e6f2ff !important;
+  border: 1px solid rgba(124, 206, 255, 0.28) !important;
+  box-shadow: inset 0 1px rgba(214, 244, 255, 0.14), 0 6px 20px rgba(2, 5, 18, 0.45) !important;
 }
 .tetris-studio .clubhouse-back-to-menu__btn:hover {
-  background: #2c4669 !important;
+  background: rgba(24, 42, 82, 0.88) !important;
+  border-color: rgba(110, 231, 255, 0.58) !important;
 }
 
-.orbital-header h1 { color: #fff0cd; letter-spacing: .04em; }
+.orbital-header h1 {
+  background: linear-gradient(95deg, #f8fdff 0%, #a4f3ff 52%, #ffd989 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  letter-spacing: 0.04em;
+}
+
 .orbital-header > div:first-child button:not(.orbit-start) {
-  background: #142843;
-  color: #e4eeff;
-  border: var(--orbit-border);
   min-height: 40px;
 }
-.orbital-header > div:first-child button:not(.orbit-start) svg { color: #bedfff; }
-.orbital-header > div:first-child button:is(:hover, [aria-pressed=true]):not(.orbit-start) {
-  background: #304d71;
-  border-color: #70a6cd;
+.orbital-header > div:first-child button:not(.orbit-start) svg {
+  color: #9be8ff;
 }
-.orbit-coach button[aria-label="關閉技巧說明"] { color: #bcd2f1; }
-.orbit-coach button[aria-label="關閉技巧說明"]:hover { background: #324c70; }
-.orbit-coach [data-juice-settings] input { accent-color: #71d8f2; }
-.orbit-coach [data-juice-settings] { box-shadow: none !important; border: 0 !important; background: transparent !important; }
-.orbit-coach [data-juice-settings] button[aria-pressed=true] {
-  color: #e7fafd !important;
-  background: #236482 !important;
-  border-color: #66bdd6 !important;
+
+.orbit-coach button[aria-label="關閉技巧說明"] {
+  color: #9db8df;
+}
+.orbit-coach button[aria-label="關閉技巧說明"]:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.orbit-coach [data-juice-settings] input {
+  accent-color: #38f2ff;
+}
+.orbit-coach [data-juice-settings] {
   box-shadow: none !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #d8ebff !important;
 }
+.orbit-coach [data-juice-settings] button[aria-pressed="true"] {
+  color: #04101e !important;
+  background: linear-gradient(135deg, #5ceeff, #a8e6ff) !important;
+  border-color: #9ef7ff !important;
+  box-shadow: 0 0 12px rgba(56, 242, 255, 0.35) !important;
+}
+
 .orbital-play [data-tetris-touch-dock] {
-  background: #07152beb;
-  border-top: var(--orbit-border);
+  background: linear-gradient(180deg, rgba(7, 13, 32, 0.84), rgba(4, 8, 22, 0.94));
+  border-top: 1px solid rgba(116, 212, 255, 0.22);
+  box-shadow: 0 -10px 30px rgba(2, 5, 18, 0.55);
 }
+
 .orbit-key {
   display: flex;
   flex: 1;
@@ -121,19 +716,24 @@ body {
   justify-content: center;
   gap: 5px;
   border-radius: 12px;
-  border: 1px solid #82a3d163;
-  background: linear-gradient(#2b4568, #1a2c4a);
-  box-shadow: inset 0 1px #d2eaff2b, 0 3px #020912;
-  color: #ebf5ff;
+  border: 1px solid rgba(126, 206, 255, 0.28);
+  background: linear-gradient(180deg, rgba(24, 42, 82, 0.82), rgba(12, 22, 48, 0.9));
+  box-shadow: inset 0 1px rgba(220, 246, 255, 0.18), 0 3px 0 rgba(2, 6, 18, 0.95);
+  color: #eef6ff;
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
 }
-.orbit-key.orbit-drop, .orbit-start, .orbit-dialog .orbit-primary {
-  background: linear-gradient(158deg, #ffe9b3, #ffba53);
-  border: 1px solid #ffe1a2;
-  color: #23180f;
-  box-shadow: inset 0 1px #fff3c9, 0 3px #7c4416;
+.orbit-key.orbit-drop,
+.orbit-start,
+.orbit-dialog .orbit-primary {
+  background: linear-gradient(145deg, #fff0ba 0%, #ffc757 52%, #ff9d3b 100%);
+  border: 1px solid rgba(255, 244, 204, 0.86);
+  color: #1a1008;
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.72),
+    0 3px 0 #7b4212,
+    0 0 18px rgba(255, 199, 87, 0.28);
   font-weight: 750;
 }
 .orbit-start {
@@ -141,37 +741,453 @@ body {
   align-items: center;
   gap: 6px;
   height: 40px;
-  padding: 0 12px;
+  padding: 0 13px;
   font-size: 13px;
   cursor: pointer;
   border-radius: 12px;
   white-space: nowrap;
 }
-.orbit-start:hover, .orbit-dialog .orbit-primary:hover { filter: brightness(1.08); }
-.orbit-launch { position: absolute; top: 12px; right: 12px; }
+.orbit-start:hover,
+.orbit-dialog .orbit-primary:hover {
+  filter: brightness(1.08);
+}
+
+.orbit-launch {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.tetris-cabinet-frame .animate-score-pop {
+  max-width: 92%;
+  text-align: center;
+  font-size: clamp(13px, 2.3vw, 22px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  background: linear-gradient(145deg, rgba(10, 18, 44, 0.92), rgba(18, 12, 42, 0.9));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(126, 244, 255, 0.65);
+  border-radius: 12px;
+  padding: 8px 14px;
+  box-shadow:
+    0 0 24px rgba(56, 242, 255, 0.35),
+    0 0 14px rgba(255, 209, 102, 0.25);
+}
+
+/* =========================================================================
+ * Cosmic Smoked-Glass Result Modal Overrides (scoped to .tetris-studio)
+ * ========================================================================= */
+.tetris-studio .result-overlay {
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+}
+
+.tetris-studio .result-overlay__card {
+  background: linear-gradient(155deg, rgba(14, 24, 54, 0.84), rgba(6, 10, 26, 0.92)) !important;
+  backdrop-filter: blur(22px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
+  border: 1px solid rgba(126, 224, 255, 0.32) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(226, 248, 255, 0.18),
+    0 24px 70px rgba(2, 5, 18, 0.82),
+    0 0 42px rgba(56, 242, 255, 0.14) !important;
+}
+
+.tetris-studio .result-overlay__stat {
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(132, 210, 255, 0.16) !important;
+  border-radius: 12px !important;
+}
+
+.tetris-studio .result-overlay__stat-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.tetris-studio .result-overlay__primary {
+  background: linear-gradient(135deg, #ffe8a3 0%, #ffc24f 52%, #ff9d3b 100%) !important;
+  color: #160f08 !important;
+  border: 1px solid rgba(255, 244, 206, 0.88) !important;
+  box-shadow: 0 8px 26px rgba(255, 194, 79, 0.32) !important;
+}
+
+.tetris-studio .result-overlay__secondary {
+  background: rgba(16, 28, 60, 0.78) !important;
+  border: 1px solid rgba(126, 214, 255, 0.3) !important;
+  color: #e8f3ff !important;
+}
+
+/* =========================================================================
+ * Orbit 6×6 Full-Clear Puzzles Dialog (Smoked Cosmic Glass)
+ * ========================================================================= */
+.orbit-dialog {
+  width: min(428px, 100vw);
+  max-width: 100vw;
+  max-height: 100dvh;
+  padding: 0;
+  margin: auto;
+  border: 1px solid rgba(124, 214, 255, 0.36);
+  border-radius: 26px;
+  background: linear-gradient(155deg, rgba(16, 28, 60, 0.92), rgba(7, 12, 30, 0.96) 62%, rgba(16, 20, 48, 0.94));
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  color: #eaf3ff;
+  box-shadow:
+    0 24px 80px rgba(0, 3, 14, 0.78),
+    inset 0 1px rgba(220, 246, 255, 0.2),
+    0 0 36px rgba(56, 242, 255, 0.12);
+  overscroll-behavior: contain;
+}
+.orbit-stage {
+  display: grid;
+  gap: clamp(6px, 1.3dvh, 14px);
+  padding: clamp(12px, 2.6dvh, 24px);
+}
+.orbit-dialog header,
+.orbit-queue,
+.orbit-tools,
+.orbit-move,
+.orbit-dialog nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.orbit-dialog header {
+  justify-content: space-between;
+}
+.orbit-caption {
+  font: 700 11px ui-monospace, monospace;
+  letter-spacing: 0.18em;
+  color: #7ef4ff;
+}
+.orbit-dialog h2 {
+  font-size: 24px;
+  font-weight: 800;
+  color: #ffe399;
+}
+.orbit-dialog h2 span {
+  font-size: 16px;
+  color: #edf6ff;
+}
+.orbit-dialog button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  border: 1px solid rgba(126, 208, 255, 0.26);
+  border-radius: 12px;
+  background: rgba(20, 36, 72, 0.78);
+  color: #edf7ff;
+  cursor: pointer;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.orbit-dialog header button {
+  width: 44px;
+}
+.orbit-dialog button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.orbit-dialog button:enabled:hover {
+  border-color: rgba(126, 244, 255, 0.65);
+}
+.orbit-dialog button:enabled:active {
+  filter: brightness(0.84);
+}
+.orbit-dialog button:focus-visible,
+.orbital-play button:focus-visible,
+.orbit-start:focus-visible,
+.cosmic-menu-stage button:focus-visible {
+  outline: 2px solid #7ef4ff;
+  outline-offset: 2px;
+}
+.orbit-dialog button svg {
+  width: 18px;
+  height: 18px;
+}
+.orbit-dialog nav button {
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(9, 18, 40, 0.72);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.orbit-dialog nav button[aria-current] {
+  color: #ffe6a8;
+  background: linear-gradient(155deg, rgba(112, 66, 174, 0.58), rgba(46, 36, 74, 0.78));
+  border-color: #ffd479;
+}
+.orbit-dialog nav span {
+  display: flex;
+  gap: 3px;
+}
+.orbit-dialog nav i {
+  width: 4px;
+  height: 4px;
+  border-radius: 100%;
+  background: #5b7294;
+}
+.orbit-dialog nav i.lit {
+  background: #ffd784;
+  box-shadow: 0 0 6px rgba(255, 215, 132, 0.85);
+}
+.orbit-queue {
+  color: #b6d0f0;
+  font-size: 13px;
+  gap: 9px;
+}
+.orbit-queue > div {
+  min-width: 52px;
+  height: 36px;
+  border-radius: 9px;
+  background: rgba(6, 13, 32, 0.85);
+  border: 1px solid rgba(116, 198, 255, 0.25);
+  display: grid;
+  place-items: center;
+}
+.orbit-queue > div[aria-current] {
+  border-color: #7ef4ff;
+  background: rgba(24, 68, 96, 0.7);
+  box-shadow: 0 0 12px rgba(56, 242, 255, 0.28);
+}
+.orbit-grid {
+  position: relative;
+  width: min(100%, max(170px, 100dvh - 404px));
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-template-rows: repeat(6, 1fr);
+  justify-self: center;
+  background:
+    linear-gradient(180deg, rgba(4, 9, 24, 0.78), rgba(6, 12, 30, 0.88)),
+    var(--tetris-well-bg);
+  background-size: cover;
+  padding: 6px;
+  gap: 3px;
+  border: 1px solid rgba(118, 220, 255, 0.42);
+  border-radius: 14px;
+  outline: none;
+}
+.orbit-empty,
+.orbit-target,
+.orbit-grid .tetris-resin-cell {
+  border-radius: 7px;
+}
+.orbit-empty {
+  background: radial-gradient(circle, rgba(126, 214, 255, 0.22) 1px, rgba(12, 24, 52, 0.56) 1.6px);
+  border: 1px solid rgba(126, 206, 255, 0.14);
+}
+.orbit-target {
+  border: 2px dashed;
+  box-shadow: inset 0 0 11px rgba(126, 244, 255, 0.36);
+}
+.orbit-dialog .orbit-column {
+  position: absolute;
+  width: calc(100% / 6);
+  height: 100%;
+  inset-block-start: 0;
+  background: transparent;
+  border: none;
+}
+.orbit-win {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  background: radial-gradient(ellipse, rgba(28, 48, 92, 0.94), rgba(7, 13, 34, 0.9));
+  color: #ffd78b;
+}
+.orbit-win div {
+  display: flex;
+  gap: 6px;
+}
+.orbit-win strong {
+  font-size: 24px;
+  color: #fff;
+}
+.orbit-win span {
+  font-size: 13px;
+  color: #c8def5;
+}
+.orbit-move button {
+  flex: 1;
+}
+.orbit-move button.orbit-primary {
+  flex: 1.7;
+}
+.orbit-tools button {
+  flex: 1;
+  background: rgba(10, 18, 42, 0.55);
+  font-size: 14px;
+}
+.orbit-dialog p {
+  font-size: 14px;
+  text-align: center;
+  color: #dcebff;
+}
+.orbit-dialog small {
+  text-align: center;
+  font-size: 12px;
+  color: #9ab7d9;
+}
+.orbit-dialog .orbit-keys {
+  font-size: 11px;
+}
+
+/* =========================================================================
+ * Contextual Sub-Bar Options (T-Spin / Versus)
+ * ========================================================================= */
+.orbit-options button:not(:disabled) {
+  color: #c7e0ff;
+  background: rgba(12, 22, 48, 0.72);
+  backdrop-filter: blur(12px);
+  border-color: rgba(122, 200, 255, 0.25);
+}
+.orbit-options button:not(:disabled):hover {
+  background: rgba(24, 42, 82, 0.85);
+  border-color: rgba(110, 231, 255, 0.55);
+}
+.orbit-options button[aria-pressed="true"] {
+  background: linear-gradient(135deg, rgba(28, 138, 178, 0.62), rgba(106, 58, 182, 0.58));
+  border-color: rgba(118, 240, 255, 0.78);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 0 12px rgba(56, 242, 255, 0.22);
+}
+.orbit-options button:disabled {
+  color: #6d84a6;
+  background: rgba(8, 15, 34, 0.62);
+  border-color: rgba(120, 148, 184, 0.18);
+}
+
+/* =========================================================================
+ * Accessibility & Effects Off / Reduced Motion Guards
+ * ========================================================================= */
+[data-effects="off"] :is(
+  .tetris-cushion-flash-layer,
+  .cosmic-drop-trail,
+  .cosmic-shockwave,
+  .tetris-lock-flash,
+  .tetris-b2b-ready,
+  .tetris-danger-pulse,
+  .tetris-danger-glow,
+  .tetris-clearing,
+  .tetris-clearing-golden,
+  .animate-score-pop
+) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tetris-cushion-flash-layer,
+  .cosmic-drop-trail,
+  .cosmic-shockwave,
+  .tetris-lock-flash,
+  .tetris-b2b-ready,
+  .tetris-danger-pulse,
+  .tetris-danger-glow,
+  [data-effects] :is(.orbit-sweep, .orbit-win div, .animate-score-pop) {
+    animation: none;
+  }
+  .tetris-daily-fill {
+    transition: none;
+  }
+  .tetris-clearing {
+    animation: none;
+    filter: brightness(2.1);
+  }
+  .tetris-clearing-golden {
+    animation: none;
+    filter: brightness(2.4) saturate(1.4);
+    box-shadow: 0 0 14px rgba(255, 209, 102, 0.8);
+  }
+}
+
+/* =========================================================================
+ * Responsive Breakpoints & Mobile / Landscape Phone Layout
+ * ========================================================================= */
 @media (min-width: 1024px) {
-  .orbit-launch { display: none; }
+  .orbit-launch {
+    display: none;
+  }
 }
 @media (max-width: 1023px) {
-  body #root > .orbital-play.tetris-studio { padding-top: 62px; }
+  body #root > .orbital-play.tetris-studio {
+    padding-top: 62px;
+  }
 }
 @media (max-width: 639px) {
-  .tetris-studio, .orbit-dialog::backdrop { background-position: 23% center; }
-  .orbital-header > div:first-child button:not(.orbit-start) { min-width: 38px; justify-content: center; }
+  .tetris-studio,
+  .orbit-dialog::backdrop {
+    background-position: 28% center;
+  }
+  .orbital-header > div:first-child button:not(.orbit-start) {
+    min-width: 38px;
+    justify-content: center;
+  }
   .orbital-header > div:first-child button[aria-label^="切換模式"] span {
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: calc(100vw - 312px);
   }
-  .orbital-header > div:first-child button[aria-label^="切換模式"] { padding-inline: 8px; }
+  .orbital-header > div:first-child button[aria-label^="切換模式"] {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 460px) {
+  .orbit-dialog {
+    border-radius: 18px;
+  }
+  .orbit-dialog nav {
+    gap: 4px;
+  }
+  .orbit-stage {
+    padding-inline: 12px;
+  }
+  .orbit-keys {
+    display: none;
+  }
+  .orbit-queue {
+    gap: 5px;
+  }
+  .orbit-queue > div {
+    min-width: 47px;
+  }
+  .orbit-dialog p {
+    font-size: 13px;
+    min-height: 39px;
+    display: grid;
+    place-items: center;
+  }
 }
 @media (max-width: 355px) {
-  .tetris-studio .clubhouse-back-to-menu__btn { padding-inline: 7px !important; font-size: 12px !important; }
-  .orbit-start { padding-inline: 8px; font-size: 12px; }
-  .orbital-header h1 { font-size: 12px; }
-  .orbital-header > div:first-child button:not(.orbit-start) { min-width: 34px; }
-  .orbital-header > div:first-child button[aria-label^="切換模式"] span { max-width: 33px; }
-  .orbit-coach [role="group"] > span { display: none; }
+  .tetris-studio .clubhouse-back-to-menu__btn {
+    padding-inline: 7px !important;
+    font-size: 12px !important;
+  }
+  .orbit-start {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .orbital-header h1 {
+    font-size: 12px;
+  }
+  .orbital-header > div:first-child button:not(.orbit-start) {
+    min-width: 34px;
+  }
+  .orbital-header > div:first-child button[aria-label^="切換模式"] span {
+    max-width: 33px;
+  }
+  .orbit-coach [role="group"] > span {
+    display: none;
+  }
 }
 
 /* Keep the mobile haptic/FX bar on one compact row so the 10x20 cabinet never overlaps touch controls */
@@ -217,326 +1233,9 @@ body {
     border-radius: 6px !important;
     white-space: nowrap !important;
   }
-}
 
-/* Hard-drop tactile cushion flash on the recessed well rim */
-@keyframes tetris-cushion-impact {
-  0% {
-    box-shadow:
-      inset 0 -8px 18px rgba(214, 173, 92, 0.45),
-      inset 0 6px 18px rgba(0, 0, 0, 0.72),
-      0 0 0 1px rgba(214, 173, 92, 0.65);
-  }
-  100% {
-    box-shadow:
-      inset 0 -2px 4px rgba(214, 173, 92, 0),
-      inset 0 6px 18px rgba(0, 0, 0, 0.72),
-      0 0 0 1px rgba(0, 0, 0, 0.65);
-  }
-}
-
-.tetris-cushion-flash {
-  animation: tetris-cushion-impact 180ms ease-out;
-}
-
-/*
- * Completed rows sweep warm ivory-gold before collapsing.
- * Timed to CLEAR_ANIM_MS (220ms) in App.tsx.
- */
-@keyframes tetris-row-clear {
-  0% {
-    transform: scaleY(1);
-    filter: brightness(1.05);
-  }
-  38% {
-    transform: scaleY(1.06);
-    filter: brightness(2.2) saturate(0.35);
-    box-shadow: 0 0 10px rgba(250, 241, 218, 0.85);
-  }
-  100% {
-    transform: scaleY(0.12);
-    filter: brightness(2.6) saturate(0.15);
-    opacity: 0.12;
-  }
-}
-
-.tetris-clearing {
-  animation: tetris-row-clear 220ms ease-out forwards;
-  z-index: 1;
-}
-
-/* Golden sweep for 4-line Tetris and T-Spin */
-@keyframes tetris-golden-clear {
-  0% {
-    transform: scaleY(1);
-    filter: brightness(1.15);
-    box-shadow: 0 0 10px rgba(218, 172, 76, 0.7);
-  }
-  38% {
-    transform: scaleY(1.12);
-    filter: brightness(2.6) saturate(1.55);
-    box-shadow: 0 0 20px rgba(214, 161, 45, 0.95), 0 0 34px rgba(246, 214, 126, 0.65);
-  }
-  100% {
-    transform: scaleY(0.1);
-    filter: brightness(3) saturate(1.6);
-    opacity: 0.1;
-  }
-}
-
-.tetris-clearing-golden {
-  animation: tetris-golden-clear 220ms ease-out forwards;
-  z-index: 2;
-}
-
-@keyframes tetris-b2b-ready {
-  0%,
-  100% {
-    opacity: 0.78;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-.tetris-b2b-ready {
-  animation: tetris-b2b-ready 1.6s ease-in-out infinite;
-}
-
-.tetris-daily-fill {
-  transition: width 200ms ease-out;
-}
-
-@keyframes tetris-danger-pulse {
-  0%,
-  100% {
-    opacity: 0.9;
-  }
-  50% {
-    opacity: 0.45;
-  }
-}
-
-.tetris-danger-pulse {
-  animation: tetris-danger-pulse 1.1s ease-in-out infinite;
-}
-
-@keyframes tetris-danger-glow {
-  0%,
-  100% {
-    box-shadow:
-      inset 0 6px 18px rgba(0, 0, 0, 0.72),
-      0 0 0 2px rgba(201, 81, 69, 0.55);
-  }
-  50% {
-    box-shadow:
-      inset 0 6px 18px rgba(0, 0, 0, 0.72),
-      0 0 0 2px rgba(201, 81, 69, 0.9);
-  }
-}
-
-.tetris-danger-glow {
-  animation: tetris-danger-glow 1.4s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tetris-cushion-flash,
-  .tetris-b2b-ready,
-  .tetris-danger-pulse,
-  .tetris-danger-glow {
-    animation: none;
-  }
-  .tetris-daily-fill {
-    transition: none;
-  }
-  .tetris-clearing {
-    animation: none;
-    filter: brightness(2.1);
-  }
-  .tetris-clearing-golden {
-    animation: none;
-    filter: brightness(2.4) saturate(1.4);
-    box-shadow: 0 0 14px rgba(214, 161, 45, 0.8);
-  }
-}
-
-/* Six-column full-clear challenges. The board stays square at every viewport size. */
-.orbit-dialog {
-  width: min(428px, 100vw);
-  max-width: 100vw;
-  max-height: 100dvh;
-  padding: 0;
-  margin: auto;
-  border: 1px solid #759ec06e;
-  border-radius: 26px;
-  background: linear-gradient(150deg, #1f3659fa, #0b1c35fa 60%, #122847fa);
-  color: #e7efff;
-  box-shadow: 0 18px 75px #0007, inset 0 1px #d9edff30;
-  overscroll-behavior: contain;
-}
-.orbit-stage {
-  display: grid;
-  gap: clamp(6px, 1.3dvh, 14px);
-  padding: clamp(12px, 2.6dvh, 24px);
-}
-.orbit-dialog header, .orbit-queue, .orbit-tools, .orbit-move, .orbit-dialog nav {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.orbit-dialog header { justify-content: space-between; }
-.orbit-caption { font: 700 11px ui-monospace, monospace; letter-spacing: .18em; color: #89cde4; }
-.orbit-dialog h2 { font-size: 24px; font-weight: 800; color: #ffe5ae; }
-.orbit-dialog h2 span { font-size: 16px; color: #eff6ff; }
-.orbit-dialog button {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
-  min-height: 44px;
-  border: 1px solid #88b8e444;
-  border-radius: 12px;
-  background: #233d60;
-  color: #edf7ff;
-  cursor: pointer;
-  font-weight: 600;
-  touch-action: manipulation;
-}
-.orbit-dialog header button { width: 44px; }
-.orbit-dialog button:disabled { opacity: .5; cursor: default; }
-.orbit-dialog button:enabled:hover { border-color: #a9d8ff; }
-.orbit-dialog button:enabled:active { filter: brightness(.78); }
-.orbit-dialog button:focus-visible, .orbital-play button:focus-visible, .orbit-start:focus-visible {
-  outline: 2px solid #ffcf7e;
-  outline-offset: 1px;
-}
-.orbit-dialog button svg { width: 18px; height: 18px; }
-.orbit-dialog nav button {
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  background: #0d1c31ab;
-  font-size: 14px;
-}
-.orbit-dialog nav button[aria-current] { color: #ffe0aa; background: #594432; border-color: #ffd28b; }
-.orbit-dialog nav span { display: flex; gap: 3px; }
-.orbit-dialog nav i { width: 4px; height: 4px; border-radius: 100%; background: #7387a2; }
-.orbit-dialog nav i.lit { background: #ffd784; box-shadow: 0 0 4px #ffce73a1; }
-.orbit-queue { color: #b6cce6; font-size: 13px; gap: 9px; }
-.orbit-queue > div {
-  min-width: 52px;
-  height: 36px;
-  border-radius: 9px;
-  background: #09182e;
-  border: 1px solid #527ea96b;
-  display: grid;
-  place-items: center;
-}
-.orbit-queue > div[aria-current] { border-color: #8adbef; background: #204760; }
-.orbit-grid {
-  position: relative;
-  width: min(100%, max(170px, 100dvh - 404px));
-  aspect-ratio: 1;
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  grid-template-rows: repeat(6, 1fr);
-  justify-self: center;
-  background: #050f21;
-  padding: 6px;
-  gap: 3px;
-  border: 1px solid #96b6e67a;
-  border-radius: 14px;
-  outline: none;
-}
-.orbit-empty, .orbit-target, .orbit-grid .tetris-resin-cell { border-radius: 7px; }
-.orbit-empty {
-  background: radial-gradient(circle, #6b8fbb56 1px, #12223b 1.6px);
-  border: 1px solid #6f90b320;
-}
-.orbit-target {
-  border: 2px dashed;
-  box-shadow: inset 0 0 11px #91e4ff38;
-}
-.orbit-dialog .orbit-column {
-  position: absolute;
-  width: calc(100% / 6);
-  height: 100%;
-  inset-block-start: 0;
-  background: transparent;
-  border: none;
-}
-.orbit-win {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  background: radial-gradient(ellipse, #29466af0, #0b1c35d9);
-  color: #ffd78b;
-}
-.orbit-win div { display: flex; gap: 6px; }
-.orbit-win strong { font-size: 24px; color: #fff; }
-.orbit-win span { font-size: 13px; color: #ccdded; }
-.orbit-move button { flex: 1; }
-.orbit-move button.orbit-primary { flex: 1.7; }
-.orbit-tools button { flex: 1; background: transparent; font-size: 14px; }
-.orbit-dialog p { font-size: 14px; text-align: center; color: #d7e6ff; }
-.orbit-dialog small { text-align: center; font-size: 12px; color: #b1c9de; }
-.orbit-dialog .orbit-keys { font-size: 11px; }
-@media (max-width: 460px) {
-  .orbit-dialog { border-radius: 18px; }
-  .orbit-dialog nav { gap: 4px; }
-  .orbit-stage { padding-inline: 12px; }
-  .orbit-keys { display: none; }
-  .orbit-queue { gap: 5px; }
-  .orbit-queue > div { min-width: 47px; }
-  .orbit-dialog p { font-size: 13px; min-height: 39px; display: grid; place-items: center; }
-}
-.orbit-sweep {
-  position: absolute;
-  left: 0;
-  width: 100%;
-  height: calc(100% / 6);
-  background: linear-gradient(90deg, transparent, #92f2ff80, #fff5c7, #92f2ff80, transparent);
-  z-index: 3;
-  opacity: 0;
-  pointer-events: none;
-}
-[data-effects="full"] .orbit-sweep { animation: orbit-clear 215ms ease-out; }
-[data-effects="full"] .orbit-win div { animation: orbit-reveal 370ms ease-out; }
-.tetris-cabinet-frame .animate-score-pop {
-  max-width: 90%;
-  text-align: center;
-  font-size: clamp(13px, 2.3vw, 22px);
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-  background: #07142de3;
-  backdrop-filter: blur(5px);
-  border: 1px solid #f2d994a3;
-  border-radius: 8px;
-  padding: 7px;
-}
-@keyframes orbit-clear {
-  0% { transform: scaleX(.04); opacity: 0; }
-  45% { transform: scaleX(1); opacity: .95; }
-  100% { transform: scaleY(.1); opacity: 0; }
-}
-@keyframes orbit-reveal {
-  from { transform: scale(.72) translateY(12px); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
-[data-effects="off"] :is(.tetris-cushion-flash, .tetris-b2b-ready, .tetris-danger-pulse,
-  .tetris-danger-glow, .tetris-clearing, .animate-score-pop) { animation: none; }
-@media (prefers-reduced-motion: reduce) {
-  [data-effects] :is(.orbit-sweep, .orbit-win div, .animate-score-pop) { animation: none; }
-}
-
-/* Long mode lists scroll on one line, preserving the full height of the two playfields. */
-@media (max-width: 767px) {
-  .orbit-options, .orbit-options > div {
+  .orbit-options,
+  .orbit-options > div {
     flex-wrap: nowrap;
     white-space: nowrap;
   }
@@ -546,50 +1245,75 @@ body {
     flex: none;
     max-width: 100%;
   }
-  .orbit-options > * { flex: none; }
-}
-@media (pointer: coarse) and (min-width: 768px) {
-  .orbital-play [data-tetris-touch-dock] { display: flex; }
-  .orbital-play [data-tetris-touch-dock] > div { max-width: 46vw; }
-}
-@media (max-height: 640px) and (max-width: 767px) {
-  .orbit-coach { margin-top: 0; }
-  .orbit-coach > section { padding-block: 0; }
-  .orbital-play [data-tetris-touch-dock] { margin-top: 4px !important; }
-  .orbital-play .tetris-mini-well { height: 26px; }
-  .orbital-play header, .orbital-play .orbit-options { margin-bottom: 2px; }
+  .orbit-options > * {
+    flex: none;
+  }
 }
 
-.orbit-options button:not(:disabled) {
-  color: #c4dafa;
-  background: #142742;
-  border-color: #587396;
+@media (pointer: coarse) and (min-width: 768px) {
+  .orbital-play [data-tetris-touch-dock] {
+    display: flex;
+  }
+  .orbital-play [data-tetris-touch-dock] > div {
+    max-width: 46vw;
+  }
 }
-.orbit-options button[aria-pressed="true"] {
-  background: #275e7a;
-  border-color: #8acee5;
-  color: #fff;
+
+@media (max-height: 640px) and (max-width: 767px) {
+  .orbit-coach {
+    margin-top: 0;
+  }
+  .orbit-coach > section {
+    padding-block: 0;
+  }
+  .orbital-play [data-tetris-touch-dock] {
+    margin-top: 4px !important;
+  }
+  .orbital-play .tetris-mini-well {
+    height: 26px;
+  }
+  .orbital-play header,
+  .orbital-play .orbit-options {
+    margin-bottom: 2px;
+  }
 }
-.orbit-options button:disabled {
-  color: #9fb1c8;
-  background: #08162aba;
-  border-color: #7c8da75c;
-}
+
 @media (min-width: 768px) and (max-width: 990px) {
-  .orbit-stage-layout[data-versus] { flex-direction: column; align-items: center; }
-  .orbit-stage-layout[data-versus] aside { display: none; }
-  .orbit-stage-layout[data-versus] > .tetris-pedestal { display: flex; }
-  .orbit-stage-layout:not([data-versus]) > aside { width: min(196px, 23vw); }
+  .orbit-stage-layout[data-versus] {
+    flex-direction: column;
+    align-items: center;
+  }
+  .orbit-stage-layout[data-versus] aside {
+    display: none;
+  }
+  .orbit-stage-layout[data-versus] > .tetris-pedestal {
+    display: flex;
+  }
+  .orbit-stage-layout:not([data-versus]) > aside {
+    width: min(196px, 23vw);
+  }
 }
 @media (min-width: 768px) and (max-height: 810px) {
-  .orbit-stage-layout .tetris-well-pit { max-width: max(174px, calc(50dvh - 102px)); }
+  .orbit-stage-layout .tetris-well-pit {
+    max-width: max(174px, calc(50dvh - 102px));
+  }
 }
 @media (pointer: coarse) and (min-width: 768px) and (max-height: 940px) {
-  .orbit-stage-layout .tetris-well-pit { max-width: max(155px, calc(50dvh - 139px)); }
-  .orbit-coach > section > div { flex-direction: row; }
-  .orbit-coach > section > div > div:first-child { display: none; }
-  .orbit-coach > section > div > div:last-child { margin-inline: auto; }
-  .orbit-coach [data-juice-settings] { padding-block: 0 !important; }
+  .orbit-stage-layout .tetris-well-pit {
+    max-width: max(155px, calc(50dvh - 139px));
+  }
+  .orbit-coach > section > div {
+    flex-direction: row;
+  }
+  .orbit-coach > section > div > div:first-child {
+    display: none;
+  }
+  .orbit-coach > section > div > div:last-child {
+    margin-inline: auto;
+  }
+  .orbit-coach [data-juice-settings] {
+    padding-block: 0 !important;
+  }
 }
 
 /* Landscape phones place the board between both thumbs, with the full grid in view. */
@@ -611,48 +1335,150 @@ body {
     padding: 2px 6px !important;
     min-height: 38px !important;
   }
-  .orbital-play .clubhouse-back-to-menu__btn svg { display: none; }
-  .orbit-launch { top: 5px; right: 8px; display: block; }
-  .orbital-header { position: absolute; left: 0; top: 50px; width: var(--rail); padding: 0 6px; gap: 4px; }
-  .orbital-header > div:first-child { flex-direction: column; gap: 4px; }
-  .orbital-header h1 { font-size: 12px; }
-  .orbital-header > div:first-child button:not(.orbit-start) {
-    min-height: 36px; min-width: 0; padding: 4px 7px;
+  .orbital-play .clubhouse-back-to-menu__btn svg {
+    display: none;
   }
-  .orbital-header > div:first-child > div:nth-child(2) button span, .orbital-header .orbit-start { display: none; }
-  .orbital-header > div:first-child > div:nth-child(2) button:last-child { display: none; }
-  .orbital-header > div:first-child button[aria-label^="切換模式"] span { max-width: 8vw; overflow: hidden; }
-  .orbit-options, .orbit-options div { flex-wrap: nowrap; }
-  .orbit-options { overflow-x: auto; white-space: nowrap; }
-  .orbit-stage-layout, .orbit-stage-layout[data-versus] {
+  .orbit-launch {
+    top: 5px;
+    right: 8px;
+    display: block;
+  }
+  .orbital-header {
+    position: absolute;
+    left: 0;
+    top: 50px;
+    width: var(--rail);
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .orbital-header > div:first-child {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .orbital-header h1 {
+    font-size: 12px;
+  }
+  .orbital-header > div:first-child button:not(.orbit-start) {
+    min-height: 36px;
+    min-width: 0;
+    padding: 4px 7px;
+  }
+  .orbital-header > div:first-child > div:nth-child(2) button span,
+  .orbital-header .orbit-start {
+    display: none;
+  }
+  .orbital-header > div:first-child > div:nth-child(2) button:last-child {
+    display: none;
+  }
+  .orbital-header > div:first-child button[aria-label^="切換模式"] span {
+    max-width: 8vw;
+    overflow: hidden;
+  }
+  .orbit-options,
+  .orbit-options div {
+    flex-wrap: nowrap;
+  }
+  .orbit-options {
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .orbit-stage-layout,
+  .orbit-stage-layout[data-versus] {
     width: calc(100vw - 2 * var(--rail));
     padding: 0;
     margin: auto 0;
     flex: none;
     align-items: center;
   }
-  .orbit-stage-layout aside { display: none; }
-  .orbit-stage-layout > .tetris-pedestal {
-    display: grid; position: absolute; top: 53px; right: 8px; width: calc(var(--rail) - 14px);
-    grid-template-columns: auto 1fr; gap: 4px; padding: 5px;
+  .orbit-stage-layout aside {
+    display: none;
   }
-  .orbit-stage-layout > .tetris-pedestal > div:last-child { grid-column: 1 / -1; }
-  .orbit-stage-layout > .tetris-pedestal > div:last-child > span { display: none; }
-  .orbit-stage-layout main { margin-inline: auto; }
-  .orbit-stage-layout main > div { flex-wrap: nowrap; gap: 4px; }
-  .orbit-stage-layout .tetris-cabinet-frame { padding: 6px; }
-  .orbit-stage-layout .tetris-well-pit { width: min(100vw - 2 * var(--rail) - 25px, 50dvh - 22px) !important; }
-  .orbit-stage-layout[data-versus] .tetris-well-pit { width: min(50vw - var(--rail) - 23px, 50dvh - 22px) !important; }
-  .orbit-coach { position: absolute; top: 170px; width: var(--rail); left: 0; padding: 0 6px; margin: 0; }
-  .orbit-coach > section { padding: 1px; }
-  .orbit-coach > section > div { padding: 0; }
-  .orbit-coach > section > button, .orbit-coach [role="group"] span { display: none; }
-  .orbit-coach [data-juice-settings] > div { flex-direction: column !important; gap: 2px !important; font-size: 11px !important; }
-  .orbit-coach [data-juice-settings] :is(button, label) { padding: 1px 4px !important; min-width: 30px !important; min-height: 27px !important; font-size: 11px !important; }
-  .orbital-play [data-tetris-touch-dock] { position: absolute; bottom: 6px; padding: 5px 7px; justify-content: space-between; pointer-events: none; border: 0; background: transparent; backdrop-filter: none; box-shadow: none; }
-  .orbital-play [data-tetris-touch-dock] > div { width: calc(var(--rail) - 14px); pointer-events: auto; align-self: end; gap: 5px; }
-  .orbital-play [data-tetris-touch-dock] > div:last-child { display: grid; grid-template-columns: 1fr 1fr; }
-  .orbit-key { font-size: 13px; gap: 2px; }
+  .orbit-stage-layout > .tetris-pedestal {
+    display: grid;
+    position: absolute;
+    top: 53px;
+    right: 8px;
+    width: calc(var(--rail) - 14px);
+    grid-template-columns: auto 1fr;
+    gap: 4px;
+    padding: 5px;
+  }
+  .orbit-stage-layout > .tetris-pedestal > div:last-child {
+    grid-column: 1 / -1;
+  }
+  .orbit-stage-layout > .tetris-pedestal > div:last-child > span {
+    display: none;
+  }
+  .orbit-stage-layout main {
+    margin-inline: auto;
+  }
+  .orbit-stage-layout main > div {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .orbit-stage-layout .tetris-cabinet-frame {
+    padding: 6px;
+  }
+  .orbit-stage-layout .tetris-well-pit {
+    width: min(100vw - 2 * var(--rail) - 25px, 50dvh - 22px) !important;
+  }
+  .orbit-stage-layout[data-versus] .tetris-well-pit {
+    width: min(50vw - var(--rail) - 23px, 50dvh - 22px) !important;
+  }
+  .orbit-coach {
+    position: absolute;
+    top: 170px;
+    width: var(--rail);
+    left: 0;
+    padding: 0 6px;
+    margin: 0;
+  }
+  .orbit-coach > section {
+    padding: 1px;
+  }
+  .orbit-coach > section > div {
+    padding: 0;
+  }
+  .orbit-coach > section > button,
+  .orbit-coach [role="group"] span {
+    display: none;
+  }
+  .orbit-coach [data-juice-settings] > div {
+    flex-direction: column !important;
+    gap: 2px !important;
+    font-size: 11px !important;
+  }
+  .orbit-coach [data-juice-settings] :is(button, label) {
+    padding: 1px 4px !important;
+    min-width: 30px !important;
+    min-height: 27px !important;
+    font-size: 11px !important;
+  }
+  .orbital-play [data-tetris-touch-dock] {
+    position: absolute;
+    bottom: 6px;
+    padding: 5px 7px;
+    justify-content: space-between;
+    pointer-events: none;
+    border: 0;
+    background: transparent;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  .orbital-play [data-tetris-touch-dock] > div {
+    width: calc(var(--rail) - 14px);
+    pointer-events: auto;
+    align-self: end;
+    gap: 5px;
+  }
+  .orbital-play [data-tetris-touch-dock] > div:last-child {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .orbit-key {
+    font-size: 13px;
+    gap: 2px;
+  }
 }
 
 @media (pointer: coarse) and (min-width: 768px) and (min-height: 521px) and (max-height: 940px) {

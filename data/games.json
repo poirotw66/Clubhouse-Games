@@ -94,7 +94,7 @@
         {
           "name": "狂戰",
           "en": "Kuang-Zhan",
-          "desc": "Three.js 3D 武俠戰陣：排布十二位金庸群俠 3×2 站位、五大陣法與戰前錦囊，突破絕頂境界、發動六組雙俠合體奧義，挑戰六道逆轉殘局與無盡論劍塔。",
+          "desc": "Three.js 3D 武俠戰陣：十五位原創厚塗水墨群俠、五座手繪 HD-2D 江湖舞台、五大陣法與戰前錦囊、六組雙俠合體奧義、封印復活與自適應武俠配樂，挑戰六道殘局與無盡論劍塔。",
           "players": "1 人",
           "specPath": "02-board/kuang-zhan.md",
           "gameFolder": "Kuang-Zhan"
@@ -129,7 +129,7 @@
         {
           "name": "玩具拳擊",
           "en": "Toy Boxing",
-          "desc": "刺拳勾拳搭配閃避與格擋，先清空對手體力條的一方獲勝。",
+          "desc": "3D 搪膠玩具拳擊：四位玩家拳手對決六大特色頭目，刺拳勾拳搭配上下段格擋、閃避與慢動作金色反擊窗，奪下冠軍腰帶。",
           "players": "1 人",
           "specPath": "04-sports-arcade/toy-boxing.md",
           "gameFolder": "Toy-Boxing"
@@ -137,7 +137,7 @@
         {
           "name": "玩具棒球",
           "en": "Toy Baseball",
-          "desc": "抓準揮棒時機擊出安打或全壘打，打完約定局數比得分。",
+          "desc": "3D 玩具棒球場與四支吉祥物球隊：強力／巧打雙揮棒、投球節奏條、氣勢（Mojo）系統、動態野手守備、慢動作重播與全壘打煙火。",
           "players": "1 人",
           "specPath": "04-sports-arcade/toy-baseball.md",
           "gameFolder": "Toy-Baseball"
@@ -145,7 +145,7 @@
         {
           "name": "羽毛球接殺訓練",
           "en": "Block the Smash",
-          "desc": "對手殺球來襲時移動球拍精準擋下，鍛鍊反應與判斷。",
+          "desc": "3D 羽球錦標賽接殺訓練：動畫對手肢體預判、四把專業球拍裝備庫、假動作看破獎勵、三路空檔反殺與鷹眼六球慢放診斷。",
           "players": "1 人",
           "specPath": "04-sports-arcade/badminton-smash.md",
           "gameFolder": "Block-the-smash"
@@ -153,7 +153,7 @@
         {
           "name": "積木賽車",
           "en": "Brick Kart Racing",
-          "desc": "Mode-7 偽 3D 積木卡丁車，靠飄移蓄力與道具磚競速三圈。",
+          "desc": "Mode-7 偽 3D 光澤積木卡丁車：藍／橘／彩虹三段超飄移火花、360° 全景天空、雙尾焰渦輪加速與道具磚競速，附風暴單圈。",
           "players": "1 人",
           "specPath": "04-sports-arcade/brick-kart-racing.md",
           "gameFolder": "Brick-Kart-Racing"
@@ -169,7 +169,7 @@
         {
           "name": "霓虹疾馳",
           "en": "Cyber Neon Rush",
-          "desc": "3D 賽博龐克無限跑酷：彎曲霓虹賽道、靈敏切道避障與頂部動態計分板。",
+          "desc": "3D 賽博龐克高速跑酷：ACES 光影濕地霓虹公路、五款空力車體、EMP 脈衝與超頻狂飆、動態車流與掃蕩無人機，每 500 公尺切換霓虹城區。",
           "players": "1 人",
           "specPath": "04-sports-arcade/cyber-neon-rush.md",
           "gameFolder": "Cyber-Neon-Rush"
@@ -177,7 +177,7 @@
         {
           "name": "棒球人生",
           "en": "Baseball Life",
-          "desc": "從高一春天到引退的文字型棒球生涯模擬，用骰子與選擇養成球員，種子碼可分享同一個世界。",
+          "desc": "從高一春天選秀到名人堂引退的棒球生涯模擬：四大教練指導、球探雷達、骰子訓練與九局逆轉關鍵打席，種子碼可分享同一個職棒世界。",
           "players": "1 人",
           "specPath": "04-sports-arcade/baseball-life.md",
           "gameFolder": "Baseball-Life"
@@ -193,7 +193,7 @@
         {
           "name": "彈幕深淵",
           "en": "Danmaku Abyss",
-          "desc": "Roguelike 縱捲彈幕射擊：傷害與擦彈都隨距離上升，逼你站到最危險的位置；五個階段逐步構築戰機，敵方彈幕沿一條連續的強度曲線越來越變態。",
+          "desc": "星海 Roguelike 縱捲彈幕射擊：四架星艦與彈反機體、五位首領魔法陣、圖鑑法典與超載脈衝，靠貼身擦彈與卡片協同逆轉深淵。",
           "players": "1 人",
           "specPath": "04-sports-arcade/danmaku-abyss.md",
           "gameFolder": "Danmaku-Abyss"
@@ -201,7 +201,7 @@
         {
           "name": "岔道疾走",
           "en": "Switchpoint Run",
-          "desc": "看清岔道再選線，別讓後車追上。在同一個路口比較不同車距，試試何時值得冒險。",
+          "desc": "夜間高鐵調度疾走：四款主題列車、發光道岔號誌與軌道火花、雙頭燈光束與追兵強光，在裂谷特快路口做出極限分岔決斷。",
           "players": "1 人",
           "specPath": "04-sports-arcade/switchpoint-run.md",
           "gameFolder": "Switchpoint-Run"
@@ -209,7 +209,7 @@
         {
           "name": "牆上翻滾",
           "en": "Wall Flip",
-          "desc": "全速衝上反翘的弧形道路，倒掛段靠磁力吸附撐住，唇端倒著飛出後用推進器翻滾回正、輪胎著地。附 2D 與 Three.js 3D 兩個版本。",
+          "desc": "全速衝上反翹霓虹弧牆，磁力倒掛飛躍後推進翻滾回正，搭配五款車庫概念車、水平儀著陸輔助與 S+ 特技評級。附 2D 與 Three.js 3D 雙版本。",
           "players": "1 人",
           "specPath": "04-sports-arcade/wall-flip.md",
           "gameFolder": "Wall-Flip"
@@ -217,7 +217,7 @@
         {
           "name": "達達馬蹄",
           "en": "Clip-Clop",
-          "desc": "四鍵分控馬的四條腿：按住抬腿前擺、放開踢地推進，90 秒內走完 50 公尺的高難度平衡賽馬。",
+          "desc": "錦標賽級 3D 障礙賽馬：四鍵分控四蹄節奏，在黃金夕陽賽場駕馭黑影與雷霆兩匹名駒，搭配賽事轉播儀表、跨欄連擊與暮光五欄盃。",
           "players": "1–2 人",
           "specPath": "04-sports-arcade/clip-clop.md",
           "gameFolder": "Clip-Clop",
@@ -243,7 +243,7 @@
         {
           "name": "俄羅斯方塊",
           "en": "Tetris",
-          "desc": "SRS 旋轉搭配 Hold 與 Next，另有衝刺 40 行與限時兩分模式。",
+          "desc": "星際光影美學俄羅斯方塊：寶石切面水晶方塊、SRS 旋轉、T-Spin 與連擊星爆特效，附星軌全消、40 行衝刺與限時兩分模式。",
           "players": "1 人",
           "specPath": "05-puzzle/tetris.md",
           "gameFolder": "Tetris"
@@ -251,7 +251,7 @@
         {
           "name": "蛇窟迴廊",
           "en": "Roguelike Snake",
-          "desc": "貪吃蛇融合 Roguelike 遺物構築，一路深入十五層地窟。",
+          "desc": "暗黑奇幻地牢貪吃蛇 Roguelike：透明怪物精靈、蛇身盤繞絞殺、擦彈蓄能、46 枚燙金遺物協同構築與十五層月蝕首領戰。",
           "players": "1 人",
           "specPath": "05-puzzle/roguelike-snake.md",
           "gameFolder": "Roguelike-Snake"
@@ -259,7 +259,7 @@
         {
           "name": "魔法氣泡",
           "en": "Puyo Puyo",
-          "desc": "任務梯與連鎖教室、CPU 達人難度；同色四顆消除並引爆長連鎖。",
+          "desc": "日系奇幻魔法氣泡：四位原創角色、狂熱（Fever）連鎖模式、公平共用色列、街機高塔、限時競速與星靈對決九道連鎖謎題。",
           "players": "1–2 人",
           "specPath": "05-puzzle/puyo-puyo.md",
           "gameFolder": "Puyo-Puyo",
@@ -268,7 +268,7 @@
         {
           "name": "發條守城",
           "en": "Clockwork Keep",
-          "desc": "塔就是牆的築迷宮塔防：改寫敵人最短路，但不得封死出口。",
+          "desc": "蒸氣龐克築迷宮塔防：透明手繪機械塔與敵軍精靈、即時齒輪扭力連動預覽、雙分頁圖鑑、首領進場橫幅與午夜鐘樓六城攻防。",
           "players": "1 人",
           "specPath": "05-puzzle/clockwork-keep.md",
           "gameFolder": "Clockwork-Keep"
@@ -276,7 +276,7 @@
         {
           "name": "燼火要塞",
           "en": "Cinder Keep",
-          "desc": "五境 3D 微縮立體透視塔防，支援五境速切與繁體中文介面。AI 自動佈防守城，點選空塔位即可接手。",
+          "desc": "暗黑奇幻火山要塞 3D 微縮塔防：黑曜石熔岩戰場與火星煙塵特效、五座立體地貌速切，支援 AI 自動佈防或點選空塔位即時接手。",
           "players": "1 人",
           "specPath": "05-puzzle/cinder-keep.md",
           "gameFolder": "Cinder-Keep"
@@ -317,7 +317,7 @@
         {
           "name": "武士反應訓練",
           "en": "Instant Flash",
-          "desc": "提示閃現的瞬間出刀，考驗居合一閃般的極限反應。",
+          "desc": "浮世繪水墨居合決鬥：飄落櫻花道場、紅金「閃！」訊號、水墨刀光與頓幀打擊感、看破假動作與鍛造飛鏢，支援九段道場與同機雙人。",
           "players": "1–2 人",
           "specPath": "06-minigames/instant-flash.md",
           "gameFolder": "Instant-Flash",
@@ -334,7 +334,7 @@
         {
           "name": "幣潮",
           "en": "Coin Cascade",
-          "desc": "推幣機：沒掉下去的幣會留在台面上成為之後要被推的地形，投在哪裡是佈局而非隨機動作，彩池觸發區與連鎖雪崩都要自己安排。",
+          "desc": "實體金屬質感推幣機：金幣堆疊化為動態地形，結合輪盤彩池、狂熱模式、特殊強化幣與「海神祭」三站遠征，精算推板節奏引爆連鎖幣潮。",
           "players": "1 人",
           "specPath": "06-minigames/coin-cascade.md",
           "gameFolder": "Coin-Cascade"

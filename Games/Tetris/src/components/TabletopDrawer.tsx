@@ -112,7 +112,7 @@ export function TabletopDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-[#051124]/55 backdrop-blur-[2px]"
+      className="fixed inset-0 z-40 flex justify-end bg-[#030612]/72 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label="牌局統計與進階選單"
@@ -120,19 +120,19 @@ export function TabletopDrawer({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md h-full bg-[#f7f2e8] text-[#2b221a] border-l border-[#c7a257]/55 shadow-2xl flex flex-col">
+      <div className="cosmic-drawer w-full max-w-md h-full text-[#e8f2ff] border-l border-[#74ccff]/25 shadow-2xl flex flex-col">
         {/* Drawer Header */}
-        <div className="px-4 py-3.5 border-b border-[#3d5c83] flex items-center justify-between bg-[#162e50]">
+        <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between bg-[#0a122a]/70">
           <div>
-            <h2 className="text-sm font-bold text-[#ffe4b1]">本局統計與設定</h2>
-            <p className="text-[11px] text-[#b5cce8]">查看面板時停表。切換標準模式或難度會重新開局。</p>
+            <h2 className="text-sm font-bold text-[#ffe08a] tracking-wide">本局統計與設定</h2>
+            <p className="text-[11px] text-[#9ab4d9]">查看面板時停表。切換標準模式或難度會重新開局。</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             autoFocus
             aria-label="關閉牌局統計"
-            className="min-h-[44px] min-w-[44px] rounded-xl border border-[#d6c8b2] bg-[#faf6ee] hover:bg-[#ece2d0] inline-flex items-center justify-center text-[#4a3121] touch-manipulation cursor-pointer"
+            className="cosmic-pill-btn min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center text-[#dcecff] touch-manipulation cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -140,7 +140,7 @@ export function TabletopDrawer({
 
         {/* Drawer Tabs */}
         <div
-          className="grid grid-cols-3 gap-1 p-2 bg-[#ece4d5] border-b border-[#dfd4c2]"
+          className="grid grid-cols-3 gap-1.5 p-2 bg-[#070d20]/80 border-b border-white/10"
           role="tablist"
           aria-label="抽屜分頁"
         >
@@ -159,10 +159,10 @@ export function TabletopDrawer({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setTab(id)}
-                className={`min-h-[40px] px-2 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                className={`min-h-[40px] px-2 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#4a3121] text-[#faf6ee] shadow-sm'
-                    : 'text-[#5b4b3c] hover:bg-[#e2d7c4]'
+                    ? 'bg-gradient-to-r from-[#20c9e8]/30 to-[#9366ff]/30 text-white border border-[#6ceeff]/55 shadow-[0_0_14px_rgba(56,242,255,0.22)]'
+                    : 'text-[#9ab4d9] border border-transparent hover:bg-white/6 hover:text-white'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -177,43 +177,45 @@ export function TabletopDrawer({
           {tab === 'stats' && (
             <>
               {/* Efficiency & Speed */}
-              <section className="rounded-xl border border-[#dfd4c2] bg-[#faf6ee] p-3.5 space-y-3">
+              <section className="cosmic-drawer-card rounded-2xl p-3.5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-[#3d291a]">消行效率與節奏</h3>
-                  <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#ebe2d2] text-[#6d4910]">
+                  <h3 className="font-bold text-[#8ceeff] tracking-wide">消行效率與節奏</h3>
+                  <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-[#ffd166]/14 border border-[#ffd166]/35 text-[#ffe08a]">
                     {feverLabel}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-lg bg-[#f1eadc] p-2 border border-[#e2d6c3]">
-                    <div className="text-[10px] text-[#7a6958]">四行消率</div>
-                    <div className="text-base font-mono font-bold text-[#9b6e16] mt-0.5">
+                  <div className="rounded-xl bg-white/[0.04] p-2.5 border border-white/10">
+                    <div className="text-[10px] text-[#8faad0]">四行消率</div>
+                    <div className="text-base font-mono font-bold tabular-nums text-[#ffd479] mt-0.5">
                       {tetrisRate}%
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#f1eadc] p-2 border border-[#e2d6c3]">
-                    <div className="text-[10px] text-[#7a6958]">消行速度</div>
-                    <div className="text-base font-mono font-bold text-[#2b221a] mt-0.5">
+                  <div className="rounded-xl bg-white/[0.04] p-2.5 border border-white/10">
+                    <div className="text-[10px] text-[#8faad0]">消行速度</div>
+                    <div className="text-base font-mono font-bold tabular-nums text-[#7ef4ff] mt-0.5">
                       {linesPerMinute}
-                      <span className="text-[10px] font-normal text-[#7a6958] ml-0.5">LPM</span>
+                      <span className="text-[10px] font-normal text-[#8faad0] ml-0.5">LPM</span>
                     </div>
                   </div>
-                  <div className="rounded-lg bg-[#f1eadc] p-2 border border-[#e2d6c3]">
-                    <div className="text-[10px] text-[#7a6958]">落塊手速</div>
-                    <div className="text-base font-mono font-bold text-[#2b221a] mt-0.5">
+                  <div className="rounded-xl bg-white/[0.04] p-2.5 border border-white/10">
+                    <div className="text-[10px] text-[#8faad0]">落塊手速</div>
+                    <div className="text-base font-mono font-bold tabular-nums text-[#d8a8ff] mt-0.5">
                       {piecesPerSecond}
-                      <span className="text-[10px] font-normal text-[#7a6958] ml-0.5">PPS</span>
+                      <span className="text-[10px] font-normal text-[#8faad0] ml-0.5">PPS</span>
                     </div>
                   </div>
                 </div>
-                <div className="space-y-1">
-                  <div className="flex justify-between text-[10px] text-[#7a6958]">
-                    <span>連擊熱度</span>
-                    <span className="font-mono">{Math.round(feverRatio * 100)}%</span>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-[10px] text-[#8faad0]">
+                    <span>連擊共振熱度</span>
+                    <span className="font-mono tabular-nums text-[#dbeeff]">
+                      {Math.round(feverRatio * 100)}%
+                    </span>
                   </div>
-                  <div className="h-2 rounded-full bg-[#e3d9c7] overflow-hidden">
+                  <div className="h-2 rounded-full bg-white/10 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#b8862b] transition-all duration-300"
+                      className="h-full rounded-full bg-gradient-to-r from-[#28e2ff] via-[#b57cff] to-[#ffd166] transition-all duration-300"
                       style={{ width: `${Math.max(4, feverRatio * 100)}%` }}
                     />
                   </div>
@@ -221,25 +223,29 @@ export function TabletopDrawer({
               </section>
 
               {/* Stack Profile */}
-              <section className="rounded-xl border border-[#dfd4c2] bg-[#faf6ee] p-3.5 space-y-2.5">
+              <section className="cosmic-drawer-card rounded-2xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-[#3d291a]">盤面堆疊截面</h3>
-                  <span className="text-[11px] font-semibold text-[#6a5b4c]">
+                  <h3 className="font-bold text-[#8ceeff] tracking-wide">盤面堆疊截面</h3>
+                  <span className="text-[11px] font-mono tabular-nums font-semibold text-[#c3d9f7]">
                     {dangerLabel} · {peakHeight}/20
                   </span>
                 </div>
                 <div
-                  className="flex items-end justify-between gap-1 h-16 rounded-lg bg-[#191d20] p-1.5 border border-[#c7a257]/35"
+                  className="flex items-end justify-between gap-1 h-16 rounded-xl bg-[#040917]/90 p-2 border border-[#6ceeff]/25 shadow-inner"
                   aria-label="10 列高度圖"
                 >
                   {colHeights.map((h, i) => {
                     const pct = (h / 20) * 100;
                     const barColor =
-                      h >= 16 ? 'bg-[#c75246]' : h >= 12 ? 'bg-[#d4a02c]' : 'bg-[#5fb7ca]';
+                      h >= 16
+                        ? 'bg-gradient-to-t from-[#ff476c] to-[#ff92a8] shadow-[0_0_8px_rgba(255,71,108,0.65)]'
+                        : h >= 12
+                          ? 'bg-gradient-to-t from-[#e59d23] to-[#ffe17d]'
+                          : 'bg-gradient-to-t from-[#19b5dc] to-[#7ef7ff]';
                     return (
                       <div key={i} className="flex-1 h-full flex items-end">
                         <div
-                          className={`w-full rounded-t-[2px] transition-all duration-200 ${barColor}`}
+                          className={`w-full rounded-t-[3px] transition-all duration-200 ${barColor}`}
                           style={{ height: `${pct}%`, minHeight: h > 0 ? '2px' : '0' }}
                         />
                       </div>
@@ -247,15 +253,15 @@ export function TabletopDrawer({
                   })}
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div className="rounded-lg bg-[#f1eadc] px-2.5 py-2 border border-[#e2d6c3] flex justify-between">
-                    <span className="text-[#7a6958]">覆蓋空洞</span>
-                    <span className="font-mono font-bold text-[#2b221a]">
+                  <div className="rounded-xl bg-white/[0.04] px-2.5 py-2 border border-white/10 flex justify-between">
+                    <span className="text-[#8faad0]">覆蓋空洞</span>
+                    <span className="font-mono font-bold tabular-nums text-[#f2f8ff]">
                       {holesCount === 0 ? '0 良好' : `${holesCount} 個`}
                     </span>
                   </div>
-                  <div className="rounded-lg bg-[#f1eadc] px-2.5 py-2 border border-[#e2d6c3] flex justify-between">
-                    <span className="text-[#7a6958]">側井深度</span>
-                    <span className="font-mono font-bold text-[#2b221a]">
+                  <div className="rounded-xl bg-white/[0.04] px-2.5 py-2 border border-white/10 flex justify-between">
+                    <span className="text-[#8faad0]">側井深度</span>
+                    <span className="font-mono font-bold tabular-nums text-[#f2f8ff]">
                       {wellDepth >= 2 && wellColumn !== null
                         ? `C${wellColumn + 1} · ${wellDepth}行`
                         : '平整'}
@@ -265,21 +271,21 @@ export function TabletopDrawer({
               </section>
 
               {/* 7-Bag Sequence */}
-              <section className="rounded-xl border border-[#dfd4c2] bg-[#faf6ee] p-3.5 space-y-2">
+              <section className="cosmic-drawer-card rounded-2xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-[#3d291a]">7-Bag 循環分佈</h3>
-                  <span className="text-[10px] text-[#7a6958]">每 7 塊各出 1 枚</span>
+                  <h3 className="font-bold text-[#8ceeff] tracking-wide">7-Bag 循環分佈</h3>
+                  <span className="text-[10px] text-[#8faad0]">每 7 塊各出 1 枚</span>
                 </div>
                 <div className="grid grid-cols-7 gap-1 text-center">
                   {bagStatus.map((item) => {
                     const tone =
                       item.status === 'active'
-                        ? 'bg-[#4a3121] text-[#faf6ee] border-[#c7a257]'
+                        ? 'bg-[#38f2ff]/25 text-white border-[#6ceeff] shadow-[0_0_10px_rgba(56,242,255,0.35)]'
                         : item.status === 'next'
-                          ? 'bg-[#e9d8b4] text-[#4a3121] border-[#c7a257]'
+                          ? 'bg-[#ffd166]/20 text-[#ffe6a8] border-[#ffd166]/65'
                           : item.status === 'queue'
-                            ? 'bg-[#efe8da] text-[#3a2b1e] border-[#cfc1aa]'
-                            : 'bg-[#f4efe5] text-[#9e9081] border-[#e4dac9] opacity-65';
+                            ? 'bg-white/[0.07] text-[#dceeff] border-white/20'
+                            : 'bg-white/[0.02] text-[#6d84a6] border-white/8 opacity-65';
                     return (
                       <div key={item.type} className={`py-1.5 rounded-lg border ${tone}`}>
                         <div className="font-mono font-bold text-xs">{item.type}</div>
@@ -294,11 +300,12 @@ export function TabletopDrawer({
 
           {tab === 'modes' && (
             <div className="space-y-4">
-              <div className="flex items-center gap-3 text-xs">
-                {orbitButton} 八關全消解謎，可隨時返回原局。
+              <div className="cosmic-orbit-banner rounded-2xl p-3 flex items-center gap-3 text-xs text-[#cde3ff]">
+                {orbitButton}
+                <span>八關全消解謎，可隨時返回原局。</span>
               </div>
               <section className="space-y-2">
-                <h3 className="font-bold text-[#6a5b4c] uppercase tracking-wider text-[11px]">
+                <h3 className="font-bold text-[#8ceeff] uppercase tracking-[0.16em] text-[11px]">
                   標準模式
                 </h3>
                 <div className="grid grid-cols-2 gap-2" role="group" aria-label="遊戲模式">
@@ -313,20 +320,14 @@ export function TabletopDrawer({
                           onSelectMode(id, difficulty);
                           if (id !== 'versus') onClose();
                         }}
-                        className={`text-left p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                        className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer ${
                           selected
-                            ? 'bg-[#4a3121] text-[#faf6ee] border-[#c7a257]'
-                            : 'bg-[#faf6ee] text-[#2b221a] border-[#dfd4c2] hover:bg-[#efe7d8]'
+                            ? 'cosmic-mode-card--cyan-active text-white'
+                            : 'cosmic-mode-card--idle text-[#e5f1ff] hover:border-[#6ceeff]/55'
                         }`}
                       >
                         <div className="font-bold text-xs">{MODES[id].label}</div>
-                        <div
-                          className={`text-[10px] mt-0.5 ${
-                            selected ? 'text-[#e5d5bc]' : 'text-[#7a6958]'
-                          }`}
-                        >
-                          {MODES[id].blurb}
-                        </div>
+                        <div className="text-[10px] mt-0.5 text-[#9eb8dc]">{MODES[id].blurb}</div>
                       </button>
                     );
                   })}
@@ -334,7 +335,7 @@ export function TabletopDrawer({
               </section>
 
               <section className="space-y-2">
-                <h3 className="font-bold text-[#6a5b4c] uppercase tracking-wider text-[11px]">
+                <h3 className="font-bold text-[#5ef7c6] uppercase tracking-[0.16em] text-[11px]">
                   每日挑戰
                 </h3>
                 <div className="grid grid-cols-2 gap-2" role="group" aria-label="每日挑戰">
@@ -349,20 +350,14 @@ export function TabletopDrawer({
                           onSelectMode(id, difficulty);
                           onClose();
                         }}
-                        className={`text-left p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                        className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer ${
                           selected
-                            ? 'bg-[#356b4d] text-[#faf6ee] border-[#7ac499]'
-                            : 'bg-[#faf6ee] text-[#2b221a] border-[#dfd4c2] hover:bg-[#efe7d8]'
+                            ? 'cosmic-mode-card--emerald-active text-white'
+                            : 'cosmic-mode-card--idle text-[#e5f1ff] hover:border-[#5ef7c6]/55'
                         }`}
                       >
                         <div className="font-bold text-xs">{MODES[id].label}</div>
-                        <div
-                          className={`text-[10px] mt-0.5 ${
-                            selected ? 'text-[#d4ebdc]' : 'text-[#7a6958]'
-                          }`}
-                        >
-                          {MODES[id].blurb}
-                        </div>
+                        <div className="text-[10px] mt-0.5 text-[#9eb8dc]">{MODES[id].blurb}</div>
                       </button>
                     );
                   })}
@@ -370,7 +365,7 @@ export function TabletopDrawer({
               </section>
 
               <section className="space-y-2">
-                <h3 className="font-bold text-[#6a5b4c] uppercase tracking-wider text-[11px]">
+                <h3 className="font-bold text-[#d3a4ff] uppercase tracking-[0.16em] text-[11px]">
                   精通訓練
                 </h3>
                 <div className="grid grid-cols-2 gap-2" role="group" aria-label="精通訓練">
@@ -385,20 +380,14 @@ export function TabletopDrawer({
                           onSelectMode(id, difficulty);
                           if (id !== 'tspin') onClose();
                         }}
-                        className={`text-left p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                        className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer ${
                           selected
-                            ? 'bg-[#684370] text-[#faf6ee] border-[#c492cc]'
-                            : 'bg-[#faf6ee] text-[#2b221a] border-[#dfd4c2] hover:bg-[#efe7d8]'
+                            ? 'cosmic-mode-card--violet-active text-white'
+                            : 'cosmic-mode-card--idle text-[#e5f1ff] hover:border-[#d3a4ff]/55'
                         }`}
                       >
                         <div className="font-bold text-xs">{MODES[id].label}</div>
-                        <div
-                          className={`text-[10px] mt-0.5 ${
-                            selected ? 'text-[#e5d4ea]' : 'text-[#7a6958]'
-                          }`}
-                        >
-                          {MODES[id].blurb}
-                        </div>
+                        <div className="text-[10px] mt-0.5 text-[#9eb8dc]">{MODES[id].blurb}</div>
                       </button>
                     );
                   })}
@@ -406,8 +395,8 @@ export function TabletopDrawer({
               </section>
 
               {mode === 'versus' && (
-                <section className="rounded-xl border border-[#dfd4c2] bg-[#faf6ee] p-3 space-y-3">
-                  <h3 className="font-bold text-[#3d291a]">CPU 對戰設定</h3>
+                <section className="cosmic-drawer-card rounded-2xl p-3 space-y-3">
+                  <h3 className="font-bold text-[#ffd479]">CPU 對戰設定</h3>
                   <div className="flex flex-wrap gap-1.5" role="group" aria-label="CPU 難度">
                     {DIFFICULTY_ORDER.map((id) => (
                       <button
@@ -415,10 +404,10 @@ export function TabletopDrawer({
                         type="button"
                         aria-pressed={difficulty === id}
                         onClick={() => onSelectMode('versus', id)}
-                        className={`min-h-[36px] px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer ${
+                        className={`min-h-[36px] px-3 py-1 rounded-full border text-xs font-semibold transition-all cursor-pointer ${
                           difficulty === id
-                            ? 'bg-[#4a3121] text-[#faf6ee] border-[#c7a257]'
-                            : 'bg-[#f1eadc] text-[#4a3121] border-[#d6c8b2]'
+                            ? 'bg-[#20c9e8]/28 text-white border-[#6ceeff]'
+                            : 'bg-white/5 text-[#b5cde9] border-white/15 hover:bg-white/10'
                         }`}
                       >
                         {DIFFICULTY_PRESETS[id].label}
@@ -428,10 +417,10 @@ export function TabletopDrawer({
                       type="button"
                       aria-pressed={versusBo3}
                       onClick={() => onSetBo3(!versusBo3)}
-                      className={`min-h-[36px] px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer ${
+                      className={`min-h-[36px] px-3 py-1 rounded-full border text-xs font-semibold transition-all cursor-pointer ${
                         versusBo3
-                          ? 'bg-[#a93c31] text-[#faf6ee] border-[#e28177]'
-                          : 'bg-[#f1eadc] text-[#4a3121] border-[#d6c8b2]'
+                          ? 'bg-[#ff4f79]/30 text-white border-[#ff86a4]'
+                          : 'bg-white/5 text-[#b5cde9] border-white/15 hover:bg-white/10'
                       }`}
                     >
                       BO3 系列賽
@@ -456,12 +445,12 @@ export function TabletopDrawer({
                               ? CPU_STYLES[id].blurb
                               : `勝場 ${CPU_STYLES[id].unlockWins} 解鎖`
                           }
-                          className={`min-h-[36px] px-2.5 py-1 rounded-full border text-xs cursor-pointer ${
+                          className={`min-h-[36px] px-2.5 py-1 rounded-full border text-xs transition-all ${
                             !unlocked
-                              ? 'bg-[#eae3d6] text-[#9e9081] border-[#dfd4c2] cursor-not-allowed'
+                              ? 'bg-white/[0.03] text-[#6d84a6] border-white/8 cursor-not-allowed'
                               : selected
-                                ? 'bg-[#4a3121] text-[#faf6ee] border-[#c7a257] font-semibold'
-                                : 'bg-[#f1eadc] text-[#4a3121] border-[#d6c8b2]'
+                                ? 'bg-[#a855f7]/30 text-white border-[#d3a4ff] font-semibold cursor-pointer'
+                                : 'bg-white/5 text-[#b5cde9] border-white/15 hover:bg-white/10 cursor-pointer'
                           }`}
                         >
                           {unlocked ? CPU_STYLES[id].label : `${CPU_STYLES[id].label}（鎖）`}
@@ -473,8 +462,8 @@ export function TabletopDrawer({
               )}
 
               {mode === 'tspin' && (
-                <section className="rounded-xl border border-[#dfd4c2] bg-[#faf6ee] p-3 space-y-2">
-                  <h3 className="font-bold text-[#3d291a]">選擇 T-Spin 題目</h3>
+                <section className="cosmic-drawer-card rounded-2xl p-3 space-y-2">
+                  <h3 className="font-bold text-[#d3a4ff]">選擇 T-Spin 題目</h3>
                   <div className="flex flex-wrap gap-1.5" role="group" aria-label="T-Spin 題目">
                     {TSPIN_PUZZLES.map((puzzle, idx) => {
                       const selected = puzzleIndex === idx;
@@ -489,10 +478,10 @@ export function TabletopDrawer({
                             onSelectMode('tspin', difficulty, { puzzleIndex: idx });
                             onClose();
                           }}
-                          className={`min-h-[36px] px-2.5 py-1 rounded-full border text-xs cursor-pointer ${
+                          className={`min-h-[36px] px-2.5 py-1 rounded-full border text-xs transition-all cursor-pointer ${
                             selected
-                              ? 'bg-[#684370] text-[#faf6ee] border-[#c492cc] font-semibold'
-                              : 'bg-[#f1eadc] text-[#3d291a] border-[#d6c8b2]'
+                              ? 'bg-[#a855f7]/30 text-white border-[#d3a4ff] font-semibold'
+                              : 'bg-white/5 text-[#b5cde9] border-white/15 hover:bg-white/10'
                           }`}
                         >
                           {puzzle.name}
@@ -508,34 +497,34 @@ export function TabletopDrawer({
 
           {tab === 'guide' && (
             <div className="space-y-4">
-              {/* Scoring & Battle Essentials (shown in drawer so mobile play viewport stays serene) */}
-              <section className="rounded-xl border border-[#dfd4c2] bg-[#faf6ee] p-3.5 space-y-1.5">
-                <h3 className="font-bold text-[#3d291a]">計分與對戰要訣</h3>
-                <p className="text-xs text-[#5b4b3c] leading-relaxed">
-                  <strong className="text-[#3a2b1e]">T-Spin</strong>：最後一步旋轉卡入空隙；
-                  <strong className="text-[#3a2b1e]">Combo</strong> 連續消行與{' '}
-                  <strong className="text-[#3a2b1e]">B2B</strong> 連續難度消行可倍增加分與抵消垃圾（單次上限{' '}
+              {/* Scoring & Battle Essentials */}
+              <section className="cosmic-drawer-card rounded-2xl p-3.5 space-y-1.5">
+                <h3 className="font-bold text-[#ffd479]">計分與對戰要訣</h3>
+                <p className="text-xs text-[#b5cde9] leading-relaxed">
+                  <strong className="text-white">T-Spin</strong>：最後一步旋轉卡入空隙；
+                  <strong className="text-white">Combo</strong> 連續消行與{' '}
+                  <strong className="text-white">B2B</strong> 連續難度消行可倍增加分與抵消垃圾（單次上限{' '}
                   {PLAYER_GARBAGE_DROP_CAP} 行）。
                 </p>
               </section>
 
               {/* Tactile Keycap Reference */}
-              <section className="rounded-xl border border-[#dfd4c2] bg-[#faf6ee] p-3.5 space-y-2.5">
-                <h3 className="font-bold text-[#3d291a]">鍵盤配置一覽</h3>
+              <section className="cosmic-drawer-card rounded-2xl p-3.5 space-y-2.5">
+                <h3 className="font-bold text-[#8ceeff]">鍵盤配置一覽</h3>
                 <div className="grid grid-cols-2 gap-2">
                   {KEY_REFERENCE.map((item) => {
                     const isPressed = item.keys.some((k) => pressedKeys.has(k));
                     return (
                       <div
                         key={item.id}
-                        className={`flex items-center justify-between px-2.5 py-2 rounded-lg border transition-colors ${
+                        className={`flex items-center justify-between px-2.5 py-2 rounded-xl border transition-all ${
                           isPressed
-                            ? 'bg-[#4a3121] text-[#faf6ee] border-[#c7a257]'
-                            : 'bg-[#f2ebde] text-[#2b221a] border-[#dfd4c2]'
+                            ? 'bg-[#38f2ff]/25 text-white border-[#7ef7ff] shadow-[0_0_12px_rgba(56,242,255,0.4)]'
+                            : 'bg-white/[0.04] text-[#dbeeff] border-white/10'
                         }`}
                       >
                         <span className="font-mono font-bold text-xs">{item.cap}</span>
-                        <span className="text-[11px] opacity-85">{item.action}</span>
+                        <span className="text-[11px] text-[#9ab4d9]">{item.action}</span>
                       </div>
                     );
                   })}
@@ -543,8 +532,8 @@ export function TabletopDrawer({
               </section>
 
               {/* Master Tactician Pocket Guide */}
-              <section className="rounded-xl border border-[#dfd4c2] bg-[#faf6ee] p-3.5 space-y-2.5">
-                <h3 className="font-bold text-[#3d291a]">經典手法圖鑑</h3>
+              <section className="cosmic-drawer-card rounded-2xl p-3.5 space-y-2.5">
+                <h3 className="font-bold text-[#d3a4ff]">經典手法圖鑑</h3>
                 <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="技巧分類">
                   {MASTER_TIPS.map((tip, idx) => (
                     <button
@@ -553,21 +542,19 @@ export function TabletopDrawer({
                       role="tab"
                       aria-selected={selectedTip === idx}
                       onClick={() => setSelectedTip(idx)}
-                      className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-all cursor-pointer ${
                         selectedTip === idx
-                          ? 'bg-[#4a3121] text-[#faf6ee] border-[#c7a257]'
-                          : 'bg-[#f1eadc] text-[#5b4b3c] border-[#d6c8b2]'
+                          ? 'bg-[#a855f7]/30 text-white border-[#d3a4ff]'
+                          : 'bg-white/5 text-[#9eb8dc] border-white/12 hover:bg-white/10'
                       }`}
                     >
                       {tip.tag}
                     </button>
                   ))}
                 </div>
-                <div className="rounded-lg bg-[#f2ebde] p-3 border border-[#e2d6c3] space-y-1">
-                  <div className="font-bold text-[#2b221a]">
-                    {MASTER_TIPS[selectedTip]?.title}
-                  </div>
-                  <p className="text-[#5b4b3c] leading-relaxed">
+                <div className="rounded-xl bg-white/[0.04] p-3 border border-white/10 space-y-1">
+                  <div className="font-bold text-white">{MASTER_TIPS[selectedTip]?.title}</div>
+                  <p className="text-[#b5cde9] leading-relaxed">
                     {MASTER_TIPS[selectedTip]?.summary}
                   </p>
                 </div>

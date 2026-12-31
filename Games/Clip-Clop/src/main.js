@@ -267,6 +267,19 @@ const I18N = {
     cs_water:'水障',
     cs_mud:'泥濘',
     cs_surge:'最高爆衝',
+    hud_rhythm:'節奏',
+    hud_hurdle_streak:'連欄',
+    steed_label:'出賽名駒',
+    steed_thunder_name:'疾風 Thunder',
+    steed_thunder_tag:'皇家白金 · 經典緋紅',
+    steed_shadow_name:'墨影 Shadow',
+    steed_shadow_tag:'黑曜駿馬 · 翡翠金紋',
+    callout_perfect_main:'PERFECT LEAP!',
+    callout_great_main:'GREAT LEAP!',
+    callout_clean_main:'CLEAN CLEAR!',
+    callout_water_main:'WATER CLEAR!',
+    callout_streak:'CLEAN STREAK x{n}',
+    res_hurdles_summary:'障礙淨空 {cleared}/{total} · 最高連欄 x{streak}',
   },
   en: {
     coach_title:"HOOFBEAT COACH",
@@ -477,11 +490,25 @@ const I18N = {
     cs_water:'Water',
     cs_mud:'Mud',
     cs_surge:'Max Surge',
+    hud_rhythm:'RHYTHM',
+    hud_hurdle_streak:'STREAK',
+    steed_label:'CHAMPION STEED',
+    steed_thunder_name:'Thunder',
+    steed_thunder_tag:'Ivory Gold · Royal Crimson',
+    steed_shadow_name:'Shadow',
+    steed_shadow_tag:'Obsidian Bay · Emerald Gold',
+    callout_perfect_main:'PERFECT LEAP!',
+    callout_great_main:'GREAT LEAP!',
+    callout_clean_main:'CLEAN CLEAR!',
+    callout_water_main:'WATER CLEAR!',
+    callout_streak:'CLEAN STREAK x{n}',
+    res_hurdles_summary:'Hurdles {cleared}/{total} · Best Streak x{streak}',
   },
 };
 let lang = localStorage.getItem('cc_lang') || 'zh';
 let refreshPaddock = () => {};
 let refreshCourseSelector = () => {};
+let refreshSteedUI = () => {};
 const tr = (k, params) => {
   let text = (I18N[lang] && I18N[lang][k]) || I18N.zh[k] || k;
   if (typeof text === 'string' && params && typeof params === 'object') {
@@ -501,6 +528,7 @@ function applyI18n(){
   if(typeof updateMuteBtnUI === 'function') updateMuteBtnUI();
   refreshPaddock();
   refreshCourseSelector();
+  refreshSteedUI();
   if (typeof courseBadgeEl !== 'undefined' && courseBadgeEl && typeof courseState !== 'undefined' && courseState && courseState.enabled) {
     courseBadgeEl.textContent = tr(courseState.course.nameKey);
   }
@@ -516,6 +544,11 @@ function applyI18n(){
 const $ = id => document.getElementById(id);
 const hudEl=$('hud'), hudTime=$('hudTime'), hudDist=$('hudDist'), hudFalls=$('hudFalls'),
       hudSpeed=$('hudSpeed'), gaitBadge=$('gaitBadge'),
+      hudSteedImg=$('hudSteedImg'), hudSteedNum=$('hudSteedNum'),
+      rhythmPill=$('rhythmPill'), rhythmMeterFill=$('rhythmMeterFill'), rhythmStreakVal=$('rhythmStreakVal'),
+      hurdleStreakPill=$('hurdleStreakPill'), hudHurdleStreak=$('hudHurdleStreak'),
+      hurdleCallout=$('hurdleCallout'), hurdleCalloutMain=$('hurdleCalloutMain'),
+      hurdleCalloutStreak=$('hurdleCalloutStreak'), hurdleCalloutSub=$('hurdleCalloutSub'),
       raceProgressEl=$('raceProgress'), progFillEl=$('progFill'), progPlayerEl=$('progPlayer'),
       progRivalEl=$('progRival'), progGhostEl=$('progGhost'),
       progHurdleEls=[$('progH1'), $('progH2'), $('progH3')],
@@ -543,6 +576,8 @@ const hudEl=$('hud'), hudTime=$('hudTime'), hudDist=$('hudDist'), hudFalls=$('hu
       shareCopy=$('shareCopy'), shareDl=$('shareDl'), shareNative=$('shareNative'),
       shareX=$('shareX'), shareLine=$('shareLine'),
       resultScreen=$('resultScreen'), dnfBadge=$('dnfBadge'), newRecordEl=$('newRecord'),
+      resSteedImg=$('resSteedImg'), resSteedName=$('resSteedName'), resSteedNum=$('resSteedNum'),
+      resHurdlesBadge=$('resHurdlesBadge'),
       oppRow=$('oppRow'), duelRow=$('duelRow'),
       nameRow=$('nameRow'), nameInput=$('nameInput'), saveScoreBtn=$('saveScoreBtn'),
       achToastRow=$('achToastRow'), shareBtn=$('shareBtn'),
@@ -1144,9 +1179,9 @@ const camera = new THREE.PerspectiveCamera(52, innerWidth/innerHeight, 0.1, 260)
 camera.position.set(13.8, 2.15, 8.4);
 camera.lookAt(12.0, -0.35, -0.8);
 
-const hemi = new THREE.HemisphereLight(0xd6eeff, 0x6f8c4f, 1.18);
+const hemi = new THREE.HemisphereLight(0xdaf0ff, 0x5c7d42, 1.12);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff0d0, 3.1);
+const sun = new THREE.DirectionalLight(0xffe9ba, 3.35);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-12; sun.shadow.camera.right=12;
@@ -1155,7 +1190,13 @@ sun.shadow.camera.near=1; sun.shadow.camera.far=55;
 sun.shadow.normalBias=0.03;
 scene.add(sun); scene.add(sun.target);
 
-const world = createDerbyWorld(scene, sun, hemi);
+// Warm golden-hour rim light from behind-track to sculpt horse silhouette & brass highlights
+const rimLight = new THREE.DirectionalLight(0xffd27d, 1.45);
+rimLight.castShadow = false;
+rimLight.position.set(-8, 6.8, -8.5);
+scene.add(rimLight); scene.add(rimLight.target);
+
+const world = createDerbyWorld(scene, sun, hemi, rimLight);
 const postfx = new SunlitPostFx(renderer);
 
 /* ================================================================
@@ -1244,19 +1285,85 @@ const legs = [];   // {cfg, hip, knee, band, th, da, lift, on, load, footX}
 let neckRef=null, headRef=null;
 const tailSegs=[];
 
+const STEEDS = {
+  thunder: {
+    id: 'thunder',
+    number: '01',
+    portrait: './portraits/thunder.jpg',
+    coat: 0xf4eee2,
+    mane: 0x4b3526,
+    silkPrimary: '#c85a2b',
+    silkSecondary: '#faf3e5',
+    silkAccent: '#1b4332',
+    roughness: 0.72,
+    nameKey: 'steed_thunder_name',
+    tagKey: 'steed_thunder_tag',
+  },
+  shadow: {
+    id: 'shadow',
+    number: '07',
+    portrait: './portraits/shadow.jpg',
+    coat: 0x262530,
+    mane: 0x100f16,
+    silkPrimary: '#144430',
+    silkSecondary: '#f2cf66',
+    silkAccent: '#d4a234',
+    roughness: 0.56,
+    nameKey: 'steed_shadow_name',
+    tagKey: 'steed_shadow_tag',
+  },
+};
+let selectedSteed = STEEDS[localStorage.getItem('cc_steed')] ? localStorage.getItem('cc_steed') : 'thunder';
+const getActiveSteed = () => STEEDS[selectedSteed] || STEEDS.thunder;
+
 let horseParts=null;
 function buildHorse(){
+  const st = getActiveSteed();
   horseParts=buildSculptedHorse(horseRoot,tilt,{
-    coat:0xf4eee2,
-    mane:0x4b3526,
-    silkPrimary:'#c85a2b',
-    silkSecondary:'#faf3e5',
-    silkAccent:'#1b4332',
-    number:'01',
+    coat:st.coat,
+    mane:st.mane,
+    silkPrimary:st.silkPrimary,
+    silkSecondary:st.silkSecondary,
+    silkAccent:st.silkAccent,
+    number:st.number,
   });
   for(const l of horseParts.legs)legs.push(l);
   neckRef=horseParts.neck; headRef=horseParts.head;
   for(const s of horseParts.tailSegs)tailSegs.push(s);
+}
+
+function syncSteedSelectionUI(){
+  const st = getActiveSteed();
+  const name = tr(st.nameKey);
+  const tag = tr(st.tagKey);
+  const row = $('steedRow');
+  if(row){
+    row.querySelectorAll('[data-steed]').forEach(btn => {
+      const sel = btn.dataset.steed === st.id;
+      btn.classList.toggle('sel', sel);
+      btn.setAttribute('aria-pressed', String(sel));
+    });
+  }
+  if(hudSteedImg){ hudSteedImg.src = st.portrait; hudSteedImg.alt = name; }
+  if(hudSteedNum) hudSteedNum.textContent = '#' + st.number;
+  if(resSteedImg){ resSteedImg.src = st.portrait; resSteedImg.alt = name; }
+  if(resSteedName) resSteedName.textContent = name;
+  if(resSteedNum) resSteedNum.textContent = '#' + st.number;
+  if(typeof cockpit !== 'undefined' && cockpit && cockpit.setSteed){
+    cockpit.setSteed({ portrait: st.portrait, name, meta: `#${st.number} · ${tag}` });
+  }
+}
+refreshSteedUI = syncSteedSelectionUI;
+
+function selectSteed(id){
+  if(!STEEDS[id]) return;
+  selectedSteed = id;
+  try { localStorage.setItem('cc_steed', id); } catch(_) {}
+  const st = getActiveSteed();
+  if(horseParts && horseParts.setSteedAppearance){
+    horseParts.setSteedAppearance(st);
+  }
+  syncSteedSelectionUI();
 }
 
 // World-art particle & decal adapters
@@ -1911,6 +2018,52 @@ for (const button of guideToggles) {
 }
 syncGuideControls();
 
+let hurdleCalloutTimer = null;
+function triggerHurdleCallout(grade, streakCount = 0){
+  if(!hurdleCallout || !hurdleCalloutMain || !hurdleCalloutSub) return;
+  const isPerfect = grade === 'perfect';
+  const isWater = grade === 'water';
+  const mainKey = isPerfect ? 'callout_perfect_main'
+    : grade === 'great' ? 'callout_great_main'
+    : isWater ? 'callout_water_main'
+    : 'callout_clean_main';
+  const subKey = isPerfect ? ((courseState && courseState.enabled) ? 'toast_perfect_surge' : 'perfect_hurdle')
+    : grade === 'great' ? 'great_hurdle'
+    : isWater ? 'toast_water_clear'
+    : 'great_hurdle';
+
+  hurdleCalloutMain.textContent = tr(mainKey);
+  hurdleCalloutSub.textContent = tr(subKey);
+  if(hurdleCalloutStreak){
+    const showStreak = streakCount >= 2;
+    hurdleCalloutStreak.classList.toggle('hidden', !showStreak);
+    if(showStreak) hurdleCalloutStreak.textContent = tr('callout_streak', { n: streakCount });
+  }
+  hurdleCallout.classList.remove('hidden', 'pop', 'tier-great');
+  if(!isPerfect) hurdleCallout.classList.add('tier-great');
+  void hurdleCallout.offsetWidth;
+  hurdleCallout.classList.add('pop');
+  clearTimeout(hurdleCalloutTimer);
+  hurdleCalloutTimer = setTimeout(() => {
+    hurdleCallout.classList.add('hidden');
+    hurdleCallout.classList.remove('pop');
+  }, 1400);
+}
+function hideHurdleCallout(){
+  clearTimeout(hurdleCalloutTimer);
+  if(hurdleCallout) hurdleCallout.classList.add('hidden');
+}
+
+function recordHurdleCleared(grade, hurdleX){
+  G.hurdleStreak = (G.hurdleStreak || 0) + 1;
+  G.hurdlesCleared = (G.hurdlesCleared || 0) + 1;
+  G.bestHurdleStreak = Math.max(G.bestHurdleStreak || 0, G.hurdleStreak);
+  if(world.burstGoldenCelebration){
+    world.burstGoldenCelebration(hurdleX, G.z || 0, grade === 'perfect' ? 1.0 : 0.6);
+  }
+  triggerHurdleCallout(grade, G.hurdleStreak);
+}
+
 function triggerHurdleJump(){
   if(G.state!=='run'||G.countdown>0||G.fallPose)return;
   // No stacking jump impulses before physics has moved the hooves off the ground.
@@ -1930,10 +2083,8 @@ function triggerHurdleJump(){
       triggerCadenceHit((G.cadenceCombo || 0) + 2);
       if (courseState && courseState.enabled) {
         triggerPerfectSurge(courseState);
-        toast(tr('toast_perfect_surge'));
-      } else {
-        toast(tr('perfect_hurdle'));
       }
+      recordHurdleCleared('perfect', res.hurdle ? res.hurdle.x : G.x);
     }else if(res.grade === 'great'){
       G.vx = Math.min(4.8, G.vx + (res.boost || 0.45));
       sfx.jumpWhoosh();
@@ -1941,7 +2092,7 @@ function triggerHurdleJump(){
       camShake = 0.24;
       buzz(45);
       cockpit.restoreStamina(8);
-      toast(tr('great_hurdle'));
+      recordHurdleCleared('great', res.hurdle ? res.hurdle.x : G.x);
     }else{
       const wApp = getWaterApproachInfo(courseState, G.x);
       if (wApp && (wApp.inPerfectZone || wApp.inGreatZone)) {
@@ -2044,8 +2195,10 @@ function startRun(practice,daily,sunset=false,courseOverride=null){
   G.elapsed=0; G.rec=[]; G.recAcc=0;
   G.replay=null;
   G.cadenceCombo=0; G.lastStepPair=null; G.lastStepTime=0; G.suggestedPair='A';
+  G.hurdleStreak=0; G.bestHurdleStreak=0; G.hurdlesCleared=0;
   strideCoach.reset();
   hideCadenceBanner();
+  hideHurdleCallout();
   if(draftBadgeEl) draftBadgeEl.classList.add('hidden');
   if(surgeBadgeEl) surgeBadgeEl.classList.add('hidden');
   if(hazardBadgeEl) hazardBadgeEl.classList.add('hidden');
@@ -2087,8 +2240,10 @@ function toTitle(){
   G.daily=false; MOD.drag=1; MOD.fric=1; MOD.slope=0;
   G.course=selectedCourse;
   G.cadenceCombo=0;
+  G.hurdleStreak=0; G.bestHurdleStreak=0; G.hurdlesCleared=0;
   strideCoach.reset();
   hideCadenceBanner();
+  hideHurdleCallout();
   cockpit.hide();
   G.sunset = false;
   resetCourse(false, selectedCourse, false);
@@ -2149,6 +2304,7 @@ function finishRace(){
   if (G.sunset) cup.settle(steeplechase.hurdles, true, G.finishTime);
   if(DUEL.on)duelRecord(G.finishTime);
   hideCadenceBanner();
+  hideHurdleCallout();
   if(balanceMeter)balanceMeter.classList.add('hidden');
   if(keyQ)keyQ.classList.remove('pair-suggest');
   if(keyW)keyW.classList.remove('pair-suggest');
@@ -2171,6 +2327,7 @@ function timeUp(){
   if (G.sunset) cup.settle(steeplechase.hurdles, false, G.finishTime);
   if(DUEL.on)duelRecord(G.finishTime);
   hideCadenceBanner();
+  hideHurdleCallout();
   if(balanceMeter)balanceMeter.classList.add('hidden');
   if(keyQ)keyQ.classList.remove('pair-suggest');
   if(keyW)keyW.classList.remove('pair-suggest');
@@ -2331,6 +2488,17 @@ function showResult(){
   if(draftBadgeEl) draftBadgeEl.classList.add('hidden');
   if(surgeBadgeEl) surgeBadgeEl.classList.add('hidden');
   if(hazardBadgeEl) hazardBadgeEl.classList.add('hidden');
+  if(resHurdlesBadge){
+    const totalH = (steeplechase && steeplechase.hurdles) ? steeplechase.hurdles.length : 0;
+    const clearedH = G.hurdlesCleared || 0;
+    const bestS = G.bestHurdleStreak || 0;
+    const showH = totalH > 0 && clearedH > 0 && !G.sunset;
+    resHurdlesBadge.classList.toggle('hidden', !showH);
+    if(showH){
+      resHurdlesBadge.textContent = '✦ ' + tr('res_hurdles_summary', { cleared: clearedH, total: totalH, streak: bestS });
+    }
+  }
+  syncSteedSelectionUI();
   renderCourseStats();
   if (G.sunset) cup.show();
   resultScreen.classList.remove('hidden');
@@ -2421,11 +2589,15 @@ function simStep(dt){
   if(hurdleCol && hurdleCol.hit){
     G.vx = Math.max(0.2, G.vx * 0.52);
     G.pitchV -= 0.85;
+    G.hurdleStreak = 0;
     sfx.hurdleClatter();
     camShake = 0.5;
     buzz([80, 50, 80]);
     cockpit.consumeStamina(15);
     toast(tr('hurdle_clatter'));
+  } else if(hurdleCol && hurdleCol.cleared){
+    recordHurdleCleared('clean', hurdleCol.hurdle ? hurdleCol.hurdle.x : G.x);
+    world.boostExcitement(0.5);
   }
 
   const prevVy = G.vy;
@@ -2452,6 +2624,7 @@ function simStep(dt){
       G.state='fallen'; G.falls++;
       strideCoach.captureFall(G.elapsed);
       G.cadenceCombo = 0;
+      G.hurdleStreak = 0;
       G.lastStepPair = null;
       G.suggestedPair = 'A';
       hideCadenceBanner();
@@ -2496,10 +2669,11 @@ function simStep(dt){
       }
     }else if(e.type === 'water_clear'){
       steeplechase.burstFeatureParticles('gold', G.x, G.z || 0, 14);
+      if(world.burstGoldenCelebration) world.burstGoldenCelebration(G.x, G.z || 0, 0.8);
       cockpit.restoreStamina(e.fever || 12);
       sfx.pickupChime(false);
       world.boostExcitement(0.55);
-      toast(tr('toast_water_clear'));
+      triggerHurdleCallout('water', G.hurdleStreak || 0);
     }else if(e.type === 'mud_enter'){
       steeplechase.burstFeatureParticles('mud', G.x, G.z || 0, 10);
       sfx.mudSquish();
@@ -3161,6 +3335,16 @@ refreshPaddock = setupPaddock({
   isActive: () => G.state === 'title' && !titleScreen.classList.contains('hidden')
     && boardScreen.classList.contains('hidden') && codeScreen.classList.contains('hidden'),
 });
+const steedRow = $('steedRow');
+if (steedRow) {
+  steedRow.querySelectorAll('[data-steed]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      btn.blur();
+      sfx.ensure();
+      selectSteed(btn.dataset.steed);
+    });
+  });
+}
 langBtn.addEventListener('click',()=>{langBtn.blur();lang=lang==='zh'?'en':'zh';localStorage.setItem('cc_lang',lang);applyI18n();
   dailyInfoEl.textContent='📅 '+todayStr()+'　'+dailyLabels(dailyInfo());
 });
@@ -3396,6 +3580,24 @@ function updateHud(){
       gaitBadge.textContent = tr('gait_walk');
       gaitBadge.classList.add('walk');
     }
+  }
+
+  // Broadcast Stride Rhythm Meter & Hurdle Streak Counter
+  if(rhythmPill && rhythmMeterFill && rhythmStreakVal){
+    const streak = G.fallPose ? 0 : (strideCoach.streak || 0);
+    const rpmFrac = THREE.MathUtils.clamp((cockpit.cadenceRpm || 0) / 180, 0, 1);
+    const streakFrac = THREE.MathUtils.clamp(streak / 8, 0, 1);
+    const fillPct = Math.round(Math.max(streakFrac, rpmFrac * 0.75) * 100);
+    rhythmMeterFill.style.width = `${fillPct}%`;
+    const streakTxt = `x${streak}`;
+    if(rhythmStreakVal.textContent !== streakTxt) rhythmStreakVal.textContent = streakTxt;
+    rhythmPill.classList.toggle('in-groove', streak >= 3);
+  }
+  if(hurdleStreakPill && hudHurdleStreak){
+    const hStreak = G.hurdleStreak || 0;
+    const hTxt = hStreak >= 2 ? `x${hStreak} ★` : hStreak === 1 ? 'x1' : '0';
+    if(hudHurdleStreak.textContent !== hTxt) hudHurdleStreak.textContent = hTxt;
+    hurdleStreakPill.classList.toggle('hot', hStreak >= 1);
   }
 
   // Sleek 50m Race Progress Strip

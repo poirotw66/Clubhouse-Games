@@ -52,75 +52,100 @@ export function CreateScreen({
   return (
     <div className="bl-title-shell min-h-screen" style={sceneBackgroundStyle('highschool')}>
       <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-5 px-4 py-14">
-      <header className="bl-title-hero mt-3 overflow-hidden rounded-2xl border border-amber-500/30 bg-slate-900/80 shadow-xl">
-        <div className="relative h-32 w-full overflow-hidden sm:h-40">
+      <header className="bl-banner-frame mt-3">
+        <div className="relative h-40 w-full overflow-hidden sm:h-52">
           <img
             src={`${import.meta.env.BASE_URL}chapter-highschool.jpg`}
             alt="高中野球甲子園青春球場"
-            className="h-full w-full object-cover object-center filter brightness-90 contrast-110"
+            className="h-full w-full object-cover object-center"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
-          <div className="absolute bottom-2.5 left-4 right-4 flex items-end justify-between">
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060c18] via-[#060c18]/45 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060c18]/65 via-transparent to-transparent" />
+          <div className="absolute top-3 left-4 flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-[#060c18]/80 px-2.5 py-0.5 text-[10px] font-black tracking-[0.2em] text-amber-300 backdrop-blur-md">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              HIGH SCHOOL BASEBALL · 啟程之章
+            </span>
+          </div>
+          <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-bold tracking-[0.25em] text-amber-300 drop-shadow">
-                HIGH SCHOOL BASEBALL · 啟程之章
-              </p>
-              <h1 className="mt-0.5 text-xl font-black text-white drop-shadow sm:text-2xl">
+              <h1 className="text-2xl font-black tracking-tight text-white drop-shadow sm:text-3xl">
                 {challenge ? challenge.name : '建立球員'}
               </h1>
+              <p className="mt-0.5 text-xs text-slate-300">
+                填寫登錄資料，準備踏上 16 歲春天的紅土球場
+              </p>
             </div>
-            <p className="font-mono text-xs text-amber-300 drop-shadow">
-              種子碼 <span>{seedCode}</span>
+            <p className="bl-num shrink-0 rounded-lg border border-amber-400/35 bg-[#060c18]/80 px-2.5 py-1 font-mono text-xs text-amber-300 backdrop-blur-md">
+              SEED <span className="font-bold text-amber-200">{seedCode}</span>
             </p>
           </div>
         </div>
         {challenge && (
-          <div className="border-t border-sky-500/30 bg-sky-950/50 p-3">
-            <p className="text-xs font-semibold text-sky-200">
+          <div className="border-t border-sky-400/30 bg-sky-950/60 px-4 py-3 backdrop-blur-md">
+            <p className="text-xs font-bold text-sky-200">
               生涯挑戰目標：{challenge.goalLabel}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-400">{challenge.blurb}</p>
+            <p className="mt-0.5 text-[11px] text-slate-300">{challenge.blurb}</p>
           </div>
         )}
       </header>
 
       {legacyOptions.length > 0 && pendingLegacy && (
-        <section className="bl-card border border-amber-500/30 p-4">
-          <h2 className="text-xs font-semibold tracking-wider text-amber-300">遺產・New Game+</h2>
-          <p className="mt-1 text-[11px] text-slate-400">
-            來自 {pendingLegacy.fromName}（名人堂 {pendingLegacy.fromHof}）的傳承。選一項帶走，或跳過。
+        <section className="bl-card bl-card-gold p-5">
+          <h2 className="text-xs font-extrabold tracking-[0.14em] text-amber-300">遺產・NEW GAME+</h2>
+          <p className="mt-1 text-xs text-slate-300">
+            來自 <strong className="text-amber-200">{pendingLegacy.fromName}</strong>（名人堂 <span className="bl-num font-mono font-bold text-amber-300">{pendingLegacy.fromHof}</span>）的傳承。選一項帶走，或跳過。
           </p>
-          <div className="mt-3 flex flex-col gap-2">
-            {legacyOptions.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => setLegacyId(option.id)}
-                aria-pressed={legacyId === option.id}
-                className="bl-choice px-3 py-3 text-left"
-                style={
-                  legacyId === option.id
-                    ? { borderColor: '#fbbf24', background: 'rgba(120,72,10,0.35)' }
-                    : undefined
-                }
-              >
-                <span className="block text-sm font-bold text-slate-100">{option.label}</span>
-                <span className="mt-1 block text-xs leading-snug text-slate-400">{option.hint}</span>
-              </button>
-            ))}
+          <div className="mt-3.5 flex flex-col gap-2.5">
+            {legacyOptions.map((option) => {
+              const selected = legacyId === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setLegacyId(option.id)}
+                  aria-pressed={selected}
+                  className="bl-choice px-4 py-3.5 text-left"
+                  style={
+                    selected
+                      ? {
+                          borderColor: '#fbbf24',
+                          background: 'linear-gradient(155deg, rgba(120,74,12,0.42), rgba(14,26,48,0.92))',
+                          boxShadow: 'inset 0 0 0 1px rgba(251,191,36,0.45), 0 0 22px rgba(251,191,36,0.14)',
+                        }
+                      : undefined
+                  }
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-slate-100">{option.label}</span>
+                    {selected && (
+                      <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                        已選取 ✓
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-1 block text-xs leading-relaxed text-slate-300/80">{option.hint}</span>
+                </button>
+              );
+            })}
             <button
               type="button"
               onClick={() => setLegacyId('skip')}
               aria-pressed={legacyId === 'skip'}
-              className="bl-choice px-3 py-3 text-left"
+              className="bl-choice px-4 py-3.5 text-left"
               style={
                 legacyId === 'skip'
-                  ? { borderColor: '#fbbf24', background: 'rgba(120,72,10,0.35)' }
+                  ? {
+                      borderColor: '#fbbf24',
+                      background: 'linear-gradient(155deg, rgba(120,74,12,0.42), rgba(14,26,48,0.92))',
+                      boxShadow: 'inset 0 0 0 1px rgba(251,191,36,0.45)',
+                    }
                   : undefined
               }
             >
               <span className="block text-sm font-bold text-slate-100">不繼承</span>
-              <span className="mt-1 block text-xs leading-snug text-slate-400">
+              <span className="mt-1 block text-xs leading-relaxed text-slate-400">
                 從空白開始。遺產會保留到下次開局。
               </span>
             </button>
@@ -128,71 +153,106 @@ export function CreateScreen({
         </section>
       )}
 
-      <section className="bl-card p-4">
-        <label className="block text-xs font-semibold tracking-wider text-slate-400" htmlFor="name-input">
-          姓名
+      <section className="bl-card p-5">
+        <label className="block text-xs font-extrabold tracking-[0.14em] text-amber-300/90" htmlFor="name-input">
+          登錄姓名 · PLAYER NAME
         </label>
         <input
           id="name-input"
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={12}
-          className="mt-2 min-h-11 w-full rounded-xl border border-slate-600 bg-slate-900/70 px-3 text-base text-slate-100 outline-none focus:border-amber-400"
+          className="mt-2.5 min-h-12 w-full rounded-xl border border-slate-500/40 bg-[#060c18]/85 px-4 text-base font-semibold text-slate-100 outline-none transition focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20"
           placeholder="留空則叫做「無名球兒」"
         />
       </section>
 
-      <section className="bl-card p-4">
-        <h2 className="text-xs font-semibold tracking-wider text-slate-400">守備位置</h2>
+      <section className="bl-card p-5">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-xs font-extrabold tracking-[0.14em] text-amber-300/90">守備位置 · POSITION</h2>
+          <span className="text-[11px] text-slate-400">決定核心能力與養成路線</span>
+        </div>
         {lockedPosition && (
-          <p className="mt-1 text-[11px] text-slate-500">此挑戰鎖定守備位置，不能更換。</p>
+          <p className="mt-1.5 text-xs text-sky-300/90">此挑戰鎖定守備位置，不能更換。</p>
         )}
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {positionChoices.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setPosition(p.id)}
-              aria-pressed={position === p.id}
-              className="bl-choice min-h-16 px-3 py-2 text-left"
-              style={position === p.id ? { borderColor: '#fbbf24', background: 'rgba(120,72,10,0.35)' } : undefined}
-            >
-              <span className="block text-base font-bold text-slate-100">{p.label}</span>
-              <span className="mt-0.5 block text-[11px] leading-snug text-slate-400">{p.blurb}</span>
-            </button>
-          ))}
+        <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+          {positionChoices.map((p) => {
+            const selected = position === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setPosition(p.id)}
+                aria-pressed={selected}
+                className="bl-choice min-h-[72px] px-3.5 py-3 text-left"
+                style={
+                  selected
+                    ? {
+                        borderColor: '#fbbf24',
+                        background: 'linear-gradient(155deg, rgba(120,74,12,0.42), rgba(14,26,48,0.92))',
+                        boxShadow: 'inset 0 0 0 1px rgba(251,191,36,0.45), 0 0 22px rgba(251,191,36,0.14)',
+                      }
+                    : undefined
+                }
+              >
+                <span className="flex items-center justify-between gap-1">
+                  <span className="text-base font-black text-slate-100">{p.label}</span>
+                  <span className="font-mono text-[10px] font-bold text-amber-300/80">{p.id}</span>
+                </span>
+                <span className="mt-1 block text-[11px] leading-snug text-slate-400">{p.blurb}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
-      <section className="bl-card p-4">
-        <h2 className="text-xs font-semibold tracking-wider text-slate-400">出身</h2>
-        <p className="mt-1 text-[11px] text-slate-500">由種子碼決定的三張出身牌。</p>
-        <div className="mt-3 flex flex-col gap-2">
-          {origins.map((origin) => (
-            <button
-              key={origin.id}
-              type="button"
-              onClick={() => setOriginId(origin.id)}
-              aria-pressed={originId === origin.id}
-              className="bl-choice px-3 py-3 text-left"
-              style={originId === origin.id ? { borderColor: '#fbbf24', background: 'rgba(120,72,10,0.35)' } : undefined}
-            >
-              <span className="block text-sm font-bold text-slate-100">{origin.label}</span>
-              <span className="mt-1 block text-xs leading-snug text-slate-400">{origin.blurb}</span>
-            </button>
-          ))}
+      <section className="bl-card p-5">
+        <h2 className="text-xs font-extrabold tracking-[0.14em] text-amber-300/90">出身背景 · ORIGIN</h2>
+        <p className="mt-1 text-xs text-slate-400">由世界種子碼決定的三張出身牌。</p>
+        <div className="mt-3.5 flex flex-col gap-2.5">
+          {origins.map((origin) => {
+            const selected = originId === origin.id;
+            return (
+              <button
+                key={origin.id}
+                type="button"
+                onClick={() => setOriginId(origin.id)}
+                aria-pressed={selected}
+                className="bl-choice px-4 py-3.5 text-left"
+                style={
+                  selected
+                    ? {
+                        borderColor: '#fbbf24',
+                        background: 'linear-gradient(155deg, rgba(120,74,12,0.42), rgba(14,26,48,0.92))',
+                        boxShadow: 'inset 0 0 0 1px rgba(251,191,36,0.45), 0 0 22px rgba(251,191,36,0.14)',
+                      }
+                    : undefined
+                }
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-bold text-slate-100">{origin.label}</span>
+                  {selected && (
+                    <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                      已選取 ✓
+                    </span>
+                  )}
+                </span>
+                <span className="mt-1 block text-xs leading-relaxed text-slate-400">{origin.blurb}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
-      <div className="flex gap-3">
+      <div className="flex gap-3 pt-1">
         <TouchButton
           label="返回"
           ariaLabel="返回標題畫面"
           onClick={onBack}
-          className="rounded-xl border border-slate-600 bg-slate-800 px-5 text-sm font-bold text-slate-200"
+          className="bl-career-secondary px-6 text-sm"
         />
         <TouchButton
-          label={challenge ? '接受挑戰' : '入部'}
+          label={challenge ? '接受挑戰 →' : '正式入部 →'}
           ariaLabel={challenge ? '建立球員並開始生涯挑戰' : '建立球員並開始遊戲'}
           onClick={() => {
             const chosen =
@@ -206,7 +266,7 @@ export function CreateScreen({
               legacy: chosen,
             });
           }}
-          className="flex-1 rounded-xl bg-amber-500 px-4 text-base font-black text-slate-950"
+          className="bl-career-cta flex-1 text-base"
         />
       </div>
       </div>
