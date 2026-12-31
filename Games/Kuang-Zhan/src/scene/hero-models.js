@@ -1848,37 +1848,66 @@ export function createHeroModel(heroDef = {}, side = 'player', options = {}) {
   const hairMat = std(isSilverHair ? '#e2eaf2' : heroId === 'yangguo' ? '#1c1d24' : '#18141c', { roughness: 0.6, flatShading: true }, true);
   const bootMat = std('#232028', { roughness: 0.8 }, true);
 
-  // Boots peeking cleanly under skirt hem
-  const bootGeo = geo(new THREE.BoxGeometry(0.16, 0.14, 0.24));
-  const bootL = createNoShadowMesh(bootGeo, bootMat, 'bootL');
-  bootL.position.set(0.14, 0.07, 0.05);
-  const bootR = createNoShadowMesh(bootGeo, bootMat, 'bootR');
-  bootR.position.set(-0.14, 0.07, 0.05);
-  body.add(bootL, bootR);
+  // Articulated hip-pivoted legs (thigh/shin + wrap + boot) so heroes walk, lunge, kick & dash!
+  const legUpperGeo = geo(new THREE.CylinderGeometry(0.082, 0.068, 0.44, 7));
+  const legWrapGeo = geo(new THREE.CylinderGeometry(0.072, 0.064, 0.14, 7));
+  const bootGeo = geo(new THREE.BoxGeometry(0.15, 0.13, 0.27));
+  const trouserMat = std('#1e222e', { roughness: 0.82 }, true);
 
-  // Flared Wuxia martial robe skirt (octagonal low-poly bell silhouette)
-  const skirtRadiusBot = isFemale ? 0.46 : isHeavy ? 0.42 : 0.4;
+  const leftLeg = new THREE.Group();
+  leftLeg.name = 'leftLeg';
+  leftLeg.position.set(0.15, 0.52, 0);
+  const shinL = createNoShadowMesh(legUpperGeo, trouserMat, 'shinL');
+  shinL.position.y = -0.22;
+  const wrapL = createNoShadowMesh(legWrapGeo, trimMat);
+  wrapL.position.y = -0.36;
+  const bootL = createNoShadowMesh(bootGeo, bootMat, 'bootL');
+  bootL.position.set(0, -0.45, 0.06);
+  leftLeg.add(shinL, wrapL, bootL);
+
+  const rightLeg = new THREE.Group();
+  rightLeg.name = 'rightLeg';
+  rightLeg.position.set(-0.15, 0.52, 0);
+  const shinR = createNoShadowMesh(legUpperGeo, trouserMat, 'shinR');
+  shinR.position.y = -0.22;
+  const wrapR = createNoShadowMesh(legWrapGeo, trimMat);
+  wrapR.position.y = -0.36;
+  const bootR = createNoShadowMesh(bootGeo, bootMat, 'bootR');
+  bootR.position.set(0, -0.45, 0.06);
+  rightLeg.add(shinR, wrapR, bootR);
+
+  body.add(leftLeg, rightLeg);
+
+  // Flared Wuxia martial robe skirt (open hem pivot so moving legs & kicks read clearly)
+  const skirtPivot = new THREE.Group();
+  skirtPivot.name = 'skirtPivot';
+  skirtPivot.position.y = 0.82;
+  body.add(skirtPivot);
+
+  const skirtRadiusBot = isFemale ? 0.45 : isHeavy ? 0.40 : 0.38;
   const skirt = createNoShadowMesh(
-    geo(new THREE.CylinderGeometry(0.24, skirtRadiusBot, 0.76, 8)),
+    geo(new THREE.CylinderGeometry(0.24, skirtRadiusBot, 0.58, 8, 1, true)),
     robeMat,
     'skirt'
   );
-  skirt.position.y = 0.46;
-  body.add(skirt);
+  skirt.material.side = THREE.DoubleSide;
+  skirt.position.y = -0.29;
+  skirtPivot.add(skirt);
 
   // Hem band & front robe panel trim
   const hem = createNoShadowMesh(
-    geo(new THREE.CylinderGeometry(skirtRadiusBot * 0.96, skirtRadiusBot * 1.03, 0.09, 8)),
+    geo(new THREE.CylinderGeometry(skirtRadiusBot * 0.96, skirtRadiusBot * 1.03, 0.08, 8, 1, true)),
     trimMat,
     'robeHem'
   );
-  hem.position.y = 0.12;
-  body.add(hem);
+  hem.material.side = THREE.DoubleSide;
+  hem.position.y = -0.56;
+  skirtPivot.add(hem);
 
-  const frontTabard = createNoShadowMesh(geo(new THREE.BoxGeometry(0.2, 0.66, 0.06)), accentMat, 'frontTabard');
-  frontTabard.position.set(0, 0.45, 0.31);
-  frontTabard.rotation.x = -0.22;
-  body.add(frontTabard);
+  const frontTabard = createNoShadowMesh(geo(new THREE.BoxGeometry(0.2, 0.56, 0.05)), accentMat, 'frontTabard');
+  frontTabard.position.set(0, -0.30, 0.28);
+  frontTabard.rotation.x = -0.24;
+  skirtPivot.add(frontTabard);
 
   // Sculpted upper torso group
   const torso = new THREE.Group();
@@ -2105,11 +2134,80 @@ export function createHeroModel(heroDef = {}, side = 'player', options = {}) {
   }
   standeeGroup.add(flashOverlayPlane);
 
-  // Pose & visual style state machine
-  let visualStyle = options.visualStyle === 'model' ? 'model' : 'standee';
+  // ── 3D Kinetic Weapon Slash Arc & Palm Qi Wave (synced to martial strikes) ──
+  const slashGroup = new THREE.Group();
+  slashGroup.name = 'martialSlashVfx';
+  slashGroup.position.set(0, 1.05, 0.32);
+  slashGroup.visible = false;
+  body.add(slashGroup);
+
+  const slashTint = new THREE.Color(colors.aura || colors.accent || '#72e2ff');
+  const slashOuterMat = basic(slashTint, {
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const slashCoreMat = basic('#ffffff', {
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const slashOuter = createNoShadowMesh(
+    geo(new THREE.RingGeometry(0.52, 1.56, 26, 1, -Math.PI * 0.68, Math.PI * 1.32)),
+    slashOuterMat,
+    'slashOuterArc'
+  );
+  const slashCore = createNoShadowMesh(
+    geo(new THREE.RingGeometry(1.16, 1.48, 26, 1, -Math.PI * 0.56, Math.PI * 1.1)),
+    slashCoreMat,
+    'slashCoreArc'
+  );
+  slashOuter.rotation.x = Math.PI * 0.42;
+  slashCore.rotation.x = Math.PI * 0.42;
+  slashGroup.add(slashOuter, slashCore);
+
+  const palmWaveMat = basic(slashTint, {
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const palmWaveRing = createNoShadowMesh(
+    geo(new THREE.TorusGeometry(0.54, 0.055, 8, 24)),
+    palmWaveMat,
+    'palmQiWave'
+  );
+  palmWaveRing.position.set(0, 0.04, 0.28);
+  slashGroup.add(palmWaveRing);
+
+  // Determine hero fighting archetype for distinct martial choreography
+  const archetype =
+    heroId === 'yangguo'
+      ? 'greatsword'
+      : heroId === 'linghuchong' || heroId === 'fengqingyang' || heroId === 'xiaolongnv'
+        ? 'sword'
+        : heroId === 'huangrong'
+          ? 'staff'
+          : heroId === 'dongfang' || heroId === 'weixiaobao'
+            ? 'needle'
+            : heroId === 'duanyu' || heroId === 'chenglingsu'
+              ? 'meridian'
+              : 'palm';
+
+  const baseWeaponRot = weapon.rotation.clone();
+
+  // Pose & visual style state machine (default: articulated 3D martial fighter!)
+  let visualStyle = options.visualStyle === 'standee' ? 'standee' : 'model';
   let currentPose = 'idle';
   let poseTimer = 0;
   let poseDuration = 0.45;
+  let moving = false;
+  let movingForward = true;
   let defeated = false;
   let selected = false;
   let highlighted = false;
@@ -2124,25 +2222,45 @@ export function createHeroModel(heroDef = {}, side = 'player', options = {}) {
         child.visible = isStandee;
       } else if (child === floatingProp) {
         child.visible = !defeated;
+      } else if (child === slashGroup) {
+        child.visible = false;
       } else {
         child.visible = !isStandee;
       }
     }
+    // Give articulated 3D martial fighters commanding diorama scale
+    body.scale.setScalar(isStandee ? 1.0 : 1.18);
   }
 
   function setVisualStyle(nextStyle) {
-    visualStyle = nextStyle === 'model' ? 'model' : 'standee';
+    visualStyle = nextStyle === 'standee' ? 'standee' : 'model';
     applyVisualStyleVisibility();
   }
 
-  // Base resting arm angles
-  const restLeftRotX = heroId === 'yangguo' ? -0.35 : -0.15;
-  const restRightRotX = heroId === 'yangguo' ? -0.05 : -0.25;
+  function setMoving(isMoving, forward = true) {
+    moving = Boolean(isMoving);
+    movingForward = Boolean(forward);
+  }
+
+  // Distinct combat-ready resting arm & leg angles per martial archetype
+  const restLeftRotX =
+    archetype === 'greatsword' ? -0.68
+      : archetype === 'sword' ? -0.45
+        : archetype === 'palm' ? -0.62
+          : archetype === 'staff' ? -0.52
+            : -0.32;
+  const restRightRotX =
+    archetype === 'greatsword' ? -0.05
+      : archetype === 'sword' ? -0.78
+        : archetype === 'palm' ? -0.34
+          : archetype === 'staff' ? -0.66
+            : -0.42;
 
   function triggerPose(poseName, duration = 0.45) {
     const next = poseName || 'idle';
     if (next === 'defeated') {
       defeated = true;
+      moving = false;
       currentPose = 'defeated';
       poseTimer = 0;
       poseDuration = 0.6;
@@ -2151,12 +2269,12 @@ export function createHeroModel(heroDef = {}, side = 'player', options = {}) {
     if (defeated && next !== 'idle') return;
     currentPose = next;
     poseTimer = 0;
-    poseDuration = Math.max(0.16, duration);
+    poseDuration = Math.max(0.18, duration);
 
     if (next === 'hit') {
-      flashTimer = 0.22;
+      flashTimer = 0.24;
     } else if (next === 'evade') {
-      flashTimer = 0.14;
+      flashTimer = 0.16;
     }
   }
 
@@ -2172,22 +2290,29 @@ export function createHeroModel(heroDef = {}, side = 'player', options = {}) {
     const wasDefeated = defeated || currentPose === 'defeated';
     defeated = Boolean(flag);
     if (defeated) {
+      moving = false;
       currentPose = 'defeated';
       poseTimer = 0.6;
     } else if (wasDefeated) {
       currentPose = 'idle';
       poseTimer = 0;
       flashTimer = 0;
+      moving = false;
       root.visible = true;
       body.visible = true;
       floatingProp.visible = true;
       body.position.set(0, baseY, 0);
       body.rotation.set(0, 0, 0);
-      body.scale.set(1, 1, 1);
+      torso.rotation.set(0, 0, 0);
       head.rotation.set(0, 0, 0);
-      leftArm.rotation.set(restLeftRotX, 0, 0.18);
-      rightArm.rotation.set(restRightRotX, 0, -0.18);
-      cape.rotation.set(0.06, 0, 0);
+      leftArm.rotation.set(restLeftRotX, 0, 0.22);
+      rightArm.rotation.set(restRightRotX, 0, -0.22);
+      leftLeg.rotation.set(0.16, 0, 0);
+      rightLeg.rotation.set(-0.18, 0, 0);
+      skirtPivot.rotation.set(0, 0, 0);
+      cape.rotation.set(0.08, 0, 0);
+      weapon.rotation.copy(baseWeaponRot);
+      slashGroup.visible = false;
       standeeMat.color.set('#ffffff');
       standeeMat.opacity = 1;
       flashOverlayMat.opacity = 0;
@@ -2210,12 +2335,18 @@ export function createHeroModel(heroDef = {}, side = 'player', options = {}) {
       currentPose = 'idle';
       poseTimer = 0;
     }
+    moving = false;
     body.position.set(0, baseY, 0);
     body.rotation.set(0, 0, 0);
-    body.scale.set(1, 1, 1);
+    torso.rotation.set(0, 0, 0);
     head.rotation.set(0, 0, 0);
-    leftArm.rotation.set(restLeftRotX, 0, 0.15);
-    rightArm.rotation.set(restRightRotX, 0, -0.15);
+    leftArm.rotation.set(restLeftRotX, 0, 0.22);
+    rightArm.rotation.set(restRightRotX, 0, -0.22);
+    leftLeg.rotation.set(0.16, 0, 0);
+    rightLeg.rotation.set(-0.18, 0, 0);
+    skirtPivot.rotation.set(0, 0, 0);
+    weapon.rotation.copy(baseWeaponRot);
+    slashGroup.visible = false;
     standeeGroup.rotation.x = 0;
     standeeGroup.scale.set(1, 1, 1);
     flashTimer = 0;
@@ -2237,95 +2368,254 @@ export function createHeroModel(heroDef = {}, side = 'player', options = {}) {
     }
 
     const p = Math.min(1, poseDuration > 0 ? poseTimer / poseDuration : 1);
-    const breathe = Math.sin(t * 2.4) * 0.03;
-    const hover = isAerial ? Math.sin(t * 2.0) * 0.1 : 0;
+    const breathe = Math.sin(t * 2.8) * 0.045;
+    const sway = Math.sin(t * 1.65);
+    const hover = isAerial ? Math.sin(t * 2.4) * 0.13 : 0;
 
-    // Default idle targets
+    // Default living martial-arts combat idle stance (breathing, weight-shift, poised limbs)
     let bY = baseY + breathe + hover;
-    let bZ = 0;
+    let bZ = sway * 0.03;
     let bX = 0;
-    let bRotX = 0;
-    let bRotY = 0;
-    let bRotZ = 0;
-    let lArmX = restLeftRotX + Math.sin(t * 2.1) * 0.08;
-    let lArmZ = 0.18 + Math.sin(t * 1.7) * 0.04;
-    let rArmX = restRightRotX - Math.sin(t * 2.1) * 0.08;
-    let rArmZ = -0.18 - Math.cos(t * 1.7) * 0.04;
-    let hRotX = Math.sin(t * 1.6) * 0.04;
-    let capeRotX = 0.06 + Math.sin(t * 3.1) * 0.09;
+    let bRotX = archetype === 'palm' ? 0.08 : 0.05;
+    let bRotY = (archetype === 'sword' ? -0.24 : archetype === 'greatsword' ? 0.26 : -0.14) + sway * 0.07;
+    let bRotZ = sway * 0.03;
+    let torsoRotX = Math.sin(t * 2.8) * 0.04;
+    let torsoRotY = sway * 0.08;
+    let lArmX = restLeftRotX + Math.sin(t * 2.8) * 0.14;
+    let lArmZ = (archetype === 'sword' ? 0.42 : 0.24) + Math.sin(t * 2.1) * 0.07;
+    let rArmX = restRightRotX - Math.sin(t * 2.8) * 0.14;
+    let rArmZ = (archetype === 'sword' ? -0.28 : -0.24) - Math.cos(t * 2.1) * 0.07;
+    let lLegX = 0.22 + Math.sin(t * 2.8) * 0.06;
+    let rLegX = -0.24 - Math.sin(t * 2.8) * 0.06;
+    let skirtRotX = -0.06 + Math.sin(t * 2.8) * 0.05;
+    let hRotX = -0.04 + Math.sin(t * 1.9) * 0.05;
+    let hRotY = -bRotY * 0.65;
+    let capeRotX = 0.14 + Math.sin(t * 3.6) * 0.13;
+    let wpnSpinZ = 0;
+    let wpnPitchX = 0;
+    let slashActive = false;
+    let slashAlpha = 0;
+    let slashRotZ = 0;
+    let slashTiltX = Math.PI * 0.42;
+    let slashScale = 1;
+    let palmWaveAlpha = 0;
+    let palmWaveScale = 0.6;
+    let palmWaveZ = 0.3;
+
     let standeeScaleX = 1;
     let standeeScaleY = 1 + Math.sin(t * 2.4) * 0.016;
     let standeeTiltX = 0;
 
-    if (currentPose === 'attack') {
-      // Wind-up -> crisp lunge strike -> settle
-      const swing = p < 0.28 ? -Math.sin((p / 0.28) * Math.PI * 0.5) : Math.sin(((p - 0.28) / 0.72) * Math.PI);
-      bZ = swing * 0.42;
-      bRotX = swing * 0.26;
-      bRotY = -swing * 0.28;
-      standeeScaleX = 1 + Math.max(0, swing) * 0.1;
-      standeeScaleY = 1 + Math.max(0, swing) * 0.08;
-      if (heroId === 'yangguo') {
-        lArmX = -1.65 * swing + restLeftRotX;
-        lArmZ = 0.35 * swing;
+    // Sprint / Qinggong Dash Stride overlay when moving across the battlefield
+    if (moving && !defeated && (currentPose === 'idle' || currentPose === 'guard')) {
+      const stride = Math.sin(t * 26);
+      const dirSign = movingForward ? 1 : -1;
+      bY += Math.abs(Math.cos(t * 26)) * (isAerial ? 0.12 : 0.18);
+      bRotX = movingForward ? 0.36 : -0.24;
+      torsoRotX = movingForward ? 0.24 : -0.14;
+      bRotY = stride * 0.14;
+      if (isAerial) {
+        lLegX = -0.35;
+        rLegX = -0.55;
       } else {
-        rArmX = -1.85 * swing + restRightRotX;
-        rArmZ = -0.3 * swing;
-        lArmX = 0.45 * swing + restLeftRotX;
+        lLegX = stride * 0.88 * dirSign;
+        rLegX = -stride * 0.88 * dirSign;
       }
-      capeRotX = 0.35 + swing * 0.25;
+      lArmX = -0.35 - stride * 0.65 * dirSign;
+      rArmX = -0.35 + stride * 0.65 * dirSign;
+      lArmZ = 0.38;
+      rArmZ = -0.38;
+      skirtRotX = movingForward ? 0.32 : -0.24;
+      capeRotX = movingForward ? 0.88 + Math.sin(t * 28) * 0.14 : -0.15;
+    }
+
+    if (currentPose === 'attack' || currentPose === 'heavy' || currentPose === 'ultimate') {
+      const isHeavyHit = currentPose === 'heavy';
+      const isUlt = currentPose === 'ultimate';
+      // Crisp 3-stage martial arts curve: coil (0..0.24) -> whip strike (0.24..0.68) -> settle (0.68..1)
+      let swing;
+      if (p < 0.24) {
+        swing = -Math.sin((p / 0.24) * Math.PI * 0.5);
+      } else if (p < 0.72) {
+        swing = Math.sin(((p - 0.24) / 0.48) * Math.PI);
+      } else {
+        swing = Math.sin(((1 - p) / 0.28) * Math.PI * 0.5) * 0.15;
+      }
+      const strikeEnv = p >= 0.20 && p <= 0.74 ? Math.sin(((p - 0.20) / 0.54) * Math.PI) : 0;
+      const amp = isUlt ? 1.38 : isHeavyHit ? 1.18 : 1.0;
+
+      bZ = swing * 0.58 * amp;
+      bY += (isUlt ? Math.sin(p * Math.PI) * 0.92 : isHeavyHit ? Math.sin(p * Math.PI) * 0.42 : Math.max(0, swing) * 0.18);
+      lLegX = swing > 0 ? 0.78 * swing : -0.35 * -swing;
+      rLegX = swing > 0 ? -0.68 * swing : 0.42 * -swing;
+      skirtRotX = 0.22 * swing;
+      capeRotX = 0.48 + Math.abs(swing) * 0.48;
+      standeeScaleX = 1 + Math.max(0, swing) * 0.12;
+      standeeScaleY = 1 + Math.max(0, swing) * 0.09;
+
+      if (archetype === 'greatsword') {
+        // Yang Guo: heavy overhead cleave with giant iron slab
+        bRotX = swing * 0.46;
+        bRotY = isUlt ? p * Math.PI * 2 : 0.48 - swing * 1.15;
+        torsoRotY = 0.35 - swing * 0.85;
+        lArmX = p < 0.28 ? -2.75 * (p / 0.28) : -2.75 + ((p - 0.28) / 0.72) * 3.1;
+        lArmZ = 0.45 * (1 - swing);
+        wpnPitchX = swing * 0.75;
+        slashActive = strikeEnv > 0.04;
+        slashAlpha = strikeEnv * 0.96;
+        slashTiltX = 0.18;
+        slashRotZ = -1.1 + p * 3.4;
+        slashScale = 1.25 * amp;
+      } else if (archetype === 'sword') {
+        // Linghu Chong / Feng Qingyang / Xiaolongnv: lightning cross-slash + whirlwind spin
+        bRotX = 0.28 * swing;
+        bRotY = isUlt ? p * Math.PI * 4 : -0.55 + swing * 1.45;
+        torsoRotY = -0.35 + swing * 0.95;
+        rArmX = -2.35 * swing + restRightRotX;
+        rArmZ = -0.95 * swing - 0.2;
+        lArmX = 0.65 * swing - 0.35;
+        lArmZ = 0.75;
+        wpnSpinZ = swing * 1.35;
+        slashActive = strikeEnv > 0.04;
+        slashAlpha = strikeEnv * 0.95;
+        slashTiltX = Math.PI * 0.44 + Math.sin(p * 6) * 0.22;
+        slashRotZ = -1.6 + p * 5.2;
+        slashScale = 1.12 * amp;
+      } else if (archetype === 'staff') {
+        // Huang Rong: nimble hop + spinning Dog-Beating Staff twirl & thrust
+        bY += Math.sin(p * Math.PI) * 0.34;
+        bRotX = 0.24 * swing;
+        bRotY = isUlt ? p * Math.PI * 2 : -0.4 + swing * 1.1;
+        rArmX = -1.95 * swing + restRightRotX;
+        rArmZ = -0.55 * swing;
+        lArmX = -1.25 * swing;
+        wpnSpinZ = p * Math.PI * 4;
+        slashActive = strikeEnv > 0.04;
+        slashAlpha = strikeEnv * 0.9;
+        slashTiltX = Math.PI * 0.48;
+        slashRotZ = p * 8.5;
+        slashScale = 1.05 * amp;
+      } else if (archetype === 'needle') {
+        // Dongfang / Wei Xiaobao: phantom twirl + wide fan-arm volley
+        bY += Math.sin(p * Math.PI) * 0.45;
+        bRotY = p * Math.PI * (isUlt ? 4 : 2);
+        rArmX = -1.65 * swing;
+        rArmZ = -1.25 * Math.max(0.2, strikeEnv);
+        lArmX = -1.65 * swing;
+        lArmZ = 1.25 * Math.max(0.2, strikeEnv);
+        slashActive = strikeEnv > 0.04;
+        slashAlpha = strikeEnv * 0.95;
+        slashTiltX = Math.PI * 0.5;
+        slashRotZ = p * 10.0;
+        slashScale = 1.08 * amp;
+      } else if (archetype === 'meridian') {
+        // Duan Yu / Cheng Lingsu: graceful hover + rapid qi-finger / sleeve burst
+        bY += Math.sin(p * Math.PI) * 0.28;
+        const pulse = Math.sin(p * Math.PI * 3);
+        rArmX = -1.55 - pulse * 0.35;
+        lArmX = -1.1 + pulse * 0.25;
+        bRotY = -0.25 + pulse * 0.25;
+        slashActive = strikeEnv > 0.04;
+        palmWaveAlpha = strikeEnv * 0.95;
+        palmWaveScale = 0.55 + p * 1.45 * amp;
+        palmWaveZ = 0.35 + p * 1.1;
+      } else {
+        // Palm / Fist Masters (Qiao Feng, Guo Jing, Zhang Wuji, Zhang Sanfeng, Saodiseng, Zhou Botong)
+        bRotX = swing * 0.36;
+        bRotY = isUlt ? p * Math.PI * 2 : 0.42 - swing * 0.95;
+        torsoRotY = 0.38 - swing * 0.95;
+        // Chamber both palms back at waist -> explosive twin-palm dragon thrust forward!
+        const thrust = p < 0.24 ? -0.45 * (p / 0.24) : Math.sin(((p - 0.24) / 0.76) * Math.PI);
+        rArmX = -1.78 * thrust + 0.35 * (1 - Math.max(0, thrust));
+        lArmX = -1.72 * thrust + 0.35 * (1 - Math.max(0, thrust));
+        rArmZ = -0.18 - Math.max(0, thrust) * 0.25;
+        lArmZ = 0.18 + Math.max(0, thrust) * 0.25;
+        slashActive = strikeEnv > 0.04;
+        palmWaveAlpha = strikeEnv * 0.98;
+        palmWaveScale = 0.55 + p * 1.65 * amp;
+        palmWaveZ = 0.28 + p * 1.25;
+        slashAlpha = isUlt || isHeavyHit ? strikeEnv * 0.75 : 0;
+        slashTiltX = Math.PI * 0.5;
+        slashRotZ = p * 5.0;
+        slashScale = 1.15 * amp;
+      }
     } else if (currentPose === 'cast') {
       const lift = Math.sin(p * Math.PI);
-      bY += lift * 0.24;
-      bRotX = -lift * 0.1;
+      bY += lift * 0.32;
+      bRotX = -lift * 0.14;
+      torsoRotY = Math.sin(p * Math.PI * 2) * 0.28;
       standeeScaleX = 1 + lift * 0.12;
       standeeScaleY = 1 + lift * 0.12;
-      lArmX = -1.1 * lift + restLeftRotX;
-      lArmZ = 0.55 * lift + 0.18;
-      rArmX = -1.1 * lift + restRightRotX;
-      rArmZ = -0.55 * lift - 0.18;
-      hRotX = -lift * 0.18;
-      capeRotX = 0.22 + lift * 0.32;
+      lArmX = -1.45 * lift + restLeftRotX;
+      lArmZ = 0.85 * lift + 0.2;
+      rArmX = -1.45 * lift + restRightRotX;
+      rArmZ = -0.85 * lift - 0.2;
+      lLegX = -0.25 * lift;
+      rLegX = -0.15 * lift;
+      hRotX = -lift * 0.22;
+      capeRotX = 0.28 + lift * 0.45;
+      slashActive = lift > 0.1;
+      palmWaveAlpha = lift * 0.82;
+      palmWaveScale = 0.6 + p * 1.2;
+      palmWaveZ = 0.35 + p * 0.85;
     } else if (currentPose === 'guard') {
-      const brace = Math.sin(Math.min(1, p * 2.2) * Math.PI * 0.5) * (1 - Math.max(0, (p - 0.7) / 0.3));
-      bY -= brace * 0.09;
-      bZ = -brace * 0.14;
-      bRotX = brace * 0.16;
+      const brace = Math.sin(Math.min(1, p * 2.4) * Math.PI * 0.5) * (1 - Math.max(0, (p - 0.72) / 0.28));
+      bY -= brace * 0.14;
+      bZ = -brace * 0.18;
+      bRotX = brace * 0.2;
+      bRotY = -0.35 * brace;
+      lLegX = 0.42 * brace;
+      rLegX = -0.46 * brace;
       standeeScaleX = 1 + brace * 0.06;
       standeeScaleY = 1 - brace * 0.05;
-      lArmX = -1.05 * brace;
-      lArmZ = -0.45 * brace;
-      rArmX = -1.05 * brace;
-      rArmZ = 0.45 * brace;
+      lArmX = -1.25 * brace;
+      lArmZ = -0.55 * brace;
+      rArmX = -1.25 * brace;
+      rArmZ = 0.55 * brace;
+      capeRotX = 0.25 * brace;
     } else if (currentPose === 'hit') {
       const recoil = Math.sin(p * Math.PI);
-      bZ = -recoil * 0.32;
-      bRotX = -recoil * 0.28;
-      bRotZ = Math.sin(p * Math.PI * 3) * 0.12;
+      bZ = -recoil * 0.44;
+      bY += recoil * 0.08;
+      bRotX = -recoil * 0.42;
+      bRotZ = Math.sin(p * Math.PI * 4) * 0.18;
+      torsoRotX = -recoil * 0.24;
+      lLegX = -0.38 * recoil;
+      rLegX = 0.28 * recoil;
       standeeScaleX = 1 - recoil * 0.06;
       standeeScaleY = 1 + recoil * 0.06;
-      lArmX = -0.4 * recoil;
-      rArmX = -0.4 * recoil;
-      hRotX = -0.25 * recoil;
+      lArmX = -0.75 * recoil;
+      lArmZ = 0.65 * recoil;
+      rArmX = -0.75 * recoil;
+      rArmZ = -0.65 * recoil;
+      hRotX = -0.36 * recoil;
+      capeRotX = -0.22 * recoil;
     } else if (currentPose === 'evade') {
       const sidestep = Math.sin(p * Math.PI);
-      bX = sidestep * 0.48;
-      bZ = -sidestep * 0.22;
-      bRotZ = -sidestep * 0.25;
-      bRotY = sidestep * 0.6;
-      capeRotX = 0.45 * sidestep;
+      bX = sidestep * 0.62;
+      bY += sidestep * 0.32;
+      bZ = -sidestep * 0.28;
+      bRotZ = -sidestep * 0.34;
+      bRotY = p * Math.PI * 2;
+      lLegX = -0.45 * sidestep;
+      rLegX = 0.55 * sidestep;
+      capeRotX = 0.68 * sidestep;
     } else if (currentPose === 'victory') {
-      const cheer = Math.abs(Math.sin(t * 4.2));
-      bY += cheer * 0.12;
+      const cheer = Math.abs(Math.sin(t * 4.6));
+      bY += cheer * 0.2;
+      bRotY = Math.sin(t * 2.3) * 0.22;
+      lLegX = cheer * 0.28;
+      rLegX = -cheer * 0.28;
       standeeScaleX = 1 + cheer * 0.05;
       standeeScaleY = 1 + cheer * 0.05;
-      rArmX = -2.25;
-      rArmZ = -0.25;
-      lArmX = -1.85;
-      lArmZ = 0.32;
-      hRotX = -0.14;
+      rArmX = -2.45;
+      rArmZ = -0.28;
+      lArmX = -2.05;
+      lArmZ = 0.38;
+      hRotX = -0.18;
+      capeRotX = 0.32 + cheer * 0.25;
     } else if (currentPose === 'defeated') {
-      const fall = Math.min(1, poseTimer / 0.45);
+      const fall = Math.min(1, poseTimer / 0.48);
       const ease = 1 - Math.pow(1 - fall, 3);
       if (visualStyle === 'standee') {
         bY = THREE.MathUtils.lerp(baseY, 0.06, ease);
@@ -2333,29 +2623,59 @@ export function createHeroModel(heroDef = {}, side = 'player', options = {}) {
         standeeScaleX = 1 - ease * 0.12;
         standeeScaleY = 1 - ease * 0.12;
       } else {
-        bY = THREE.MathUtils.lerp(baseY, 0.2, ease);
+        bY = THREE.MathUtils.lerp(baseY, 0.22, ease);
         bRotX = -ease * (Math.PI * 0.48);
-        bZ = -ease * 0.25;
-        lArmZ = ease * 0.7;
-        rArmZ = -ease * 0.7;
+        bZ = -ease * 0.32;
+        lArmZ = ease * 0.85;
+        rArmZ = -ease * 0.85;
+        lLegX = -ease * 0.35;
+        rLegX = ease * 0.25;
       }
     }
 
-    const damp = Math.min(1, safeDt * 18 || 1);
+    const damp = Math.min(1, safeDt * 22 || 1);
     body.position.x = THREE.MathUtils.lerp(body.position.x, bX, damp);
     body.position.y = THREE.MathUtils.lerp(body.position.y, bY, damp);
     body.position.z = THREE.MathUtils.lerp(body.position.z, bZ, damp);
     body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, visualStyle === 'standee' ? bRotX * 0.35 : bRotX, damp);
     body.rotation.y = THREE.MathUtils.lerp(body.rotation.y, visualStyle === 'standee' ? bRotY * 0.22 : bRotY, damp);
     body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, visualStyle === 'standee' ? bRotZ * 0.45 : bRotZ, damp);
+    torso.rotation.x = THREE.MathUtils.lerp(torso.rotation.x, torsoRotX, damp);
+    torso.rotation.y = THREE.MathUtils.lerp(torso.rotation.y, torsoRotY, damp);
     head.rotation.x = THREE.MathUtils.lerp(head.rotation.x, hRotX, damp);
+    head.rotation.y = THREE.MathUtils.lerp(head.rotation.y, hRotY, damp);
     leftArm.rotation.x = THREE.MathUtils.lerp(leftArm.rotation.x, lArmX, damp);
     leftArm.rotation.z = THREE.MathUtils.lerp(leftArm.rotation.z, lArmZ, damp);
     rightArm.rotation.x = THREE.MathUtils.lerp(rightArm.rotation.x, rArmX, damp);
     rightArm.rotation.z = THREE.MathUtils.lerp(rightArm.rotation.z, rArmZ, damp);
+    leftLeg.rotation.x = THREE.MathUtils.lerp(leftLeg.rotation.x, lLegX, damp);
+    rightLeg.rotation.x = THREE.MathUtils.lerp(rightLeg.rotation.x, rLegX, damp);
+    skirtPivot.rotation.x = THREE.MathUtils.lerp(skirtPivot.rotation.x, skirtRotX, damp);
     cape.rotation.x = THREE.MathUtils.lerp(cape.rotation.x, capeRotX, damp);
+    weapon.rotation.x = THREE.MathUtils.lerp(weapon.rotation.x, baseWeaponRot.x + wpnPitchX, damp);
+    weapon.rotation.z = THREE.MathUtils.lerp(weapon.rotation.z, baseWeaponRot.z + wpnSpinZ, damp);
 
-    // Smooth HD-2D standee breathing, glow, and defeat dimming
+    // Sync 3D Crescent Weapon Slash & Palm Qi Shockwave VFX
+    if (visualStyle === 'model' && slashActive && !defeated) {
+      slashGroup.visible = true;
+      slashOuter.visible = slashAlpha > 0.02;
+      slashCore.visible = slashAlpha > 0.02;
+      slashOuterMat.opacity = slashAlpha * 0.78;
+      slashCoreMat.opacity = slashAlpha * 0.95;
+      slashOuter.rotation.set(slashTiltX, 0, slashRotZ);
+      slashCore.rotation.set(slashTiltX, 0, slashRotZ);
+      slashOuter.scale.setScalar(slashScale);
+      slashCore.scale.setScalar(slashScale);
+
+      palmWaveRing.visible = palmWaveAlpha > 0.02;
+      palmWaveMat.opacity = palmWaveAlpha * 0.92;
+      palmWaveRing.scale.setScalar(palmWaveScale);
+      palmWaveRing.position.z = palmWaveZ;
+    } else {
+      slashGroup.visible = false;
+    }
+
+    // Smooth HD-2D standee breathing, glow, and defeat dimming (if user switches to standee mode)
     standeeGroup.scale.x = THREE.MathUtils.lerp(standeeGroup.scale.x, standeeScaleX, damp);
     standeeGroup.scale.y = THREE.MathUtils.lerp(standeeGroup.scale.y, standeeScaleY, damp);
     standeeGroup.rotation.x = THREE.MathUtils.lerp(standeeGroup.rotation.x, standeeTiltX, damp);
@@ -2363,8 +2683,8 @@ export function createHeroModel(heroDef = {}, side = 'player', options = {}) {
       ? 0.04
       : selected
         ? 0.78 + Math.sin(t * 4.6) * 0.16
-        : (currentPose === 'attack' || currentPose === 'cast')
-          ? 0.82
+        : (currentPose === 'attack' || currentPose === 'heavy' || currentPose === 'ultimate' || currentPose === 'cast')
+          ? 0.85
           : highlighted
             ? 0.58
             : 0.36 + Math.sin(t * 2.2) * 0.08;
@@ -2397,13 +2717,13 @@ export function createHeroModel(heroDef = {}, side = 'player', options = {}) {
     // Hit flash decay
     if (flashTimer > 0) {
       flashTimer = Math.max(0, flashTimer - safeDt);
-      const strength = flashTimer / 0.22;
+      const strength = flashTimer / 0.24;
       const flashColor = currentPose === 'evade' ? new THREE.Color('#77eeff') : new THREE.Color('#ffffff');
       flashOverlayMat.color.copy(flashColor);
       flashOverlayMat.opacity = strength * 0.88;
       for (const entry of ctx.flashMaterials) {
-        entry.material.emissive.copy(entry.baseEmissive).lerp(flashColor, strength * 0.85);
-        entry.material.emissiveIntensity = entry.baseIntensity + strength * 0.95;
+        entry.material.emissive.copy(entry.baseEmissive).lerp(flashColor, strength * 0.88);
+        entry.material.emissiveIntensity = entry.baseIntensity + strength * 1.1;
       }
     } else if (defeated) {
       flashOverlayMat.opacity = 0;
@@ -2423,7 +2743,7 @@ export function createHeroModel(heroDef = {}, side = 'player', options = {}) {
   function getHeadAnchor(target = new THREE.Vector3()) {
     root.updateMatrixWorld(true);
     lastWorldPos.setFromMatrixPosition(root.matrixWorld);
-    const heightOffset = defeated ? 0.85 : baseY + (visualStyle === 'standee' ? 2.48 : 2.08);
+    const heightOffset = defeated ? 0.85 : baseY + (visualStyle === 'standee' ? 2.48 : 2.38);
     return target.set(lastWorldPos.x, lastWorldPos.y + heightOffset, lastWorldPos.z);
   }
 
@@ -2444,14 +2764,18 @@ export function createHeroModel(heroDef = {}, side = 'player', options = {}) {
     head,
     leftArm,
     rightArm,
+    leftLeg,
+    rightLeg,
     weapon,
     cape,
     auraRing,
     contactShadow,
     floatingProp,
     standeeGroup,
+    slashGroup,
     update,
     triggerPose,
+    setMoving,
     setSelected,
     setHighlighted,
     setDefeated,

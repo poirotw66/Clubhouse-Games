@@ -11,8 +11,8 @@ const COL_Z = [-2.3, 0, 2.3];
 const ROW_X_PLAYER = [-2.1, -4.2];
 const ROW_X_ENEMY = [2.1, 4.2];
 
-const DEFAULT_CAM_POS = new THREE.Vector3(0, 7.6, 10.6);
-const DEFAULT_CAM_LOOK = new THREE.Vector3(0, 0.9, 0);
+const DEFAULT_CAM_POS = new THREE.Vector3(0, 5.5, 12.2);
+const DEFAULT_CAM_LOOK = new THREE.Vector3(0, 1.05, 0);
 const MAX_ACTIVE_VFX = 40;
 
 export function getSlotWorldPosition(side, row, col) {
@@ -1102,21 +1102,21 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     renderer.setSize(width, height, false);
   }
 
-  let visualStyle = 'standee';
+  let visualStyle = 'model';
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(ARENAS.xiangyang.fogColor, 0.0);
+  scene.fog = new THREE.FogExp2(ARENAS.xiangyang.fogColor, 0.022);
 
   const camera = new THREE.PerspectiveCamera(40, width / Math.max(1, height), 0.1, 140);
   camera.position.copy(DEFAULT_CAM_POS);
   camera.lookAt(DEFAULT_CAM_LOOK);
 
-  // Atmospheric lights (zero shadows for SwiftShader speed)
-  const hemiLight = new THREE.HemisphereLight('#ffcf9e', '#574536', 0.95);
-  const sunLight = new THREE.DirectionalLight('#ffaa5e', 1.55);
+  // Atmospheric lights (zero shadows for SwiftShader speed — punchy key + rim for 3D fighters)
+  const hemiLight = new THREE.HemisphereLight('#ffe0be', '#5e4c3f', 1.12);
+  const sunLight = new THREE.DirectionalLight('#ffba73', 1.78);
   sunLight.position.set(6, 12, 8);
-  const rimLight = new THREE.DirectionalLight('#7cc7ff', 0.9);
+  const rimLight = new THREE.DirectionalLight('#86d4ff', 1.15);
   rimLight.position.set(-5, 6.5, -9);
-  const accentLight = new THREE.PointLight('#f5b855', 1.35, 22);
+  const accentLight = new THREE.PointLight('#f5c060', 1.55, 24);
   accentLight.position.set(0, 3.8, -2.5);
   scene.add(hemiLight, sunLight, rimLight, accentLight);
 
@@ -1411,8 +1411,8 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     return out;
   }
 
-  function setVisualStyle(style = 'standee') {
-    visualStyle = style === 'model' ? 'model' : 'standee';
+  function setVisualStyle(style = 'model') {
+    visualStyle = style === 'standee' ? 'standee' : 'model';
     syncBackdropVisibility();
     for (const entry of unitEntries.values()) {
       entry.model.setVisualStyle?.(visualStyle);
@@ -1433,7 +1433,7 @@ export function createWuxiaStage(canvas, callbacks = {}) {
     for (const p of incoming) {
       nextKeys.add(p.uid);
       const pos = getSlotWorldPosition(p.side, p.row, p.col);
-      const faceYaw = p.side === 'player' ? Math.PI / 2 : -Math.PI / 2;
+      const faceYaw = p.side === 'player' ? Math.PI * 0.38 : -Math.PI * 0.38;
 
       const existing = unitEntries.get(p.uid);
       if (existing && existing.heroId === p.heroId) {

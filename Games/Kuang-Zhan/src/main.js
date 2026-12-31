@@ -95,8 +95,8 @@ const I18N = {
     btn_short_puzzle: '殘局',
     btn_to_sandbox: '沙盒',
     btn_to_campaign: '遠征',
-    btn_visual_standee: '立繪',
-    btn_visual_model: '3D偶',
+    btn_visual_standee: '立繪卡',
+    btn_visual_model: '3D動武',
     btn_arcs_on: '相剋線',
     btn_arcs_off: '相剋線(關)',
     btn_auto_squad: '✦ 妙算',
@@ -184,8 +184,8 @@ const I18N = {
     btn_short_puzzle: 'Puzzles',
     btn_to_sandbox: 'Sandbox',
     btn_to_campaign: 'Campaign',
-    btn_visual_standee: 'HD-2D',
-    btn_visual_model: '3D',
+    btn_visual_standee: 'Card',
+    btn_visual_model: '3D Action',
     btn_arcs_on: 'Arcs',
     btn_arcs_off: 'Arcs Off',
     btn_auto_squad: '✦ Auto',
@@ -272,7 +272,7 @@ const app = {
   sandboxHeroConfigs: {},
   showPreview: true,
   showMatchupArcs: true,
-  visualStyle: 'standee', // 'standee' (HD-2D painterly) | 'model' (3D miniature)
+  visualStyle: 'model', // 'model' (articulated 3D fighters) | 'standee' (2D card)
   activeLoadoutSlot: 0,
   selectedHeroId: null,
   editingHeroId: null,
@@ -574,7 +574,7 @@ function spawnFloatingCallout({ worldPos, text, tone = 'damage' }) {
   pop.className = `float-pop ${tone}`;
   pop.textContent = text;
   pop.style.left = `${pos.x.toFixed(1)}px`;
-  pop.style.top = `${(pos.y - 18).toFixed(1)}px`;
+  pop.style.top = `${(pos.y - 46).toFixed(1)}px`;
   el('floatLayer').append(pop);
   pop.addEventListener('animationend', () => pop.remove(), { once: true });
 }
@@ -733,7 +733,7 @@ function applyI18n() {
       node.textContent = app.showMatchupArcs ? t('btn_arcs_on') : t('btn_arcs_off');
       return;
     }
-    if (key === 'btn_visual_standee') {
+    if (key === 'btn_visual_standee' || key === 'btn_visual_model') {
       node.textContent = app.visualStyle === 'standee' ? t('btn_visual_standee') : t('btn_visual_model');
       return;
     }
@@ -2030,10 +2030,10 @@ function wireEvents() {
   const syncVisualButton = () => {
     const btn = el('visualModeBtn');
     if (!btn) return;
-    const isStandee = app.visualStyle === 'standee';
-    btn.textContent = isStandee ? t('btn_visual_standee') : t('btn_visual_model');
-    btn.classList.toggle('accent', isStandee);
-    btn.setAttribute('aria-pressed', String(isStandee));
+    const isModel = app.visualStyle === 'model';
+    btn.textContent = isModel ? t('btn_visual_model') : t('btn_visual_standee');
+    btn.classList.toggle('accent', isModel);
+    btn.setAttribute('aria-pressed', String(isModel));
   };
   el('visualModeBtn')?.addEventListener('click', () => {
     sfx.click();
@@ -2042,6 +2042,7 @@ function wireEvents() {
     syncArenaBackdrop(getCurrentArenaId());
     syncVisualButton();
   });
+  stage?.setVisualStyle?.(app.visualStyle);
   syncVisualButton();
 
   const syncArcsButton = () => {

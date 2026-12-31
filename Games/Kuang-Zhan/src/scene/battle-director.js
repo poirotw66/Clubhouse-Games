@@ -136,12 +136,24 @@ export function createBattleDirector(stage, callbacks = {}) {
     });
   }
 
-  function setMoveTarget(uid, targetPos, moveSpeed = 10) {
+  function setMoveTarget(uid, targetPos, moveSpeed = 10, opts = {}) {
     if (!uid || !targetPos) return;
+    const model = stage?.getUnitModel?.(uid);
+    const startPos = model?.root ? model.root.position.clone() : resolveUnitPos(uid);
+    const dest = new THREE.Vector3(targetPos.x, 0, targetPos.z);
+    const totalDist = Math.max(0.01, Math.hypot(dest.x - startPos.x, dest.z - startPos.z));
+    const forward = opts.forward !== undefined ? Boolean(opts.forward) : true;
+    const hopHeight = opts.hopHeight !== undefined ? opts.hopHeight : (totalDist > 1.4 ? Math.min(0.85, totalDist * 0.14) : 0.18);
     unitMoves.set(uid, {
-      targetPos: new THREE.Vector3(targetPos.x, 0, targetPos.z),
+      startPos,
+      targetPos: dest,
+      totalDist,
       speed: moveSpeed,
+      forward,
+      hopHeight,
+      facePos: opts.facePos ? opts.facePos.clone() : null,
     });
+    model?.setMoving?.(true, forward);
   }
 
   function returnAllToHome(moveSpeed = 8.5) {
@@ -149,7 +161,7 @@ export function createBattleDirector(stage, callbacks = {}) {
       const model = stage?.getUnitModel?.(uid);
       if (!model?.root) continue;
       if (model.root.position.distanceToSquared(home) > 0.0025) {
-        setMoveTarget(uid, home, moveSpeed);
+        setMoveTarget(uid, home, moveSpeed, { forward: false, hopHeight: 0.42 });
       }
     }
   }
@@ -161,7 +173,8 @@ export function createBattleDirector(stage, callbacks = {}) {
       if (model?.root) {
         model.root.position.copy(home);
         const side = unitMeta.get(uid)?.side || getHeroSide(null, uid);
-        model.root.rotation.y = side === 'player' ? Math.PI / 2 : -Math.PI / 2;
+        model.root.rotation.y = side === 'player' ? Math.PI * 0.38 : -Math.PI * 0.38;
+        model.setMoving?.(false);
         model.resetPose?.();
       }
     }
@@ -172,22 +185,22 @@ export function createBattleDirector(stage, callbacks = {}) {
     const midX = (posA.x + posB.x) * 0.5;
     const midZ = (posA.z + posB.z) * 0.5;
     const camPos = new THREE.Vector3(
-      midX * 0.45,
-      THREE.MathUtils.lerp(7.6, 5.4, zoomStrength),
-      THREE.MathUtils.lerp(10.6, 7.6, zoomStrength) + midZ * 0.28
+      midX * 0.28,
+      THREE.MathUtils.lerp(5.5, 4.35, zoomStrength),
+      THREE.MathUtils.lerp(12.2, 9.9, zoomStrength) + midZ * 0.22
     );
-    const lookAt = new THREE.Vector3(midX * 0.65, 1.05, midZ * 0.55);
+    const lookAt = new THREE.Vector3(midX * 0.45, 1.15, midZ * 0.45);
     stage.setCameraTarget(camPos, lookAt, 5.0);
   }
 
   function focusCameraHero(pos, zoomStrength = 0.38) {
     if (!stage?.setCameraTarget) return;
     const camPos = new THREE.Vector3(
-      pos.x * 0.62,
-      THREE.MathUtils.lerp(7.6, 4.9, zoomStrength),
-      THREE.MathUtils.lerp(10.6, 7.1, zoomStrength) + pos.z * 0.3
+      pos.x * 0.36,
+      THREE.MathUtils.lerp(5.5, 4.1, zoomStrength),
+      THREE.MathUtils.lerp(12.2, 9.4, zoomStrength) + pos.z * 0.24
     );
-    const lookAt = new THREE.Vector3(pos.x * 0.85, 1.15, pos.z * 0.65);
+    const lookAt = new THREE.Vector3(pos.x * 0.58, 1.2, pos.z * 0.5);
     stage.setCameraTarget(camPos, lookAt, 5.4);
   }
 
@@ -301,14 +314,14 @@ export function createBattleDirector(stage, callbacks = {}) {
           : new THREE.Vector3(actorSide === 'player' ? 3.15 : -3.15, 0, 0);
 
         if (partnerUid && partnerModel && ev.actorUid) {
-          setMoveTarget(ev.actorUid, new THREE.Vector3(centerX, 0, -0.85), 18);
-          setMoveTarget(partnerUid, new THREE.Vector3(centerX, 0, 0.85), 18);
+          setMoveTarget(ev.actorUid, new THREE.Vector3(centerX, 0, -0.85), 18, { hopHeight: 0.72, facePos: enemyCenter });
+          setMoveTarget(partnerUid, new THREE.Vector3(centerX, 0, 0.85), 18, { hopHeight: 0.72, facePos: enemyCenter });
         } else if (ev.actorUid) {
-          setMoveTarget(ev.actorUid, duoCenter, 18);
+          setMoveTarget(ev.actorUid, duoCenter, 18, { hopHeight: 0.72, facePos: enemyCenter });
         }
 
-        actorModel?.triggerPose?.('attack', 0.85);
-        partnerModel?.triggerPose?.('cast', 0.85);
+        actorModel?.triggerPose?.('ultimate', 0.92);
+        partnerModel?.triggerPose?.('ultimate', 0.92);
         focusCameraHero(duoCenter, 0.52);
 
         const skillZh = ev.skillZh || ev.noteZh || '合體奧義';
@@ -437,7 +450,11 @@ export function createBattleDirector(stage, callbacks = {}) {
           dir.y = 0;
           if (dir.lengthSq() > 0.0001) dir.normalize();
           const interceptPos = allyPos.clone().addScaledVector(dir, 0.92);
-          setMoveTarget(coverUid, interceptPos, 15);
+          setMoveTarget(coverUid, interceptPos, 15, {
+            forward: true,
+            hopHeight: 0.34,
+            facePos: attackerPos,
+          });
           focusCameraHero(interceptPos, 0.36);
 
           const interceptModel = stage?.getUnitModel?.(coverUid);
@@ -473,12 +490,17 @@ export function createBattleDirector(stage, callbacks = {}) {
           if (dist > 1.2) {
             dir.normalize();
             const strikeSpot = victimPos.clone().addScaledVector(dir, -1.18);
-            setMoveTarget(ev.actorUid, strikeSpot, 16);
+            setMoveTarget(ev.actorUid, strikeSpot, 16, {
+              forward: true,
+              hopHeight: skill?.reach === 'aerial' ? 1.15 : 0.45,
+              facePos: victimPos,
+            });
           }
         }
 
         if (actorModel && ev.actorUid !== victimUid) {
-          actorModel.triggerPose(isMelee ? 'attack' : 'cast', 0.42);
+          const strikePose = isMelee ? (ev.crit ? 'heavy' : 'attack') : 'cast';
+          actorModel.triggerPose(strikePose, ev.crit ? 0.54 : 0.44);
         }
 
         const guarded = ev.effectiveTag === 'guard' || ev.effectiveTag === 'covered' || ev.effectiveTag === 'parry';
@@ -549,11 +571,15 @@ export function createBattleDirector(stage, callbacks = {}) {
           dir.y = 0;
           if (dir.length() > 1.2) {
             dir.normalize();
-            setMoveTarget(ev.actorUid, victimPos.clone().addScaledVector(dir, -1.2), 16);
+            setMoveTarget(ev.actorUid, victimPos.clone().addScaledVector(dir, -1.2), 16, {
+              forward: true,
+              hopHeight: 0.42,
+              facePos: victimPos,
+            });
           }
         }
-        actorModel?.triggerPose?.(isCounter ? 'attack' : 'cast', 0.4);
-        targetModel?.triggerPose?.('hit', 0.34);
+        actorModel?.triggerPose?.(isCounter ? (ev.crit ? 'heavy' : 'attack') : 'cast', ev.crit ? 0.5 : 0.42);
+        targetModel?.triggerPose?.('hit', 0.36);
         const vfxType = ev.vfx || skill?.vfx || (isCounter ? 'parry_flash' : 'crimson_pierce');
         stage?.spawnVfx?.(vfxType, actorPos, victimPos, { crit: ev.crit, side: actorSide });
         stage?.shake?.(ev.crit ? 0.24 : 0.13, 0.16);
@@ -818,7 +844,7 @@ export function createBattleDirector(stage, callbacks = {}) {
       return;
     }
 
-    // Advance active unit dash/return motions smoothly
+    // Advance active unit dash/return motions smoothly with Qinggong leap arcs & target facing
     for (const [uid, move] of unitMoves.entries()) {
       const model = stage?.getUnitModel?.(uid);
       if (!model?.root) {
@@ -826,9 +852,36 @@ export function createBattleDirector(stage, callbacks = {}) {
         continue;
       }
       const damp = Math.min(1, scaledDt * move.speed);
-      model.root.position.lerp(move.targetPos, damp);
-      if (model.root.position.distanceToSquared(move.targetPos) < 0.0016) {
-        model.root.position.copy(move.targetPos);
+      model.root.position.x = THREE.MathUtils.lerp(model.root.position.x, move.targetPos.x, damp);
+      model.root.position.z = THREE.MathUtils.lerp(model.root.position.z, move.targetPos.z, damp);
+      const remDist = Math.hypot(
+        move.targetPos.x - model.root.position.x,
+        move.targetPos.z - model.root.position.z
+      );
+      const progress = THREE.MathUtils.clamp(1 - remDist / Math.max(0.01, move.totalDist), 0, 1);
+      model.root.position.y = Math.sin(progress * Math.PI) * (move.hopHeight || 0);
+
+      // Smoothly turn character toward strike target when advancing, or back to 3/4 stance when returning
+      const side = unitMeta.get(uid)?.side || getHeroSide(null, uid);
+      let desiredYaw = side === 'player' ? Math.PI * 0.38 : -Math.PI * 0.38;
+      if (move.forward && move.facePos) {
+        const dx = move.facePos.x - model.root.position.x;
+        const dz = move.facePos.z - model.root.position.z;
+        if (dx * dx + dz * dz > 0.01) {
+          desiredYaw = Math.atan2(dx, dz);
+        }
+      }
+      let dy = desiredYaw - model.root.rotation.y;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      model.root.rotation.y += dy * Math.min(1, scaledDt * 14);
+
+      if (remDist < 0.05) {
+        model.root.position.set(move.targetPos.x, 0, move.targetPos.z);
+        if (!move.forward) {
+          model.root.rotation.y = side === 'player' ? Math.PI * 0.38 : -Math.PI * 0.38;
+        }
+        model.setMoving?.(false);
         unitMoves.delete(uid);
       }
     }
