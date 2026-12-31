@@ -101,9 +101,9 @@ export function JourneyResult({run, state, saved, atlas, retry}: {
   return <main className="kk-atlas kk-season-end" data-season={season.id}>
     <div className="club-report" aria-hidden="true" />
     <div className="kk-landscape"><Garden/><div><small>{season.name}</small><h2>{result.won ? '本季勝出' : host.name + '勝出'}</h2><p>{seals(result.marks)}</p></div></div>
-    <h2>你 {state.playerScore}　／　{host.name} {state.botScore}</h2>
+    <h2 className="kk-num">你 {state.playerScore}　／　{host.name} {state.botScore}</h2>
     <p>「{result.won ? lines.lose : lines.win}」</p>
-    <p>{result.fulfilled ? '誓願達成' : '尚未達願'}　·　{run.oath === 'collect' ? `當季牌 ${result.collected} / 4` : OATHS.press}</p>
+    <p className="kk-num">{result.fulfilled ? '誓願達成' : '尚未達願'}　·　{run.oath === 'collect' ? `當季牌 ${result.collected} / 4` : OATHS.press}</p>
     <p>{state.draw ? '流局，莊家得一分' : (result.won ? state.playerYaku : state.botYaku).map(y => y.name).join('、')}</p>
     {!saved && <p>無法儲存，紀錄只留在本頁。</p>}
     <footer><button onClick={retry}>再戰本季</button><button onClick={atlas}>回到四季花旅 →</button></footer>

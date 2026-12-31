@@ -33,6 +33,7 @@ import { gradeJourney, restoreStamps, SEASONS, seasonDeal, STAMP_KEY, type Journ
 import { getPersonality } from './utils/personalities';
 import { getCharacterById, getCharacterImageUrl } from './characters';
 import { getCardImageUrl } from './cardImages';
+import { resolvePublicAsset } from './assetUrl';
 import { useBgm } from './hooks/useBgm';
 import { useCharacterSelection } from './hooks/useCharacterSelection';
 import { useOpponentSelection } from './hooks/useOpponentSelection';
@@ -160,6 +161,7 @@ export default function App() {
   const [rightWingCollapsed, setRightWingCollapsed] = useState(false);
   const [cursorIndex, setCursorIndex] = useState(0);
   const [cursorMatchIndex, setCursorMatchIndex] = useState(0);
+  const [hoveredHandCardId, setHoveredHandCardId] = useState<string | null>(null);
   const decisionHeadingRef = useRef<HTMLHeadingElement>(null);
   const lockRef = useRef(false);
   const statsRecordedRef = useRef(false);
@@ -186,6 +188,8 @@ export default function App() {
   const { muted, toggleMute, unlock, currentTitle } = useBgm();
   const playerAvatarUrl = getCharacterImageUrl(character);
   const opponentAvatarUrl = getCharacterImageUrl(opponent);
+  const roomBgUrl = useMemo(() => resolvePublicAsset('textures/room-bg.jpg'), []);
+  const tatamiBgUrl = useMemo(() => resolvePublicAsset('textures/tatami.jpg'), []);
   const clearCelebration = useCallback(() => setCelebration(null), []);
 
   const pushHistory = useCallback((snapshot: GameState) => {
@@ -389,8 +393,10 @@ export default function App() {
         playSfx(newlyUnlocked.length > 0 ? 'yaku_unlock' : 'yaku');
         const primaryYaku = freshYaku.length > 0 ? freshYaku[0] : yaku[0];
         setCelebration({
+          kind: 'yaku',
           names: announceNames,
           yakuId: primaryYaku?.id,
+          points: totalPoints,
           isNewUnlock: newlyUnlocked.length > 0,
         });
         setState({
@@ -415,6 +421,13 @@ export default function App() {
         });
         const foe = opponentNameRef.current;
         if (shouldContinue) {
+          setCelebration({
+            kind: 'koikoi',
+            names: announceNames,
+            points: totalPoints,
+            subtitle: `${foe} 喊出「來來」！「${catchphrasesRef.current.koiKoi}」`,
+            isNewUnlock: false,
+          });
           setState({
             ...newState,
             botYaku: yaku,
@@ -445,6 +458,14 @@ export default function App() {
             isKoiKoiDoubled ? '對手Koi-Koi×2' : '',
             isSevenMonDoubled ? '七文倍額×2' : '',
           ].filter(Boolean).join(' · ');
+
+          setCelebration({
+            kind: 'shobu',
+            names: announceNames,
+            points: finalPoints,
+            subtitle: `${foe} 宣布勝負・獲得 ${finalPoints} 文${bonusLabel ? `（${bonusLabel}）` : ''}`,
+            isNewUnlock: false,
+          });
 
           setState({
             ...newState,
@@ -647,6 +668,13 @@ export default function App() {
     lockRef.current = true;
     playSfx('koikoi');
     setHint(null);
+    setCelebration({
+      kind: 'koikoi',
+      names: state.playerYaku.map(y => y.name),
+      points: state.playerPoints,
+      subtitle: '你喊出「來來」！戰局繼續，追逐更高役種',
+      isNewUnlock: false,
+    });
     setState(s => ({
       ...s,
       phase: 'bot_turn',
@@ -681,6 +709,14 @@ export default function App() {
       isKoiKoiDoubled ? '對手Koi-Koi×2' : '',
       isSevenMonDoubled ? '七文倍額×2' : '',
     ].filter(Boolean).join(' · ');
+
+    setCelebration({
+      kind: 'shobu',
+      names: state.playerYaku.map(y => y.name),
+      points: finalPoints,
+      subtitle: `你宣布勝負・收下 ${finalPoints} 文${bonusLabel ? `（${bonusLabel}）` : ''}`,
+      isNewUnlock: false,
+    });
 
     setState(s => ({
       ...s,
@@ -839,6 +875,23 @@ export default function App() {
       setCursorMatchIndex(state.matchingFieldCards.length - 1);
     }
   }, [state.matchingFieldCards.length, cursorMatchIndex]);
+
+  useEffect(() => {
+    if (state.phase !== 'player_turn_hand') {
+      setHoveredHandCardId(null);
+    }
+  }, [state.phase]);
+
+  const fieldMonths = useMemo(() => new Set(state.field.map(c => c.month)), [state.field]);
+
+  const previewMonth = useMemo(() => {
+    if (state.phase !== 'player_turn_hand') return null;
+    if (hoveredHandCardId) {
+      const hovered = state.playerHand.find(c => c.id === hoveredHandCardId);
+      if (hovered) return hovered.month;
+    }
+    return state.playerHand[cursorIndex]?.month ?? null;
+  }, [state.phase, state.playerHand, hoveredHandCardId, cursorIndex]);
 
   const handlersRef = useRef({
     handleHandCardClick,
@@ -1005,10 +1058,10 @@ export default function App() {
     <div
       className="kk-shell" data-season={season?.id}
       style={{
-        backgroundColor: '#0f1828',
+        backgroundColor: '#0b101d',
         backgroundImage: [
-          'linear-gradient(rgba(15,24,40,0.72), rgba(15,24,40,0.88))',
-          `url(${import.meta.env.BASE_URL}textures/room-bg.jpg)`,
+          'linear-gradient(180deg, rgba(11, 16, 29, 0.56) 0%, rgba(11, 16, 29, 0.72) 55%, rgba(9, 13, 24, 0.84) 100%)',
+          `url("${roomBgUrl}")`,
         ].join(', '),
       }}
     >
@@ -1050,7 +1103,7 @@ export default function App() {
           <div className="kk-match-header wafu-panel">
             <div>
               <h1>花牌 <span>第 {state.round} 局</span></h1>
-              <p>莊家 {state.dealer === 'player' ? character.name : opponent.name} · {DIFFICULTY_LABELS[difficulty]} · {WIN_SCORE_LABELS[winScore]}</p>
+              <p className="kk-num">莊家 {state.dealer === 'player' ? character.name : opponent.name} · {DIFFICULTY_LABELS[difficulty]} · {WIN_SCORE_LABELS[winScore]}</p>
             </div>
             <MatchScoreboard
               playerLabel={character.name}
@@ -1099,50 +1152,50 @@ export default function App() {
             </div>
           </section>
 
-          <div className="wafu-panel rounded-2xl p-4 sm:p-6 w-full">
-            <h2 className="font-display text-lg font-semibold text-gold mb-3 text-center">對局設定</h2>
-            <div className="flex justify-center gap-2 mb-2" role="group" aria-label="難度">
+          <div className="wafu-panel rounded-2xl p-5 sm:p-6 w-full">
+            <h2 className="font-display text-lg font-bold text-gold-light tracking-wide mb-3 text-center">對局設定</h2>
+            <div className="flex justify-center gap-2.5 mb-2.5" role="group" aria-label="難度">
               {(['easy', 'normal', 'hard'] as Difficulty[]).map(id => (
                 <button
                   key={id}
                   type="button"
                   onClick={() => applyDifficulty(id)}
                   aria-pressed={difficulty === id}
-                  className={`px-4 py-2 min-h-[44px] rounded-lg text-sm transition-colors ${
+                  className={`px-4 py-2 min-h-[44px] rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                     difficulty === id
-                      ? 'bg-gold/20 text-gold border border-gold/50'
-                      : 'text-cream/60 border border-gold/20 hover:border-gold/40 hover:text-cream'
+                      ? 'bg-gradient-to-b from-gold/28 to-gold/12 text-gold-light border border-gold shadow-[0_4px_14px_rgba(234,179,8,0.2)]'
+                      : 'text-cream/65 bg-black/25 border border-gold/22 hover:border-gold/50 hover:text-cream'
                   }`}
                 >
                   {DIFFICULTY_LABELS[id]}
                 </button>
               ))}
             </div>
-            <p className="text-center text-xs text-gold/70 mb-2 min-h-[1.25rem]">
+            <p className="text-center text-xs text-gold-light/75 mb-2 min-h-[1.25rem]">
               {DIFFICULTY_BLURBS[difficulty]}
             </p>
             <details
-              className="kk-more-modes mt-4 mb-2 rounded-xl border border-gold/20 bg-black/20 px-3 py-2"
+              className="kk-more-modes mt-4 mb-2 rounded-xl border border-gold/24 bg-black/28 px-3.5 py-2"
               open={winScore !== 7}
             >
-              <summary className="min-h-[44px] cursor-pointer list-none touch-manipulation flex items-center justify-between gap-2 text-xs text-cream/70 font-semibold tracking-wide">
+              <summary className="min-h-[44px] cursor-pointer list-none touch-manipulation flex items-center justify-between gap-2 text-xs text-cream/80 font-semibold tracking-wide">
                 <span>更多賽制</span>
-                <span className="font-normal text-cream/45">
-                  {winScore === 7 ? '目前：先達 7' : `目前：${WIN_SCORE_LABELS[winScore]}`}
+                <span className="kk-num font-normal text-gold-light/75">
+                  {winScore === 7 ? '目前：先達 7 文' : `目前：${WIN_SCORE_LABELS[winScore]}`}
                 </span>
               </summary>
-              <p className="text-xs text-cream/50 mb-2 mt-2 text-center tracking-wide">對局長度</p>
-              <div className="flex justify-center gap-2" role="group" aria-label="對局長度">
+              <p className="text-xs text-cream/55 mb-2 mt-2 text-center tracking-wide">對局長度</p>
+              <div className="flex justify-center gap-2.5 pb-1" role="group" aria-label="對局長度">
                 {WIN_SCORE_OPTIONS.map(target => (
                   <button
                     key={target}
                     type="button"
                     onClick={() => applyWinScore(target)}
                     aria-pressed={winScore === target}
-                    className={`px-4 py-2 min-h-[44px] rounded-lg text-sm transition-colors touch-manipulation ${
+                    className={`kk-num px-4 py-2 min-h-[44px] rounded-xl text-sm font-semibold transition-all touch-manipulation cursor-pointer ${
                       winScore === target
-                        ? 'bg-gold/20 text-gold border border-gold/50'
-                        : 'text-cream/60 border border-gold/20 hover:border-gold/40 hover:text-cream'
+                        ? 'bg-gradient-to-b from-gold/28 to-gold/12 text-gold-light border border-gold shadow-[0_4px_14px_rgba(234,179,8,0.2)]'
+                        : 'text-cream/65 bg-black/25 border border-gold/22 hover:border-gold/50 hover:text-cream'
                     }`}
                   >
                     {WIN_SCORE_LABELS[target]}
@@ -1150,21 +1203,21 @@ export default function App() {
                 ))}
               </div>
             </details>
-            <div className="mt-4 pt-3 border-t border-gold/15 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="mt-4 pt-3.5 border-t border-gold/20 flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="text-left">
-                <span className="text-xs font-semibold text-cream/90 flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-cream/95 flex items-center gap-2">
                   <span>七文倍額規則</span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-gold/20 text-gold border border-gold/40">傳統規則</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-gold/18 text-gold-light border border-gold/45 font-bold">傳統規則</span>
                 </span>
-                <p className="text-[11px] text-cream/60 mt-0.5">單局役種總分滿 7 分（7文）以上得分自動翻倍（×2）</p>
+                <p className="text-[11px] text-cream/65 mt-1">單局役種總分滿 7 分（7文）以上得分自動翻倍（×2）</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSevenMonMultiplier(prev => !prev)}
-                className={`px-3 py-1.5 min-h-[44px] rounded-lg text-xs font-semibold transition-colors touch-manipulation border shrink-0 ${
+                className={`px-3.5 py-1.5 min-h-[44px] rounded-xl text-xs font-semibold transition-all touch-manipulation border shrink-0 cursor-pointer ${
                   sevenMonMultiplier
-                    ? 'bg-gold/20 text-gold border-gold/50'
-                    : 'text-cream/50 border-gold/20 hover:text-cream'
+                    ? 'bg-gradient-to-b from-gold/26 to-gold/12 text-gold-light border-gold/70 shadow-xs'
+                    : 'text-cream/55 bg-black/25 border-gold/22 hover:text-cream hover:border-gold/45'
                 }`}
                 aria-pressed={sevenMonMultiplier}
               >
@@ -1259,8 +1312,8 @@ export default function App() {
                 className="tatami-table kk-match-table"
                 style={{
                   backgroundImage: [
-                    'linear-gradient(rgba(44,61,40,0.70), rgba(31,48,36,0.89))',
-                    `url(${import.meta.env.BASE_URL}textures/tatami.jpg)`,
+                    'radial-gradient(ellipse at 50% 45%, rgba(28, 36, 24, 0.24) 0%, rgba(16, 24, 18, 0.58) 100%)',
+                    `url("${tatamiBgUrl}")`,
                   ].join(', '),
                 }}
               >
@@ -1286,7 +1339,7 @@ export default function App() {
                       exit={{ opacity: 0, scale: 0.5 }}
                       className="pointer-events-none absolute z-10 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
                     >
-                      <p className="text-center mb-2 font-display text-sm font-bold text-gold drop-shadow-md">山札</p>
+                      <p className="text-center mb-2 font-display text-sm font-bold text-gold-light drop-shadow-md">山札</p>
                       <CardComponent card={state.drawnCard} className="shadow-2xl ring-2 ring-gold" />
                     </motion.div>
                   )}
@@ -1297,6 +1350,7 @@ export default function App() {
                     const matchIdx = state.matchingFieldCards.findIndex(mc => mc.id === c.id);
                     const isMatchCard = matchIdx !== -1;
                     const isCursorMatch = isMatchCard && matchIdx === cursorMatchIndex;
+                    const isWarmMatchPreview = !isMatchCard && previewMonth !== null && c.month === previewMonth;
 
                     return (
                       <CardComponent
@@ -1305,6 +1359,7 @@ export default function App() {
                         onClick={isMatchCard ? () => handleFieldCardClick(c) : undefined}
                         hotkeyIndex={isMatchCard ? matchIdx + 1 : undefined}
                         highlighted={isMatchCard}
+                        matchPreview={isWarmMatchPreview}
                         selected={isCursorMatch}
                         hint={hint?.fieldCardId === c.id}
                       />
@@ -1324,7 +1379,7 @@ export default function App() {
                           type="button"
                           onClick={handleUndo}
                           disabled={!canUndo}
-                          className="inline-flex items-center gap-1 text-xs text-cream/80 hover:text-gold px-2 py-1 rounded-lg hover:bg-gold/10 transition-colors disabled:opacity-35 disabled:hover:text-cream/60 disabled:hover:bg-transparent touch-manipulation min-h-[44px]"
+                          className="inline-flex items-center gap-1 text-xs text-cream/85 hover:text-gold-light px-2.5 py-1 rounded-lg hover:bg-gold/12 transition-colors disabled:opacity-35 disabled:hover:text-cream/60 disabled:hover:bg-transparent touch-manipulation min-h-[44px] cursor-pointer"
                           aria-label="悔棋"
                           title="悔棋（回到出手前，快捷鍵 U）"
                         >
@@ -1335,7 +1390,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={handleHint}
-                            className="inline-flex items-center gap-1 text-xs text-cream/80 hover:text-gold px-2 py-1 rounded-lg hover:bg-gold/10 transition-colors touch-manipulation min-h-[44px]"
+                            className="inline-flex items-center gap-1 text-xs text-cream/85 hover:text-gold-light px-2.5 py-1 rounded-lg hover:bg-gold/12 transition-colors touch-manipulation min-h-[44px] cursor-pointer"
                             aria-label="提示"
                             title="提示（快捷鍵 H）"
                           >
@@ -1354,10 +1409,18 @@ export default function App() {
                             setCursorIndex(index);
                             handleHandCardClick(c);
                           } : undefined}
+                          onMouseEnter={state.phase === 'player_turn_hand' ? () => setHoveredHandCardId(c.id) : undefined}
+                          onMouseLeave={state.phase === 'player_turn_hand' ? () => setHoveredHandCardId(prev => prev === c.id ? null : prev) : undefined}
+                          onFocus={state.phase === 'player_turn_hand' ? () => {
+                            setCursorIndex(index);
+                            setHoveredHandCardId(c.id);
+                          } : undefined}
+                          onBlur={state.phase === 'player_turn_hand' ? () => setHoveredHandCardId(prev => prev === c.id ? null : prev) : undefined}
                           selected={
                             state.selectedHandCard?.id === c.id ||
                             (state.phase === 'player_turn_hand' && cursorIndex === index)
                           }
+                          hasFieldMatch={state.phase === 'player_turn_hand' && fieldMonths.has(c.month)}
                           hint={hint?.handCardId === c.id}
                           hotkeyIndex={index + 1}
                           className={state.phase === 'player_turn_hand' ? 'hover:-translate-y-2' : ''}
@@ -1411,36 +1474,88 @@ export default function App() {
       {isDecisionPhase && (
         <div className="kk-settlement-overlay" role="dialog" aria-modal="true" aria-labelledby="kk-settlement-title">
           <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
+            initial={{ opacity: 0, scale: 0.92, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="wafu-modal kk-settlement"
           >
             <div className="corner-ornament corner-ornament-tl" />
             <div className="corner-ornament corner-ornament-tr" />
             <div className="corner-ornament corner-ornament-bl" />
             <div className="corner-ornament corner-ornament-br" />
-            <h2 id="kk-settlement-title" ref={decisionHeadingRef} tabIndex={-1}
-              className="font-display text-2xl sm:text-3xl font-bold text-gold-light mb-2">組成役！</h2>
-            <p className="text-xl text-cream mb-1">現在結算可得 <strong>{decisionSettlement.finalPoints}</strong> 分</p>
-            <p className="text-sm text-cream/80 mb-4">
-              {state.playerYaku.map(y => `${y.name}（${y.points}分）`).join(' ＋ ')}
-              {decisionSettlement.multiplier > 1 ? ` · 結算 × ${decisionSettlement.multiplier}` : ''}
-            </p>
+
+            <div className="flex items-center justify-center gap-2 mb-2">
+              <span className="kk-hanko-seal text-[11px]">役成</span>
+              <span className="text-[11px] font-semibold tracking-[0.22em] text-gold-light/85 uppercase">
+                KOI-KOI · SHŌBU
+              </span>
+            </div>
+
+            <h2
+              id="kk-settlement-title"
+              ref={decisionHeadingRef}
+              tabIndex={-1}
+              className="kk-gold-text-foil font-display text-3xl sm:text-4xl font-extrabold tracking-[0.12em] mb-2"
+            >
+              組成役！
+            </h2>
+
+            <div className="sakura-divider my-3" />
+
+            {/* Mon payout centerpiece */}
+            <div className="my-3 flex flex-col items-center">
+              <p className="text-xs tracking-[0.16em] text-cream/65 mb-1">現在結算可得</p>
+              <p className="kk-num flex items-baseline justify-center gap-1.5">
+                <strong className="kk-gold-text-foil font-display text-5xl sm:text-6xl font-extrabold leading-none">
+                  {decisionSettlement.finalPoints}
+                </strong>
+                <span className="font-display text-lg font-bold text-gold-light">文</span>
+              </p>
+              {(decisionSettlement.isKoiKoiDoubled || decisionSettlement.isSevenMonDoubled) && (
+                <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                  {decisionSettlement.isKoiKoiDoubled && (
+                    <span className="kk-num rounded-full border border-vermillion/75 bg-vermillion/20 px-2.5 py-0.5 text-[11px] font-bold text-rose-200">
+                      對手 Koi-Koi ×2
+                    </span>
+                  )}
+                  {decisionSettlement.isSevenMonDoubled && (
+                    <span className="kk-num rounded-full border border-gold/70 bg-gold/18 px-2.5 py-0.5 text-[11px] font-bold text-gold-light">
+                      七文倍額 ×2
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Completed Yaku Pills */}
+            <div className="flex flex-wrap justify-center gap-1.5 mb-5">
+              {state.playerYaku.map(y => (
+                <span
+                  key={y.id}
+                  className="kk-num inline-flex items-center gap-1.5 rounded-full border border-gold/45 bg-black/35 px-3 py-1 text-xs font-display font-semibold text-cream shadow-xs"
+                >
+                  <span>{y.name}</span>
+                  <span className="text-gold-light font-bold">{y.points} 文</span>
+                </span>
+              ))}
+            </div>
 
             {state.playerHand.length === 0 ? (
-              <p className="mb-5 text-cream">這是你的最後一張手牌，已無下一次出手機會。請結算本局。</p>
+              <p className="mb-5 rounded-xl border border-gold/25 bg-black/35 px-3.5 py-2.5 text-sm text-cream/90">
+                這是你的最後一張手牌，已無下一次出手機會。請結算本局。
+              </p>
             ) : tacticalRadar && (
-              <div className="mb-5 p-3 rounded-xl border border-gold/30 bg-black/40 text-left text-sm">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-gold font-semibold flex items-center gap-1">
-                    <Sliders size={12} />
+              <div className="mb-5 p-3.5 rounded-xl border border-gold/35 bg-black/42 text-left text-sm shadow-inner">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-gold-light font-display font-bold flex items-center gap-1.5">
+                    <Sliders size={13} />
                     策士建議
                   </span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-gold/20 text-gold font-bold">
+                  <span className="text-[11px] px-2 py-0.5 rounded-full border border-gold/45 bg-gold/18 text-gold-light font-bold">
                     {tacticalRadar.koiKoiRisk.recommendationLabel}
                   </span>
                 </div>
-                <p className="text-sm text-cream/80 leading-relaxed">
+                <p className="text-sm text-cream/85 leading-relaxed">
                   {tacticalRadar.koiKoiRisk.advice}
                 </p>
               </div>
@@ -1448,29 +1563,33 @@ export default function App() {
 
             <div className="kk-settlement-actions">
               <button
+                type="button"
                 onClick={handleAgari}
-                className="wafu-btn-secondary px-6 py-3 rounded-xl flex items-center justify-center gap-2"
+                className="wafu-btn-secondary px-6 py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>勝負（結算）</span>
-                <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 border border-white/20 font-mono font-bold">
+                <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 border border-gold/35 font-mono font-bold text-gold-light">
                   S
                 </kbd>
               </button>
-              {state.playerHand.length > 0 && <button
-                onClick={handleKoiKoi}
-                className="wafu-btn-gold px-6 py-3 rounded-xl flex items-center justify-center gap-2"
-              >
-                <span>Koi-Koi（繼續）</span>
-                <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-black/20 border border-black/30 font-mono font-bold text-indigo-deep">
-                  K
-                </kbd>
-              </button>}
+              {state.playerHand.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleKoiKoi}
+                  className="wafu-btn-gold px-6 py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>來來 Koi-Koi（繼續）</span>
+                  <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-black/20 border border-black/35 font-mono font-bold text-lacquer">
+                    K
+                  </kbd>
+                </button>
+              )}
             </div>
             {canUndo && (
               <button
                 type="button"
                 onClick={handleUndo}
-                className="mt-4 inline-flex items-center justify-center gap-1 text-sm text-cream/50 hover:text-gold transition-colors touch-manipulation min-h-[44px]"
+                className="mt-4 inline-flex items-center justify-center gap-1 text-sm text-cream/55 hover:text-gold-light transition-colors touch-manipulation min-h-[44px] cursor-pointer"
               >
                 <Undo2 size={14} />
                 悔棋（回到出手前，快捷鍵 U）

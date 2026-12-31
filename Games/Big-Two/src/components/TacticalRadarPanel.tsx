@@ -1,20 +1,13 @@
 import React from 'react';
+import { publicAssetUrl } from '../artBackground';
 import { SUIT_SYMBOL } from '../game/cards';
 import type { TacticalRadar } from '../game/tactics';
-import type { Suit } from '../game/types';
 
 interface Props {
   radar: TacticalRadar;
   seatLabel: (seat: number) => string;
   className?: string;
 }
-
-const SUIT_NAMES: Record<Suit, string> = {
-  spades: '黑桃 2',
-  hearts: '紅心 2',
-  diamonds: '方塊 2',
-  clubs: '梅花 2',
-};
 
 export function TacticalRadarPanel({
   radar,
@@ -36,46 +29,46 @@ export function TacticalRadarPanel({
   return (
     <aside
       aria-label="戰情情報雷達"
-      className={`rounded-2xl border border-indigo-500/25 bg-slate-900/80 p-3.5 backdrop-blur-md shadow-xl flex flex-col gap-3 text-xs ${className}`}
+      className={`bt-glass-panel rounded-2xl p-3.5 flex flex-col gap-3 text-xs ${className}`}
     >
-      <header className="flex items-center justify-between border-b border-indigo-500/20 pb-2">
-        <div className="flex items-center gap-1.5 font-black text-indigo-200">
-          <span className="text-sm">⚡</span>
+      <header className="flex items-center justify-between border-b border-amber-300/20 pb-2">
+        <div className="flex items-center gap-1.5 font-black text-amber-200">
+          <span className="text-sm">✦</span>
           <span className="tracking-wide">戰情情資雷達</span>
         </div>
-        <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-semibold border border-indigo-400/30">
+        <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/18 text-emerald-200 font-semibold border border-emerald-300/30">
           {strategyLabel}
         </span>
       </header>
 
       {/* Spades 2 Supreme King Tracker */}
-      <section className="rounded-xl border border-amber-400/35 bg-gradient-to-r from-amber-500/15 via-slate-900/40 to-amber-500/5 p-2.5">
-        <div className="flex items-center justify-between">
+      <section className="rounded-xl border border-amber-300/38 bg-gradient-to-r from-amber-400/16 via-emerald-950/60 to-amber-500/8 p-2.5">
+        <div className="flex items-center justify-between gap-1">
           <div className="flex items-center gap-1.5 font-bold text-amber-200">
             <img
-              src={`${import.meta.env.BASE_URL}suits/spades.jpg`}
+              src={publicAssetUrl('suits/spades.jpg')}
               alt="黑桃"
-              className="w-4 h-4 rounded object-cover shadow-sm"
+              className="w-4 h-4 rounded object-cover shadow-sm ring-1 ring-amber-300/50"
             />
             <span>黑桃 2 至尊動態</span>
           </div>
           {spadesTwoStatus.status === 'inHand' && (
-            <span className="text-[10px] font-black text-amber-300 bg-amber-400/20 px-2 py-0.5 rounded-full border border-amber-400/40">
+            <span className="text-[10px] font-black text-amber-200 bg-amber-400/22 px-2 py-0.5 rounded-full border border-amber-300/45">
               👑 我方掌控
             </span>
           )}
           {spadesTwoStatus.status === 'played' && (
-            <span className="text-[10px] text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded-full border border-slate-700">
+            <span className="text-[10px] text-emerald-100/60 bg-emerald-950/80 px-2 py-0.5 rounded-full border border-emerald-200/15">
               ⚪ {seatLabel(spadesTwoStatus.playedBy ?? 0)} 已出
             </span>
           )}
           {spadesTwoStatus.status === 'unseen' && (
-            <span className="text-[10px] font-bold text-rose-300 bg-rose-500/20 px-2 py-0.5 rounded-full border border-rose-500/40 animate-pulse">
+            <span className="text-[10px] font-bold text-rose-200 bg-rose-500/25 px-2 py-0.5 rounded-full border border-rose-400/45 animate-pulse">
               ⚠️ 潛伏未出
             </span>
           )}
         </div>
-        <p className="mt-1 text-[11px] text-indigo-100/60 leading-tight">
+        <p className="mt-1.5 text-[11px] text-emerald-100/70 leading-tight">
           {spadesTwoStatus.status === 'inHand'
             ? '握有全副牌最大王牌，擁有絕對奪回領出權。'
             : spadesTwoStatus.status === 'played'
@@ -86,34 +79,33 @@ export function TacticalRadarPanel({
 
       {/* 4 Deuces Grid */}
       <section className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between text-[11px] text-indigo-200/70 font-semibold">
+        <div className="flex items-center justify-between text-[11px] text-amber-100/80 font-semibold">
           <span>四張老二分佈</span>
-          <span className="text-indigo-300/80">未現身 {unseenDeuceCount} 張</span>
+          <span className="tabular-nums text-amber-200/85">未現身 {unseenDeuceCount} 張</span>
         </div>
         <div className="grid grid-cols-4 gap-1.5">
           {deuces.map((d) => {
             const isSpades = d.suit === 'spades';
-            const isRed = d.suit === 'hearts' || d.suit === 'diamonds';
             return (
               <div
                 key={d.id}
                 className={`rounded-lg border p-1.5 flex flex-col items-center justify-center text-center transition-all ${
                   d.status === 'inHand'
-                    ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
+                    ? 'border-emerald-300/55 bg-emerald-500/18 text-emerald-100'
                     : d.status === 'played'
-                      ? 'border-slate-800 bg-slate-900/40 text-slate-500 opacity-60'
+                      ? 'border-emerald-900/80 bg-emerald-950/50 text-emerald-100/35 opacity-60'
                       : isSpades
-                        ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
-                        : 'border-indigo-400/30 bg-slate-800/40 text-indigo-200'
+                        ? 'border-amber-300/50 bg-amber-400/14 text-amber-200'
+                        : 'border-amber-200/20 bg-emerald-950/65 text-amber-100/85'
                 }`}
               >
                 <img
-                  src={`${import.meta.env.BASE_URL}suits/${d.suit}.jpg`}
+                  src={publicAssetUrl(`suits/${d.suit}.jpg`)}
                   alt={SUIT_SYMBOL[d.suit]}
                   className="w-4 h-4 rounded object-cover shadow-sm mb-0.5"
                 />
-                <span className="text-[10px] font-bold mt-0.5">2</span>
-                <span className="text-[9px] mt-0.5 scale-90">
+                <span className="text-[10px] font-bold tabular-nums mt-0.5">2</span>
+                <span className="text-[9px] mt-0.5">
                   {d.status === 'inHand'
                     ? '你'
                     : d.status === 'played'
@@ -126,11 +118,11 @@ export function TacticalRadarPanel({
         </div>
       </section>
 
-      {/* Opening ♣3 & Monster Alert */}
+      {/* Opening ♣3 & Turn Estimate */}
       <section className="grid grid-cols-2 gap-2">
-        <div className="rounded-xl border border-slate-700/60 bg-slate-900/50 p-2">
-          <div className="text-[10px] text-indigo-200/60 font-semibold">♣3 開局首牌</div>
-          <div className="mt-1 text-xs font-bold text-indigo-100">
+        <div className="rounded-xl border border-amber-200/16 bg-emerald-950/65 p-2">
+          <div className="text-[10px] text-amber-200/65 font-semibold">♣3 開局首牌</div>
+          <div className="mt-1 text-xs font-bold text-amber-50">
             {lowestCardStatus.status === 'inHand'
               ? '你手持（首出）'
               : lowestCardStatus.status === 'played'
@@ -139,9 +131,9 @@ export function TacticalRadarPanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-700/60 bg-slate-900/50 p-2">
-          <div className="text-[10px] text-indigo-200/60 font-semibold">清空輪數預估</div>
-          <div className="mt-1 text-xs font-bold text-emerald-300">
+        <div className="rounded-xl border border-amber-200/16 bg-emerald-950/65 p-2">
+          <div className="text-[10px] text-amber-200/65 font-semibold">清空輪數預估</div>
+          <div className="mt-1 text-xs font-bold tabular-nums text-emerald-300">
             約 {humanTurns} 輪出完
           </div>
         </div>
@@ -151,10 +143,10 @@ export function TacticalRadarPanel({
       <section
         className={`rounded-xl border p-2.5 transition-colors ${
           monsterThreat.threatLevel === 'high'
-            ? 'border-rose-500/50 bg-rose-500/10 text-rose-200'
+            ? 'border-rose-400/55 bg-rose-500/14 text-rose-200'
             : monsterThreat.threatLevel === 'medium'
-              ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
-              : 'border-slate-800 bg-slate-900/40 text-slate-400'
+              ? 'border-amber-400/45 bg-amber-500/12 text-amber-200'
+              : 'border-amber-200/14 bg-emerald-950/55 text-emerald-100/65'
         }`}
       >
         <div className="flex items-center justify-between font-bold">
@@ -177,13 +169,13 @@ export function TacticalRadarPanel({
 
       {/* Taiwanese Red Alert Line: 頂大保送防禦警戒線 */}
       {isNextSeatCritical && (
-        <section className="rounded-xl border-2 border-rose-500 bg-gradient-to-r from-rose-950/80 to-rose-900/60 p-2.5 shadow-lg shadow-rose-950/50 animate-pulse">
-          <div className="flex items-center gap-1.5 font-black text-rose-300 text-xs">
+        <section className="rounded-xl border-2 border-rose-400/80 bg-gradient-to-r from-rose-950/85 to-rose-900/65 p-2.5 shadow-lg shadow-rose-950/50 animate-pulse">
+          <div className="flex items-center gap-1.5 font-black text-rose-200 text-xs">
             <span className="text-sm">🚨</span>
             <span>頂大保送防禦警戒線！</span>
           </div>
           <p className="mt-1 text-[11px] text-rose-100 font-medium leading-relaxed">
-            下家僅剩 <strong className="text-amber-300 font-black">1 張牌</strong>
+            下家僅剩 <strong className="text-amber-200 font-black tabular-nums">1 張牌</strong>
             ！依台灣大老二桌規，任何人領出單張或頂牌時，<strong>必須打出手中最大單張</strong>
             ，嚴禁餵牌保送！
           </p>
@@ -191,7 +183,7 @@ export function TacticalRadarPanel({
       )}
 
       {criticalSeats.length > 0 && !isNextSeatCritical && (
-        <section className="rounded-xl border border-amber-500/60 bg-amber-950/50 p-2.5 text-amber-200">
+        <section className="rounded-xl border border-amber-400/55 bg-amber-950/45 p-2.5 text-amber-200">
           <div className="flex items-center gap-1 font-bold text-xs">
             <span>⚠️</span>
             <span>對手臨門一腳警戒</span>

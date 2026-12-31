@@ -25,33 +25,33 @@ const LOCATION_STYLES: Record<
 > = {
   mine: {
     label: '己收',
-    bg: 'bg-emerald-950/80',
+    bg: 'bg-emerald-950/75',
     text: 'text-emerald-300',
-    border: 'border-emerald-500/60',
+    border: 'border-emerald-500/55',
   },
   in_hand: {
     label: '在手',
-    bg: 'bg-purple-950/80',
-    text: 'text-purple-300',
-    border: 'border-purple-500/60',
+    bg: 'bg-purple-950/75',
+    text: 'text-purple-200',
+    border: 'border-purple-400/50',
   },
   on_table: {
     label: '池中',
-    bg: 'bg-amber-950/90',
+    bg: 'bg-amber-950/85',
     text: 'text-amber-300',
-    border: 'border-amber-400',
+    border: 'border-amber-400/80',
   },
   opponent: {
     label: '敵收',
     bg: 'bg-rose-950/80',
     text: 'text-rose-300',
-    border: 'border-rose-500/50',
+    border: 'border-rose-500/55',
   },
   hidden: {
     label: '深藏',
-    bg: 'bg-slate-900/60',
-    text: 'text-slate-400',
-    border: 'border-slate-700/60',
+    bg: 'bg-stone-950/60',
+    text: 'text-stone-400',
+    border: 'border-amber-200/10',
   },
 };
 
@@ -94,44 +94,42 @@ export function TacticalLeftWing({
 
   return (
     <aside
-      className={`flex flex-col gap-3 text-slate-200 select-none ${
-        isMobileDrawer
-          ? 'w-full'
-          : 'w-72 xl:w-80 shrink-0'
+      className={`flex flex-col gap-3 text-amber-50 select-none ${
+        isMobileDrawer ? 'w-full' : 'w-72 xl:w-80 shrink-0'
       }`}
       aria-label="左翼：勝勢天秤與牌情雷達"
     >
-      {/* 紅點勝負心電儀 (Tactical Momentum Oscilloscope) */}
+      {/* 紅點勝負心電儀 */}
       {momentum && (
         <ScoreOscilloscope metrics={momentum} myScore={myScore} par={par} />
       )}
 
       {/* 勝勢天秤區塊 */}
-      <section className="rounded-2xl border border-emerald-500/25 bg-slate-900/80 p-3.5 backdrop-blur-md shadow-lg shadow-emerald-950/20">
-        <div className="flex items-center justify-between pb-2 border-b border-emerald-500/15">
+      <section className="pr-parlor-glass rounded-2xl p-3.5">
+        <div className="flex items-center justify-between pb-2 border-b border-amber-400/15">
           <div className="flex items-center gap-1.5">
             <span className="text-base" role="img" aria-label="天秤">⚖️</span>
-            <span className="text-xs font-black tracking-wide text-emerald-100">勝勢天秤</span>
+            <span className="text-xs font-black tracking-wide text-amber-100">勝勢天秤</span>
           </div>
-          <span className="text-[11px] font-semibold text-emerald-300/80">
-            標準分 {par.toFixed(0)} / {deckTotal} 分
+          <span className="text-[11px] font-mono tabular-nums font-semibold text-amber-300/80">
+            標準分 {par.toFixed(0)} / {deckTotal}
           </span>
         </div>
 
         {/* 核心指標 */}
         <div className="my-2.5 flex items-center justify-between">
           <div>
-            <div className="text-[11px] text-slate-400 font-medium">當前累積紅點</div>
+            <div className="text-[11px] text-amber-100/60 font-medium">當前累積紅點</div>
             <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-2xl font-black text-emerald-300 tabular-nums">{myScore}</span>
-              <span className="text-xs text-slate-400">分</span>
+              <span className="text-2xl font-black text-amber-200 tabular-nums">{myScore}</span>
+              <span className="text-xs text-rose-300/80 font-bold">紅點</span>
             </div>
           </div>
           <div className="text-right">
-            <div className="text-[11px] text-slate-400 font-medium">合格差額</div>
+            <div className="text-[11px] text-amber-100/60 font-medium">合格差額</div>
             <div
               className={`text-sm font-black tabular-nums mt-0.5 ${
-                margin >= 0 ? 'text-emerald-400' : 'text-amber-400'
+                margin >= 0 ? 'text-emerald-300' : 'text-amber-300'
               }`}
             >
               {margin >= 0 ? `+${margin.toFixed(0)} 分 (已達標)` : `差 ${Math.abs(margin).toFixed(0)} 分`}
@@ -141,14 +139,14 @@ export function TacticalLeftWing({
 
         {/* 堆疊進度條 */}
         <div className="mt-2">
-          <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden flex gap-0.5">
+          <div className="h-2 w-full rounded-full bg-stone-950/90 overflow-hidden flex gap-0.5">
             <div
-              className="bg-emerald-500 transition-all duration-300"
+              className="bg-gradient-to-r from-emerald-500 to-emerald-300 transition-all duration-300"
               style={{ width: `${myPct}%` }}
               title={`你已奪：${myScore} 分`}
             />
             <div
-              className="bg-rose-500 transition-all duration-300"
+              className="bg-gradient-to-r from-rose-700 to-rose-400 transition-all duration-300"
               style={{ width: `${oppPct}%` }}
               title={`對手已奪：${opponentsTotalScore} 分`}
             />
@@ -158,15 +156,15 @@ export function TacticalLeftWing({
               title={`桌面待撿：${tableRedPoints} 分`}
             />
             <div
-              className="bg-slate-600 transition-all duration-300"
+              className="bg-stone-600/80 transition-all duration-300"
               style={{ width: `${unknownPct}%` }}
               title={`暗牌庫存：${remainingUnknownRedPoints} 分`}
             />
           </div>
 
-          <div className="mt-2 grid grid-cols-2 gap-1 text-[10px] text-slate-400">
+          <div className="mt-2 grid grid-cols-2 gap-1 text-[10px] text-amber-100/65 tabular-nums">
             <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
               <span>你已奪 {myScore} 分</span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -178,42 +176,42 @@ export function TacticalLeftWing({
               <span>池中待撿 {tableRedPoints} 分</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-slate-600 shrink-0" />
+              <span className="w-2 h-2 rounded-full bg-stone-500 shrink-0" />
               <span>暗牌庫存 {remainingUnknownRedPoints} 分</span>
             </div>
           </div>
         </div>
 
         {/* 局勢研判與共振即時標籤 */}
-        <div className="mt-3 rounded-xl bg-emerald-950/40 border border-emerald-500/20 p-2 text-[11px] flex flex-col gap-1">
+        <div className="mt-3 rounded-xl bg-emerald-950/45 border border-emerald-400/20 p-2.5 text-[11px] flex flex-col gap-1">
           <div className="flex items-center justify-between">
-            <span className="font-bold text-emerald-200">{statusLabel}</span>
+            <span className="font-bold text-amber-100">{statusLabel}</span>
             {hasResonantOpportunity && (
-              <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-400/90 text-slate-950 animate-pulse">
+              <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-gradient-to-r from-rose-600 to-amber-400 text-stone-950 animate-pulse">
                 ✨合十共振
               </span>
             )}
           </div>
-          <div className="text-emerald-300/80 text-[10px] leading-relaxed">
+          <div className="text-emerald-200/80 text-[10px] leading-relaxed">
             {statusDesc}
           </div>
         </div>
       </section>
 
       {/* 大分牌透視雷達 */}
-      <section className="rounded-2xl border border-emerald-500/25 bg-slate-900/80 p-3.5 backdrop-blur-md shadow-lg shadow-emerald-950/20">
-        <div className="flex items-center justify-between pb-2 border-b border-emerald-500/15">
+      <section className="pr-parlor-glass rounded-2xl p-3.5">
+        <div className="flex items-center justify-between pb-2 border-b border-amber-400/15">
           <div className="flex items-center gap-1.5">
             <span className="text-base" role="img" aria-label="雷達">🎯</span>
-            <span className="text-xs font-black tracking-wide text-emerald-100">大分牌透視雷達</span>
+            <span className="text-xs font-black tracking-wide text-amber-100">大分牌透視雷達</span>
           </div>
           <div className="flex items-center gap-1">
             {dangerCardsOnTable > 0 && (
-              <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-rose-950 border border-rose-500/60 text-rose-300 animate-pulse">
-                池有 {dangerCardsOnTable} 張天王牌
+              <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-rose-950 border border-rose-500/60 text-rose-200 animate-pulse tabular-nums">
+                池有 {dangerCardsOnTable} 張天王
               </span>
             )}
-            <span className="text-[10px] text-slate-400">公開催牌</span>
+            <span className="text-[10px] text-amber-100/50">公開牌</span>
           </div>
         </div>
 
@@ -232,10 +230,10 @@ export function TacticalLeftWing({
               key={key}
               type="button"
               onClick={() => setRadarFilter(key)}
-              className={`flex-1 py-1 rounded-md font-bold transition-colors ${
+              className={`flex-1 py-1 rounded-lg font-bold transition-colors ${
                 radarFilter === key
-                  ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-200'
-                  : 'bg-slate-800/60 border border-slate-700/60 text-slate-400 hover:text-slate-200'
+                  ? 'bg-amber-400/20 border border-amber-300/60 text-amber-200'
+                  : 'bg-stone-950/50 border border-amber-200/10 text-stone-400 hover:text-amber-100'
               }`}
             >
               {label}
@@ -267,11 +265,11 @@ export function TacticalLeftWing({
                 }`}
                 title={`${card.label}（${card.points} 分）· 狀態：${loc.label} · 湊十需配 ${card.matchingRank}`}
               >
-                <div className="flex items-center justify-between w-full text-[9px] font-bold text-slate-300 leading-none">
-                  <span className={card.suit === 'hearts' || card.suit === 'diamonds' ? 'text-rose-400' : 'text-slate-300'}>
+                <div className="flex items-center justify-between w-full text-[9px] font-bold text-stone-200 leading-none">
+                  <span className={card.suit === 'hearts' || card.suit === 'diamonds' ? 'text-rose-400' : 'text-stone-300'}>
                     {card.label}
                   </span>
-                  <span className="text-amber-300/90 font-black">{card.points}</span>
+                  <span className="text-amber-300/95 font-black tabular-nums">{card.points}</span>
                 </div>
                 <div className={`mt-1 text-[9px] font-bold px-1 rounded ${loc.text}`}>
                   {loc.label}
@@ -280,7 +278,7 @@ export function TacticalLeftWing({
             );
           })}
         </div>
-        <div className="mt-2 flex justify-between text-[10px] text-slate-400 px-0.5">
+        <div className="mt-2 flex justify-between text-[10px] text-amber-100/55 px-0.5">
           <span>🟢 己收</span>
           <span>🟣 在手</span>
           <span className="text-amber-300 font-semibold">🟡 池中待吃</span>
@@ -290,20 +288,20 @@ export function TacticalLeftWing({
       </section>
 
       {/* 牌池最佳吃牌組合投影 */}
-      <section className="rounded-2xl border border-emerald-500/25 bg-slate-900/80 p-3.5 backdrop-blur-md shadow-lg shadow-emerald-950/20">
-        <div className="flex items-center justify-between pb-2 border-b border-emerald-500/15">
+      <section className="pr-parlor-glass rounded-2xl p-3.5">
+        <div className="flex items-center justify-between pb-2 border-b border-amber-400/15">
           <div className="flex items-center gap-1.5">
             <span className="text-base" role="img" aria-label="投影">🧮</span>
-            <span className="text-xs font-black tracking-wide text-emerald-100">吃牌試算投影</span>
+            <span className="text-xs font-black tracking-wide text-amber-100">吃牌試算投影</span>
           </div>
-          <span className="text-[10px] text-emerald-300/70">
+          <span className="text-[10px] text-amber-300/80 tabular-nums">
             {projections.filter((p) => p.canCapture).length} 組可吃
           </span>
         </div>
 
         <div className="mt-2.5 flex flex-col gap-1.5 max-h-56 overflow-y-auto pr-0.5">
           {projections.length === 0 && (
-            <div className="text-center py-4 text-xs text-slate-500">手牌已空</div>
+            <div className="text-center py-4 text-xs text-stone-400">手牌已空</div>
           )}
           {projections.map((p) => {
             const isSelected = selectedCard?.id === p.handCard.id;
@@ -314,62 +312,62 @@ export function TacticalLeftWing({
                 onClick={() => onSelectHandCard(p.handCard)}
                 className={`w-full text-left rounded-xl p-2 border transition-all text-xs flex items-center justify-between ${
                   isSelected
-                    ? 'border-emerald-400 bg-emerald-500/20 ring-1 ring-emerald-400'
-                    : 'border-slate-800 bg-slate-800/40 hover:bg-slate-800/80 hover:border-slate-700'
+                    ? 'border-amber-300 bg-rose-950/55 ring-1 ring-amber-300/60'
+                    : 'border-amber-200/10 bg-stone-950/45 hover:bg-stone-900/70 hover:border-amber-300/35'
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span
                     className={`font-black px-1.5 py-0.5 rounded text-[11px] ${
                       p.handCard.suit === 'hearts' || p.handCard.suit === 'diamonds'
-                        ? 'bg-rose-950 text-rose-300 border border-rose-800/50'
-                        : 'bg-slate-700 text-slate-200'
+                        ? 'bg-rose-950 text-rose-300 border border-rose-700/60'
+                        : 'bg-stone-800 text-stone-200 border border-stone-600/50'
                     }`}
                   >
                     {p.handCard.suit === 'hearts'
                       ? '♥'
                       : p.handCard.suit === 'diamonds'
-                      ? '♦'
-                      : p.handCard.suit === 'spades'
-                      ? '♠'
-                      : '♣'}
+                        ? '♦'
+                        : p.handCard.suit === 'spades'
+                          ? '♠'
+                          : '♣'}
                     {p.handCard.rank === 1
                       ? 'A'
                       : p.handCard.rank === 11
-                      ? 'J'
-                      : p.handCard.rank === 12
-                      ? 'Q'
-                      : p.handCard.rank === 13
-                      ? 'K'
-                      : p.handCard.rank}
+                        ? 'J'
+                        : p.handCard.rank === 12
+                          ? 'Q'
+                          : p.handCard.rank === 13
+                            ? 'K'
+                            : p.handCard.rank}
                   </span>
 
                   <div className="truncate">
                     {p.canCapture ? (
-                      <span className="font-semibold text-emerald-200">
+                      <span className="font-semibold text-amber-100">
                         吃 {p.bestTarget ? `${p.bestTarget.suit === 'hearts' || p.bestTarget.suit === 'diamonds' ? '紅' : '黑'}${p.bestTarget.rank === 1 ? 'A' : p.bestTarget.rank}` : ''}
                         {p.targets.length > 1 ? ` 等 ${p.targets.length} 張` : ''}
                       </span>
                     ) : (
-                      <span className="text-slate-400 text-[11px]">{p.discardSafetyLabel}</span>
+                      <span className="text-stone-400 text-[11px]">{p.discardSafetyLabel}</span>
                     )}
                   </div>
                 </div>
 
                 <div className="shrink-0 flex items-center gap-1.5">
                   {p.isToolConversion && (
-                    <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[9px] font-black text-amber-300">
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/45 text-[9px] font-black text-amber-200">
                       以黑換紅
                     </span>
                   )}
                   {p.canCapture ? (
-                    <span className="font-black text-emerald-300 text-xs">
+                    <span className="font-black text-amber-300 text-xs tabular-nums">
                       +{p.maxPoints}
                     </span>
                   ) : p.discardSafety === 'danger' ? (
                     <span className="text-[10px] text-rose-400 font-bold">高危</span>
                   ) : (
-                    <span className="text-[10px] text-emerald-400/80 font-medium">安全</span>
+                    <span className="text-[10px] text-emerald-300/80 font-medium">安全</span>
                   )}
                 </div>
               </button>

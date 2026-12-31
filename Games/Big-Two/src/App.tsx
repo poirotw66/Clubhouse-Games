@@ -28,7 +28,7 @@ import { MatchScoreboard } from './components/MatchScoreboard';
 import { OpponentDossierPanel } from './components/OpponentDossierPanel';
 import { TacticalMobileBar } from './components/TacticalMobileBar';
 import { TacticalRadarPanel } from './components/TacticalRadarPanel';
-import { LOWEST_CARD_ID } from './game/cards';
+import { LOWEST_CARD_ID, rankStrength, suitStrength } from './game/cards';
 import {
   DIFFICULTIES,
   chooseMove,
@@ -120,10 +120,21 @@ import type {
   StraightRule,
   TargetScore,
 } from './game/types';
-import { feltBackgroundStyle, titleBackgroundStyle } from './artBackground';
+import { feltBackgroundStyle, publicAssetUrl, titleBackgroundStyle } from './artBackground';
 
 type Screen = 'setup' | 'game';
 type SetupTab = 'play' | 'ladder';
+type SortMode = 'rank' | 'suit';
+type PowerSlamKind = 'straightFlush' | 'quads' | 'fullHouse' | 'spade2';
+
+interface PowerSlamEvent {
+  kind: PowerSlamKind;
+  emblem: string;
+  title: string;
+  subtitle: string;
+  actor: string;
+  key: number;
+}
 
 const CPU_DELAY = 700;
 const SEAT_NAMES = ['你', '下家', '對家', '上家'];
@@ -146,6 +157,8 @@ export default function App(): React.ReactElement {
   const [hintCards, setHintCards] = useState<string[]>([]);
   const [review, setReview] = useState<HandReview | null>(null);
   const [callout, setCallout] = useState<{ text: string; key: number } | null>(null);
+  const [powerSlam, setPowerSlam] = useState<PowerSlamEvent | null>(null);
+  const [sortMode, setSortMode] = useState<SortMode>('rank');
   const [showFirstRun, setShowFirstRun] = useState(() => !hasSeenFirstRunGuide());
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showLore, setShowLore] = useState(false);
@@ -232,6 +245,7 @@ export default function App(): React.ReactElement {
     setSelected(restored?.selected ?? []);
     setCursorIndex(Math.max(0, dealt.hands[HUMAN].findIndex(card => restored?.selected.includes(card.id))));
     setCallout(progress && !restored ? { text: '存檔無法還原，已重發本局', key: Date.now() } : null);
+    setPowerSlam(null);
     setHintReason(null);
     setHintPass(false);
     setHintCards([]);
@@ -326,7 +340,14 @@ export default function App(): React.ReactElement {
     return () => clearTimeout(timer);
   }, [state, paused]);
 
-  // Presentation juice + callouts whenever the table play changes (rules untouched).
+  // Auto-clear dramatic power-hand slam banner after its lifecycle completes.
+  useEffect(() => {
+    if (!powerSlam) return;
+    const timer = setTimeout(() => setPowerSlam(null), 1850);
+    return () => clearTimeout(timer);
+  }, [powerSlam]);
+
+  // Presentation juice + callouts + Power-Hand VFX whenever the table play changes (rules untouched).
   useEffect(() => {
     if (!state?.table) {
       prevTableRef.current = null;
@@ -343,6 +364,9 @@ export default function App(): React.ReactElement {
       state.table.type === 'fullHouse' ||
       state.table.type === 'quads' ||
       state.table.type === 'straightFlush';
+    const hasSpadeTwo = state.table.cards.some(
+      (c) => c.rank === 2 && c.suit === 'spades',
+    );
     const felt = feltRef.current;
 
     if (bombish) {
@@ -354,9 +378,55 @@ export default function App(): React.ReactElement {
       particles('dust', { el: felt, strength: Math.min(1, strength) });
     }
 
+    const ownerSeat = state.tableOwner ?? 0;
+    const ladderName =
+      match?.config.ladderOpponentId && ownerSeat === 1
+        ? opponentById(match.config.ladderOpponentId)?.name
+        : null;
+    const actor = ladderName ?? SEAT_NAMES[ownerSeat] ?? '你';
+    const now = Date.now();
+
+    if (state.table.type === 'straightFlush') {
+      setPowerSlam({
+        kind: 'straightFlush',
+        emblem: '👑',
+        title: '同花順',
+        subtitle: 'STRAIGHT FLUSH · 天霸至尊',
+        actor,
+        key: now,
+      });
+    } else if (state.table.type === 'quads') {
+      setPowerSlam({
+        kind: 'quads',
+        emblem: '💥',
+        title: '鐵支轟炸',
+        subtitle: 'FOUR OF A KIND · 重砲清場',
+        actor,
+        key: now,
+      });
+    } else if (hasSpadeTwo) {
+      setPowerSlam({
+        kind: 'spade2',
+        emblem: '♠2',
+        title: '黑桃二壓制',
+        subtitle: 'SPADE TWO · 至尊封頂',
+        actor,
+        key: now,
+      });
+    } else if (state.table.type === 'fullHouse') {
+      setPowerSlam({
+        kind: 'fullHouse',
+        emblem: '✦',
+        title: '葫蘆重壓',
+        subtitle: 'FULL HOUSE · 五張制霸',
+        actor,
+        key: now,
+      });
+    }
+
     const alert = powerPlayAlert(state.table);
     if (alert) {
-      setCallout({ text: alert.callout, key: Date.now() });
+      setCallout({ text: alert.callout, key: now });
       if (alert.tone === 'bomb' || alert.tone === 'spade2') {
         playGoal();
         if (alert.tone === 'spade2') {
@@ -370,10 +440,10 @@ export default function App(): React.ReactElement {
       }
     } else if (isFlashyPlay(state.table)) {
       const label = TYPE_LABEL[state.table.type];
-      setCallout({ text: label, key: Date.now() });
+      setCallout({ text: label, key: now });
       playScore();
     }
-  }, [state]);
+  }, [state, match]);
 
   // Pass: light tap only (human + CPU), scaled by nothing — presentation only.
   useEffect(() => {
@@ -466,6 +536,20 @@ export default function App(): React.ReactElement {
 
   const myTurn = state?.phase === 'playing' && state.turn === HUMAN;
 
+  const displayedHand = useMemo(() => {
+    if (!state) return [];
+    const base = state.hands[HUMAN];
+    if (sortMode === 'rank') return base;
+    return [...base].sort(
+      (a, b) => suitStrength(a.suit) - suitStrength(b.suit) || rankStrength(a.rank) - rankStrength(b.rank),
+    );
+  }, [state, sortMode]);
+
+  const toggleSort = useCallback(() => {
+    setSortMode((prev) => (prev === 'rank' ? 'suit' : 'rank'));
+    haptic('tap');
+  }, []);
+
   const selectedCards = useMemo(
     () => (state ? state.hands[HUMAN].filter((card) => selected.includes(card.id)) : []),
     [state, selected],
@@ -528,6 +612,7 @@ export default function App(): React.ReactElement {
     prevTableRef.current = tableKey(prev);
     prevLogLenRef.current = prev.log.length;
     setCallout(null);
+    setPowerSlam(null);
     setState(prev);
     setSelected([]);
     setHintReason(null);
@@ -628,7 +713,7 @@ export default function App(): React.ReactElement {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-      const hand = state.hands[HUMAN];
+      const hand = displayedHand;
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         e.preventDefault();
         setCursorIndex((idx) => Math.max(0, idx - 1));
@@ -648,6 +733,9 @@ export default function App(): React.ReactElement {
       } else if (e.key === 'h' || e.key === 'H') {
         e.preventDefault();
         showHint();
+      } else if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        toggleSort();
       } else if (e.key === 'c' || e.key === 'C' || e.key === 'Escape') {
         e.preventDefault();
         setSelected([]);
@@ -683,7 +771,7 @@ export default function App(): React.ReactElement {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [paused, state, playable, canUndo, cursorIndex, toggle, submit, doPass, showHint, handleUndo]);
+  }, [paused, state, displayedHand, playable, canUndo, cursorIndex, toggle, submit, doPass, showHint, toggleSort, handleUndo]);
 
   if (showCup) {
     return <GoldfinchCup onExit={() => {
@@ -749,6 +837,7 @@ export default function App(): React.ReactElement {
     setDrawerOpen(false);
     setShowRulesModal(false);
     setShowLore(false);
+    setPowerSlam(null);
     setResumeAvailable(Boolean(loadMatch()));
     setScreen('setup');
     setMatch(null);
@@ -757,7 +846,7 @@ export default function App(): React.ReactElement {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center px-3 pb-8 pt-14 sm:pt-4">
+    <div className="min-h-screen flex flex-col items-center px-3 pb-10 pt-14 sm:pt-4">
       <BackToMenu onBackToTitle={returnToSetup} />
       {saveFailed && <p role="alert" className="text-sm text-amber-200">無法儲存進度，離開牌桌後可能無法續局。</p>}
 
@@ -773,18 +862,26 @@ export default function App(): React.ReactElement {
 
         {/* Center Column: Table & Play Arena */}
         <div className="relative w-full max-w-2xl flex flex-col gap-3">
-          <header className="flex items-center justify-between gap-2 px-1">
+          <header className="bt-glass-panel rounded-2xl flex items-center justify-between gap-2 px-3.5 py-2">
             <div className="flex items-center gap-2 min-w-0">
-              <h1 className="text-base font-black tracking-tight text-white">大老二</h1>
-              <span className="rounded-full border border-indigo-400/30 bg-slate-900/70 px-2.5 py-0.5 text-[11px] font-medium text-indigo-200 truncate">
-                {match.config.rules.straights === 'topCard' ? '順子：23456 最大' : '順子：10JQKA 最大'}
+              <span
+                aria-hidden="true"
+                className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-200 via-amber-400 to-amber-700 text-[#191003] font-black text-xs flex items-center justify-center shadow shrink-0"
+              >
+                ♠2
               </span>
+              <div className="min-w-0">
+                <h1 className="text-base font-black tracking-tight text-amber-50 leading-tight">大老二</h1>
+                <span className="block text-[10px] font-medium text-amber-200/75 truncate">
+                  {match.config.rules.straights === 'topCard' ? '順子：23456 最大' : '順子：10JQKA 最大'}
+                </span>
+              </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowLore(true)}
-                className="min-h-[44px] px-3 rounded-xl border border-indigo-400/45 bg-indigo-950/70 hover:bg-indigo-900/75 text-xs font-bold text-indigo-100 touch-manipulation inline-flex items-center gap-1"
+                className="min-h-[44px] px-3 rounded-xl border border-amber-300/35 bg-emerald-950/70 hover:bg-emerald-900/75 text-xs font-bold text-amber-100 touch-manipulation inline-flex items-center gap-1 transition-colors"
                 aria-label="由來與圖鑑"
                 title="文化由來與決策圖鑑"
               >
@@ -794,7 +891,7 @@ export default function App(): React.ReactElement {
               <button
                 type="button"
                 onClick={() => setShowRulesModal(true)}
-                className="min-h-[44px] px-3 rounded-xl border border-indigo-400/35 bg-slate-900/75 hover:bg-slate-800 text-xs font-bold text-indigo-100 touch-manipulation shrink-0"
+                className="min-h-[44px] px-3 rounded-xl border border-amber-300/30 bg-emerald-950/75 hover:bg-emerald-900/75 text-xs font-bold text-emerald-100 touch-manipulation shrink-0 transition-colors"
                 aria-label="牌型規則"
               >
                 牌型規則
@@ -805,8 +902,8 @@ export default function App(): React.ReactElement {
           <MatchScoreboard match={match} progress={matchProgressLabel(match)} />
 
           {ladderOpp && (
-            <p className="text-center text-xs text-amber-200/70">
-              挑戰 {ladderOpp.name} · {MEMORY_STYLE_LABEL[ladderOpp.style]}
+            <p className="text-center text-xs text-amber-200/80 font-medium">
+              VIP 挑戰賽 · {ladderOpp.name} · {MEMORY_STYLE_LABEL[ladderOpp.style]}
             </p>
           )}
 
@@ -825,7 +922,7 @@ export default function App(): React.ReactElement {
 
           {state && (
             <>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-2.5">
                 {[1, 2, 3].map((seat) => {
                   const person = personalityForSeat(seat, state.seatPersonalities);
                   const name =
@@ -849,6 +946,7 @@ export default function App(): React.ReactElement {
                 state={state}
                 seatLabel={seatLabel}
                 feltRef={feltRef}
+                powerSlam={powerSlam}
                 onPractice={() => setShowPractice(true)}
               />
 
@@ -870,116 +968,171 @@ export default function App(): React.ReactElement {
                 seatLabel={seatLabel}
               />
 
-              <section aria-label="你的手牌">
-                <div className="flex items-center justify-between px-2 pt-1 text-xs text-slate-400">
+              <section aria-label="你的手牌" className="bt-glass-panel rounded-2xl px-2.5 pt-2.5 pb-3">
+                <div className="flex items-center justify-between px-1.5 text-xs">
                   <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-full overflow-hidden border border-emerald-400/60 shadow">
-                      <img
-                        src={`${import.meta.env.BASE_URL}avatar-player.jpg`}
-                        alt="你"
-                        className="w-full h-full object-cover object-top"
-                      />
+                    <div
+                      className="bt-gilded-ring w-8 h-8 shrink-0"
+                      data-state={myTurn ? 'active' : undefined}
+                    >
+                      <div className="w-full h-full rounded-full overflow-hidden bg-emerald-950">
+                        <img
+                          src={publicAssetUrl('avatar-player.jpg')}
+                          alt="你"
+                          className="w-full h-full object-cover object-top"
+                        />
+                      </div>
                     </div>
-                    <span className="font-bold text-slate-200">你的手牌</span>
+                    <span className="font-bold text-amber-50">你的手牌</span>
+                    {selected.length > 0 && (
+                      <span className="rounded-full border border-amber-300/40 bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-amber-200">
+                        已選 {selected.length} 張
+                      </span>
+                    )}
                   </div>
-                  <span className="text-[11px] font-mono text-indigo-300">剩 {state.hands[HUMAN].length} 張</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded-full border border-amber-200/20 bg-emerald-950/75 px-2 py-0.5 text-[10px] font-semibold text-emerald-200/80">
+                      {sortMode === 'rank' ? '點數排序' : '花色排序'}
+                    </span>
+                    <span className="rounded-full border border-amber-300/35 bg-amber-400/12 px-2.5 py-0.5 text-[11px] font-mono font-bold tabular-nums text-amber-200">
+                      剩 {state.hands[HUMAN].length} 張
+                    </span>
+                  </div>
                 </div>
-                <div className="bt-hand flex justify-center px-2 pt-2">
-                  {state.hands[HUMAN].map((card, idx) => (
-                    <CardView
-                      key={card.id}
-                      card={card}
-                      selected={selected.includes(card.id)}
-                      hinted={hintCards.includes(card.id)}
-                      focused={myTurn && cursorIndex === idx}
-                      onClick={
-                        myTurn
-                          ? () => {
-                              setCursorIndex(idx);
-                              toggle(card);
-                            }
-                          : undefined
-                      }
-                    />
-                  ))}
+                <div className="bt-hand flex justify-center px-1">
+                  {displayedHand.map((card, idx) => {
+                    const n = displayedHand.length;
+                    const mid = (n - 1) / 2;
+                    const norm = n > 1 ? (idx - mid) / Math.max(mid, 1) : 0;
+                    const maxTilt = Math.min(5.5, n * 0.48);
+                    const fanTilt = Number((norm * maxTilt).toFixed(2));
+                    const fanArc = Number((norm * norm * Math.min(8, n * 0.65)).toFixed(2));
+                    return (
+                      <CardView
+                        key={card.id}
+                        card={card}
+                        selected={selected.includes(card.id)}
+                        hinted={hintCards.includes(card.id)}
+                        focused={myTurn && cursorIndex === idx}
+                        fanTilt={fanTilt}
+                        fanArc={fanArc}
+                        onClick={
+                          myTurn
+                            ? () => {
+                                setCursorIndex(idx);
+                                toggle(card);
+                              }
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
                 </div>
               </section>
 
-              <div className="flex gap-2 justify-center">
-                <button
-                  type="button"
-                  onClick={submit}
-                  disabled={!playable}
-                  className="flex-1 min-h-[48px] rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-500 font-black touch-manipulation"
-                >
-                  出牌
-                </button>
-                <button
-                  type="button"
-                  onClick={doPass}
-                  disabled={!myTurn || !canPass(state)}
-                  className={`min-h-[48px] px-5 rounded-xl border font-bold disabled:opacity-40 touch-manipulation ${
-                    hintPass
-                      ? 'border-sky-400 bg-sky-500/15 text-sky-200'
-                      : 'border-slate-600 hover:bg-slate-800'
-                  }`}
-                >
-                  Pass
-                </button>
-                <button
-                  type="button"
-                  onClick={handleUndo}
-                  disabled={!canUndo}
-                  className="min-h-[48px] px-3 rounded-xl border border-slate-700 hover:bg-slate-800 disabled:opacity-40 text-sm touch-manipulation"
-                  title="復原"
-                >
-                  復原
-                </button>
-                <button
-                  type="button"
-                  onClick={showHint}
-                  disabled={!myTurn}
-                  className="min-h-[48px] px-4 rounded-xl border border-slate-700 hover:bg-slate-800 disabled:opacity-40 text-sm touch-manipulation"
-                >
-                  提示
-                </button>
+              {/* Floating VIP Glass Control Dock (Sort / Hint / Undo / Pass / Play) */}
+              <div
+                className="bt-glass-dock sticky bottom-2.5 z-20 rounded-2xl p-2 flex flex-col gap-1.5"
+                role="toolbar"
+                aria-label="出牌操作列"
+              >
+                <div className="grid grid-cols-12 gap-1.5 items-stretch">
+                  <button
+                    type="button"
+                    onClick={toggleSort}
+                    className="col-span-3 sm:col-span-2 min-h-[48px] px-2 rounded-xl border border-amber-300/25 bg-emerald-950/70 hover:bg-emerald-900/80 text-xs font-bold text-amber-100 touch-manipulation flex flex-col items-center justify-center leading-tight transition-colors"
+                    title="切換手牌排序 (S)"
+                    aria-label={sortMode === 'rank' ? '理牌：目前點數排序，點擊切換花色排序' : '理牌：目前花色排序，點擊切換點數排序'}
+                  >
+                    <span>理牌</span>
+                    <span className="text-[10px] font-medium text-amber-200/70">
+                      {sortMode === 'rank' ? '點數' : '花色'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={showHint}
+                    disabled={!myTurn}
+                    className="col-span-3 sm:col-span-2 min-h-[48px] px-2 rounded-xl border border-emerald-300/25 bg-emerald-950/70 hover:bg-emerald-900/80 disabled:opacity-40 text-xs font-bold text-emerald-100 touch-manipulation transition-colors"
+                    title="出牌提示 (H)"
+                  >
+                    提示
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleUndo}
+                    disabled={!canUndo}
+                    className="col-span-2 sm:col-span-2 min-h-[48px] px-2 rounded-xl border border-amber-200/20 bg-emerald-950/65 hover:bg-emerald-900/75 disabled:opacity-35 text-xs font-bold text-emerald-100/85 touch-manipulation transition-colors"
+                    title="復原上一步 (U)"
+                  >
+                    復原
+                  </button>
+                  <button
+                    type="button"
+                    onClick={doPass}
+                    disabled={!myTurn || !canPass(state)}
+                    className={`col-span-4 sm:col-span-2 min-h-[48px] px-3 rounded-xl border font-bold text-sm disabled:opacity-35 touch-manipulation transition-colors ${
+                      hintPass
+                        ? 'border-emerald-300 bg-emerald-500/22 text-emerald-100 shadow-[0_0_16px_rgba(52,211,153,0.35)]'
+                        : 'border-amber-200/25 bg-emerald-950/75 hover:bg-emerald-900/80 text-amber-50'
+                    }`}
+                  >
+                    Pass
+                  </button>
+                  <button
+                    type="button"
+                    onClick={submit}
+                    disabled={!playable}
+                    className="bt-brass-btn col-span-12 sm:col-span-4 min-h-[50px] px-4 rounded-xl font-black text-base tracking-wide touch-manipulation flex items-center justify-center gap-1.5"
+                  >
+                    <span>出牌</span>
+                    {playable && candidate && (
+                      <span className="rounded-full bg-[#1a1104]/15 px-2 py-0.5 text-[11px] font-extrabold">
+                        {TYPE_LABEL[candidate.type]}
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                {selected.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelected([]);
+                      setHintReason(null);
+                      setHintPass(false);
+                      setHintCards([]);
+                    }}
+                    className="mx-auto text-xs text-amber-200/75 hover:text-amber-100 underline min-h-[36px] px-3 touch-manipulation"
+                  >
+                    清除選取（{selected.length} 張）
+                  </button>
+                )}
               </div>
 
-              {selected.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelected([]);
-                    setHintReason(null);
-                    setHintPass(false);
-                    setHintCards([]);
-                  }}
-                  className="mx-auto text-xs text-slate-400 underline min-h-[44px] touch-manipulation"
-                >
-                  清除選取
-                </button>
-              )}
-
               {/* Physical Keyboard Navigation HUD */}
-              <div className="hidden sm:flex items-center justify-center gap-1.5 text-[11px] text-indigo-200/60 pt-1 flex-wrap select-none">
-                <span className="text-indigo-300 font-semibold">實體鍵盤導航：</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-indigo-200">A</kbd>
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-indigo-200">D</kbd>
-                <span>左右游標</span>
-                <span className="text-slate-600">·</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-indigo-200">Space</kbd>
-                <span>彈起</span>
-                <span className="text-slate-600">·</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-indigo-200">Enter</kbd>
+              <div className="hidden sm:flex items-center justify-center gap-1.5 text-[11px] text-emerald-100/55 pt-0.5 flex-wrap select-none">
+                <span className="text-amber-200/80 font-semibold">鍵盤快捷：</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-amber-300/25 font-mono text-amber-100">A</kbd>
+                <kbd className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-amber-300/25 font-mono text-amber-100">D</kbd>
+                <span>游標</span>
+                <span className="text-amber-200/30">·</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-amber-300/25 font-mono text-amber-100">Space</kbd>
+                <span>選牌</span>
+                <span className="text-amber-200/30">·</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-amber-300/25 font-mono text-amber-100">Enter</kbd>
                 <span>出牌</span>
-                <span className="text-slate-600">·</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-indigo-200">P</kbd>
-                <span>過牌</span>
-                <span className="text-slate-600">·</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-indigo-200">H</kbd>
+                <span className="text-amber-200/30">·</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-amber-300/25 font-mono text-amber-100">P</kbd>
+                <span>Pass</span>
+                <span className="text-amber-200/30">·</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-amber-300/25 font-mono text-amber-100">S</kbd>
+                <span>理牌</span>
+                <span className="text-amber-200/30">·</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-amber-300/25 font-mono text-amber-100">H</kbd>
                 <span>提示</span>
-                <span className="text-slate-600">·</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-indigo-200">C</kbd>
+                <span className="text-amber-200/30">·</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-amber-300/25 font-mono text-amber-100">C</kbd>
                 <span>清除</span>
               </div>
             </>
@@ -1049,61 +1202,65 @@ function QuickRulesModal({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[#020a08]/84 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="big-two-quick-rules-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-2xl border border-indigo-400/25 bg-slate-900 p-5 shadow-2xl text-left"
+        className="bt-glass-panel relative w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl p-5 text-left"
         onClick={(e) => e.stopPropagation()}
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-8 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-amber-300/75 to-transparent"
+        />
         <div className="flex items-center justify-between gap-2 mb-3">
-          <h2 id="big-two-quick-rules-title" className="text-lg font-black text-white">
+          <h2 id="big-two-quick-rules-title" className="text-lg font-black text-amber-50">
             牌型與規則速查
           </h2>
-          <span className="rounded-full border border-indigo-400/30 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-200">
+          <span className="rounded-full border border-amber-300/35 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
             {straightsRule === 'topCard' ? '目前：23456 最大' : '目前：10JQKA 最大'}
           </span>
         </div>
 
-        <div className="space-y-3 text-xs leading-relaxed text-slate-200">
-          <section className="rounded-xl border border-white/5 bg-slate-800/70 p-3">
-            <h3 className="font-bold text-indigo-300 mb-1">點數與花色大小</h3>
+        <div className="space-y-3 text-xs leading-relaxed text-emerald-50/90">
+          <section className="rounded-xl border border-amber-200/15 bg-emerald-950/65 p-3">
+            <h3 className="font-bold text-amber-200 mb-1">點數與花色大小</h3>
             <p>點數：2 &gt; A &gt; K &gt; Q &gt; J &gt; 10 &gt; … &gt; 3</p>
             <p className="mt-1">花色：♠ 黑桃 &gt; ♥ 紅心 &gt; ♦ 方塊 &gt; ♣ 梅花（♣3 最小並開局首出）</p>
-            <p className="mt-1 text-slate-400">出牌僅限 1 張、2 張（對子）或 5 張；不同張數不可互壓。</p>
+            <p className="mt-1 text-emerald-100/65">出牌僅限 1 張、2 張（對子）或 5 張；不同張數不可互壓。</p>
           </section>
 
-          <section className="rounded-xl border border-white/5 bg-slate-800/70 p-3">
-            <h3 className="font-bold text-indigo-300 mb-1.5">五張牌型強弱（由大到小）</h3>
+          <section className="rounded-xl border border-amber-200/15 bg-emerald-950/65 p-3">
+            <h3 className="font-bold text-amber-200 mb-1.5">五張牌型強弱（由大到小）</h3>
             <ol className="space-y-1 list-decimal pl-4">
               <li><strong className="text-amber-300">同花順</strong>：同花色五張連續牌（最高牌型）</li>
               <li><strong className="text-rose-300">鐵支</strong>：四張同點數＋任意一張單牌（比四張點數）</li>
-              <li><strong className="text-sky-300">葫蘆</strong>：三張同點數＋一對（比三張點數）</li>
-              <li><strong className="text-emerald-300">同花</strong>：同花色五張（先比花色，再比最大點數）</li>
-              <li><strong className="text-indigo-200">順子</strong>：五張連續點數（不含 JQKA2／QKA23／KA234）</li>
+              <li><strong className="text-emerald-300">葫蘆</strong>：三張同點數＋一對（比三張點數）</li>
+              <li><strong className="text-teal-300">同花</strong>：同花色五張（先比花色，再比最大點數）</li>
+              <li><strong className="text-amber-100">順子</strong>：五張連續點數（不含 JQKA2／QKA23／KA234）</li>
             </ol>
           </section>
 
-          <section className="rounded-xl border border-white/5 bg-slate-800/70 p-3">
-            <h3 className="font-bold text-indigo-300 mb-1">順子比法：23456 vs 10JQKA</h3>
+          <section className="rounded-xl border border-amber-200/15 bg-emerald-950/65 p-3">
+            <h3 className="font-bold text-amber-200 mb-1">順子比法：23456 vs 10JQKA</h3>
             <p>
-              <strong className={straightsRule === 'topCard' ? 'text-emerald-300' : 'text-slate-200'}>
+              <strong className={straightsRule === 'topCard' ? 'text-emerald-300' : 'text-emerald-50'}>
                 台灣頂張制（23456 最大）
               </strong>
               ：以順子中最大張定強弱，23456（頂張 2）最大、10JQKA 次之、A2345（頂張 5）最小；同順比最大張花色。
             </p>
             <p className="mt-1.5">
-              <strong className={straightsRule === 'sequence' ? 'text-emerald-300' : 'text-slate-200'}>
+              <strong className={straightsRule === 'sequence' ? 'text-emerald-300' : 'text-emerald-50'}>
                 序列制（10JQKA 最大）
               </strong>
               ：依牌面序列升冪，10JQKA 最大、910JQK 次之、23456 第二小、A2345 最小。
             </p>
           </section>
 
-          <section className="rounded-xl border border-rose-500/25 bg-rose-950/30 p-3">
+          <section className="rounded-xl border border-rose-400/35 bg-rose-950/35 p-3">
             <h3 className="font-bold text-rose-300 mb-1">頂大防線與包賠</h3>
             <p>
               下家僅剩 1 張牌時，若你打出單張必須出手中最大單張；違規且下家隨即出完，將觸發「包賠」由違規者獨自承擔全場籌碼。
@@ -1114,7 +1271,7 @@ function QuickRulesModal({
         <button
           type="button"
           onClick={onClose}
-          className="mt-4 w-full min-h-[44px] rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-sm text-white touch-manipulation"
+          className="bt-brass-btn mt-4 w-full min-h-[46px] rounded-xl font-black text-sm touch-manipulation"
         >
           關閉
         </button>
@@ -1148,85 +1305,86 @@ function Opponent({
     expression = {
       icon: '🔥',
       text: '聽牌剩 1 張',
-      style: 'bg-rose-500/25 text-rose-200 border-rose-500/50 animate-pulse font-bold',
+      style: 'bg-rose-500/25 text-rose-100 border-rose-400/60 animate-pulse font-bold',
     };
   } else if (passed) {
     expression = {
       icon: '💨',
       text: 'PASS',
-      style: 'bg-slate-800/90 text-slate-400 border-slate-700/80 font-medium',
+      style: 'bg-emerald-950/85 text-emerald-100/50 border-emerald-200/15 font-medium',
     };
   } else if (active) {
     if (isThreat) {
       expression = {
         icon: '😈',
         text: '勢在必得',
-        style: 'bg-amber-500/25 text-amber-200 border-amber-400/50 font-bold animate-pulse',
+        style: 'bg-amber-400/24 text-amber-100 border-amber-300/60 font-bold animate-pulse',
       };
     } else {
       expression = {
-        icon: '🤔',
+        icon: '✦',
         text: '思考中…',
-        style: 'bg-indigo-500/25 text-indigo-200 border-indigo-400/50 font-medium animate-pulse',
+        style: 'bg-emerald-500/25 text-emerald-100 border-emerald-300/55 font-semibold animate-pulse',
       };
     }
   } else if (isTableOwner) {
     expression = {
       icon: '👑',
       text: '掌控檯面',
-      style: 'bg-amber-400/20 text-amber-200 border-amber-400/40 font-semibold',
+      style: 'bg-amber-400/20 text-amber-200 border-amber-300/45 font-semibold',
     };
   } else if (isThreat) {
     expression = {
       icon: '⚡',
       text: '蓄勢待發',
-      style: 'bg-amber-500/15 text-amber-300 border-amber-500/30 font-medium',
+      style: 'bg-amber-500/18 text-amber-200 border-amber-400/35 font-medium',
     };
   } else {
     expression = {
       icon: '👀',
       text: '觀望中',
-      style: 'bg-slate-800/40 text-slate-400 border-slate-700/50',
+      style: 'bg-emerald-950/60 text-emerald-100/60 border-amber-200/14',
     };
   }
 
+  const ringState = isCritical
+    ? 'critical'
+    : active
+      ? 'active'
+      : isTableOwner
+        ? 'owner'
+        : passed
+          ? 'passed'
+          : undefined;
+
   return (
     <div
-      className={`relative rounded-xl px-2 py-2 text-center text-xs transition-all duration-200 flex flex-col items-center justify-between min-h-[6.5rem] border ${
+      className={`bt-seat-card relative rounded-2xl px-2 py-2.5 text-center text-xs transition-all duration-200 flex flex-col items-center justify-between min-h-[7.6rem] border ${
         isCritical
-          ? 'bg-rose-950/40 border-rose-500 ring-2 ring-rose-500/60 scale-[1.03] shadow-lg shadow-rose-950/50'
+          ? 'border-rose-400/80 ring-2 ring-rose-500/45 scale-[1.02]'
           : active
-            ? 'bg-indigo-500/20 border-indigo-400 ring-2 ring-indigo-400/60 scale-[1.02] shadow-md shadow-indigo-950/50'
+            ? 'border-amber-300/75 ring-2 ring-amber-300/35 scale-[1.02]'
             : isTableOwner
-              ? 'bg-amber-500/10 border-amber-400/50 ring-1 ring-amber-400/40'
+              ? 'border-amber-300/50 ring-1 ring-amber-300/30'
               : passed
-                ? 'bg-slate-900/40 border-slate-800/70 opacity-70'
-                : 'bg-slate-900/60 border-slate-800/80'
+                ? 'border-emerald-200/10 opacity-75'
+                : 'border-amber-200/22'
       } ${isThreat ? 'bt-threat' : ''}`}
     >
-      <div className="relative mb-1">
-        <div
-          className={`w-11 h-11 rounded-full overflow-hidden border-2 transition-all duration-200 ${
-            isCritical
-              ? 'border-rose-400 ring-2 ring-rose-500/80 scale-105 shadow-md shadow-rose-950/70'
-              : active
-                ? 'border-indigo-400 ring-2 ring-indigo-400/80 scale-105 shadow-md shadow-indigo-950/70'
-                : isTableOwner
-                  ? 'border-amber-400 ring-2 ring-amber-400/60'
-                  : passed
-                    ? 'border-slate-700 opacity-60 grayscale-[35%]'
-                    : 'border-slate-700/80'
-          }`}
-        >
-          <img
-            src={`${import.meta.env.BASE_URL}${avatar || 'avatar-ming.jpg'}`}
-            alt={name}
-            className="w-full h-full object-cover object-top"
-          />
+      {/* Crisp circular gilded portrait frame */}
+      <div className="relative mb-1.5">
+        <div className="bt-gilded-ring w-13 h-13 sm:w-14 sm:h-14" data-state={ringState}>
+          <div className="w-full h-full rounded-full overflow-hidden bg-emerald-950">
+            <img
+              src={publicAssetUrl(avatar || 'avatar-ming.jpg')}
+              alt={name}
+              className="w-full h-full object-cover object-top"
+            />
+          </div>
         </div>
         {isTableOwner && (
           <span
-            className="absolute -top-1 -right-1 text-[10px] drop-shadow rounded-full bg-amber-400 px-1 text-slate-950 font-black shadow"
+            className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-gradient-to-br from-amber-200 to-amber-500 text-[10px] text-[#1a1104] font-black shadow-md flex items-center justify-center border border-amber-100/70"
             title="檯主"
           >
             👑
@@ -1235,15 +1393,15 @@ function Opponent({
       </div>
 
       <div className="w-full flex items-center justify-center gap-1">
-        <span className="font-bold truncate text-indigo-100">{name}</span>
+        <span className="font-bold truncate text-amber-50">{name}</span>
       </div>
 
       {personality && (
-        <div className="text-[10px] text-indigo-200/60 truncate w-full">{personality}</div>
+        <div className="text-[10px] text-amber-200/65 truncate w-full">{personality}</div>
       )}
 
       {/* Opponent Micro-Expression Badge */}
-      <div className="my-0.5">
+      <div className="my-1">
         <span
           className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full border text-[10px] tracking-tight shadow-sm ${expression.style}`}
         >
@@ -1252,18 +1410,22 @@ function Opponent({
         </span>
       </div>
 
-      <div
-        className={`tabular-nums font-bold flex items-center justify-center gap-1 ${
-          isCritical
-            ? 'text-rose-400 font-black'
-            : count <= 3
-              ? 'text-amber-300 font-black'
-              : 'text-slate-400'
-        }`}
-      >
-        <span>剩 {count} 張</span>
+      {/* Live Card-Count Pill */}
+      <div className="flex flex-wrap items-center justify-center gap-1">
+        <span
+          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-mono tabular-nums font-black ${
+            isCritical
+              ? 'border-rose-400/75 bg-rose-500/28 text-rose-100'
+              : count <= 3
+                ? 'border-amber-300/60 bg-amber-400/20 text-amber-200'
+                : 'border-amber-200/22 bg-emerald-950/85 text-emerald-100/85'
+          }`}
+        >
+          <span aria-hidden="true" className="text-[10px] opacity-80">🂠</span>
+          <span>剩 {count} 張</span>
+        </span>
         {isCritical && (
-          <span className="text-[9px] px-1 rounded bg-rose-500/30 text-rose-200 border border-rose-500/40 animate-pulse font-bold">
+          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-500/30 text-rose-100 border border-rose-400/50 animate-pulse font-bold">
             頂大戒備
           </span>
         )}
@@ -1276,11 +1438,13 @@ function Table({
   state,
   seatLabel,
   feltRef,
+  powerSlam,
   onPractice,
 }: {
   state: GameState;
   seatLabel: (seat: number) => string;
   feltRef: React.RefObject<HTMLElement | null>;
+  powerSlam: PowerSlamEvent | null;
   onPractice: () => void;
 }): React.ReactElement {
   const tableKey = state.table
@@ -1290,6 +1454,13 @@ function Table({
   const powerAlert = powerPlayAlert(state.table);
   const nextSeat = ((state.turn + 1) % 4) as Seat;
   const isDingDaActive = state.hands[nextSeat]?.length === 1;
+  const isPowerHandOnTable = Boolean(
+    state.table &&
+      (state.table.type === 'straightFlush' ||
+        state.table.type === 'quads' ||
+        state.table.type === 'fullHouse' ||
+        state.table.cards.some((c) => c.rank === 2 && c.suit === 'spades')),
+  );
 
   return (
     <section
@@ -1297,49 +1468,89 @@ function Table({
         feltRef.current = el;
       }}
       data-bt-felt="1"
-      className="bt-felt relative rounded-2xl p-4 min-h-[7.5rem] flex flex-col items-center justify-center gap-2 overflow-hidden"
+      className="bt-felt relative rounded-3xl p-4 sm:p-5 min-h-[10rem] flex flex-col items-center justify-center gap-2.5 overflow-hidden"
       style={feltBackgroundStyle()}
       aria-label="檯面"
     >
+      {/* Power-Hand Table-Rim Glow Burst */}
+      {powerSlam && (
+        <div
+          key={`burst-${powerSlam.key}`}
+          className="bt-felt-burst"
+          data-kind={powerSlam.kind}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Dramatic Power-Hand Slam Banner */}
+      {powerSlam && (
+        <div
+          key={`slam-${powerSlam.key}`}
+          className="bt-slam-banner"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="bt-slam-plate" data-kind={powerSlam.kind}>
+            <span className="text-lg sm:text-xl leading-none font-black drop-shadow">
+              {powerSlam.emblem}
+            </span>
+            <div className="text-left leading-tight">
+              <div className="text-sm sm:text-base font-black tracking-wider">
+                {powerSlam.title}
+                <span className="ml-1.5 text-[11px] font-bold opacity-85">
+                  · {powerSlam.actor}
+                </span>
+              </div>
+              <div className="text-[9px] font-bold tracking-[0.18em] opacity-85 uppercase">
+                {powerSlam.subtitle}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Table Power Play or Ding-Da Defense Alert */}
       {powerAlert ? (
         <span
-          className={`rounded-full px-3 py-0.5 text-[11px] font-black shadow-lg animate-pulse flex items-center gap-1 border border-white/20 ${powerAlert.badgeStyle}`}
+          className={`relative z-10 rounded-full px-3 py-0.5 text-[11px] font-black shadow-lg flex items-center gap-1 border border-amber-200/40 ${powerAlert.badgeStyle}`}
         >
           {powerAlert.text}
         </span>
       ) : isDingDaActive ? (
-        <span className="rounded-full bg-rose-500/30 border border-rose-500/50 px-2.5 py-0.5 text-[10px] font-bold text-rose-200 shadow-md animate-pulse">
+        <span className="relative z-10 rounded-full bg-rose-500/30 border border-rose-400/55 px-3 py-0.5 text-[10px] font-bold text-rose-100 shadow-md animate-pulse">
           ⚠️ 頂大防線警報：下家剩 1 張！單張必出最大！
         </span>
       ) : null}
 
       {state.table ? (
         <>
-          <div key={tableKey} className="flex gap-1 bt-played">
+          <div
+            key={tableKey}
+            className={`relative z-10 flex gap-1.5 ${isPowerHandOnTable ? 'bt-played-power' : 'bt-played'}`}
+          >
             {state.table.cards.map((card) => (
               <CardView key={card.id} card={card} />
             ))}
           </div>
-          <p className="text-xs text-indigo-200/80 font-medium">
-            {seatLabel(state.tableOwner ?? 0)}打出{TYPE_LABEL[state.table.type]} · 接牌需 {state.table.cards.length} 張
+          <p className="relative z-10 rounded-full border border-amber-200/20 bg-[#04140f]/70 px-3 py-0.5 text-xs text-amber-100/90 font-medium backdrop-blur-sm tabular-nums">
+            {seatLabel(state.tableOwner ?? 0)}打出 {TYPE_LABEL[state.table.type]} · 接牌需 {state.table.cards.length} 張
           </p>
         </>
       ) : isOpeningPlay(state) ? (
-        <p className="text-indigo-200/50 text-sm">
+        <p className="relative z-10 text-amber-100/75 text-sm font-medium">
           開局：持 ♣3 者先出，且必須包含 ♣3
         </p>
       ) : (
-        <div className="bt-table-lead">
+        <div className="bt-table-lead relative z-10">
           <strong>{seatLabel(state.turn)}領出</strong>
-          <p className="text-sm text-indigo-100/80">領出的一手牌決定這輪接牌的張數</p>
+          <p className="text-sm text-emerald-100/80">領出的一手牌決定這輪接牌的張數</p>
         </div>
       )}
       <button
         type="button"
         id="bt-table-practice"
         onClick={onPractice}
-        className="self-center min-h-[44px] px-3 rounded-lg border border-indigo-400/55 bg-slate-900/80 text-xs font-bold text-indigo-100 hover:bg-indigo-950 touch-manipulation"
+        className="relative z-10 self-center min-h-[44px] px-3.5 rounded-xl border border-amber-300/35 bg-[#051813]/80 text-xs font-bold text-amber-100 hover:bg-emerald-900/80 touch-manipulation backdrop-blur-sm transition-colors"
       >
         末盤練習
       </button>
@@ -1363,14 +1574,14 @@ function Status({
   seatLabel: (seat: number) => string;
 }): React.ReactElement {
   let message: string;
-  let tone = 'text-indigo-200';
+  let tone = 'text-amber-100/90';
 
   const nextSeat = ((state.turn + 1) % 4) as Seat;
   const isNextCritical = state.hands[nextSeat]?.length === 1;
 
   if (hintReason) {
     message = hintReason;
-    tone = 'text-sky-300';
+    tone = 'text-emerald-200';
   } else if (state.phase === 'over') {
     message = '牌局結束';
   } else if (state.turn !== HUMAN) {
@@ -1394,7 +1605,7 @@ function Status({
       isDingDaViolation(state.hands[HUMAN], candidate, 1)
     ) {
       message = `${TYPE_LABEL[candidate.type]} — 可以出（⚠️ 違反頂大規則：若下家完賽將觸發包賠）`;
-      tone = 'text-amber-400';
+      tone = 'text-amber-300';
     } else {
       message = `${TYPE_LABEL[candidate.type]} — 可以出`;
       tone = 'text-emerald-300';
@@ -1411,7 +1622,7 @@ function Status({
   }
 
   return (
-    <p className={`text-center text-sm font-bold min-h-[1.5rem] px-1 ${tone}`}>{message}</p>
+    <p className={`text-center text-sm font-bold min-h-[1.5rem] px-2 ${tone}`}>{message}</p>
   );
 }
 
@@ -1484,17 +1695,52 @@ function Setup({
     >
       <BackToMenu />
 
-      <div className="w-full max-w-md flex flex-col gap-5">
-        <header className="bt-title-hero text-center">
-          <h1 className="text-4xl font-black tracking-tight">大老二</h1>
-          <p className="text-indigo-200/60 text-sm mt-1">
-            四人各 {HAND_SIZE} 張 · 2 最大
+      <div className="w-full max-w-md flex flex-col gap-4">
+        <header className="bt-title-hero text-center overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-10 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-amber-300/80 to-transparent"
+          />
+          <div className="mx-auto mb-2.5 w-12 h-12 rounded-2xl border border-amber-300/45 bg-gradient-to-b from-emerald-900/80 to-emerald-950/90 shadow-[0_8px_22px_rgba(0,0,0,0.5)] flex items-center justify-center">
+            <svg viewBox="0 0 64 64" className="w-8 h-8" aria-hidden="true">
+              <defs>
+                <linearGradient id="bt-crest-gold" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#fff0be" />
+                  <stop offset="52%" stopColor="#d9b15f" />
+                  <stop offset="100%" stopColor="#9c7227" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M32 9C23 19 14 26 14 35.5c0 6 4.7 10 9.9 10 3.3 0 5.7-1.4 6.9-3.5-.3 4.2-1.8 7.7-5 10.3h12.4c-3.2-2.6-4.7-6.1-5-10.3 1.2 2.1 3.6 3.5 6.9 3.5 5.2 0 9.9-4 9.9-10C50 26 41 19 32 9z"
+                fill="url(#bt-crest-gold)"
+              />
+              <text
+                x="32"
+                y="40"
+                textAnchor="middle"
+                fontFamily="Georgia, serif"
+                fontWeight="900"
+                fontSize="18"
+                fill="#061913"
+              >
+                2
+              </text>
+            </svg>
+          </div>
+          <p className="text-[10px] font-bold tracking-[0.32em] text-amber-200/75 uppercase">
+            VIP High-Roller Salon
           </p>
-          <div className="mt-3 flex justify-center">
+          <h1 className="bt-title-wordmark mt-0.5 text-4xl sm:text-[2.65rem] font-black tracking-[0.12em]">
+            大老二
+          </h1>
+          <p className="text-emerald-100/70 text-xs sm:text-sm mt-1.5 tabular-nums">
+            四人各 {HAND_SIZE} 張 · 2 最大 · 黑桃至尊
+          </p>
+          <div className="mt-3.5 flex justify-center">
             <button
               type="button"
               onClick={onOpenLore}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-400/50 bg-indigo-950/70 hover:bg-indigo-900/80 text-indigo-100 text-xs font-bold transition-all shadow-md touch-manipulation min-h-[44px]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-amber-300/40 bg-emerald-950/75 hover:bg-emerald-900/80 text-amber-100 text-xs font-bold transition-all shadow-md touch-manipulation min-h-[44px]"
               aria-label="文化源流與規則圖鑑"
             >
               <span>📜</span>
@@ -1503,7 +1749,11 @@ function Setup({
           </div>
         </header>
 
-        <div className="flex gap-2" role="tablist" aria-label="選單">
+        <div
+          className="bt-glass-panel rounded-2xl p-1.5 flex gap-1.5"
+          role="tablist"
+          aria-label="選單"
+        >
           {(
             [
               ['play', '開打'],
@@ -1516,10 +1766,10 @@ function Setup({
               role="tab"
               aria-selected={setupTab === tab}
               onClick={() => setSetupTab(tab)}
-              className={`flex-1 min-h-[44px] rounded-xl border font-bold touch-manipulation ${
+              className={`flex-1 min-h-[44px] rounded-xl border font-bold touch-manipulation transition-all ${
                 setupTab === tab
-                  ? 'border-indigo-400 bg-indigo-500/15'
-                  : 'border-slate-700 hover:bg-slate-800/60'
+                  ? 'border-amber-300/60 bg-gradient-to-b from-amber-400/22 to-amber-500/10 text-amber-100 shadow-inner'
+                  : 'border-transparent text-emerald-100/65 hover:bg-emerald-900/45 hover:text-amber-50'
               }`}
             >
               {label}
@@ -1529,10 +1779,10 @@ function Setup({
 
         {setupTab === 'ladder' ? (
           <section aria-label="具名對手解鎖梯" className="flex flex-col gap-3">
-            <p className="text-sm text-indigo-100/70 leading-relaxed">
-              贏過前一位才解鎖下一位。每位對手有不同出牌記憶風格。
+            <p className="bt-glass-panel rounded-2xl px-4 py-2.5 text-xs sm:text-sm text-emerald-100/80 leading-relaxed">
+              贏過前一位才解鎖下一位。每位對手擁有獨立記牌與出牌記憶風格。
             </p>
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-2.5">
               {NAMED_OPPONENTS.map((op, index) => {
                 const unlocked = isOpponentUnlocked(index, ladder.clearedCount);
                 const cleared = Boolean(ladder.cleared[op.id]);
@@ -1542,37 +1792,40 @@ function Setup({
                       type="button"
                       disabled={!unlocked}
                       onClick={() => unlocked && onStartLadder(index)}
-                      className={`w-full text-left min-h-[64px] rounded-xl px-3 py-2.5 border touch-manipulation flex items-center gap-3 ${
+                      className={`bt-glass-panel w-full text-left min-h-[72px] rounded-2xl px-3.5 py-2.5 touch-manipulation flex items-center gap-3.5 transition-all ${
                         unlocked
-                          ? 'border-indigo-400/50 bg-indigo-500/10 hover:bg-indigo-500/20'
-                          : 'border-slate-800 bg-slate-900/40 opacity-60'
+                          ? 'hover:border-amber-300/55 hover:brightness-110'
+                          : 'opacity-55 cursor-not-allowed'
                       }`}
                     >
-                      <div className={`w-12 h-12 rounded-xl overflow-hidden shrink-0 border-2 ${
-                        unlocked ? 'border-indigo-400/70 shadow-md shadow-indigo-950/50' : 'border-slate-700/50 grayscale'
-                      }`}>
-                        <img
-                          src={`${import.meta.env.BASE_URL}${op.avatar || 'avatar-ming.jpg'}`}
-                          alt={op.name}
-                          className={`w-full h-full object-cover object-top ${unlocked ? '' : 'filter brightness-40 contrast-125'}`}
-                        />
+                      <div
+                        className="bt-gilded-ring w-13 h-13 shrink-0"
+                        data-state={!unlocked ? 'passed' : cleared ? 'owner' : undefined}
+                      >
+                        <div className="w-full h-full rounded-full overflow-hidden bg-emerald-950">
+                          <img
+                            src={publicAssetUrl(op.avatar || 'avatar-ming.jpg')}
+                            alt={op.name}
+                            className={`w-full h-full object-cover object-top ${unlocked ? '' : 'filter brightness-40 contrast-125'}`}
+                          />
+                        </div>
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-bold">
+                          <span className="font-bold text-amber-50">
                             {unlocked ? op.name : '？？？'}
                             {cleared && (
-                              <span className="ml-2 text-[10px] font-normal text-emerald-300">
+                              <span className="ml-2 rounded-full border border-emerald-300/40 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
                                 已擊敗
                               </span>
                             )}
                           </span>
-                          <span className="text-[11px] text-indigo-200/60">
+                          <span className="text-[11px] font-semibold text-amber-200/75 shrink-0">
                             {unlocked ? MEMORY_STYLE_LABEL[op.style] : '未解鎖'}
                           </span>
                         </div>
                         {unlocked && (
-                          <p className="mt-1 text-xs text-indigo-100/55 leading-relaxed truncate">
+                          <p className="mt-1 text-xs text-emerald-100/65 leading-relaxed truncate">
                             {op.blurb}
                           </p>
                         )}
@@ -1586,15 +1839,19 @@ function Setup({
         ) : (
           <>
             <button id="bt-goldfinch" className="finch-ticket" onClick={onCup}>
-              <Finch/>
-              <span><b>金雀盃</b><small>三局錦標賽 · 預判對手，決賽雙倍</small></span>
+              <Finch />
+              <span>
+                <b>金雀盃</b>
+                <small>三局錦標賽 · 預判對手，決賽雙倍</small>
+              </span>
               <strong aria-hidden="true">→</strong>
             </button>
+
             <div className="bt-lobby-actions" role="group" aria-label="選擇牌桌">
               <button
                 type="button"
                 onClick={onStart}
-                className="rounded-xl bg-indigo-600 hover:bg-indigo-500 text-base font-black touch-manipulation"
+                className="bt-brass-btn rounded-xl text-base font-black tracking-wide touch-manipulation"
               >
                 {isSeriesMode(config.mode) ? '開始系列賽' : '開始單局'}
               </button>
@@ -1602,41 +1859,43 @@ function Setup({
                 type="button"
                 id="bt-lobby-practice"
                 onClick={onPractice}
-                className="rounded-xl border border-amber-400/65 bg-slate-900/90 px-3 font-bold text-amber-100 hover:bg-slate-800 touch-manipulation"
+                className="bt-glass-panel rounded-xl px-3 font-bold text-amber-100 hover:border-amber-300/55 hover:brightness-110 touch-manipulation transition-all"
               >
                 末盤練習
               </button>
             </div>
+
             {resumeAvailable && (
               <button
                 type="button"
                 onClick={onResume}
-                className="min-h-[48px] rounded-2xl border border-amber-400/40 bg-amber-500/10 text-amber-100 font-bold touch-manipulation hover:bg-amber-500/20"
+                className="min-h-[48px] rounded-2xl border border-amber-300/50 bg-amber-400/15 backdrop-blur-md text-amber-100 font-bold touch-manipulation hover:bg-amber-400/24 transition-colors"
               >
                 繼續未完的對局
               </button>
             )}
+
             <section
-              className="bt-felt rounded-2xl p-4 text-sm"
+              className="bt-felt rounded-2xl p-4 text-sm overflow-hidden"
               style={feltBackgroundStyle()}
               aria-label="每日牌桌"
             >
-              <div className="flex items-baseline justify-between gap-2">
-                <h2 className="font-bold text-indigo-200">每日牌桌</h2>
-                <span className="text-[11px] text-indigo-100/50">{dailyDate} · 台北</span>
+              <div className="relative z-10 flex items-baseline justify-between gap-2">
+                <h2 className="font-bold text-amber-200 tracking-wide">每日牌桌</h2>
+                <span className="text-[11px] tabular-nums text-amber-100/65">{dailyDate} · 台北</span>
               </div>
-              <p className="mt-1 text-indigo-100/65 text-xs leading-relaxed">
+              <p className="relative z-10 mt-1 text-emerald-100/80 text-xs leading-relaxed tabular-nums">
                 固定 5 局比總分；種子與對手全天相同。連續 {streak} 天
                 {today
                   ? ` · 今日最佳 ${today.bestChips >= 0 ? '+' : ''}${today.bestChips}`
                   : ' · 尚未挑戰'}
               </p>
-              <p className="mt-1 text-[11px] font-mono text-indigo-100/40">種子 {dailySeed}</p>
-              <div className="mt-3 flex gap-2">
+              <p className="relative z-10 mt-1 text-[11px] font-mono text-amber-200/50">種子 {dailySeed}</p>
+              <div className="relative z-10 mt-3 flex gap-2">
                 <button
                   type="button"
                   onClick={onStartDaily}
-                  className="flex-1 min-h-[48px] rounded-xl bg-amber-600 hover:bg-amber-500 font-black touch-manipulation"
+                  className="bt-brass-btn flex-1 min-h-[48px] rounded-xl font-black touch-manipulation"
                 >
                   挑戰今日
                 </button>
@@ -1644,34 +1903,34 @@ function Setup({
                   type="button"
                   onClick={onShareDaily}
                   disabled={!today}
-                  className="min-h-[48px] px-4 rounded-xl border border-amber-400/40 text-amber-100 text-sm font-bold disabled:opacity-40 touch-manipulation"
+                  className="min-h-[48px] px-4 rounded-xl border border-amber-300/40 bg-[#051813]/75 text-amber-100 text-sm font-bold disabled:opacity-40 touch-manipulation hover:bg-emerald-900/70 transition-colors"
                 >
                   {shareCopied ? '已複製' : '複製分享'}
                 </button>
               </div>
             </section>
 
-            <section className="bt-felt rounded-2xl p-4 text-sm" style={feltBackgroundStyle()}>
-              <h2 className="font-bold mb-2 text-indigo-200">三件事就會玩</h2>
-              <ul className="text-indigo-100/70 leading-relaxed list-disc pl-4 space-y-1">
+            <section className="bt-glass-panel rounded-2xl p-4 text-sm">
+              <h2 className="font-bold mb-2 text-amber-200 tracking-wide">三件事就會玩</h2>
+              <ul className="text-emerald-100/80 leading-relaxed list-disc pl-4 space-y-1 text-xs sm:text-sm">
                 <li>
-                  大小：<strong className="text-indigo-300">2 &gt; A &gt; K &gt; … &gt; 3</strong>，
-                  同點數再比花色 <strong className="text-indigo-300">♠ &gt; ♥ &gt; ♦ &gt; ♣</strong>
+                  大小：<strong className="text-amber-200">2 &gt; A &gt; K &gt; … &gt; 3</strong>，
+                  同點數再比花色 <strong className="text-amber-200">♠ &gt; ♥ &gt; ♦ &gt; ♣</strong>
                 </li>
                 <li>
-                  只出 1、2、5 張。<strong className="text-indigo-300">張數要跟檯面一樣</strong>
+                  只出 1、2、5 張。<strong className="text-amber-200">張數要跟檯面一樣</strong>
                 </li>
                 <li>單局／系列賽／每日分開記戰績；局末有 MVP</li>
               </ul>
             </section>
 
             <details
-              className="bt-more-modes rounded-2xl border border-slate-700/80 bg-slate-900/40 px-4 py-3"
+              className="bt-more-modes bt-glass-panel rounded-2xl px-4 py-3"
               open={isSeriesMode(config.mode)}
             >
-              <summary className="min-h-[44px] cursor-pointer list-none touch-manipulation flex items-center justify-between gap-2 text-sm text-indigo-200 font-bold">
+              <summary className="min-h-[44px] cursor-pointer list-none touch-manipulation flex items-center justify-between gap-2 text-sm text-amber-200 font-bold">
                 <span>更多賽制</span>
-                <span className="text-[11px] font-normal text-indigo-100/55">
+                <span className="text-[11px] font-normal tabular-nums text-emerald-100/65">
                   {config.mode === 'single'
                     ? '目前：單局'
                     : config.mode === 'hands'
@@ -1685,14 +1944,14 @@ function Setup({
                     key={mode}
                     type="button"
                     onClick={() => setMode(mode)}
-                    className={`text-left min-h-[44px] rounded-xl px-4 py-2 border transition-colors touch-manipulation ${
+                    className={`text-left min-h-[46px] rounded-xl px-4 py-2 border transition-colors touch-manipulation ${
                       config.mode === mode
-                        ? 'border-indigo-400 bg-indigo-500/15'
-                        : 'border-slate-700 hover:bg-slate-800/60'
+                        ? 'border-amber-300/60 bg-amber-400/15 text-amber-50'
+                        : 'border-amber-200/15 bg-emerald-950/55 hover:bg-emerald-900/55 text-emerald-100/85'
                     }`}
                   >
                     <span className="font-bold">{MATCH_MODE_LABELS[mode]}</span>
-                    <span className="block text-xs text-indigo-100/55">
+                    <span className="block text-xs text-emerald-100/60">
                       {mode === 'single'
                         ? '打完一局就結算'
                         : mode === 'hands'
@@ -1709,10 +1968,10 @@ function Setup({
                       key={n}
                       type="button"
                       onClick={() => setHands(n)}
-                      className={`flex-1 min-h-[44px] rounded-xl border font-bold touch-manipulation ${
+                      className={`flex-1 min-h-[44px] rounded-xl border font-bold tabular-nums touch-manipulation transition-colors ${
                         config.hands === n
-                          ? 'border-indigo-400 bg-indigo-500/15'
-                          : 'border-slate-700'
+                          ? 'border-amber-300/60 bg-amber-400/18 text-amber-100'
+                          : 'border-amber-200/15 bg-emerald-950/55 text-emerald-100/75'
                       }`}
                     >
                       {n} 局
@@ -1727,10 +1986,10 @@ function Setup({
                       key={n}
                       type="button"
                       onClick={() => setTarget(n)}
-                      className={`flex-1 min-h-[44px] rounded-xl border font-bold touch-manipulation ${
+                      className={`flex-1 min-h-[44px] rounded-xl border font-bold tabular-nums touch-manipulation transition-colors ${
                         config.target === n
-                          ? 'border-indigo-400 bg-indigo-500/15'
-                          : 'border-slate-700'
+                          ? 'border-amber-300/60 bg-amber-400/18 text-amber-100'
+                          : 'border-amber-200/15 bg-emerald-950/55 text-emerald-100/75'
                       }`}
                     >
                       {n} 分
@@ -1740,33 +1999,33 @@ function Setup({
               )}
             </details>
 
-            <section>
-              <h2 className="font-bold mb-2 text-sm text-indigo-200">難度</h2>
+            <section className="bt-glass-panel rounded-2xl p-4">
+              <h2 className="font-bold mb-2 text-sm text-amber-200 tracking-wide">難度</h2>
               <div className="flex flex-col gap-2">
                 {DIFFICULTIES.map((info) => (
                   <button
                     key={info.id}
                     type="button"
                     onClick={() => setDifficulty(info.id)}
-                    className={`text-left min-h-[44px] rounded-xl px-4 py-2 border transition-colors touch-manipulation ${
+                    className={`text-left min-h-[46px] rounded-xl px-4 py-2 border transition-colors touch-manipulation ${
                       config.difficulty === info.id
-                        ? 'border-indigo-400 bg-indigo-500/15'
-                        : 'border-slate-700 hover:bg-slate-800/60'
+                        ? 'border-amber-300/60 bg-amber-400/15 text-amber-50'
+                        : 'border-amber-200/15 bg-emerald-950/55 hover:bg-emerald-900/55 text-emerald-100/85'
                     }`}
                   >
                     <span className="font-bold">{info.label}</span>
-                    <span className="block text-xs text-indigo-100/55">{info.blurb}</span>
+                    <span className="block text-xs text-emerald-100/60">{info.blurb}</span>
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-center text-xs text-indigo-100/60">
+              <p className="mt-2.5 text-center text-xs text-amber-200/65">
                 三位對手各有個性：衝刺俠／控場手／記牌師
               </p>
             </section>
 
-            <section>
-              <h2 className="font-bold mb-1 text-sm text-indigo-200">家規</h2>
-              <p className="text-[11px] text-indigo-100/50 mb-2">
+            <section className="bt-glass-panel rounded-2xl p-4">
+              <h2 className="font-bold mb-1 text-sm text-amber-200 tracking-wide">家規</h2>
+              <p className="text-[11px] text-emerald-100/60 mb-2.5">
                 台灣常見計分預設全開；可依桌規關閉。
               </p>
               <div className="flex flex-col gap-2">
@@ -1780,45 +2039,45 @@ function Setup({
                     key={rule}
                     type="button"
                     onClick={() => setStraights(rule)}
-                    className={`text-left min-h-[44px] rounded-xl px-4 py-2 border transition-colors touch-manipulation ${
+                    className={`text-left min-h-[46px] rounded-xl px-4 py-2 border transition-colors touch-manipulation ${
                       config.rules.straights === rule
-                        ? 'border-indigo-400 bg-indigo-500/15'
-                        : 'border-slate-700 hover:bg-slate-800/60'
+                        ? 'border-amber-300/60 bg-amber-400/15 text-amber-50'
+                        : 'border-amber-200/15 bg-emerald-950/55 hover:bg-emerald-900/55 text-emerald-100/85'
                     }`}
                   >
                     <span className="font-bold text-sm">{label}</span>
-                    <span className="block text-xs text-indigo-100/60">{detail}</span>
+                    <span className="block text-xs text-emerald-100/65">{detail}</span>
                   </button>
                 ))}
                 <button
                   type="button"
                   onClick={() => toggleRule('sizeLadder')}
-                  className={`text-left min-h-[44px] rounded-xl px-4 py-2 border transition-colors touch-manipulation ${
+                  className={`text-left min-h-[46px] rounded-xl px-4 py-2 border transition-colors touch-manipulation ${
                     config.rules.sizeLadder
-                      ? 'border-indigo-400 bg-indigo-500/15'
-                      : 'border-slate-700 hover:bg-slate-800/60'
+                      ? 'border-amber-300/60 bg-amber-400/15 text-amber-50'
+                      : 'border-amber-200/15 bg-emerald-950/55 hover:bg-emerald-900/55 text-emerald-100/85'
                   }`}
                 >
                   <span className="font-bold text-sm">
                     剩牌倍數 {config.rules.sizeLadder ? '開' : '關'}
                   </span>
-                  <span className="block text-xs text-indigo-100/60">
+                  <span className="block text-xs text-emerald-100/65">
                     剩 8／10／13 張分別 ×2／×3／×4
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => toggleRule('deuceDouble')}
-                  className={`text-left min-h-[44px] rounded-xl px-4 py-2 border transition-colors touch-manipulation ${
+                  className={`text-left min-h-[46px] rounded-xl px-4 py-2 border transition-colors touch-manipulation ${
                     config.rules.deuceDouble
-                      ? 'border-indigo-400 bg-indigo-500/15'
-                      : 'border-slate-700 hover:bg-slate-800/60'
+                      ? 'border-amber-300/60 bg-amber-400/15 text-amber-50'
+                      : 'border-amber-200/15 bg-emerald-950/55 hover:bg-emerald-900/55 text-emerald-100/85'
                   }`}
                 >
                   <span className="font-bold text-sm">
                     留 2 加倍 {config.rules.deuceDouble ? '開' : '關'}
                   </span>
-                  <span className="block text-xs text-indigo-100/60">
+                  <span className="block text-xs text-emerald-100/65">
                     每留一張 2，牌分再乘 2
                   </span>
                 </button>
@@ -1828,19 +2087,19 @@ function Setup({
               </div>
             </section>
 
-            <label className="text-sm">
-              <span className="font-bold text-indigo-200">種子碼</span>
-              <span className="text-indigo-100/50 text-xs"> — 留空隨機；整場系列賽共用</span>
+            <label className="bt-glass-panel rounded-2xl p-4 text-sm block">
+              <span className="font-bold text-amber-200">種子碼</span>
+              <span className="text-emerald-100/60 text-xs"> — 留空隨機；整場系列賽共用</span>
               <input
                 value={seedInput}
                 onChange={(event) => setSeedInput(event.target.value)}
                 placeholder="例如 64aa2bl7"
-                className="mt-1 w-full min-h-[44px] rounded-xl bg-slate-900 border border-slate-700 px-3 focus:border-indigo-400 outline-none"
+                className="mt-1.5 w-full min-h-[44px] rounded-xl bg-[#04140f]/90 border border-amber-200/25 px-3 text-amber-50 placeholder:text-emerald-100/35 focus:border-amber-300/75 outline-none transition-colors"
               />
             </label>
 
             {(stats.games > 0 || Object.values(stats.formats).some((f) => f.played > 0)) && (
-              <div className="text-center text-xs text-indigo-100/50 leading-relaxed">
+              <div className="bt-glass-panel rounded-2xl px-4 py-3 text-center text-xs tabular-nums text-emerald-100/75 leading-relaxed">
                 {stats.games > 0 && (
                   <p>
                     {stats.games} 局 {stats.wins} 勝（
@@ -1860,7 +2119,7 @@ function Setup({
                 <FormatRecordLine formats={stats.formats} />
               </div>
             )}
-            <p className="text-center text-[11px] text-slate-600">
+            <p className="text-center text-[11px] tabular-nums text-emerald-200/45">
               四人局，單局平均勝率基準 {(100 / SEATS).toFixed(0)}%
             </p>
           </>

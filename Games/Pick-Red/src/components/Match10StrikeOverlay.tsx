@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { publicAssetUrl } from '../artBackground';
 import { CardView } from './CardView';
-import { cardLabel, pointsOf } from '../game/cards';
+import { cardLabel, isRed } from '../game/cards';
 import { playMatch10Collision } from '../game/audio';
 import { haptic, particles } from '@clubhouse/shared/juice';
 import type { Card, Seat } from '../game/types';
@@ -14,6 +15,7 @@ export interface StrikeData {
   byName: string;
   isAce: boolean;
   isRedFive: boolean;
+  isRedNine?: boolean;
   combo: number;
   isToolConversion: boolean;
   blackAces: boolean;
@@ -34,13 +36,13 @@ export function Match10StrikeOverlay({ strike, onComplete }: Props): React.React
     byName,
     isAce,
     isRedFive,
+    isRedNine = false,
     combo,
     isToolConversion,
     blackAces,
   } = strike;
 
   useEffect(() => {
-    // Sound & Haptics trigger on mount
     playMatch10Collision(points, isAce, combo);
     haptic(isAce ? 'win' : combo >= 2 ? 'combo' : 'impact');
 
@@ -51,11 +53,11 @@ export function Match10StrikeOverlay({ strike, onComplete }: Props): React.React
 
     const tAbsorb = setTimeout(() => {
       setPhase('absorbing');
-    }, 420);
+    }, 440);
 
     const tDone = setTimeout(() => {
       onComplete();
-    }, 620);
+    }, 660);
 
     return () => {
       clearTimeout(tCollide);
@@ -64,77 +66,94 @@ export function Match10StrikeOverlay({ strike, onComplete }: Props): React.React
     };
   }, [points, isAce, combo, onComplete]);
 
-  // Determine title badge
-  let badgeTitle = '✨ 湊十合一';
-  let badgeColor = 'from-amber-400 via-amber-300 to-yellow-500 text-slate-950 border-amber-300';
-  let badgeImage = 'badge-match-ten.jpg';
+  const hasRedHeartAce =
+    (played.suit === 'hearts' && played.rank === 1) ||
+    (target.suit === 'hearts' && target.rank === 1);
+  const hasAnyRedAce =
+    (isRed(played) && played.rank === 1) || (isRed(target) && target.rank === 1);
 
-  if (isAce || points >= 20) {
-    badgeTitle = '👑 天王絕殺合十';
-    badgeColor = 'from-rose-500 via-amber-300 to-rose-600 text-slate-950 border-amber-200';
-    badgeImage = 'badge-red-ace.jpg';
+  let badgeTitle = '合十大吃';
+  let badgeColor =
+    'from-rose-700 via-amber-400 to-amber-500 text-stone-950 border-amber-200';
+  let badgeImage = 'badges/badge-match-ten.jpg';
+
+  if (hasRedHeartAce) {
+    badgeTitle = '紅桃A 天王奪分';
+    badgeColor =
+      'from-rose-600 via-amber-300 to-rose-700 text-stone-950 border-amber-100';
+    badgeImage = 'badges/badge-red-ace.jpg';
+  } else if (isAce || hasAnyRedAce) {
+    badgeTitle = '天王A 合十絕殺';
+    badgeColor =
+      'from-rose-600 via-amber-300 to-rose-700 text-stone-950 border-amber-100';
+    badgeImage = 'badges/badge-red-ace.jpg';
   } else if (isRedFive) {
-    badgeTitle = '⚡ 過紅五合十';
-    badgeColor = 'from-red-500 via-orange-400 to-amber-300 text-slate-950 border-orange-200';
-    badgeImage = 'badge-big-five.jpg';
-  } else if (combo >= 2) {
-    badgeTitle = `🔥 ${combo} 連撿絕殺`;
-    badgeColor = 'from-orange-500 via-amber-400 to-yellow-400 text-slate-950 border-amber-300';
-    badgeImage = 'badge-golden-nine.jpg';
+    badgeTitle = '五大喜・過紅五';
+    badgeColor =
+      'from-red-600 via-amber-400 to-amber-300 text-stone-950 border-amber-200';
+    badgeImage = 'badges/badge-big-five.jpg';
+  } else if (isRedNine || combo >= 2) {
+    badgeTitle = combo >= 2 ? `黃金九・${combo}連撿` : '黃金九・金鑰合十';
+    badgeColor =
+      'from-amber-500 via-yellow-300 to-amber-600 text-stone-950 border-amber-100';
+    badgeImage = 'badges/badge-golden-nine.jpg';
   } else if (isToolConversion) {
-    badgeTitle = '🎯 以黑換紅';
-    badgeColor = 'from-emerald-400 via-teal-300 to-sky-400 text-slate-950 border-emerald-200';
-    badgeImage = 'badge-tool-conversion.jpg';
+    badgeTitle = '以黑換紅・妙手';
+    badgeColor =
+      'from-emerald-400 via-amber-300 to-emerald-500 text-stone-950 border-amber-200';
+    badgeImage = 'badges/badge-tool-conversion.jpg';
   }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm transition-opacity duration-200 select-none cursor-pointer"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md transition-opacity duration-200 select-none cursor-pointer"
       onClick={onComplete}
       role="dialog"
       aria-label="合十絕殺碰撞演出"
     >
-      {/* Central Collision Chamber */}
-      <div className="relative flex flex-col items-center justify-center p-6 w-80 sm:w-96">
+      {/* Central Taiwanese Lacquer Collision Chamber */}
+      <div className="pr-parlor-glass-crimson relative flex flex-col items-center justify-center p-6 rounded-3xl w-80 sm:w-96">
         {/* Dynamic Strike Title & Point Popup */}
         <div
-          className={`flex flex-col items-center gap-1 transition-all duration-200 ${
+          className={`flex flex-col items-center gap-1.5 transition-all duration-200 ${
             phase === 'colliding'
-              ? 'scale-110 opacity-100 translate-y-0'
+              ? 'scale-105 opacity-100 translate-y-0'
               : phase === 'absorbing'
-                ? 'scale-90 opacity-40 -translate-y-4'
+                ? 'scale-95 opacity-45 -translate-y-3'
                 : 'scale-90 opacity-0 translate-y-2'
           }`}
         >
-          <img
-            src={`${import.meta.env.BASE_URL}badges/${badgeImage}`}
-            alt={badgeTitle}
-            className="w-12 h-12 rounded-full border-2 border-amber-300/80 shadow-lg object-cover mb-0.5"
-          />
+          <div className="pr-badge-ring">
+            <img
+              src={publicAssetUrl(badgeImage)}
+              alt={badgeTitle}
+              className="w-14 h-14 rounded-full object-cover block"
+            />
+          </div>
           <span
-            className={`px-4 py-1 rounded-full text-xs sm:text-sm font-black tracking-wider uppercase bg-gradient-to-r shadow-xl border-2 ${badgeColor}`}
+            className={`px-4 py-1 rounded-full text-xs sm:text-sm font-black tracking-wider bg-gradient-to-r shadow-xl border ${badgeColor}`}
           >
             {badgeTitle}
           </span>
-          <div className="flex items-baseline gap-1 mt-1">
-            <span className="text-3xl sm:text-4xl font-black text-amber-300 font-mono tracking-tight drop-shadow-[0_2px_12px_rgba(251,191,36,0.6)]">
+          <div className="flex items-baseline gap-1 mt-0.5">
+            <span className="text-3xl sm:text-4xl font-black text-amber-200 font-mono tabular-nums tracking-tight drop-shadow-[0_2px_14px_rgba(251,191,36,0.7)]">
               +{points}
             </span>
-            <span className="text-xs sm:text-sm font-bold text-amber-100/90">分</span>
+            <span className="text-xs sm:text-sm font-bold text-rose-200">紅點</span>
           </div>
-          <span className="text-[11px] text-emerald-200/80 font-medium">
+          <span className="text-[11px] text-amber-100/80 font-medium">
             {byName} · {cardLabel(played)} 碰 {cardLabel(target)}
           </span>
         </div>
 
         {/* Magnetic Clash Arena */}
-        <div className="relative w-full h-40 flex items-center justify-center mt-2">
+        <div className="relative w-full h-36 flex items-center justify-center mt-2">
           {/* Shockwave Rings on Collision */}
           {phase !== 'attracting' && (
             <>
-              <div className="absolute w-36 h-36 rounded-full border-2 border-amber-300/80 pr-strike-shockwave pointer-events-none" />
-              <div className="absolute w-48 h-48 rounded-full border border-rose-500/60 pr-strike-shockwave-delayed pointer-events-none" />
-              <div className="absolute w-24 h-24 rounded-full bg-amber-400/30 blur-xl pointer-events-none" />
+              <div className="absolute w-36 h-36 rounded-full border-2 border-amber-300/85 pr-strike-shockwave pointer-events-none" />
+              <div className="absolute w-48 h-48 rounded-full border border-rose-500/70 pr-strike-shockwave-delayed pointer-events-none" />
+              <div className="absolute w-28 h-28 rounded-full bg-rose-500/25 blur-2xl pointer-events-none" />
             </>
           )}
 
@@ -148,14 +167,14 @@ export function Match10StrikeOverlay({ strike, onComplete }: Props): React.React
                   : '-translate-x-1 rotate-0 scale-75 opacity-20'
             }`}
           >
-            <div className="shadow-2xl rounded-lg ring-2 ring-amber-400/70">
+            <div className="shadow-2xl rounded-lg ring-2 ring-amber-300/85">
               <CardView card={played} size="md" blackAces={blackAces} />
             </div>
           </div>
 
           {/* Magnetic Attraction Spark / Line */}
           {phase === 'attracting' && (
-            <div className="absolute h-0.5 w-24 bg-gradient-to-r from-amber-400 via-rose-400 to-amber-400 animate-pulse pointer-events-none" />
+            <div className="absolute h-0.5 w-24 bg-gradient-to-r from-amber-300 via-rose-500 to-amber-300 animate-pulse pointer-events-none" />
           )}
 
           {/* Right / Target Card */}
@@ -168,14 +187,14 @@ export function Match10StrikeOverlay({ strike, onComplete }: Props): React.React
                   : 'translate-x-1 rotate-0 scale-75 opacity-20'
             }`}
           >
-            <div className="shadow-2xl rounded-lg ring-2 ring-rose-400/70">
+            <div className="shadow-2xl rounded-lg ring-2 ring-rose-400/85">
               <CardView card={target} size="md" blackAces={blackAces} />
             </div>
           </div>
         </div>
 
         {/* Tactile prompt */}
-        <div className="text-[10px] text-slate-400 mt-2">
+        <div className="text-[10px] text-amber-100/55 mt-1">
           點選任意處快速略過
         </div>
       </div>

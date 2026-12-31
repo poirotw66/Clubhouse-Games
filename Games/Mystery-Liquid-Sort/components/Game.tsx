@@ -72,6 +72,7 @@ import { BottomControls } from './BottomControls';
 import { DailyMissions } from './DailyMissions';
 import { Settings } from './Settings';
 import { Background } from './Background';
+import { ThemeSwitcherModal } from './ThemeSwitcherModal';
 import { RecipeHud } from './RecipeHud';
 import { CockpitLeftWing } from './CockpitLeftWing';
 import { CockpitRightWing } from './CockpitRightWing';
@@ -86,8 +87,15 @@ import {
 import { useNavigate, useLocation } from 'react-router-dom';
 import { sounds } from '../utils/sound';
 import { juice } from '@clubhouse/shared/juice';
-import { getBackgroundByLevel, getSavedBackground } from '../utils/backgrounds';
-import { AlertTriangle, RotateCcw, Repeat, ClipboardList, X, Keyboard } from 'lucide-react';
+import {
+  getBackgroundByLevel,
+  getSavedBackground,
+  saveBackground,
+  isBackgroundPinned,
+  setBackgroundPinned,
+  type BackgroundConfig,
+} from '../utils/backgrounds';
+import { AlertTriangle, RotateCcw, Repeat, ClipboardList, X, Keyboard, Sparkles } from 'lucide-react';
 
 const POUR_ANIM_MS = 380;
 
@@ -300,6 +308,53 @@ export default function Game() {
     const [showRightWingModal, setShowRightWingModal] = useState(false);
     const [showKeypadGuide, setShowKeypadGuide] = useState(false);
     const [showLore, setShowLore] = useState(false);
+    const [showThemeModal, setShowThemeModal] = useState(false);
+    const [savedBg, setSavedBg] = useState<BackgroundConfig>(() => getSavedBackground());
+    const [bgPinned, setBgPinned] = useState<boolean>(() => isBackgroundPinned());
+    const [comboStreak, setComboStreak] = useState(0);
+    const comboStreakRef = useRef(0);
+    const [comboCallout, setComboCallout] = useState<{
+      text: string;
+      sub?: string;
+      tone: 'gold' | 'cyan' | 'amethyst';
+      key: number;
+    } | null>(null);
+    const comboTimerRef = useRef<number | null>(null);
+
+    const triggerComboCallout = (
+      text: string,
+      tone: 'gold' | 'cyan' | 'amethyst',
+      sub?: string,
+    ) => {
+      if (comboTimerRef.current !== null) window.clearTimeout(comboTimerRef.current);
+      setComboCallout({ text, sub, tone, key: Date.now() });
+      comboTimerRef.current = window.setTimeout(() => {
+        setComboCallout(null);
+        comboTimerRef.current = null;
+      }, 1500);
+    };
+
+    const resetCombo = () => {
+      comboStreakRef.current = 0;
+      setComboStreak(0);
+      if (comboTimerRef.current !== null) {
+        window.clearTimeout(comboTimerRef.current);
+        comboTimerRef.current = null;
+      }
+      setComboCallout(null);
+    };
+
+    const handleSelectBackground = (bg: BackgroundConfig) => {
+      setSavedBg(bg);
+      saveBackground(bg.id);
+      setBgPinned(true);
+      setBackgroundPinned(true);
+    };
+
+    const handleTogglePinned = (pinned: boolean) => {
+      setBgPinned(pinned);
+      setBackgroundPinned(pinned);
+    };
 
     const packStageName = useMemo(() => {
         if (gameState.mode === 'puzzle_pack') return getPackStage(gameState.level)?.name;
@@ -334,8 +389,9 @@ export default function Game() {
       [gameState.bottles],
     );
 
-    // Background selection - use level-based or saved preference
+    // Background selection - respect player-pinned scene or cycle the 9 illustrated scenes by level
     const currentBackground = useMemo(() => {
+        if (bgPinned) return savedBg;
         if (gameState.mode === 'adventure') {
             return getBackgroundByLevel(gameState.level);
         }
@@ -349,8 +405,8 @@ export default function Game() {
         if (gameState.mode === 'daily') {
             return getBackgroundByLevel(3);
         }
-        return getSavedBackground();
-    }, [gameState.level, gameState.mode]);
+        return savedBg;
+    }, [gameState.level, gameState.mode, bgPinned, savedBg]);
 
     // Save coins whenever they change (shared across modes)
     useEffect(() => {
@@ -400,7 +456,7 @@ export default function Game() {
     });
 
     const panelOpen = isMissionModalOpen || showSettingsModal || showLeftWingModal ||
-        showRightWingModal || showKeypadGuide || showLore;
+        showRightWingModal || showKeypadGuide || showLore || showThemeModal;
     const remainingMs = useRef((initialTimeLimitSec ?? 0) * 1000);
     const [inBackground, setInBackground] = useState(() => document.hidden);
     useEffect(() => {
@@ -491,13 +547,14 @@ export default function Game() {
 
     useEffect(() => {
         if (!celebrateId) return;
-        const t = window.setTimeout(() => setCelebrateId(null), 650);
+        const t = window.setTimeout(() => setCelebrateId(null), 740);
         return () => window.clearTimeout(t);
     }, [celebrateId]);
 
     useEffect(() => {
         return () => {
             if (pourTimerRef.current != null) window.clearTimeout(pourTimerRef.current);
+            if (comboTimerRef.current != null) window.clearTimeout(comboTimerRef.current);
         };
     }, []);
 
@@ -669,6 +726,7 @@ export default function Game() {
     };
 
     const startLevel = (levelInput: number) => {
+        resetCombo();
         setIsLose(false);
         setLoseReason('');
         setHintIds(null);
@@ -839,6 +897,7 @@ export default function Game() {
 
     const resetBoard = () => {
         cancelPour();
+        resetCombo();
         setProcessingMatch(null);
         setIsLose(false);
         setLoseReason('');
@@ -871,6 +930,7 @@ export default function Game() {
     };
 
     const commitPour = (sourceId: string, targetId: string) => {
+        let sideEffectsFired = false;
         setGameState(prev => {
             const sourceIndex = prev.bottles.findIndex(b => b.id === sourceId);
             const targetIndex = prev.bottles.findIndex(b => b.id === targetId);
@@ -884,8 +944,6 @@ export default function Game() {
                 return { ...prev, selectedBottleId: null };
             }
 
-            trackMissionProgress('POUR');
-
             const historySnapshot = {
                 bottles: JSON.parse(JSON.stringify(prev.bottles)),
                 orders: JSON.parse(JSON.stringify(prev.orders)),
@@ -894,26 +952,55 @@ export default function Game() {
 
             const mixing = isMixingPour(source, target);
             const { newSource, newTarget } = pourLiquid(source, target);
-            if (mixing) {
-                setMixFlashId(newTarget.id);
-                juice.haptic('combo');
-                juice.particles('burst', { colors: ['#f59e0b', '#ec4899', '#8b5cf6'], count: 20 });
-            } else {
-                juice.haptic('place');
-                juice.particles('sparkle', { count: 8, strength: 0.6 });
-            }
 
             let currentBottles = [...prev.bottles];
             currentBottles[sourceIndex] = newSource;
             currentBottles[targetIndex] = newTarget;
 
             const isTargetNewlyCompleted = newTarget.isCompleted && !target.isCompleted;
-            if (isTargetNewlyCompleted) {
-                setCelebrateId(newTarget.id);
-                sounds.bottleComplete();
-                juice.haptic('win');
-                juice.particles('confetti', { count: 28, strength: 1.2 });
-                juice.shake(document.getElementById('cockpit-stage'), 0.35);
+            const isProductive = mixing || isTargetNewlyCompleted || target.layers.length > 0;
+
+            if (!sideEffectsFired) {
+                sideEffectsFired = true;
+                trackMissionProgress('POUR');
+
+                const nextStreak = isProductive ? comboStreakRef.current + 1 : 0;
+                comboStreakRef.current = nextStreak;
+                setComboStreak(nextStreak);
+
+                if (mixing) {
+                    setMixFlashId(newTarget.id);
+                    juice.haptic('combo');
+                    juice.particles('burst', { colors: ['#f59e0b', '#ec4899', '#8b5cf6'], count: 22 });
+                } else {
+                    juice.haptic('place');
+                    juice.particles('sparkle', { count: 8, strength: 0.6 });
+                }
+
+                if (isTargetNewlyCompleted) {
+                    setCelebrateId(newTarget.id);
+                    sounds.bottleComplete();
+                    juice.haptic('win');
+                    juice.particles('confetti', { count: 32, strength: 1.25 });
+                    juice.shake(document.getElementById('cockpit-stage'), 0.35);
+                    triggerComboCallout(
+                        nextStreak >= 2 ? `✦ 滿瓶金蠟封存 · ×${nextStreak}` : '✦ 滿瓶金蠟封存！',
+                        'gold',
+                        nextStreak >= 4 ? '賢者超頻共振' : nextStreak >= 2 ? '奧術連續精煉' : '純淨靈藥達成',
+                    );
+                } else if (mixing) {
+                    triggerComboCallout(
+                        nextStreak >= 2 ? `⚗ 鍊金混色反應 · ×${nextStreak}` : '⚗ 鍊金混色反應！',
+                        'amethyst',
+                        '不可逆秘儀合成',
+                    );
+                } else if (nextStreak >= 3) {
+                    triggerComboCallout(
+                        `✦ 精煉連擊 ×${nextStreak}`,
+                        'cyan',
+                        nextStreak >= 5 ? '流體直覺爆發' : '連續純化匯流',
+                    );
+                }
             }
 
             const isWin = checkLevelComplete(currentBottles, prev.orders);
@@ -1013,6 +1100,7 @@ export default function Game() {
             }
 
             sounds.pop();
+            resetCombo();
             trackMissionProgress('USE_ITEM'); // TRACK MISSION
             setHintIds(null);
 
@@ -1230,6 +1318,8 @@ export default function Game() {
                     setShowLeftWingModal(false);
                     setShowRightWingModal(false);
                     setShowKeypadGuide(false);
+                    setShowThemeModal(false);
+                    setShowSettingsModal(false);
                 }
                 return;
             }
@@ -1307,6 +1397,7 @@ export default function Game() {
         showLeftWingModal,
         showRightWingModal,
         showKeypadGuide,
+        showThemeModal,
         handleUndo,
         handleRestart,
         handleHint,
@@ -1316,34 +1407,38 @@ export default function Game() {
     return (
         <div data-mode={gameState.mode} className="mls-play relative w-full h-screen flex flex-col items-center justify-between text-white overflow-hidden font-sans">
 
-            {/* Dynamic Background */}
+            {/* Dynamic High-Res Apothecary Background */}
             <Background background={currentBackground} />
 
-            {/* Top Bar Container - Unified Design */}
+            {/* Top Bar Container - Arcane Obsidian & Molten-Gold Glass */}
             <div className="mls-toolbar w-full relative z-50 safe-top">
                 <div className="w-full flex items-center gap-2 md:gap-3 px-3 md:px-6 pt-3 md:pt-4 pb-2 md:pb-3 safe-left safe-right">
-                    {/* Left: Action Buttons - Unified Card Style */}
-                    <div className="flex items-center gap-2 flex-shrink-0">
+                    {/* Left: Action Buttons */}
+                    <div className="flex items-center gap-1.5 md:gap-2 flex-shrink-0">
                         <button
+                            type="button"
                             onClick={handleRestart}
-                            className="touch-target w-10 h-10 md:w-11 md:h-11 rounded-xl bg-white/10 backdrop-blur-xl flex items-center justify-center text-white/70 active:bg-white/20 transition-all border border-white/20 shadow-lg touch-active"
+                            className="touch-target w-10 h-10 md:w-11 md:h-11 rounded-xl mls-glass-card flex items-center justify-center text-slate-200/85 hover:text-amber-200 hover:border-amber-300/45 active:scale-95 transition-all touch-active"
                             aria-label="重新開始"
+                            title="重新開始"
                         >
                             <RotateCcw size={18} className="md:w-5 md:h-5" />
                         </button>
                         <button
+                            type="button"
                             onClick={openMissionModal}
-                            className="touch-target w-10 h-10 md:w-11 md:h-11 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-lg border border-white/20 relative touch-active"
+                            className="touch-target w-10 h-10 md:w-11 md:h-11 rounded-xl bg-gradient-to-br from-indigo-500/90 to-purple-700/90 flex items-center justify-center text-white shadow-[0_0_14px_rgba(129,140,248,0.35)] border border-purple-200/40 relative active:scale-95 transition-all touch-active"
                             aria-label="每日任務"
+                            title="每日任務"
                         >
                             <ClipboardList size={18} className="md:w-5 md:h-5" />
                             {hasNotifications && (
-                                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 md:w-3 md:h-3 bg-red-500 rounded-full border-2 border-white/20"></span>
+                                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 md:w-3 md:h-3 bg-rose-500 rounded-full border-2 border-[#070812] animate-pulse" />
                             )}
                         </button>
                     </div>
 
-                    {/* Center: TopBar Component - Takes remaining space */}
+                    {/* Center: TopBar Component */}
                     <div className="flex-1 min-w-0">
                         <TopBar
                             level={
@@ -1357,8 +1452,11 @@ export default function Game() {
                             difficultyLabel={gameState.difficultyLabel}
                             packStageName={packStageName}
                             coins={gameState.coins}
+                            moves={pours}
+                            combo={comboStreak}
                             onSettings={() => setShowSettingsModal(true)}
                             onOpenLore={() => setShowLore(true)}
+                            onOpenThemes={() => setShowThemeModal(true)}
                             challengeStatus={challengeStatus}
                         />
                     </div>
@@ -1366,7 +1464,7 @@ export default function Game() {
             </div>
 
             {/* Dual-Wing Chemical Synthesis Laboratory Cockpit */}
-            <div id="cockpit-stage" className="flex-1 w-full max-w-7xl flex items-center justify-center z-10 px-2 md:px-4 safe-left safe-right pt-1 pb-1 overflow-hidden gap-x-4 xl:gap-x-6">
+            <div id="cockpit-stage" className="flex-1 w-full max-w-7xl flex items-center justify-center z-10 px-2 md:px-4 safe-left safe-right pt-1 pb-1 overflow-hidden gap-x-4 xl:gap-x-6 relative">
                 {/* Left Wing Cockpit: Spectrometer & Par Steps Compass */}
                 <div className="hidden lg:flex flex-col justify-center h-full max-h-[82vh]">
                     <CockpitLeftWing
@@ -1378,7 +1476,7 @@ export default function Game() {
                 </div>
 
                 {/* Center Core: Reactor Racks & Controls */}
-                <div className="mls-board flex-1 w-full max-w-lg flex flex-col items-center justify-start h-full overflow-hidden">
+                <div className="mls-board flex-1 w-full max-w-lg flex flex-col items-center justify-start h-full overflow-hidden relative">
                     <TargetArea orders={gameState.orders} />
 
                     {mixingOnBoard && (
@@ -1386,7 +1484,7 @@ export default function Game() {
                     )}
 
                     {mixTip && (
-                      <div className="mb-2 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-100 text-[11px] md:text-xs font-bold text-center max-w-md">
+                      <div className="mb-2 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-300/35 text-amber-100 text-[11px] md:text-xs font-bold text-center max-w-md backdrop-blur-md">
                         {mixTip}
                       </div>
                     )}
@@ -1406,19 +1504,46 @@ export default function Game() {
 
                     {/* Dynamic Hint / Warning Notification */}
                     {showingHint && !pourAnim && !gameState.isWin && !isLose && (
-                        <div role="status" className="mb-1 rounded-xl bg-sky-950/90 border border-sky-300/50 px-3 py-1 text-xs font-bold text-sky-100">
+                        <div role="status" className="mb-1 rounded-xl bg-cyan-950/90 border border-cyan-300/55 px-3 py-1 text-xs font-bold text-cyan-100 shadow-[0_0_16px_rgba(34,211,238,0.28)] backdrop-blur-md tabular-nums">
                             已選試管 {gameState.bottles.findIndex(b => b.id === hintIds.sourceId) + 1}，請點試管 {gameState.bottles.findIndex(b => b.id === hintIds.targetId) + 1}
                         </div>
                     )}
                     {warningState.type && !showingHint && !gameState.isWin && !isLose && (
                         <div className={`
-                        animate-bounce-short mb-2 backdrop-blur-xl border px-3 py-2 rounded-2xl flex items-center gap-2 shadow-lg transition-all mx-2
+                        ${reduceMotion ? '' : 'animate-bounce-short'} mb-2 backdrop-blur-xl border px-3 py-2 rounded-2xl flex items-center gap-2 shadow-lg transition-all mx-2
                         ${warningState.type === 'deadlock'
-                                ? 'bg-red-500/25 border-red-500/40 text-red-100'
-                                : 'bg-yellow-500/25 border-yellow-500/40 text-yellow-100'}
+                                ? 'bg-rose-950/85 border-rose-400/55 text-rose-100'
+                                : 'bg-amber-950/85 border-amber-400/55 text-amber-100'}
                     `}>
-                            {warningState.type === 'deadlock' ? <AlertTriangle size={18} className="md:w-5 md:h-5 text-red-300" /> : <Repeat size={18} className="md:w-5 md:h-5 text-yellow-300" />}
+                            {warningState.type === 'deadlock' ? <AlertTriangle size={18} className="md:w-5 md:h-5 text-rose-300" /> : <Repeat size={18} className="md:w-5 md:h-5 text-amber-300" />}
                             <span className="text-xs font-bold">{warningState.message}</span>
+                        </div>
+                    )}
+
+                    {/* Floating Non-Blocking Combo Streak / Tube Completion Callout */}
+                    {comboCallout && !gameState.isWin && !isLose && (
+                        <div
+                            key={comboCallout.key}
+                            aria-live="polite"
+                            className={`pointer-events-none absolute top-[44%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-[46] flex flex-col items-center px-4 py-2 rounded-2xl backdrop-blur-xl border shadow-2xl ${
+                                reduceMotion ? '' : 'mls-combo-callout'
+                            } ${
+                                comboCallout.tone === 'gold'
+                                    ? 'bg-[#120f24]/92 border-amber-300/75 text-amber-100 shadow-[0_0_28px_rgba(245,196,81,0.45)]'
+                                    : comboCallout.tone === 'amethyst'
+                                      ? 'bg-[#160e28]/92 border-purple-300/75 text-purple-100 shadow-[0_0_26px_rgba(192,132,252,0.45)]'
+                                      : 'bg-[#0a1628]/92 border-cyan-300/75 text-cyan-100 shadow-[0_0_24px_rgba(56,189,248,0.42)]'
+                            }`}
+                        >
+                            <div className="flex items-center gap-1.5 text-sm md:text-base font-black tracking-wide whitespace-nowrap">
+                                <Sparkles size={15} className="text-amber-300 flex-shrink-0" />
+                                <span>{comboCallout.text}</span>
+                            </div>
+                            {comboCallout.sub && (
+                                <span className="text-[10px] font-bold tracking-[0.16em] opacity-80 mt-0.5">
+                                    {comboCallout.sub}
+                                </span>
+                            )}
                         </div>
                     )}
 
@@ -1491,20 +1616,22 @@ export default function Game() {
                 onReveal={handleReveal}
                 hintAvailable={!!hintIds}
                 onHint={handleHint}
+                onRestart={handleRestart}
+                coins={gameState.coins}
             />
 
             {/* First mix unlock guidance */}
             {showMixGuidance && mixingOnBoard && !gameState.isWin && !isLose && (
               <div className="absolute inset-x-0 bottom-28 z-[45] flex justify-center px-4 pointer-events-none">
-                <div className="pointer-events-auto max-w-sm w-full rounded-2xl bg-[#2d2d44]/95 border border-amber-400/40 shadow-2xl p-4">
-                  <p className="text-amber-300 text-xs font-bold tracking-wider mb-1">混色已解鎖</p>
-                  <p className="text-white text-sm font-bold mb-2">
-                    配方在上方。混色不可逆——確認訂單再開倒。
+                <div className="pointer-events-auto max-w-sm w-full mls-glass-panel rounded-2xl border-amber-300/50 p-4">
+                  <p className="text-amber-300 text-xs font-black tracking-[0.14em] mb-1">⚗ 混色秘儀已解鎖</p>
+                  <p className="text-white text-sm font-bold mb-3">
+                    配方在上方。混色不可逆——確認委託藥單再開倒。
                   </p>
                   <button
                     type="button"
                     onClick={dismissMixGuidance}
-                    className="w-full min-h-[44px] rounded-xl bg-amber-500 font-bold text-[#1a1a2e] active:scale-[0.98]"
+                    className="w-full min-h-[44px] rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 font-black text-slate-950 active:scale-[0.98]"
                   >
                     知道了
                   </button>
@@ -1513,6 +1640,15 @@ export default function Game() {
             )}
 
             {/* --- MODALS --- */}
+            <ThemeSwitcherModal
+                isOpen={showThemeModal}
+                onClose={() => setShowThemeModal(false)}
+                currentBackground={currentBackground}
+                isPinned={bgPinned}
+                onSelectBackground={handleSelectBackground}
+                onTogglePinned={handleTogglePinned}
+            />
+
             <DailyMissions
                 isOpen={isMissionModalOpen}
                 onClose={closeMissionModal}
@@ -1523,16 +1659,18 @@ export default function Game() {
             <Settings
                 isOpen={showSettingsModal}
                 onClose={() => setShowSettingsModal(false)}
+                onOpenThemes={() => setShowThemeModal(true)}
+                currentSceneName={currentBackground.zhName ?? currentBackground.name}
             />
 
             {/* Mobile Left Wing Modal (Spectrometer) */}
             {showLeftWingModal && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
+                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
                     <div className="relative w-full max-w-sm max-h-[85vh] overflow-y-auto no-scrollbar rounded-2xl">
                         <button
                             type="button"
                             onClick={() => setShowLeftWingModal(false)}
-                            className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition-all"
+                            className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-all"
                             aria-label="關閉光譜儀"
                         >
                             <X size={16} />
@@ -1550,12 +1688,12 @@ export default function Game() {
 
             {/* Mobile Right Wing Modal (Radar & Master Tips) */}
             {showRightWingModal && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
+                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
                     <div className="relative w-full max-w-sm max-h-[85vh] overflow-y-auto no-scrollbar rounded-2xl">
                         <button
                             type="button"
                             onClick={() => setShowRightWingModal(false)}
-                            className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition-all"
+                            className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-all"
                             aria-label="關閉態勢錦囊"
                         >
                             <X size={16} />
@@ -1577,8 +1715,8 @@ export default function Game() {
 
             {/* Keypad Guide Modal */}
             {showKeypadGuide && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
-                    <div className="relative w-full max-w-sm rounded-2xl bg-slate-900/95 border border-amber-400/30 p-5 shadow-2xl text-white">
+                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+                    <div className="relative w-full max-w-sm mls-glass-panel rounded-3xl p-5 text-white">
                         <button
                             type="button"
                             onClick={() => setShowKeypadGuide(false)}

@@ -29,7 +29,7 @@ export function FirstRunGuide({ onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-indigo-deep/90 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-indigo-deep/85 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="koi-koi-first-run-title"
@@ -44,31 +44,32 @@ export function FirstRunGuide({ onClose }: Props) {
         <div className="corner-ornament corner-ornament-bl" />
         <div className="corner-ornament corner-ornament-br" />
 
-        <p className="text-center text-xs font-bold tracking-[0.3em] text-gold/80">首局引導</p>
-        <h2 id="koi-koi-first-run-title" className="mt-1 text-center font-display text-2xl font-bold text-gold">
+        <p className="text-center text-xs font-bold tracking-[0.3em] text-gold-light/85">首局引導</p>
+        <h2 id="koi-koi-first-run-title" className="mt-1 text-center font-display text-2xl font-bold text-gold-light">
           三步上手
         </h2>
-        <p className="mt-2 text-center text-sm text-cream/60">先記住這三件事，細節可隨時開規則</p>
+        <p className="mt-1.5 text-center text-sm text-cream/65">先記住這三件事，細節可隨時開規則</p>
+        <div className="sakura-divider my-4" />
 
-        <ul className="mt-5 space-y-3 text-sm text-cream/85">
-          <li className="rounded-xl border border-gold/15 bg-indigo-deep/40 px-3 py-2.5">
-            <p className="font-display font-semibold text-gold">同月配對</p>
-            <p className="mt-0.5 text-cream/55">出手牌對場上同月份；再翻山牌，同樣可取。</p>
+        <ul className="space-y-2.5 text-sm text-cream/85">
+          <li className="rounded-xl border border-gold/25 bg-black/32 px-3.5 py-2.5">
+            <p className="font-display font-bold text-gold-light">同月配對</p>
+            <p className="mt-0.5 text-cream/65">出手牌對場上同月份；再翻山牌，同樣可取。</p>
           </li>
-          <li className="rounded-xl border border-gold/15 bg-indigo-deep/40 px-3 py-2.5">
-            <p className="font-display font-semibold text-gold">成役抉擇</p>
-            <p className="mt-0.5 text-cream/55">組成役後可「勝負」收分，或喊 Koi-Koi 繼續博更高。</p>
+          <li className="rounded-xl border border-gold/25 bg-black/32 px-3.5 py-2.5">
+            <p className="font-display font-bold text-gold-light">成役抉擇</p>
+            <p className="mt-0.5 text-cream/65">組成役後可「勝負」收分，或喊 Koi-Koi 繼續博更高。</p>
           </li>
-          <li className="rounded-xl border border-gold/15 bg-indigo-deep/40 px-3 py-2.5">
-            <p className="font-display font-semibold text-gold">提示與悔棋</p>
-            <p className="mt-0.5 text-cream/55">回合中可用提示；悔棋可回到你出手前（含對手剛回的那手）。</p>
+          <li className="rounded-xl border border-gold/25 bg-black/32 px-3.5 py-2.5">
+            <p className="font-display font-bold text-gold-light">提示與悔棋</p>
+            <p className="mt-0.5 text-cream/65">回合中可用提示；悔棋可回到你出手前（含對手剛回的那手）。</p>
           </li>
         </ul>
 
         <button
           type="button"
           onClick={dismiss}
-          className="wafu-btn-gold mt-6 w-full rounded-xl py-3 min-h-[44px] touch-manipulation"
+          className="wafu-btn-gold mt-6 w-full rounded-xl py-3 min-h-[44px] touch-manipulation cursor-pointer"
         >
           開始對局
         </button>

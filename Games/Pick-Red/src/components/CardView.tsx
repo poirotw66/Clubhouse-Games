@@ -1,4 +1,5 @@
 import React from 'react';
+import { publicAssetUrl } from '../artBackground';
 import { SUIT_SYMBOL, isRed, pointsOf, rankLabel } from '../game/cards';
 import type { Card } from '../game/types';
 
@@ -8,10 +9,15 @@ interface Props {
   selected?: boolean;
   hinted?: boolean;
   target?: boolean;
+  matchPreview?: boolean;
+  matchPoints?: number;
   landed?: boolean;
   dimmed?: boolean;
+  softDimmed?: boolean;
   blackAces?: boolean;
   onClick?: () => void;
+  onHoverStart?: () => void;
+  onHoverEnd?: () => void;
   label?: string;
   targetIndex?: number;
   hotkeyBadge?: string;
@@ -25,13 +31,14 @@ const SIZES = {
 };
 
 function suitIconUrl(card: Card): string {
-  return `${import.meta.env.BASE_URL}suits/${card.suit}.jpg`;
+  return publicAssetUrl(`suits/${card.suit}.jpg`);
 }
 
 function faceBackgroundFor(red: boolean): string {
+  const plateUrl = publicAssetUrl('face-plate.jpg');
   return red
-    ? 'linear-gradient(rgba(255, 228, 230, 0.75), rgba(251, 191, 36, 0.05)), url(face-plate.jpg)'
-    : 'linear-gradient(rgba(226, 232, 240, 0.75), rgba(148, 163, 184, 0.05)), url(face-plate.jpg)';
+    ? `linear-gradient(160deg, rgba(255, 241, 242, 0.86), rgba(254, 215, 170, 0.24)), url("${plateUrl}")`
+    : `linear-gradient(160deg, rgba(241, 245, 249, 0.86), rgba(203, 213, 225, 0.22)), url("${plateUrl}")`;
 }
 
 /**
@@ -47,10 +54,15 @@ export function CardView({
   selected,
   hinted,
   target,
+  matchPreview = false,
+  matchPoints,
   landed,
   dimmed,
+  softDimmed,
   blackAces = false,
   onClick,
+  onHoverStart,
+  onHoverEnd,
   label,
   targetIndex,
   hotkeyBadge,
@@ -61,28 +73,27 @@ export function CardView({
   const points = pointsOf(card, blackAces);
   const interactive = Boolean(onClick);
   const suitIcon = suitIconUrl(card);
+  const isHighlightedTarget = Boolean(target || matchPreview);
 
   const className = [
-    'pr-card relative flex flex-col items-center justify-center font-bold select-none',
+    'pr-card relative flex flex-col items-center justify-center font-bold select-none shadow-md border',
     SIZES[size],
     'bg-cover bg-center',
-    red ? 'text-rose-700' : 'text-slate-800',
-    selected ? 'pr-card-selected ring-4 ring-emerald-400' : '',
+    red ? 'text-rose-700 border-rose-200/80' : 'text-slate-800 border-slate-200/75',
+    selected ? 'pr-card-selected ring-2 ring-amber-300' : '',
     hinted && !selected ? 'ring-4 ring-sky-400' : '',
-    target ? 'pr-card-target ring-4 ring-amber-300' : '',
-    dangerType ? 'pr-card-danger' : '',
-    resonance && !selected && !target ? 'pr-card-resonance ring-2 ring-amber-400' : '',
+    target ? 'pr-card-target ring-2 ring-amber-300' : '',
+    matchPreview && !target ? 'pr-card-match-preview ring-2 ring-amber-300' : '',
+    dangerType && !isHighlightedTarget ? 'pr-card-danger' : '',
+    resonance && !selected && !isHighlightedTarget ? 'pr-card-resonance ring-2 ring-amber-400/90' : '',
     landed ? 'pr-land' : '',
-    dimmed ? 'opacity-40' : '',
+    dimmed ? 'opacity-40' : softDimmed ? 'opacity-65' : '',
     interactive ? 'cursor-pointer' : 'cursor-default',
   ]
     .filter(Boolean)
     .join(' ');
 
-  const backgroundImage = faceBackgroundFor(red).replace(
-    'url(face-plate.jpg)',
-    `url(${import.meta.env.BASE_URL}face-plate.jpg)`,
-  );
+  const backgroundImage = faceBackgroundFor(red);
 
   const name = `${red ? '紅' : '黑'}${SUIT_SYMBOL[card.suit]}${rankLabel(card.rank)}${
     points > 0 ? `，${points} 分` : ''
@@ -96,6 +107,15 @@ export function CardView({
         : dangerType === 'red_five'
           ? '⚡ 過紅五'
           : null;
+
+  const matchPillText =
+    isHighlightedTarget && size === 'md'
+      ? matchPoints && matchPoints > 0
+        ? `${card.rank >= 10 ? '同點' : '合十'} +${matchPoints}`
+        : card.rank >= 10
+          ? '同點可撿'
+          : '合十可撿'
+      : null;
 
   const content = (
     <>
@@ -111,16 +131,16 @@ export function CardView({
       <img
         src={suitIcon}
         alt={SUIT_SYMBOL[card.suit]}
-        className={`leading-none ${size === 'sm' ? 'w-3 h-3 mt-0.5' : 'w-4 h-4 mt-0.5'}`}
+        className={`leading-none rounded-xs ${size === 'sm' ? 'w-3 h-3 mt-0.5' : 'w-4 h-4 mt-0.5'}`}
         aria-hidden="true"
       />
       {points > 0 && (
-        <span className="absolute top-0.5 right-1 text-[10px] font-black text-rose-500/90">
+        <span className="absolute top-0.5 right-1 text-[10px] font-black tabular-nums text-rose-600/95">
           {points}
         </span>
       )}
       {targetIndex !== undefined && targetIndex > 0 && (
-        <span className="absolute -top-1.5 -left-1.5 flex items-center justify-center w-5 h-5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black shadow-md border border-amber-200">
+        <span className="absolute -top-2 -left-2 z-20 flex items-center justify-center w-5 h-5 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-stone-950 text-[10px] font-black shadow-md border border-amber-100">
           {targetIndex}
         </span>
       )}
@@ -130,15 +150,27 @@ export function CardView({
         </span>
       )}
 
+      {/* Luminous Golden-Crimson Pair-Match Tag on Hover / Selection */}
+      {matchPillText && (
+        <span
+          className="absolute -top-2.5 z-20 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-rose-700 via-crimson-600 to-amber-500 bg-rose-700 text-amber-100 text-[9px] leading-none font-black tabular-nums border border-amber-200/90 shadow-[0_2px_10px_rgba(225,29,72,0.65)] whitespace-nowrap pointer-events-none"
+          style={{
+            backgroundImage: 'linear-gradient(90deg, #9f1239 0%, #be123c 48%, #d97706 100%)',
+          }}
+        >
+          {matchPillText}
+        </span>
+      )}
+
       {/* Danger Sonar Badge for table prize cards */}
       {dangerBadgeText && size === 'md' && (
         <span
           className={`absolute -bottom-2 z-10 px-1.5 py-0.2 rounded-full text-[8px] font-black tracking-tight border shadow-md whitespace-nowrap pointer-events-none ${
             dangerType === 'ace'
-              ? 'bg-rose-600 text-amber-100 border-rose-300'
+              ? 'bg-rose-700 text-amber-100 border-amber-200/80'
               : dangerType === 'nine'
-                ? 'bg-amber-600 text-amber-100 border-amber-300'
-                : 'bg-red-600 text-amber-100 border-orange-300'
+                ? 'bg-amber-700 text-amber-100 border-amber-300/80'
+                : 'bg-red-700 text-amber-100 border-amber-300/80'
           }`}
         >
           {dangerBadgeText}
@@ -146,8 +178,8 @@ export function CardView({
       )}
 
       {/* Resonance Link tag for hand cards that match a table prize */}
-      {resonance && !selected && !target && size === 'md' && (
-        <span className="absolute -top-1.5 z-10 px-1 rounded-full bg-amber-300 text-slate-950 text-[9px] leading-3 font-black border border-amber-200 shadow-md animate-pulse whitespace-nowrap pointer-events-none">
+      {resonance && !selected && !isHighlightedTarget && size === 'md' && (
+        <span className="absolute -top-1.5 z-10 px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-300 to-amber-400 text-stone-950 text-[9px] leading-3 font-black border border-amber-100 shadow-md whitespace-nowrap pointer-events-none">
           {card.rank >= 10 ? '同點可撿' : '可合十'}
         </span>
       )}
@@ -156,7 +188,14 @@ export function CardView({
 
   if (!interactive) {
     return (
-      <div className={className} role="img" aria-label={name} style={{ backgroundImage }}>
+      <div
+        className={className}
+        role="img"
+        aria-label={name}
+        style={{ backgroundImage }}
+        onMouseEnter={onHoverStart}
+        onMouseLeave={onHoverEnd}
+      >
         {content}
       </div>
     );
@@ -167,6 +206,10 @@ export function CardView({
       type="button"
       className={className}
       onClick={onClick}
+      onMouseEnter={onHoverStart}
+      onMouseLeave={onHoverEnd}
+      onFocus={onHoverStart}
+      onBlur={onHoverEnd}
       aria-label={label ?? name}
       aria-pressed={target ? undefined : Boolean(selected)}
       style={{ backgroundImage }}
@@ -176,12 +219,13 @@ export function CardView({
   );
 }
 
-/** A face-down card, for the pile. */
+/** A face-down card, for the pile, framed in warm gilded crimson lacquer. */
 export function CardBack({ size = 'md' }: { size?: 'sm' | 'md' }): React.ReactElement {
+  const backUrl = publicAssetUrl('card-back.jpg');
   return (
     <div
-      className={`${SIZES[size]} bg-cover bg-center border-2 border-emerald-700/70 flex items-center justify-center`}
-      style={{ backgroundImage: `url(${import.meta.env.BASE_URL}card-back.jpg)` }}
+      className={`${SIZES[size]} bg-cover bg-center border-2 border-amber-400/55 shadow-[0_4px_14px_rgba(0,0,0,0.5)] flex items-center justify-center`}
+      style={{ backgroundImage: `url("${backUrl}")` }}
       aria-hidden="true"
     >
       <span className="sr-only">牌背</span>

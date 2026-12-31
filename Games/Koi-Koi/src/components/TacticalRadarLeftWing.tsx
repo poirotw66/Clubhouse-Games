@@ -86,7 +86,7 @@ export const TacticalRadarLeftWing: React.FC<Props> = ({
         </div>
         {radar.tenpaiCount > 0 && (
           <span
-            className="px-1.5 py-0.5 rounded-full text-[10px] bg-vermillion text-cream font-bold animate-pulse"
+            className="kk-num px-1.5 py-0.5 rounded-full text-[10px] bg-vermillion text-cream font-bold border border-gold/60 shadow-sm"
             title={`聽牌 ${radar.tenpaiCount} 組`}
           >
             {radar.tenpaiCount}
@@ -103,29 +103,29 @@ export const TacticalRadarLeftWing: React.FC<Props> = ({
       aria-label="役種進聽即時雷達"
     >
       {/* Header */}
-      <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-gold/20">
+      <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-gold/25">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-gold/15 border border-gold/40 flex items-center justify-center text-gold">
+          <div className="w-7 h-7 rounded-lg bg-gold/15 border border-gold/45 flex items-center justify-center text-gold-light shadow-inner">
             <Crosshair size={16} />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <h2 className="font-display text-sm font-bold text-gold tracking-wide">
+              <h2 className="font-display text-sm font-bold text-gold-light tracking-wide">
                 役種進聽雷達
               </h2>
               {radar.tenpaiCount > 0 && (
-                <span className="text-[10px] px-1.5 py-0.2 rounded bg-vermillion/90 text-cream font-bold shadow-sm">
+                <span className="kk-num text-[10px] px-1.5 py-0.5 rounded-full bg-vermillion/90 text-cream font-bold border border-gold/50 shadow-sm">
                   聽牌 ×{radar.tenpaiCount}
                 </span>
               )}
             </div>
-            <p className="text-[10px] text-cream/55">實時殘牌透視與進聽追蹤</p>
+            <p className="text-[10px] text-cream/60">實時殘牌透視與進聽追蹤</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onToggleCollapse}
-          className="text-cream/50 hover:text-gold p-1.5 rounded-lg hover:bg-gold/10 transition-colors touch-manipulation"
+          className="text-cream/55 hover:text-gold-light p-1.5 rounded-lg hover:bg-gold/12 transition-colors touch-manipulation cursor-pointer"
           title="收合左翼"
           aria-label="收合左翼"
         >
@@ -134,13 +134,13 @@ export const TacticalRadarLeftWing: React.FC<Props> = ({
       </div>
 
       {/* Filter Tabs */}
-      <div className="grid grid-cols-3 gap-1 bg-black/30 p-1 rounded-lg mb-2.5 text-xs text-center">
+      <div className="kk-num grid grid-cols-3 gap-1 bg-black/35 border border-gold/18 p-1 rounded-xl mb-2.5 text-xs text-center">
         <button
           type="button"
           onClick={() => setFilter('focus')}
-          className={`py-1 rounded-md transition-colors ${
+          className={`py-1 rounded-lg transition-colors cursor-pointer ${
             filter === 'focus'
-              ? 'bg-gold/25 text-gold font-semibold shadow-xs'
+              ? 'bg-gold/22 text-gold-light font-semibold border border-gold/40 shadow-xs'
               : 'text-cream/60 hover:text-cream'
           }`}
         >
@@ -149,9 +149,9 @@ export const TacticalRadarLeftWing: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => setFilter('all')}
-          className={`py-1 rounded-md transition-colors ${
+          className={`py-1 rounded-lg transition-colors cursor-pointer ${
             filter === 'all'
-              ? 'bg-gold/25 text-gold font-semibold shadow-xs'
+              ? 'bg-gold/22 text-gold-light font-semibold border border-gold/40 shadow-xs'
               : 'text-cream/60 hover:text-cream'
           }`}
         >
@@ -160,9 +160,9 @@ export const TacticalRadarLeftWing: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => setFilter('completed')}
-          className={`py-1 rounded-md transition-colors ${
+          className={`py-1 rounded-lg transition-colors cursor-pointer ${
             filter === 'completed'
-              ? 'bg-gold/25 text-gold font-semibold shadow-xs'
+              ? 'bg-gold/22 text-gold-light font-semibold border border-gold/40 shadow-xs'
               : 'text-cream/60 hover:text-cream'
           }`}
         >
@@ -171,7 +171,7 @@ export const TacticalRadarLeftWing: React.FC<Props> = ({
       </div>
 
       {/* Legend */}
-      <div className="flex items-center justify-between px-1 py-1 text-[10px] text-cream/50 mb-2 border-b border-gold/10">
+      <div className="flex items-center justify-between px-1 py-1 text-[10px] text-cream/55 mb-2 border-b border-gold/15">
         <span className="flex items-center gap-1">
           <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" /> 已得
         </span>
@@ -179,7 +179,7 @@ export const TacticalRadarLeftWing: React.FC<Props> = ({
           <span className="w-2 h-2 rounded-full bg-sky-400 inline-block" /> 手牌
         </span>
         <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse inline-block" /> 場上
+          <span className="w-2 h-2 rounded-full bg-amber-400 inline-block" /> 場上
         </span>
         <span className="flex items-center gap-1">
           <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" /> 對手
@@ -192,7 +192,7 @@ export const TacticalRadarLeftWing: React.FC<Props> = ({
       {/* Yaku Items List */}
       <div className="space-y-2 overflow-y-auto max-h-[calc(100vh-280px)] pr-1">
         {filteredItems.length === 0 ? (
-          <div className="text-center py-8 text-xs text-cream/40">
+          <div className="text-center py-8 text-xs text-cream/45">
             {filter === 'completed' ? '本局尚未組成役' : '暫無焦點役種，請切換至「全部」檢視'}
           </div>
         ) : (
@@ -214,12 +214,12 @@ const YakuRadarCard: React.FC<{ item: YakuRadarItem }> = ({ item }) => {
     <div
       className={`rounded-xl border p-2.5 transition-all text-xs ${
         isCompleted
-          ? 'border-gold/70 bg-gold/10 shadow-sm'
+          ? 'border-gold/75 bg-gradient-to-br from-gold/16 to-amber-500/8 shadow-[inset_0_1px_0_rgba(253,224,71,0.22)]'
           : isTenpai
-            ? 'border-vermillion-light bg-vermillion/15 shadow-md ring-1 ring-vermillion/40'
+            ? 'border-vermillion/85 bg-gradient-to-br from-vermillion/20 to-amber-500/8 shadow-md ring-1 ring-gold/45'
             : isBlocked
-              ? 'border-cream/15 bg-black/20 opacity-60'
-              : 'border-gold/25 bg-black/25'
+              ? 'border-cream/15 bg-black/25 opacity-60'
+              : 'border-gold/25 bg-black/28'
       }`}
     >
       {/* Top row: Name, points, badge */}
@@ -228,19 +228,19 @@ const YakuRadarCard: React.FC<{ item: YakuRadarItem }> = ({ item }) => {
           <span className="font-display font-bold text-cream/95 text-[13px] truncate">
             {item.name}
           </span>
-          <span className="text-[10px] font-semibold text-gold shrink-0">
-            {item.points} 分
+          <span className="kk-num text-[10px] font-bold text-gold-light shrink-0">
+            {item.points} 文
           </span>
         </div>
         <span
-          className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded font-medium ${
+          className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full font-semibold ${
             isCompleted
-              ? 'bg-gold/25 text-gold border border-gold/40'
+              ? 'bg-gold/25 text-gold-light border border-gold/55'
               : isTenpai
-                ? 'bg-vermillion text-cream font-bold animate-pulse'
+                ? 'bg-vermillion text-cream font-bold border border-gold/60 shadow-sm'
                 : isBlocked
-                  ? 'bg-black/40 text-cream/40 border border-cream/20'
-                  : 'bg-indigo-900/50 text-cream/70 border border-gold/20'
+                  ? 'bg-black/45 text-cream/45 border border-cream/20'
+                  : 'bg-indigo-deep/75 text-cream/75 border border-gold/25'
           }`}
         >
           {item.statusLabel}
@@ -249,7 +249,7 @@ const YakuRadarCard: React.FC<{ item: YakuRadarItem }> = ({ item }) => {
 
       {/* Block reason if blocked */}
       {item.blockReason && (
-        <p className="text-[10px] text-rose-300/80 mb-1.5 leading-tight">
+        <p className="text-[10px] text-rose-300/85 mb-1.5 leading-tight">
           ✕ {item.blockReason}
         </p>
       )}

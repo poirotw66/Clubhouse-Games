@@ -36,46 +36,46 @@ export const CockpitLeftWing: React.FC<CockpitLeftWingProps> = ({
   return (
     <div
       className={`
-        flex flex-col gap-3 rounded-2xl bg-slate-900/80 backdrop-blur-xl border border-white/15 p-3.5 shadow-2xl text-white select-none
+        mls-glass-panel flex flex-col gap-3 rounded-2xl p-3.5 text-white select-none
         ${isCompact ? 'w-full' : 'w-72 xl:w-80 flex-shrink-0'}
       `}
     >
       {/* Wing Header */}
-      <div className="flex items-center justify-between border-b border-white/10 pb-2">
+      <div className="flex items-center justify-between border-b border-amber-300/20 pb-2">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-md">
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-cyan-500/80 via-indigo-500/85 to-purple-600/85 border border-cyan-200/40 flex items-center justify-center shadow-[0_0_12px_rgba(56,189,248,0.35)]">
             <Activity className="w-4 h-4 text-white" />
           </div>
           <div>
-            <h3 className="text-xs font-black tracking-wider text-indigo-300">
+            <h3 className="text-xs font-black tracking-wider text-amber-200">
               化學純度光譜儀
             </h3>
-            <p className="text-[10px] text-white/50">即時分層與純化監控</p>
+            <p className="text-[10px] text-slate-300/65">即時分層與純化監控</p>
           </div>
         </div>
-        <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-[10px] font-bold text-indigo-200">
-          <Sparkles className="w-3 h-3 text-indigo-300" />
+        <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-[10px] font-bold text-cyan-200 tabular-nums">
+          <Sparkles className="w-3 h-3 text-amber-300" />
           <span>{purity.overallPurityPct}%</span>
         </div>
       </div>
 
       {/* Overall Purity Gauge */}
-      <div className="rounded-xl bg-white/5 border border-white/10 p-2.5 flex flex-col gap-1.5">
+      <div className="rounded-xl bg-black/40 border border-amber-300/18 p-2.5 flex flex-col gap-1.5">
         <div className="flex items-center justify-between text-[11px] font-bold">
-          <span className="text-white/70 flex items-center gap-1">
+          <span className="text-slate-200/80 flex items-center gap-1">
             <Droplet className="w-3.5 h-3.5 text-cyan-400" /> 全場純化率
           </span>
-          <span className="text-white font-mono text-xs font-black">
+          <span className="text-amber-100 font-mono text-xs font-black tabular-nums">
             {purity.overallPurityPct}%
           </span>
         </div>
-        <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden relative border border-white/10">
+        <div className="w-full h-2 rounded-full bg-slate-950/90 overflow-hidden relative border border-white/10">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-cyan-500 via-indigo-500 to-emerald-400 transition-all duration-500 ease-out shadow-[0_0_8px_rgba(56,189,248,0.6)]"
+            className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-purple-400 to-amber-300 transition-all duration-500 ease-out shadow-[0_0_10px_rgba(56,189,248,0.65)]"
             style={{ width: `${purity.overallPurityPct}%` }}
           />
         </div>
-        <div className="flex justify-between text-[9px] text-white/50 font-medium">
+        <div className="flex justify-between text-[9px] text-slate-300/65 font-medium tabular-nums">
           <span>純色管：{purity.totalPureBottles} 支</span>
           <span>有效液體：{purity.totalVisibleLayers} 格</span>
         </div>

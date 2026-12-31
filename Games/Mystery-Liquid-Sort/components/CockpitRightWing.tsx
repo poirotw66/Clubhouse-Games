@@ -31,25 +31,25 @@ export const CockpitRightWing: React.FC<CockpitRightWingProps> = ({
   return (
     <div
       className={`
-        flex flex-col gap-3 rounded-2xl bg-slate-900/80 backdrop-blur-xl border border-white/15 p-3.5 shadow-2xl text-white select-none
+        mls-glass-panel flex flex-col gap-3 rounded-2xl p-3.5 text-white select-none
         ${isCompact ? 'w-full' : 'w-72 xl:w-80 flex-shrink-0'}
       `}
     >
       {/* Wing Header */}
-      <div className="flex items-center justify-between border-b border-white/10 pb-2">
+      <div className="flex items-center justify-between border-b border-amber-300/20 pb-2">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-md">
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-500/85 to-teal-600/90 border border-emerald-200/40 flex items-center justify-center shadow-[0_0_12px_rgba(16,185,129,0.32)]">
             <Radar className="w-4 h-4 text-white" />
           </div>
           <div>
-            <h3 className="text-xs font-black tracking-wider text-emerald-300">
+            <h3 className="text-xs font-black tracking-wider text-amber-200">
               態勢雷達與錦囊
             </h3>
-            <p className="text-[10px] text-white/50">可行操作與戰術決策</p>
+            <p className="text-[10px] text-slate-300/65">可行操作與戰術決策</p>
           </div>
         </div>
-        <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-[10px] font-bold text-emerald-200">
-          <Sparkles className="w-3 h-3 text-emerald-300" />
+        <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-200 tabular-nums">
+          <Sparkles className="w-3 h-3 text-amber-300" />
           <span>{legalMovesCount} 航道</span>
         </div>
       </div>

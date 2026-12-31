@@ -19,16 +19,16 @@ export function MatchScoreboard({ match, progress }: Props): React.ReactElement 
     match.config.mode === 'target' ? match.config.target : null;
   const maxAbs = Math.max(1, ...match.balances.map((n) => Math.abs(n)));
   const heading =
-    match.config.mode === 'daily' ? '每日牌桌' : '系列賽';
+    match.config.mode === 'daily' ? '每日牌桌' : 'VIP 系列賽';
 
   return (
     <section
-      className="rounded-xl border border-indigo-400/20 bg-slate-900/70 px-3 py-2"
+      className="bt-glass-panel rounded-2xl px-3.5 py-2.5"
       aria-label="系列賽計分板"
     >
-      <div className="mb-2 flex items-center justify-between text-[11px] text-indigo-200/70">
-        <span className="font-bold tracking-wide">{heading}</span>
-        <span>{progress}</span>
+      <div className="mb-2 flex items-center justify-between text-[11px] text-amber-200/80">
+        <span className="font-bold tracking-wider">{heading}</span>
+        <span className="tabular-nums text-emerald-100/75">{progress}</span>
       </div>
       <div className="grid grid-cols-4 gap-1.5">
         {match.balances.map((chips, seat) => {
@@ -38,18 +38,22 @@ export function MatchScoreboard({ match, progress }: Props): React.ReactElement 
             match.balances.some((c) => c !== chips || chips !== 0);
           const pct = Math.min(100, (Math.abs(chips) / maxAbs) * 100);
           const bar =
-            chips >= 0 ? 'bg-emerald-400/80' : 'bg-rose-400/70';
+            chips >= 0
+              ? 'bg-gradient-to-r from-emerald-400 to-amber-300'
+              : 'bg-gradient-to-r from-rose-500 to-rose-300';
           return (
             <div
               key={seat}
-              className={`rounded-lg px-1.5 py-1.5 text-center ${
-                seat === HUMAN ? 'bg-indigo-500/15 ring-1 ring-indigo-400/40' : 'bg-slate-800/60'
+              className={`rounded-xl px-1.5 py-1.5 text-center border transition-colors ${
+                seat === HUMAN
+                  ? 'border-amber-300/45 bg-amber-400/12 shadow-[inset_0_1px_0_rgba(248,228,174,0.18)]'
+                  : 'border-amber-200/12 bg-emerald-950/60'
               }`}
             >
-              <div className="truncate text-[10px] font-bold text-indigo-100">
+              <div className="truncate text-[10px] font-bold text-amber-50">
                 {SEAT_NAMES[seat]}
                 {person ? (
-                  <span className="block truncate font-normal text-indigo-200/45">
+                  <span className="block truncate font-normal text-emerald-100/50">
                     {person.name}
                   </span>
                 ) : null}
@@ -60,20 +64,20 @@ export function MatchScoreboard({ match, progress }: Props): React.ReactElement 
                     ? 'text-emerald-300'
                     : chips < 0
                       ? 'text-rose-300'
-                      : 'text-slate-300'
+                      : 'text-emerald-100/70'
                 }`}
               >
                 {chips > 0 ? '+' : ''}
                 {chips}
               </div>
-              <div className="mt-1 h-1 overflow-hidden rounded-full bg-slate-700/80">
+              <div className="mt-1 h-1 overflow-hidden rounded-full bg-emerald-950/90">
                 <div
                   className={`h-full rounded-full transition-all duration-500 ${bar}`}
                   style={{ width: `${leading || chips !== 0 ? pct : 0}%` }}
                 />
               </div>
               {target !== null && (
-                <div className="mt-0.5 text-[9px] text-slate-500">
+                <div className="mt-0.5 text-[9px] tabular-nums text-emerald-200/45">
                   /{target}
                 </div>
               )}

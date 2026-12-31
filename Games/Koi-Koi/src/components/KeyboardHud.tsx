@@ -1,5 +1,5 @@
 import React from 'react';
-import { Keyboard, HelpCircle } from 'lucide-react';
+import { Keyboard } from 'lucide-react';
 
 interface Props {
   className?: string;
@@ -9,17 +9,17 @@ interface Props {
 export const KeyboardHud: React.FC<Props> = ({ className = '', isKoiKoiPhase = false }) => {
   return (
     <div
-      className={`flex items-center flex-wrap gap-2 text-[11px] text-cream/70 select-none ${className}`}
+      className={`flex items-center flex-wrap gap-2 text-[11px] text-cream/75 select-none ${className}`}
       aria-label="鍵盤快捷鍵指南"
     >
-      <div className="flex items-center gap-1 text-gold/80 font-semibold mr-1">
+      <div className="flex items-center gap-1 text-gold-light/85 font-semibold mr-1">
         <Keyboard size={13} />
         <span>鍵盤快捷：</span>
       </div>
 
       {isKoiKoiPhase ? (
         <>
-          <span className="inline-flex items-center gap-1 bg-black/30 border border-gold/30 rounded px-1.5 py-0.5">
+          <span className="inline-flex items-center gap-1 bg-indigo-deep/70 backdrop-blur-sm border border-gold/35 rounded-md px-1.5 py-0.5">
             <kbd className="px-1 py-0.5 bg-vermillion/40 border border-vermillion rounded text-[10px] text-cream font-mono">
               K
             </kbd>

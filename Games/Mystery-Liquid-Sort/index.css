@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap');
 @import "tailwindcss";
 
 /* Scan @clubhouse/shared via shared/tailwind-source.css (path-depth independent @source). */
@@ -10,14 +10,75 @@
   --animate-float: float 6s ease-in-out infinite;
   --animate-shine: shine 1.5s infinite;
   --animate-bounce-short: bounceShort 0.5s infinite;
-  --animate-drop-in: dropIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-drop-in: dropIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
   --animate-mix-flash: mixFlash 0.55s ease-out;
-  --animate-bottle-celebrate: bottleCelebrate 0.65s ease-out;
+  --animate-bottle-celebrate: bottleCelebrate 0.72s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+:root {
+  --mls-obsidian: #070812;
+  --mls-obsidian-glass: rgba(10, 13, 28, 0.76);
+  --mls-obsidian-deep: rgba(7, 9, 20, 0.88);
+  --mls-gold: #f5c451;
+  --mls-gold-soft: rgba(245, 196, 81, 0.28);
+  --mls-cyan: #38bdf8;
+  --mls-amethyst: #c084fc;
+}
+
+/* ============================================================
+   ARCANE OBSIDIAN & MOLTEN-GOLD GLASS SURFACES
+   ============================================================ */
+.mls-glass-panel {
+  background: linear-gradient(
+    158deg,
+    rgba(19, 22, 46, 0.86) 0%,
+    rgba(10, 12, 26, 0.92) 52%,
+    rgba(7, 9, 19, 0.95) 100%
+  );
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(245, 196, 81, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(56, 189, 248, 0.08),
+    0 20px 56px rgba(0, 0, 0, 0.65);
+}
+
+.mls-glass-card {
+  background: linear-gradient(
+    160deg,
+    rgba(16, 20, 42, 0.78) 0%,
+    rgba(8, 10, 22, 0.84) 100%
+  );
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid rgba(245, 196, 81, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.mls-glass-pill {
+  background: linear-gradient(
+    145deg,
+    rgba(18, 22, 45, 0.82) 0%,
+    rgba(9, 11, 24, 0.86) 100%
+  );
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid rgba(245, 196, 81, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 6px 20px rgba(0, 0, 0, 0.42);
+}
+
+/* ============================================================
+   FLUID, POURING & TUBE-COMPLETION JUICE ANIMATIONS
+   ============================================================ */
 @keyframes bottleCelebrate {
   0% { transform: scale(1); filter: brightness(1); }
-  40% { transform: scale(1.08); filter: brightness(1.35) saturate(1.25); }
+  30% { transform: scale(1.09) translateY(-4px); filter: brightness(1.42) saturate(1.3); }
+  65% { transform: scale(1.03); filter: brightness(1.18) saturate(1.15); }
   100% { transform: scale(1); filter: brightness(1); }
 }
 
@@ -26,104 +87,246 @@
 }
 
 .bottle-celebrate-burst {
-  background: radial-gradient(circle at 50% 30%, rgba(250, 204, 21, 0.55) 0%, transparent 55%);
-  animation: celebrateBurst 0.65s ease-out forwards;
+  background: radial-gradient(
+    circle at 50% 22%,
+    rgba(253, 224, 71, 0.72) 0%,
+    rgba(56, 189, 248, 0.35) 36%,
+    transparent 68%
+  );
+  animation: celebrateBurst 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes celebrateBurst {
-  0% { opacity: 0.95; transform: scale(0.7); }
-  100% { opacity: 0; transform: scale(1.35); }
+  0% { opacity: 1; transform: scale(0.55); }
+  100% { opacity: 0; transform: scale(1.55); }
 }
 
+/* Dual concentric arcane ring burst on 4/4 tube completion */
+.mls-arcane-ring {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  width: 68px;
+  height: 68px;
+  margin-left: -34px;
+  margin-top: -34px;
+  border-radius: 9999px;
+  border: 2.5px solid rgba(253, 224, 71, 0.95);
+  box-shadow:
+    0 0 18px rgba(250, 204, 21, 0.75),
+    inset 0 0 12px rgba(253, 224, 71, 0.45);
+  animation: arcaneRingBurst 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  pointer-events: none;
+}
+
+.mls-arcane-ring-2 {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  width: 56px;
+  height: 56px;
+  margin-left: -28px;
+  margin-top: -28px;
+  border-radius: 9999px;
+  border: 2px dashed rgba(56, 189, 248, 0.9);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.65);
+  animation: arcaneRingBurst2 0.78s cubic-bezier(0.16, 1, 0.3, 1) 0.06s forwards;
+  pointer-events: none;
+}
+
+@keyframes arcaneRingBurst {
+  0% { opacity: 0.98; transform: scale(0.35) rotate(0deg); }
+  60% { opacity: 0.75; }
+  100% { opacity: 0; transform: scale(2.15) rotate(45deg); }
+}
+
+@keyframes arcaneRingBurst2 {
+  0% { opacity: 0.95; transform: scale(0.3) rotate(0deg); }
+  100% { opacity: 0; transform: scale(2.35) rotate(-75deg); }
+}
+
+/* Golden cork-seal orbiting sparkles */
+.mls-seal-sparkle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fef08a 0%, #f59e0b 60%, transparent 100%);
+  box-shadow: 0 0 10px #fde047, 0 0 4px #ffffff;
+  animation: sealSparklePop 0.7s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes sealSparklePop {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  25% { opacity: 1; transform: translate(var(--sx, 0px), var(--sy, -14px)) scale(1.25); }
+  100% { opacity: 0; transform: translate(calc(var(--sx, 0px) * 1.65), calc(var(--sy, -14px) * 1.75)) scale(0.2); }
+}
+
+.mls-cork-shimmer {
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(254, 240, 138, 0.55) 48%,
+    rgba(255, 255, 255, 0.75) 52%,
+    transparent 80%
+  );
+  background-size: 240% 100%;
+  animation: corkShimmerSweep 3.2s ease-in-out infinite;
+}
+
+@keyframes corkShimmerSweep {
+  0%, 55% { background-position: 180% 0; }
+  100% { background-position: -80% 0; }
+}
+
+/* Combo streak callout banner */
+.mls-combo-callout {
+  animation: comboCalloutPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes comboCalloutPop {
+  0% { opacity: 0; transform: translateY(10px) scale(0.82); }
+  55% { opacity: 1; transform: translateY(-2px) scale(1.06); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Luminous pour stream */
 .pour-stream {
-  width: 10px;
-  height: 48px;
+  width: 11px;
+  height: 52px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(125, 211, 252, 0.8));
-  box-shadow: 0 0 12px rgba(125, 211, 252, 0.65);
-  animation: pourStream 0.4s ease-in forwards;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(125, 211, 252, 0.85));
+  box-shadow: 0 0 16px rgba(125, 211, 252, 0.75);
+  animation: pourStream 0.38s ease-in forwards;
   transform-origin: top center;
 }
 
 @keyframes pourStream {
-  0% { opacity: 0; transform: scaleY(0.2); }
-  35% { opacity: 1; transform: scaleY(1); }
-  85% { opacity: 0.95; transform: scaleY(1); }
-  100% { opacity: 0; transform: scaleY(1.05); }
+  0% { opacity: 0; transform: scaleY(0.18); }
+  30% { opacity: 1; transform: scaleY(1); }
+  85% { opacity: 0.95; transform: scaleY(1.02); }
+  100% { opacity: 0; transform: scaleY(1.06); }
 }
 
+/* Meniscus harmonic wave + luminous specular sheen */
 .animate-liquid-wave {
-  animation: liquidWave 3s ease-in-out infinite alternate;
+  animation: liquidWave 2.6s ease-in-out infinite alternate;
 }
 
 @keyframes liquidWave {
-  0% { transform: translateX(-3px); }
-  100% { transform: translateX(3px); }
+  0% { transform: translateX(-3.5px); }
+  100% { transform: translateX(3.5px); }
 }
 
+.mls-meniscus-shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.18) 25%,
+    rgba(255, 255, 255, 0.88) 50%,
+    rgba(255, 255, 255, 0.18) 75%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: meniscusShimmer 2.8s ease-in-out infinite;
+}
+
+@keyframes meniscusShimmer {
+  0% { background-position: 180% 0; opacity: 0.55; }
+  50% { opacity: 0.95; }
+  100% { background-position: -80% 0; opacity: 0.55; }
+}
+
+/* Subtle rising luminous micro-bubbles inside active & sorted liquids */
 .animate-bubble-1 {
   animation: bubbleRise 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 .animate-bubble-2 {
-  animation: bubbleRise 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite 0.7s;
+  animation: bubbleRiseDrift 2.9s cubic-bezier(0.4, 0, 0.2, 1) infinite 0.65s;
 }
 
 .animate-bubble-3 {
-  animation: bubbleRise 2.5s cubic-bezier(0.4, 0, 0.2, 1) infinite 1.4s;
+  animation: bubbleRise 2.5s cubic-bezier(0.4, 0, 0.2, 1) infinite 1.35s;
+}
+
+.animate-bubble-4 {
+  animation: bubbleRiseDrift 3.3s cubic-bezier(0.4, 0, 0.2, 1) infinite 1.9s;
 }
 
 @keyframes bubbleRise {
-  0% { transform: translateY(8px) scale(0.5); opacity: 0; }
-  30% { opacity: 0.75; }
-  80% { opacity: 0.45; }
-  100% { transform: translateY(-28px) scale(1.1); opacity: 0; }
+  0% { transform: translateY(10px) scale(0.45); opacity: 0; }
+  25% { opacity: 0.82; }
+  75% { opacity: 0.5; }
+  100% { transform: translateY(-32px) scale(1.12); opacity: 0; }
+}
+
+@keyframes bubbleRiseDrift {
+  0% { transform: translate(0px, 10px) scale(0.4); opacity: 0; }
+  30% { transform: translate(2.5px, -4px) scale(0.85); opacity: 0.78; }
+  70% { transform: translate(-2px, -18px) scale(1); opacity: 0.45; }
+  100% { transform: translate(1.5px, -32px) scale(1.15); opacity: 0; }
 }
 
 .animate-ghost-pulse {
-  animation: ghostPulse 1.4s ease-in-out infinite;
+  animation: ghostPulse 1.35s ease-in-out infinite;
 }
 
 @keyframes ghostPulse {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 0.85; }
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
 }
 
 .splash-ripple {
   position: absolute;
   top: 0;
   left: 50%;
-  width: 32px;
-  height: 8px;
-  margin-left: -16px;
+  width: 34px;
+  height: 9px;
+  margin-left: -17px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.8);
-  animation: splashRipple 0.45s ease-out forwards;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  animation: splashRipple 0.42s ease-out forwards;
+  pointer-events: none;
+}
+
+.splash-ripple-outer {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  width: 40px;
+  height: 11px;
+  margin-left: -20px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(253, 224, 71, 0.75);
+  animation: splashRipple 0.5s ease-out 0.06s forwards;
   pointer-events: none;
 }
 
 @keyframes splashRipple {
-  0% { transform: scale(0.4); opacity: 0.9; }
-  100% { transform: scale(1.8); opacity: 0; }
+  0% { transform: scale(0.35); opacity: 0.95; }
+  100% { transform: scale(1.9); opacity: 0; }
 }
 
 .alchemy-swirl {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 48px;
-  height: 48px;
-  margin-top: -24px;
-  margin-left: -24px;
-  background: radial-gradient(circle, rgba(251, 191, 36, 0.8) 0%, rgba(168, 85, 247, 0.6) 40%, transparent 70%);
-  animation: alchemySwirl 0.6s ease-out forwards;
+  width: 56px;
+  height: 56px;
+  margin-top: -28px;
+  margin-left: -28px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.88) 0%, rgba(168, 85, 247, 0.68) 42%, rgba(56, 189, 248, 0.35) 65%, transparent 78%);
+  animation: alchemySwirl 0.62s ease-out forwards;
   pointer-events: none;
 }
 
 @keyframes alchemySwirl {
-  0% { transform: rotate(0deg) scale(0.6); opacity: 0.95; }
-  50% { transform: rotate(180deg) scale(1.25); opacity: 1; filter: brightness(1.4); }
-  100% { transform: rotate(360deg) scale(1.5); opacity: 0; }
+  0% { transform: rotate(0deg) scale(0.55); opacity: 0.98; }
+  50% { transform: rotate(180deg) scale(1.3); opacity: 1; filter: brightness(1.45); }
+  100% { transform: rotate(360deg) scale(1.6); opacity: 0; }
 }
 
 .liquid-shimmer {
@@ -136,9 +339,30 @@
   100% { background-position: 200% 50%; }
 }
 
+.mls-ambient-orb {
+  animation: ambientOrbDrift 14s ease-in-out infinite alternate;
+}
+
+.mls-ambient-orb-slow {
+  animation: ambientOrbDrift 19s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes ambientOrbDrift {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(22px, 16px) scale(1.1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-bottle-celebrate,
   .bottle-celebrate-burst,
+  .mls-arcane-ring,
+  .mls-arcane-ring-2,
+  .mls-seal-sparkle,
+  .mls-cork-shimmer,
+  .mls-combo-callout,
+  .mls-meniscus-shimmer,
+  .mls-ambient-orb,
+  .mls-ambient-orb-slow,
   .pour-stream,
   .liquid-shimmer,
   .animate-mix-flash,
@@ -151,8 +375,10 @@
   .animate-bubble-1,
   .animate-bubble-2,
   .animate-bubble-3,
+  .animate-bubble-4,
   .animate-ghost-pulse,
   .splash-ripple,
+  .splash-ripple-outer,
   .alchemy-swirl {
     animation: none !important;
   }
@@ -169,17 +395,17 @@
 }
 
 .mix-spark {
-  background: radial-gradient(circle at 50% 70%, rgba(251, 191, 36, 0.55) 0%, transparent 65%);
+  background: radial-gradient(circle at 50% 65%, rgba(251, 191, 36, 0.62) 0%, rgba(192, 132, 252, 0.25) 42%, transparent 70%);
   animation: mixSpark 0.55s ease-out forwards;
 }
 
 @keyframes mixSpark {
-  0% { opacity: 0.9; transform: scale(0.85); }
-  100% { opacity: 0; transform: scale(1.25); }
+  0% { opacity: 0.95; transform: scale(0.8); }
+  100% { opacity: 0; transform: scale(1.3); }
 }
 
 @keyframes fadeInDown {
-  0% { opacity: 0; transform: translateY(-20px); }
+  0% { opacity: 0; transform: translateY(-16px); }
   100% { opacity: 1; transform: translateY(0); }
 }
 
@@ -190,7 +416,7 @@
 
 @keyframes float {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
+  50% { transform: translateY(-9px); }
 }
 
 @keyframes shine {
@@ -199,17 +425,18 @@
 
 @keyframes bounceShort {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-25%); }
+  50% { transform: translateY(-22%); }
 }
 
 @keyframes dropIn {
-  0% { transform: translateY(-20px) scale(0.9); opacity: 0; }
+  0% { transform: translateY(-22px) scale(0.88); opacity: 0; }
   100% { transform: translateY(0) scale(1); opacity: 1; }
 }
 
 body {
-  font-family: 'Fredoka', sans-serif;
-  background-color: #1a1a2e;
+  font-family: 'Fredoka', -apple-system, BlinkMacSystemFont, 'Noto Sans TC', sans-serif;
+  background-color: #070812;
+  color: #f8fafc;
   overflow: hidden;
   touch-action: none;
   /* Prevent text selection on mobile for better UX */
@@ -253,11 +480,12 @@ body {
 
 /* Unified Design System - Card Style */
 .card-unified {
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(155deg, rgba(16, 20, 42, 0.78), rgba(8, 10, 22, 0.86));
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid rgba(245, 196, 81, 0.24);
   border-radius: 1rem;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 34px rgba(0, 0, 0, 0.45);
 }
 
 /* Smooth transitions for unified feel */
@@ -273,6 +501,66 @@ body {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* ============================================================
+   ARCANE OBSIDIAN & MOLTEN-GOLD VICTORY / RESULT MODAL SKIN
+   ============================================================ */
+.mls-play .result-overlay {
+  background: radial-gradient(circle at 50% 35%, rgba(28, 22, 58, 0.82), rgba(5, 6, 15, 0.94)) !important;
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+}
+
+.mls-play .result-overlay__card {
+  background: linear-gradient(
+    160deg,
+    rgba(17, 20, 44, 0.88) 0%,
+    rgba(9, 11, 24, 0.94) 55%,
+    rgba(15, 12, 32, 0.94) 100%
+  ) !important;
+  backdrop-filter: blur(20px) saturate(155%);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  border: 1px solid rgba(245, 196, 81, 0.36) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 0 42px rgba(245, 196, 81, 0.18),
+    0 24px 64px rgba(0, 0, 0, 0.72) !important;
+}
+
+.mls-play .result-overlay--win .result-overlay__kicker {
+  color: #fde68a !important;
+  text-shadow: 0 0 18px rgba(245, 196, 81, 0.65);
+}
+
+.mls-play .result-overlay--win .result-overlay__billboard {
+  background: linear-gradient(135deg, #fef08a 0%, #f5c451 45%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.mls-play .result-overlay__stat {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.06), rgba(56, 189, 248, 0.04)) !important;
+  border: 1px solid rgba(245, 196, 81, 0.2) !important;
+  border-radius: 0.9rem !important;
+}
+
+.mls-play .result-overlay__stat-value {
+  font-variant-numeric: tabular-nums;
+  color: #fef3c7 !important;
+}
+
+.mls-play .result-overlay--win .result-overlay__primary {
+  background: linear-gradient(135deg, #f59e0b 0%, #facc15 50%, #fb923c 100%) !important;
+  color: #0b0d1b !important;
+  border: 1px solid rgba(254, 240, 138, 0.7) !important;
+  box-shadow: 0 0 28px rgba(245, 196, 81, 0.42), 0 10px 24px rgba(0, 0, 0, 0.45) !important;
+}
+
+.mls-play .result-overlay__secondary {
+  background: rgba(15, 20, 42, 0.72) !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  color: #e2e8f0 !important;
 }
 
 /* Keep the shared navigation clear and size each row to the space left after orders. */
@@ -344,7 +632,7 @@ body {
     width: var(--panel);
     padding-inline: 0;
     z-index: 11;
-    background: #151026;
+    background: rgba(9, 11, 24, 0.92);
   }
   .mls-play .safe-bottom button { width: 44px; height: 44px; }
 }
