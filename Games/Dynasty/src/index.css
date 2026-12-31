@@ -5,62 +5,210 @@
 
 :root {
   color-scheme: dark;
+  --dy-bg: #040b12;
+  --dy-glass: rgba(9, 23, 30, 0.76);
+  --dy-glass-strong: rgba(8, 20, 28, 0.88);
+  --dy-rim: rgba(148, 163, 184, 0.18);
+  --dy-rim-top: rgba(255, 255, 255, 0.14);
+  --dy-emerald: #34d399;
+  --dy-gold: #fbbf24;
+  --dy-crimson: #f43f5e;
 }
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif;
+  font-family: system-ui, -apple-system, "Noto Sans TC", "PingFang TC", sans-serif;
   background:
-    radial-gradient(1200px 600px at 50% -10%, #123a2e 0%, transparent 60%),
-    #06120e;
+    radial-gradient(1200px 620px at 50% -12%, rgba(16, 185, 129, 0.18) 0%, transparent 60%),
+    radial-gradient(800px 500px at 90% 10%, rgba(251, 191, 36, 0.08) 0%, transparent 55%),
+    var(--dy-bg);
   color: #e2e8f0;
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
+  font-feature-settings: "tnum" 1;
+}
+
+.dy-tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 .dy-title-shell {
-  background-color: #06120e;
-  background-position: center;
+  min-height: 100svh;
+  background-color: var(--dy-bg);
+  background-position: center top;
   background-repeat: no-repeat;
   background-size: cover;
 }
 
+.dy-warroom-shell {
+  min-height: 100svh;
+  background-color: var(--dy-bg);
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+/* Executive MLB Front-Office Glass Hero */
 .dy-title-hero {
-  padding: 1.25rem;
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  position: relative;
+  overflow: hidden;
+  padding: 1.5rem 1.35rem;
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  border-top-color: rgba(251, 191, 36, 0.42);
   border-radius: 1.5rem;
-  background: linear-gradient(rgba(13, 32, 26, 0.52), rgba(13, 32, 26, 0.22));
-  backdrop-filter: blur(2px);
+  background: linear-gradient(160deg, rgba(10, 29, 34, 0.80) 0%, rgba(6, 16, 25, 0.88) 100%);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow:
+    0 24px 56px rgba(2, 8, 16, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-/* The infield-dirt accent used for headings and primary actions. */
+.dy-title-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.8), rgba(52, 211, 153, 0.85), transparent);
+  pointer-events: none;
+}
+
+/* The infield-dirt / champagne gold accent used for headings and honors. */
 .dy-accent {
-  color: #fbbf24;
+  color: var(--dy-gold);
 }
 
+/* MLB Front-Office Broadcast Glass Card */
 .dy-card {
-  background: rgba(13, 32, 26, 0.82);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  border-radius: 16px;
+  position: relative;
+  background: linear-gradient(165deg, rgba(10, 26, 33, 0.80) 0%, rgba(6, 16, 24, 0.88) 100%);
+  border: 1px solid var(--dy-rim);
+  border-top-color: var(--dy-rim-top);
+  border-radius: 18px;
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  box-shadow:
+    0 14px 36px rgba(2, 8, 18, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
+.dy-glass-bar {
+  background: linear-gradient(180deg, rgba(6, 18, 26, 0.90) 0%, rgba(4, 13, 21, 0.94) 100%);
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  border-top-color: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  box-shadow:
+    0 14px 36px rgba(2, 6, 16, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Interactive Front-Office Decision & Club Option Tiles */
 .dy-choice {
-  background: rgba(17, 40, 33, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  position: relative;
+  background: linear-gradient(155deg, rgba(14, 34, 40, 0.84) 0%, rgba(8, 21, 29, 0.90) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.22);
   border-radius: 14px;
-  transition: border-color 120ms ease, transform 120ms ease, background 120ms ease;
+  transition:
+    border-color 140ms ease,
+    transform 140ms ease,
+    background 140ms ease,
+    box-shadow 140ms ease;
 }
 
 .dy-choice:not(:disabled):hover,
 .dy-choice:not(:disabled):focus-visible {
-  border-color: rgba(52, 211, 153, 0.75);
-  background: rgba(24, 56, 45, 0.95);
+  border-color: rgba(52, 211, 153, 0.78);
+  background: linear-gradient(155deg, rgba(17, 48, 49, 0.92) 0%, rgba(10, 29, 36, 0.96) 100%);
+  box-shadow:
+    0 10px 24px rgba(2, 12, 20, 0.48),
+    0 0 0 1px rgba(52, 211, 153, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
   transform: translateY(-1px);
 }
 
 .dy-choice:disabled {
   opacity: 0.42;
   cursor: not-allowed;
+}
+
+/* Broadcast Drama Banners (Trade Deadline / October Playoffs / Champions / Board Crisis) */
+.dy-broadcast-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  box-shadow: 0 18px 40px rgba(2, 6, 18, 0.56);
+}
+
+.dy-broadcast-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.08) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: dy-broadcast-sheen 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.dy-broadcast-deadline {
+  border: 1px solid rgba(251, 113, 133, 0.62);
+  background: linear-gradient(108deg, rgba(69, 10, 22, 0.90) 0%, rgba(30, 14, 24, 0.92) 55%, rgba(69, 26, 3, 0.88) 100%);
+  box-shadow:
+    0 16px 40px rgba(159, 18, 57, 0.28),
+    inset 0 1px 0 rgba(254, 205, 211, 0.22);
+}
+
+.dy-broadcast-playoff {
+  border: 1px solid rgba(251, 191, 36, 0.58);
+  background: linear-gradient(108deg, rgba(7, 36, 42, 0.92) 0%, rgba(12, 32, 54, 0.92) 55%, rgba(56, 36, 7, 0.90) 100%);
+  box-shadow:
+    0 16px 42px rgba(245, 158, 11, 0.22),
+    inset 0 1px 0 rgba(254, 240, 138, 0.25);
+}
+
+.dy-broadcast-champion {
+  border: 1px solid rgba(253, 224, 71, 0.78);
+  background: linear-gradient(112deg, rgba(66, 32, 6, 0.92) 0%, rgba(18, 35, 38, 0.92) 50%, rgba(92, 52, 8, 0.92) 100%);
+  box-shadow:
+    0 20px 52px rgba(245, 158, 11, 0.34),
+    0 0 0 1px rgba(253, 224, 71, 0.25),
+    inset 0 1px 0 rgba(254, 249, 195, 0.35);
+}
+
+.dy-broadcast-crisis {
+  border: 1px solid rgba(244, 63, 94, 0.65);
+  background: linear-gradient(108deg, rgba(58, 10, 20, 0.90) 0%, rgba(20, 12, 22, 0.92) 100%);
+  box-shadow: 0 14px 36px rgba(225, 29, 72, 0.24);
+}
+
+.dy-broadcast-board {
+  border: 1px solid rgba(251, 191, 36, 0.36);
+  background: linear-gradient(108deg, rgba(24, 22, 34, 0.88) 0%, rgba(11, 23, 33, 0.90) 100%);
+}
+
+.dy-broadcast-draft {
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: linear-gradient(108deg, rgba(8, 30, 48, 0.90) 0%, rgba(9, 25, 34, 0.92) 100%);
+}
+
+@keyframes dy-broadcast-sheen {
+  0%, 72% { transform: translateX(-120%); }
+  100% { transform: translateX(140%); }
+}
+
+@keyframes dy-live-blink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.82); }
+}
+
+.dy-live-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  animation: dy-live-blink 1.4s ease-in-out infinite;
 }
 
 /* The die rolls in briefly so the result lands rather than just appearing. */
@@ -80,13 +228,14 @@ body {
   width: 2.5rem;
   align-items: center;
   justify-content: center;
-  border-radius: 0.55rem;
-  border: 1px solid rgba(251, 191, 36, 0.55);
-  background: linear-gradient(160deg, #3f2a12 0%, #1a1208 100%);
+  border-radius: 0.6rem;
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  background: linear-gradient(160deg, #472e11 0%, #170f06 100%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(254, 240, 138, 0.3);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 1.1rem;
   font-weight: 800;
-  color: #fbbf24;
+  color: #fde047;
 }
 
 @keyframes dy-ball-pulse {
@@ -102,21 +251,27 @@ body {
   border-radius: 999px;
   background:
     radial-gradient(circle at 30% 30%, #fff7ed 0%, #f97316 45%, #9a3412 100%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2), 0 0 12px rgba(249, 115, 22, 0.45);
   animation: dy-ball-pulse 520ms ease-out;
 }
 
 .dy-diamond {
   background:
-    radial-gradient(ellipse 50% 35% at 50% 70%, rgba(52, 211, 153, 0.12), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 50% 65%, rgba(52, 211, 153, 0.14), transparent 72%),
     linear-gradient(135deg, transparent 48%, rgba(148, 163, 184, 0.08) 49%, rgba(148, 163, 184, 0.08) 51%, transparent 52%),
     linear-gradient(45deg, transparent 48%, rgba(148, 163, 184, 0.08) 49%, rgba(148, 163, 184, 0.08) 51%, transparent 52%);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dy-die,
-  .dy-ball { animation: none; }
-  .dy-choice:not(:disabled):hover { transform: none; }
+  .dy-ball,
+  .dy-live-dot,
+  .dy-broadcast-banner::after {
+    animation: none;
+  }
+  .dy-choice:not(:disabled):hover {
+    transform: none;
+  }
 }
 
 /* Scrollable career table on narrow screens without moving the page itself. */
@@ -128,10 +283,10 @@ body {
 /* War Room tactical operations grid pattern */
 .dy-tactical-grid {
   background-image:
-    radial-gradient(rgba(52, 211, 153, 0.06) 1px, transparent 1px),
-    radial-gradient(rgba(56, 189, 248, 0.04) 1px, transparent 1px);
-  background-size: 20px 20px;
-  background-position: 0 0, 10px 10px;
+    radial-gradient(rgba(52, 211, 153, 0.07) 1px, transparent 1px),
+    radial-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+  background-size: 22px 22px;
+  background-position: 0 0, 11px 11px;
 }
 
 /* Custom sleek tactical scrollbars */
@@ -141,28 +296,63 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(10, 20, 32, 0.65);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(71, 85, 105, 0.6);
+  background: rgba(71, 85, 105, 0.62);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.8);
+  background: rgba(100, 116, 139, 0.85);
 }
 
-
+/* Winter Meetings VIP Pass (background image applied via subpath-safe winterTicketStyle) */
 .winter-ticket {
-  display: flex; align-items: center; justify-content: space-between;
-  text-align: left; width: 100%; gap: 8px; cursor: pointer;
-  padding: 12px 18px; border-radius: 15px; color: #95ffe6;
-  background: linear-gradient(98deg,#074d48ee 10%,#08132580), url('/stadium-night.jpg') center 53% / cover;
-  border: 1px solid currentColor;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  width: 100%;
+  gap: 12px;
+  cursor: pointer;
+  padding: 14px 18px;
+  border-radius: 16px;
+  color: #a7f3d0;
+  border: 1px solid rgba(52, 211, 153, 0.52);
+  box-shadow:
+    0 14px 32px rgba(2, 12, 20, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
 }
-.winter-ticket strong { font-size: 20px; letter-spacing: .08em; }
-.winter-ticket small { display: block; font-size: 13px; color: #fff; text-shadow: 0 1px 4px #000; }
-.winter-ticket b { font-size: 24px; }
-.winter-ticket:hover { box-shadow: 0 0 15px #fcfcfc48; }
+
+.winter-ticket strong {
+  font-size: 19px;
+  letter-spacing: 0.08em;
+  color: #ecfdf5;
+}
+
+.winter-ticket small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: #d1fae5;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+}
+
+.winter-ticket b {
+  font-size: 22px;
+  color: #fbbf24;
+}
+
+.winter-ticket:hover {
+  border-color: rgba(251, 191, 36, 0.72);
+  box-shadow:
+    0 16px 38px rgba(16, 185, 129, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
+}

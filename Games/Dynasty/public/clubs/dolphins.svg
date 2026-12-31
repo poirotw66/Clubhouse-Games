@@ -1,26 +1,108 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <circle cx="32" cy="32" r="30" fill="#062012"/>
-  <path
-    d="M10 38c10-12 18-12 24-4 6-7 14-6 20 4-6 8-14 10-20 5-6 4-14 2-24-5Z"
-    fill="#22c55e"
-    opacity="0.95"
-  />
-  <path
-    d="M18 36c7-7 12-8 18-2"
-    fill="none"
-    stroke="#bbf7d0"
-    stroke-width="3"
-    stroke-linecap="round"
-    opacity="0.9"
-  />
-  <circle cx="44" cy="32" r="2.3" fill="#0f172a" opacity="0.9"/>
-  <path
-    d="M20 26c2-5 6-8 12-9-4 4-6 7-8 12"
-    fill="none"
-    stroke="#86efac"
-    stroke-width="3"
-    stroke-linecap="round"
-    opacity="0.85"
-  />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="cardBg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#083344"/>
+      <stop offset="100%" stop-color="#041926"/>
+    </radialGradient>
+    <linearGradient id="shieldFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0e7490"/>
+      <stop offset="55%" stop-color="#051d2b"/>
+      <stop offset="100%" stop-color="#050b14"/>
+    </linearGradient>
+    <linearGradient id="metalRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="28%" stop-color="#22d3ee"/>
+      <stop offset="68%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0%" y1="0%" x2="100%" y2="85%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+    <filter id="dropShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000000" flood-opacity="0.68"/>
+    </filter>
+    
+          <linearGradient id="dolBody" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#a5f3fc"/>
+            <stop offset="45%" stop-color="#06b6d4"/>
+            <stop offset="100%" stop-color="#0e7490"/>
+          </linearGradient>
+          <linearGradient id="dolWave" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#67e8f9"/>
+            <stop offset="100%" stop-color="#0284c7"/>
+          </linearGradient>
+          <linearGradient id="dolFoam" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ecfeff"/>
+            <stop offset="100%" stop-color="#38bdf8"/>
+          </linearGradient>
+        
+  </defs>
+  
+  <g filter="url(#dropShadow)">
+    <!-- Outer Metallic Beveled Athletic Shield -->
+    <path d="M256,34 L436,78 L420,282 C412,374 344,440 256,478 C168,440 100,374 92,282 L76,78 Z"
+          fill="url(#metalRim)"/>
+    <!-- Dark Chamfer Groove -->
+    <path d="M256,46 L424,87 L409,280 C402,366 338,427 256,464 C174,427 110,366 103,280 L88,87 Z"
+          fill="#060c17"/>
+    <!-- Inner Enamel Shield -->
+    <path d="M256,56 L414,95 L400,278 C393,358 333,416 256,451 C179,416 119,358 112,278 L98,95 Z"
+          fill="url(#shieldFill)" stroke="#22d3ee" stroke-width="2" stroke-opacity="0.55"/>
+    <!-- Subtle Vertical Jersey Pinstripes -->
+    <g opacity="0.10" stroke="#ffffff" stroke-width="3">
+      <line x1="156" y1="86" x2="156" y2="395"/>
+      <line x1="196" y1="74" x2="196" y2="425"/>
+      <line x1="236" y1="64" x2="236" y2="442"/>
+      <line x1="276" y1="64" x2="276" y2="442"/>
+      <line x1="316" y1="74" x2="316" y2="425"/>
+      <line x1="356" y1="86" x2="356" y2="395"/>
+    </g>
+    <!-- Diagonal Enamel Specular Highlight -->
+    <path d="M256,56 L414,95 L406,188 L104,264 L98,95 Z" fill="url(#gloss)"/>
+    <!-- Bespoke Mascot Emblem -->
+    
+          <!-- Dynamic Leaping Chrome-Aqua Dolphin & Ocean Wave Ring -->
+          <g transform="translate(256, 224)">
+            <!-- Ocean Ring + Baseball Seams -->
+            <circle cx="0" cy="4" r="88" fill="none" stroke="url(#dolWave)" stroke-width="14" stroke-dasharray="390 120" stroke-linecap="round" transform="rotate(-30)"/>
+            <!-- Foam Splash Arcs -->
+            <path d="M-86,44 Q-42,16 0,38 Q42,60 88,28 Q58,76 0,74 Q-54,74 -86,44 Z"
+                  fill="url(#dolFoam)" opacity="0.9"/>
+            <!-- Sleek Leaping Dolphin Body -->
+            <path d="M-82,42 C-76,-44 -14,-92 54,-78 C78,-73 96,-54 106,-42 C86,-42 74,-46 60,-42 C84,-24 88,10 66,36 C56,12 40,-10 12,-14 C-22,-18 -46,8 -48,40 L-24,62 L-58,58 L-84,80 L-76,48 Z"
+                  fill="url(#dolBody)" stroke="#ecfeff" stroke-width="3" stroke-linejoin="round"/>
+            <!-- Dorsal Fin -->
+            <path d="M-12,-66 C-10,-102 18,-108 26,-78 C12,-76 -2,-72 -12,-66 Z"
+                  fill="#0891b2" stroke="#cffafe" stroke-width="2.5"/>
+            <!-- Pectoral Fin -->
+            <path d="M6,-16 C-6,6 2,34 22,36 C16,18 20,2 28,-8 Z"
+                  fill="#06b6d4" stroke="#ecfeff" stroke-width="2"/>
+            <!-- Belly Highlight & Eye -->
+            <path d="M-38,24 C-32,-26 8,-52 54,-52" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+            <circle cx="52" cy="-58" r="5" fill="#082f49"/>
+            <circle cx="54" cy="-60" r="2" fill="#ffffff"/>
+            <!-- Baseball Sun Orb -->
+            <circle cx="0" cy="48" r="22" fill="#f8fafc" stroke="#22d3ee" stroke-width="3.5"/>
+            <path d="M-12,33 C-4,42 -4,54 -12,63 M12,33 C4,42 4,54 12,63" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="3,3"/>
+          </g>
+        
+    <!-- Championship Stars Top -->
+    <g fill="#cffafe" opacity="0.9">
+      <polygon points="256,70 259,78 268,78 261,83 263,91 256,86 249,91 251,83 244,78 253,78"/>
+      <polygon points="222,78 224,84 230,84 225,87 227,93 222,89 217,93 219,87 214,84 220,84" opacity="0.7"/>
+      <polygon points="290,78 292,84 298,84 293,87 295,93 290,89 285,93 287,87 282,84 288,84" opacity="0.7"/>
+    </g>
+    <!-- Metallic Bottom Ribbon Banner -->
+    <path d="M84,344 L428,344 L412,414 L256,436 L100,414 Z"
+          fill="#07101f" stroke="url(#metalRim)" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M96,352 L416,352 L404,406 L256,426 L108,406 Z"
+          fill="none" stroke="#22d3ee" stroke-width="1.5" stroke-opacity="0.5"/>
+    <text x="256" y="388" text-anchor="middle" fill="#f8fafc" font-size="37" font-weight="900" letter-spacing="5">新北海豚</text>
+    <text x="256" y="409" text-anchor="middle" fill="#cffafe" font-size="11" font-weight="800" letter-spacing="2.0" font-family="system-ui, sans-serif">NEW TAIPEI DOLPHINS</text>
+  </g>
 </svg>
-

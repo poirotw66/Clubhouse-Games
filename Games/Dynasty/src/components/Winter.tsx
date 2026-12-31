@@ -19,12 +19,13 @@ import {
   targetsByClub,
 } from '../game/winter';
 import type { Contract } from '../game/winter';
+import { clubCrestUrl } from '../utils/assetUrl';
 import './winter.css';
 
 const key = 'clubhouse:dynasty:winter:v1';
 const names = { draft: '選秀', trade: '交易', plan: '經營', review: '揭曉', end: '戰報' };
 const change = (n: number) => (n > 0 ? '+' + n : String(n));
-const badge = (id: string) => import.meta.env.BASE_URL + 'clubs/' + id + '.svg';
+const badge = (id: string) => clubCrestUrl(id, 'svg');
 
 function Jersey({ player }: { player: Contract }) {
   return (

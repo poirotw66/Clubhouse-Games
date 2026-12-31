@@ -36,8 +36,7 @@ import {
 import { PlayScreen } from './components/PlayScreen';
 import { SummaryScreen } from './components/SummaryScreen';
 import { TitleScreen } from './components/TitleScreen';
-
-const Winter = React.lazy(() => import('./components/Winter'));
+import Winter from './components/Winter';
 
 type Screen = 'winter' | 'title' | 'play' | 'summary';
 

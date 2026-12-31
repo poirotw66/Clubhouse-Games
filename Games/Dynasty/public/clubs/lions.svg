@@ -1,20 +1,112 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <circle cx="32" cy="32" r="30" fill="#0b3b1f"/>
-  <path
-    d="M32 12c12 0 17 10 17 17 0 13-9 24-17 24S15 42 15 29c0-7 5-17 17-17Z"
-    fill="#fbbf24"
-    opacity="0.95"
-  />
-  <circle cx="23.5" cy="28" r="3.3" fill="#0f172a" opacity="0.9"/>
-  <circle cx="40.5" cy="28" r="3.3" fill="#0f172a" opacity="0.9"/>
-  <path d="M26 36c3 3 9 3 12 0" fill="none" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round"/>
-  <path
-    d="M18 26c-2-10 4-17 14-17M46 26c2-10-4-17-14-17"
-    fill="none"
-    stroke="#111827"
-    stroke-width="2.2"
-    stroke-linecap="round"
-    opacity="0.55"
-  />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="cardBg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#172554"/>
+      <stop offset="100%" stop-color="#0a1630"/>
+    </radialGradient>
+    <linearGradient id="shieldFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="55%" stop-color="#0b1530"/>
+      <stop offset="100%" stop-color="#050b14"/>
+    </linearGradient>
+    <linearGradient id="metalRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="28%" stop-color="#fbbf24"/>
+      <stop offset="68%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0%" y1="0%" x2="100%" y2="85%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+    <filter id="dropShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000000" flood-opacity="0.68"/>
+    </filter>
+    
+          <linearGradient id="lionsGold" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="45%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+          <linearGradient id="lionsFace" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#fde68a"/>
+            <stop offset="55%" stop-color="#d97706"/>
+            <stop offset="100%" stop-color="#78350f"/>
+          </linearGradient>
+        
+  </defs>
+  
+  <g filter="url(#dropShadow)">
+    <!-- Outer Metallic Beveled Athletic Shield -->
+    <path d="M256,34 L436,78 L420,282 C412,374 344,440 256,478 C168,440 100,374 92,282 L76,78 Z"
+          fill="url(#metalRim)"/>
+    <!-- Dark Chamfer Groove -->
+    <path d="M256,46 L424,87 L409,280 C402,366 338,427 256,464 C174,427 110,366 103,280 L88,87 Z"
+          fill="#060c17"/>
+    <!-- Inner Enamel Shield -->
+    <path d="M256,56 L414,95 L400,278 C393,358 333,416 256,451 C179,416 119,358 112,278 L98,95 Z"
+          fill="url(#shieldFill)" stroke="#f59e0b" stroke-width="2" stroke-opacity="0.55"/>
+    <!-- Subtle Vertical Jersey Pinstripes -->
+    <g opacity="0.10" stroke="#ffffff" stroke-width="3">
+      <line x1="156" y1="86" x2="156" y2="395"/>
+      <line x1="196" y1="74" x2="196" y2="425"/>
+      <line x1="236" y1="64" x2="236" y2="442"/>
+      <line x1="276" y1="64" x2="276" y2="442"/>
+      <line x1="316" y1="74" x2="316" y2="425"/>
+      <line x1="356" y1="86" x2="356" y2="395"/>
+    </g>
+    <!-- Diagonal Enamel Specular Highlight -->
+    <path d="M256,56 L414,95 L406,188 L104,264 L98,95 Z" fill="url(#gloss)"/>
+    <!-- Bespoke Mascot Emblem -->
+    
+          <!-- Stylized Heraldic Roaring Lion Crown Crest -->
+          <g transform="translate(256, 224)">
+            <!-- Radiant Mane Spikes -->
+            <path d="M0,-108 L22,-84 L52,-98 L58,-68 L90,-72 L82,-40 L108,-28 L88,0 L104,28 L76,42 L82,74 L50,72 L36,102 L0,86 L-36,102 L-50,72 L-82,74 L-76,42 L-104,28 L-88,0 L-108,-28 L-82,-40 L-90,-72 L-58,-68 L-52,-98 L-22,-84 Z"
+                  fill="url(#lionsGold)" stroke="#451a03" stroke-width="4" stroke-linejoin="round"/>
+            <!-- Inner Mane Shadow -->
+            <path d="M0,-84 L18,-66 L42,-74 L46,-50 L70,-52 L62,-26 L82,-16 L66,6 L76,30 L52,40 L54,62 L30,58 L18,78 L0,66 L-18,78 L-30,58 L-54,62 L-52,40 L-76,30 L-66,6 L-82,-16 L-62,-26 L-70,-52 L-46,-50 L-42,-74 L-18,-66 Z"
+                  fill="#92400e" opacity="0.55"/>
+            <!-- Sculpted Lion Face Shield -->
+            <path d="M0,-62 C36,-62 56,-36 54,-4 C52,24 38,48 0,66 C-38,48 -52,24 -54,-4 C-56,-36 -36,-62 0,-62 Z"
+                  fill="url(#lionsFace)" stroke="#fef3c7" stroke-width="3"/>
+            <!-- Brow Ridge & Fierce Eyes -->
+            <path d="M-40,-18 L-10,-8 L-14,4 L-38,-2 Z" fill="#0f172a"/>
+            <path d="M40,-18 L10,-8 L14,4 L38,-2 Z" fill="#0f172a"/>
+            <polygon points="-32,-12 -15,-7 -20,-1 -33,-5" fill="#fef08a"/>
+            <polygon points="32,-12 15,-7 20,-1 33,-5" fill="#fef08a"/>
+            <!-- Nose Bridge & Muzzle -->
+            <path d="M-9,-18 L9,-18 L6,12 L0,20 L-6,12 Z" fill="#b45309"/>
+            <polygon points="-16,12 16,12 0,26" fill="#0f172a"/>
+            <!-- Roaring Jaw & Fangs -->
+            <path d="M-24,26 Q0,16 24,26 Q18,52 0,56 Q-18,52 -24,26 Z" fill="#1e1b4b" stroke="#fbbf24" stroke-width="2.5"/>
+            <polygon points="-15,25 -9,25 -12,40" fill="#fffbeb"/>
+            <polygon points="15,25 9,25 12,40" fill="#fffbeb"/>
+            <path d="M-12,44 Q0,38 12,44 Q0,52 -12,44 Z" fill="#ef4444"/>
+            <!-- Royal Crown Atop -->
+            <path d="M-38,-72 L-46,-108 L-18,-90 L0,-118 L18,-90 L46,-108 L38,-72 Z"
+                  fill="url(#lionsGold)" stroke="#fffbeb" stroke-width="2.5" stroke-linejoin="round"/>
+            <circle cx="0" cy="-120" r="5" fill="#fffbeb"/>
+            <circle cx="-46" cy="-110" r="4" fill="#fde68a"/>
+            <circle cx="46" cy="-110" r="4" fill="#fde68a"/>
+          </g>
+        
+    <!-- Championship Stars Top -->
+    <g fill="#fde68a" opacity="0.9">
+      <polygon points="256,70 259,78 268,78 261,83 263,91 256,86 249,91 251,83 244,78 253,78"/>
+      <polygon points="222,78 224,84 230,84 225,87 227,93 222,89 217,93 219,87 214,84 220,84" opacity="0.7"/>
+      <polygon points="290,78 292,84 298,84 293,87 295,93 290,89 285,93 287,87 282,84 288,84" opacity="0.7"/>
+    </g>
+    <!-- Metallic Bottom Ribbon Banner -->
+    <path d="M84,344 L428,344 L412,414 L256,436 L100,414 Z"
+          fill="#07101f" stroke="url(#metalRim)" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M96,352 L416,352 L404,406 L256,426 L108,406 Z"
+          fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-opacity="0.5"/>
+    <text x="256" y="388" text-anchor="middle" fill="#f8fafc" font-size="37" font-weight="900" letter-spacing="5">南方猛獅</text>
+    <text x="256" y="409" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="800" letter-spacing="2.0" font-family="system-ui, sans-serif">SOUTHERN LIONS</text>
+  </g>
 </svg>
-

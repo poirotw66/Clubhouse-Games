@@ -1,28 +1,107 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <circle cx="32" cy="32" r="30" fill="#061a2d"/>
-  <circle cx="32" cy="28" r="14" fill="none" stroke="#93c5fd" stroke-width="4" opacity="0.95"/>
-  <path
-    d="M14 30c6-9 13-12 18-12-6 4-10 10-12 18-2-1-4-2-6-6Z"
-    fill="#93c5fd"
-    opacity="0.9"
-  />
-  <path
-    d="M50 30c-6-9-13-12-18-12 6 4 10 10 12 18 2-1 4-2 6-6Z"
-    fill="#93c5fd"
-    opacity="0.9"
-  />
-  <path
-    d="M23 38c3-4 6-6 9-6s6 2 9 6"
-    fill="none"
-    stroke="#e0f2fe"
-    stroke-width="3"
-    stroke-linecap="round"
-    opacity="0.9"
-  />
-  <path
-    d="M26 40c1 3 3 6 6 6s5-3 6-6"
-    fill="#93c5fd"
-    opacity="0.8"
-  />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="cardBg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#0c2d57"/>
+      <stop offset="100%" stop-color="#08182e"/>
+    </radialGradient>
+    <linearGradient id="shieldFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0369a1"/>
+      <stop offset="55%" stop-color="#081c3a"/>
+      <stop offset="100%" stop-color="#050b14"/>
+    </linearGradient>
+    <linearGradient id="metalRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="28%" stop-color="#7dd3fc"/>
+      <stop offset="68%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0%" y1="0%" x2="100%" y2="85%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+    <filter id="dropShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000000" flood-opacity="0.68"/>
+    </filter>
+    
+          <linearGradient id="angelHalo" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#f59e0b"/>
+            <stop offset="50%" stop-color="#fef08a"/>
+            <stop offset="100%" stop-color="#f59e0b"/>
+          </linearGradient>
+          <linearGradient id="angelWing" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="55%" stop-color="#bae6fd"/>
+            <stop offset="100%" stop-color="#0284c7"/>
+          </linearGradient>
+          <radialGradient id="angelBall" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="70%" stop-color="#e2e8f0"/>
+            <stop offset="100%" stop-color="#94a3b8"/>
+          </radialGradient>
+        
+  </defs>
+  
+  <g filter="url(#dropShadow)">
+    <!-- Outer Metallic Beveled Athletic Shield -->
+    <path d="M256,34 L436,78 L420,282 C412,374 344,440 256,478 C168,440 100,374 92,282 L76,78 Z"
+          fill="url(#metalRim)"/>
+    <!-- Dark Chamfer Groove -->
+    <path d="M256,46 L424,87 L409,280 C402,366 338,427 256,464 C174,427 110,366 103,280 L88,87 Z"
+          fill="#060c17"/>
+    <!-- Inner Enamel Shield -->
+    <path d="M256,56 L414,95 L400,278 C393,358 333,416 256,451 C179,416 119,358 112,278 L98,95 Z"
+          fill="url(#shieldFill)" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.55"/>
+    <!-- Subtle Vertical Jersey Pinstripes -->
+    <g opacity="0.10" stroke="#ffffff" stroke-width="3">
+      <line x1="156" y1="86" x2="156" y2="395"/>
+      <line x1="196" y1="74" x2="196" y2="425"/>
+      <line x1="236" y1="64" x2="236" y2="442"/>
+      <line x1="276" y1="64" x2="276" y2="442"/>
+      <line x1="316" y1="74" x2="316" y2="425"/>
+      <line x1="356" y1="86" x2="356" y2="395"/>
+    </g>
+    <!-- Diagonal Enamel Specular Highlight -->
+    <path d="M256,56 L414,95 L406,188 L104,264 L98,95 Z" fill="url(#gloss)"/>
+    <!-- Bespoke Mascot Emblem -->
+    
+          <!-- Celestial Spread Angel Wings + Halo + Baseball Core -->
+          <g transform="translate(256, 228)">
+            <!-- Golden Halo -->
+            <ellipse cx="0" cy="-94" rx="52" ry="13" fill="none" stroke="url(#angelHalo)" stroke-width="9"/>
+            <ellipse cx="0" cy="-94" rx="52" ry="13" fill="none" stroke="#fffbeb" stroke-width="2" opacity="0.8"/>
+            <!-- Left Wing Feathers -->
+            <path d="M-24,18 C-78,10 -122,-22 -136,-72 C-102,-62 -76,-48 -54,-30 C-94,-32 -120,-18 -126,-2 C-92,-4 -68,2 -46,12 C-84,14 -106,28 -110,44 C-78,40 -52,38 -30,36 C-62,48 -78,64 -76,78 C-46,68 -24,56 -12,44 Z"
+                  fill="url(#angelWing)" stroke="#e0f2fe" stroke-width="2.5" stroke-linejoin="round"/>
+            <!-- Right Wing Feathers -->
+            <path d="M24,18 C78,10 122,-22 136,-72 C102,-62 76,-48 54,-30 C94,-32 120,-18 126,-2 C92,-4 68,2 46,12 C84,14 106,28 110,44 C78,40 52,38 30,36 C62,48 78,64 76,78 C46,68 24,56 12,44 Z"
+                  fill="url(#angelWing)" stroke="#e0f2fe" stroke-width="2.5" stroke-linejoin="round"/>
+            <!-- Center Baseball Crest -->
+            <circle cx="0" cy="6" r="46" fill="url(#angelBall)" stroke="#fbbf24" stroke-width="4.5"/>
+            <path d="M-28,-30 C-8,-12 -8,24 -28,42" fill="none" stroke="#ef4444" stroke-width="3.5" stroke-dasharray="6,5" stroke-linecap="round"/>
+            <path d="M28,-30 C8,-12 8,24 28,42" fill="none" stroke="#ef4444" stroke-width="3.5" stroke-dasharray="6,5" stroke-linecap="round"/>
+            <!-- Monogram A Star -->
+            <path d="M0,-28 L22,26 L10,26 L5,12 L-5,12 L-10,26 L-22,26 Z M0,-8 L-4,4 L4,4 Z"
+                  fill="#0369a1" stroke="#fff" stroke-width="1.5"/>
+            <!-- Starburst top -->
+            <polygon points="0,-64 5,-50 19,-46 5,-42 0,-28 -5,-42 -19,-46 -5,-50" fill="#fef08a"/>
+          </g>
+        
+    <!-- Championship Stars Top -->
+    <g fill="#e0f2fe" opacity="0.9">
+      <polygon points="256,70 259,78 268,78 261,83 263,91 256,86 249,91 251,83 244,78 253,78"/>
+      <polygon points="222,78 224,84 230,84 225,87 227,93 222,89 217,93 219,87 214,84 220,84" opacity="0.7"/>
+      <polygon points="290,78 292,84 298,84 293,87 295,93 290,89 285,93 287,87 282,84 288,84" opacity="0.7"/>
+    </g>
+    <!-- Metallic Bottom Ribbon Banner -->
+    <path d="M84,344 L428,344 L412,414 L256,436 L100,414 Z"
+          fill="#07101f" stroke="url(#metalRim)" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M96,352 L416,352 L404,406 L256,426 L108,406 Z"
+          fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.5"/>
+    <text x="256" y="388" text-anchor="middle" fill="#f8fafc" font-size="37" font-weight="900" letter-spacing="5">桃園天使</text>
+    <text x="256" y="409" text-anchor="middle" fill="#e0f2fe" font-size="11" font-weight="800" letter-spacing="2.0" font-family="system-ui, sans-serif">TAOYUAN ANGELS</text>
+  </g>
 </svg>
-

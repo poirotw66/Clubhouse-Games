@@ -9,6 +9,7 @@ import {
   getSalaryCapRadar,
   getTenureTimeline,
 } from '../game/warRoomStats';
+import { publicAsset } from '../utils/assetUrl';
 
 interface Props {
   state: GameState;
@@ -23,17 +24,17 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
   const farmChart = getFarmDepthChart(team);
 
   return (
-    <aside className={`flex flex-col gap-4 ${className}`} aria-label="球團戰略情報沙盤">
+    <aside className={`flex flex-col gap-4 dy-tabular ${className}`} aria-label="球團戰略情報沙盤">
       {/* 1. 十年王朝戰略沙盤 */}
-      <section className="dy-card p-4 border border-emerald-500/25 shadow-lg bg-slate-900/85">
+      <section className="dy-card p-4 border-emerald-500/30">
         <div className="flex items-center justify-between border-b border-slate-700/60 pb-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="dy-live-dot bg-emerald-400" />
             <h2 className="text-xs font-black tracking-wider uppercase text-emerald-300">
               十年王朝戰略沙盤
             </h2>
           </div>
-          <span className="font-mono text-[11px] font-bold text-slate-400">
+          <span className="font-mono text-[11px] font-bold text-slate-300">
             {Math.min(state.seasonIndex + 1, 10)} / 10 年
           </span>
         </div>
@@ -43,36 +44,35 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
         </p>
 
         {/* 10-Year Timeline Grid */}
-        <div className="mt-3 grid grid-cols-5 gap-1.5 sm:grid-cols-5">
+        <div className="mt-3 grid grid-cols-5 gap-1.5">
           {timeline.map((slot) => {
             const isCompleted = slot.status === 'completed' && slot.record;
             const isCurrent = slot.status === 'current';
-            const isFuture = slot.status === 'future';
 
-            let borderClass = 'border-slate-800 bg-slate-900/50 text-slate-600';
+            let borderClass = 'border-slate-800/90 bg-slate-950/50 text-slate-500';
             let statusPill = '未開始';
-            let pillColor = 'text-slate-600 bg-slate-800/40';
+            let pillColor = 'text-slate-500 bg-slate-800/50';
 
             if (isCompleted && slot.record) {
               const wonTitle = slot.record.playoffResult === '總冠軍';
               const madePlayoffs = slot.record.playoffResult !== '未晉級';
               if (wonTitle) {
-                borderClass = 'border-amber-400/80 bg-amber-950/40 text-amber-200';
+                borderClass = 'border-amber-400/80 bg-amber-950/45 text-amber-200 shadow-sm shadow-amber-500/20';
                 statusPill = '🏆 總冠軍';
-                pillColor = 'text-amber-300 bg-amber-900/60';
+                pillColor = 'text-amber-200 bg-amber-900/70';
               } else if (madePlayoffs) {
-                borderClass = 'border-sky-400/60 bg-sky-950/30 text-sky-200';
+                borderClass = 'border-sky-400/60 bg-sky-950/35 text-sky-200';
                 statusPill = slot.record.playoffResult === '總冠軍賽敗' ? '🥈 決賽' : '🥉 準決';
-                pillColor = 'text-sky-300 bg-sky-900/50';
+                pillColor = 'text-sky-200 bg-sky-900/55';
               } else {
-                borderClass = 'border-slate-700 bg-slate-800/60 text-slate-300';
+                borderClass = 'border-slate-700/80 bg-slate-900/65 text-slate-300';
                 statusPill = '例行賽';
-                pillColor = 'text-slate-400 bg-slate-800';
+                pillColor = 'text-slate-300 bg-slate-800/90';
               }
             } else if (isCurrent) {
-              borderClass = 'border-emerald-400 ring-2 ring-emerald-400/30 bg-emerald-950/40 text-emerald-200';
+              borderClass = 'border-emerald-400 ring-2 ring-emerald-400/30 bg-emerald-950/45 text-emerald-200';
               statusPill = '進行中';
-              pillColor = 'text-emerald-300 bg-emerald-900/70 animate-pulse';
+              pillColor = 'text-emerald-200 bg-emerald-900/80';
             }
 
             return (
@@ -80,20 +80,20 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
                 key={slot.yearIndex}
                 className={`flex flex-col justify-between rounded-lg border p-1.5 text-center transition-all ${borderClass}`}
               >
-                <div className="flex items-center justify-between text-[10px]">
-                  <span className="font-mono font-bold">第{slot.yearIndex + 1}年</span>
-                  <span className="font-mono text-[9px] opacity-70">{slot.year}</span>
+                <div className="flex flex-col items-center leading-tight">
+                  <span className="whitespace-nowrap font-mono text-[10px] font-bold">第{slot.yearIndex + 1}年</span>
+                  <span className="font-mono text-[9px] opacity-65">{slot.year}</span>
                 </div>
 
                 <div className="my-1">
-                  <span className={`inline-block rounded px-1 py-0.5 text-[9px] font-semibold ${pillColor}`}>
+                  <span className={`inline-block rounded px-1 py-0.5 text-[9px] font-bold ${pillColor}`}>
                     {statusPill}
                   </span>
                 </div>
 
                 {isCompleted && slot.record ? (
                   <div className="text-[9px] font-mono leading-tight">
-                    <p className="text-slate-300 font-bold">{slot.record.wins}勝{slot.record.losses}敗</p>
+                    <p className="text-slate-200 font-bold">{slot.record.wins}勝{slot.record.losses}敗</p>
                     <p className={slot.record.net >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
                       {slot.record.net >= 0 ? '+' : ''}{formatMoney(slot.record.net)}
                     </p>
@@ -114,21 +114,28 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
       </section>
 
       {/* 2. 董事會信任與期望值天秤 */}
-      <section className="dy-card p-4 border border-slate-700/70 bg-slate-900/85">
-        <div className="flex items-baseline justify-between border-b border-slate-700/60 pb-2">
-          <div className="flex items-center gap-1.5">
-            <span className="text-sm">⚖️</span>
-            <h2 className="text-xs font-black tracking-wider uppercase text-slate-200">
-              董事會信任與期望值天秤
-            </h2>
+      <section className={`dy-card p-4 ${trustStatus.isDanger ? 'border-rose-500/60' : ''}`}>
+        <div className="flex items-center justify-between border-b border-slate-700/60 pb-2.5">
+          <div className="flex items-center gap-2.5">
+            <img
+              src={publicAsset('staff/owner.jpg')}
+              alt="球團董事長"
+              className="h-9 w-9 rounded-full border border-amber-400/50 object-cover shadow"
+            />
+            <div>
+              <h2 className="text-xs font-black tracking-wider uppercase text-slate-100">
+                董事會信任與期望值
+              </h2>
+              <p className="font-mono text-[9.5px] text-slate-400">CHAIRMAN BOARDROOM</p>
+            </div>
           </div>
           <span
             className={`font-mono text-sm font-extrabold ${
               trustStatus.isDanger
                 ? 'text-rose-400'
                 : trustStatus.trust < 40
-                ? 'text-amber-400'
-                : 'text-emerald-300'
+                  ? 'text-amber-400'
+                  : 'text-emerald-300'
             }`}
           >
             {trustStatus.trust} / 100
@@ -137,15 +144,14 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
 
         {/* Visual Trust Meter Scale */}
         <div className="mt-3">
-          <div className="flex justify-between text-[10px] text-slate-500 font-mono mb-1">
-            <span className="text-rose-400 font-semibold">危險警戒 (&lt;20)</span>
-            <span className="text-amber-400">平穩觀察 (20–59)</span>
-            <span className="text-emerald-400">充分授權 (≥60)</span>
+          <div className="mb-1 flex justify-between font-mono text-[10px] text-slate-400">
+            <span className="font-semibold text-rose-400">危險 (&lt;20)</span>
+            <span className="text-amber-300">觀察 (20–59)</span>
+            <span className="text-emerald-400">授權 (≥60)</span>
           </div>
-          <div className="relative h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
-            {/* Red Danger Threshold marker */}
+          <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-slate-800/90">
             <div
-              className="absolute top-0 bottom-0 left-[20%] w-0.5 bg-rose-500/80 z-10"
+              className="absolute bottom-0 left-[20%] top-0 z-10 w-0.5 bg-rose-500/90"
               title="解僱危險門檻 (20)"
             />
             <div
@@ -155,43 +161,41 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
                 background: trustStatus.isDanger
                   ? 'linear-gradient(90deg, #ef4444 0%, #dc2626 100%)'
                   : trustStatus.trust < 40
-                  ? 'linear-gradient(90deg, #f59e0b 0%, #d97706 100%)'
-                  : 'linear-gradient(90deg, #10b981 0%, #059669 100%)',
+                    ? 'linear-gradient(90deg, #f59e0b 0%, #d97706 100%)'
+                    : 'linear-gradient(90deg, #10b981 0%, #34d399 100%)',
               }}
             />
           </div>
         </div>
 
-        {/* Threat Warning Callout */}
         {trustStatus.isDanger && (
-          <div className="mt-2.5 rounded-lg border border-rose-500/60 bg-rose-950/60 p-2 text-rose-200 text-xs">
-            <p className="font-bold flex items-center gap-1">
+          <div className="mt-2.5 rounded-xl border border-rose-500/60 bg-rose-950/65 p-2.5 text-xs text-rose-200">
+            <p className="flex items-center gap-1.5 font-bold">
               <span>🚨</span>
               <span>{trustStatus.threatDescription}</span>
             </p>
           </div>
         )}
 
-        {/* Current Expectation Card */}
-        <div className="mt-3 rounded-lg bg-slate-950/60 border border-slate-800 p-2.5">
+        <div className="mt-3 rounded-xl border border-slate-800 bg-slate-950/65 p-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] text-slate-500">本季董事會承諾目標</span>
+            <span className="text-[10px] text-slate-400">本季董事會承諾目標</span>
             <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-xs font-bold text-emerald-300">
               {EXPECTATIONS[trustStatus.expectation].label}
             </span>
           </div>
-          <p className="mt-1 text-xs text-slate-300 leading-snug">
+          <p className="mt-1 text-xs leading-snug text-slate-300">
             {trustStatus.expectationDemand}
           </p>
         </div>
       </section>
 
       {/* 3. 薪資空間與豪華稅雷達 */}
-      <section className="dy-card p-4 border border-slate-700/70 bg-slate-900/85">
+      <section className="dy-card p-4">
         <div className="flex items-baseline justify-between border-b border-slate-700/60 pb-2">
           <div className="flex items-center gap-1.5">
             <span className="text-sm">📊</span>
-            <h2 className="text-xs font-black tracking-wider uppercase text-slate-200">
+            <h2 className="text-xs font-black tracking-wider uppercase text-slate-100">
               薪資空間與豪華稅雷達
             </h2>
           </div>
@@ -200,15 +204,14 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
           </span>
         </div>
 
-        {/* Cap Meter Bar */}
         <div className="mt-3">
-          <div className="flex justify-between text-[11px] mb-1">
+          <div className="mb-1 flex justify-between text-[11px]">
             <span className="text-slate-400">目前一軍薪資總額</span>
-            <span className={`font-mono font-bold ${capRadar.isOverCap ? 'text-amber-400' : 'text-slate-200'}`}>
+            <span className={`font-mono font-bold ${capRadar.isOverCap ? 'text-amber-300' : 'text-slate-100'}`}>
               {formatMoney(capRadar.payroll)}
             </span>
           </div>
-          <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800/90">
             <div
               className="h-full rounded-full transition-all duration-500"
               style={{
@@ -221,24 +224,23 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
           </div>
         </div>
 
-        {/* Luxury Tax Details */}
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-          <div className="rounded-lg bg-slate-950/60 p-2 border border-slate-800/80">
-            <p className="text-[10px] text-slate-500">
+          <div className="rounded-xl border border-slate-800/80 bg-slate-950/65 p-2">
+            <p className="text-[10px] text-slate-400">
               {capRadar.isOverCap ? '超過薪資上限' : '剩餘薪資空間'}
             </p>
             <p
-              className={`font-mono font-bold mt-0.5 ${
-                capRadar.isOverCap ? 'text-amber-400' : 'text-emerald-300'
+              className={`mt-0.5 font-mono font-bold ${
+                capRadar.isOverCap ? 'text-amber-300' : 'text-emerald-300'
               }`}
             >
               {capRadar.isOverCap ? `+${formatMoney(capRadar.overCap)}` : formatMoney(capRadar.cap - capRadar.payroll)}
             </p>
           </div>
-          <div className="rounded-lg bg-slate-950/60 p-2 border border-slate-800/80">
-            <p className="text-[10px] text-slate-500">季末預估累進豪華稅</p>
+          <div className="rounded-xl border border-slate-800/80 bg-slate-950/65 p-2">
+            <p className="text-[10px] text-slate-400">季末預估豪華稅</p>
             <p
-              className={`font-mono font-bold mt-0.5 ${
+              className={`mt-0.5 font-mono font-bold ${
                 capRadar.luxuryTax > 0 ? 'text-rose-400' : 'text-slate-400'
               }`}
             >
@@ -247,9 +249,8 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
           </div>
         </div>
 
-        {/* Cash Cushion & Bankruptcy Safety */}
-        <div className="mt-2.5 rounded-lg bg-slate-950/60 p-2.5 border border-slate-800/80">
-          <div className="flex justify-between items-center text-xs">
+        <div className="mt-2.5 rounded-xl border border-slate-800/80 bg-slate-950/65 p-2.5">
+          <div className="flex items-center justify-between text-xs">
             <span className="text-slate-400">目前資金儲備</span>
             <span
               className={`font-mono font-bold ${
@@ -259,7 +260,7 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
               {formatMoney(capRadar.cash)}
             </span>
           </div>
-          <div className="mt-1 flex justify-between text-[10px] text-slate-500 font-mono">
+          <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-500">
             <span>破產防線：−5,000 萬</span>
             <span>安全墊：{formatMoney(capRadar.bankruptcyBuffer)}</span>
           </div>
@@ -267,32 +268,38 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
       </section>
 
       {/* 4. 農場新秀星級潛力熱圖 */}
-      <section className="dy-card p-4 border border-slate-700/70 bg-slate-900/85">
-        <div className="flex items-baseline justify-between border-b border-slate-700/60 pb-2">
-          <div className="flex items-center gap-1.5">
-            <span className="text-sm">🌱</span>
-            <h2 className="text-xs font-black tracking-wider uppercase text-slate-200">
-              農場新秀星級潛力圖
-            </h2>
+      <section className="dy-card p-4">
+        <div className="flex items-center justify-between border-b border-slate-700/60 pb-2.5">
+          <div className="flex items-center gap-2.5">
+            <img
+              src={publicAsset('staff/scout.jpg')}
+              alt="首席球探長"
+              className="h-9 w-9 rounded-full border border-sky-400/50 object-cover shadow"
+            />
+            <div>
+              <h2 className="text-xs font-black tracking-wider uppercase text-slate-100">
+                農場新秀潛力雷達
+              </h2>
+              <p className="font-mono text-[9.5px] text-slate-400">SCOUTING PIPELINE</p>
+            </div>
           </div>
-          <span className="font-mono text-xs font-bold text-emerald-400">
-            農場 Lv.{state.farmLevel}
+          <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-xs font-bold text-emerald-300">
+            Lv.{state.farmLevel}
           </span>
         </div>
 
-        {/* Position Breakdown Pills */}
         <div className="mt-3 grid grid-cols-4 gap-1.5 text-center">
           {farmChart.groups.map((grp) => (
             <div
               key={grp.position}
-              className="rounded-lg bg-slate-950/60 p-1.5 border border-slate-800"
+              className="rounded-lg border border-slate-800 bg-slate-950/65 p-1.5"
             >
-              <p className="text-[10px] text-slate-500">{grp.label}</p>
-              <p className="font-mono text-xs font-bold text-slate-200 mt-0.5">
+              <p className="text-[10px] text-slate-400">{grp.label}</p>
+              <p className="mt-0.5 font-mono text-xs font-bold text-slate-100">
                 {grp.count} 人
               </p>
               <p
-                className="text-[9px] font-mono mt-0.5"
+                className="mt-0.5 font-mono text-[9px] font-bold"
                 style={{ color: gradeColor(grp.averagePotentialHigh) }}
               >
                 頂級~{grade(grp.averagePotentialHigh)}
@@ -301,9 +308,8 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
           ))}
         </div>
 
-        {/* Top Prospects Spotlight */}
         <div className="mt-3">
-          <p className="text-[10px] text-slate-500 font-semibold tracking-wider">重點潛力新秀梯隊</p>
+          <p className="text-[10px] font-semibold tracking-wider text-slate-400">重點潛力新秀梯隊</p>
           <div className="mt-1.5 space-y-1.5">
             {team.players
               .filter((p) => p.level === 'farm')
@@ -314,22 +320,22 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
                 return (
                   <div
                     key={prospect.id}
-                    className="flex items-center justify-between rounded bg-slate-950/40 px-2 py-1 text-xs border border-slate-800/60"
+                    className="flex items-center justify-between rounded-lg border border-slate-800/70 bg-slate-950/50 px-2.5 py-1.5 text-xs"
                   >
                     <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-slate-200">{prospect.name}</span>
-                      <span className="text-[10px] text-slate-500 font-mono">
+                      <span className="font-bold text-slate-100">{prospect.name}</span>
+                      <span className="font-mono text-[10px] text-slate-400">
                         {prospect.age}歲
                       </span>
                       {prospect.age <= 21 && (
-                        <span className="rounded bg-sky-950/80 px-1 text-[9px] text-sky-300 font-semibold">
+                        <span className="rounded bg-sky-950/90 px-1 text-[9px] font-semibold text-sky-300">
                           保護中
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-2 font-mono text-[11px]">
                       <span className="text-slate-400">目前 {grade(cur)}</span>
-                      <span className="text-sky-300 font-bold">
+                      <span className="font-bold text-sky-300">
                         潛力 {prospect.band.low}–{prospect.band.high}
                       </span>
                     </div>
@@ -337,13 +343,12 @@ export function StrategicWarRoom({ state, className = '' }: Props): React.ReactE
                 );
               })}
             {farmChart.totalFarm === 0 && (
-              <p className="text-xs text-slate-600">二軍農場目前無球員。</p>
+              <p className="text-xs text-slate-500">二軍農場目前無球員。</p>
             )}
           </div>
         </div>
 
-        {/* Protection Guideline Note */}
-        <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
+        <p className="mt-2.5 text-[10px] leading-relaxed text-slate-400">
           💡 農場鐵律：21 歲以下新秀過早升上一軍，該季成長量將折損 50%。耐心培育才能養成頂尖球星。
         </p>
       </section>
