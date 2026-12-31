@@ -175,7 +175,7 @@ const S_TIER_FOLDERS = new Set([
   'Puyo-Puyo', 'Cyber-Neon-Rush', 'Toy-Baseball', 'Coin-Cascade', 'Brick-Kart-Racing',
   'Roguelike-Snake', 'Block-the-smash', 'Clockwork-Keep', 'Cinder-Keep', 'Clip-Clop',
   'Wall-Flip', 'Tetris', 'Instant-Flash',
-  'Koi-Koi', 'Big-Two', 'Pick-Red', 'Mystery-Liquid-Sort',
+  'Koi-Koi', 'Big-Two', 'Pick-Red', 'Mystery-Liquid-Sort', 'Blackjack-main',
 ]);
 
 function generateSpotlightHtml() {

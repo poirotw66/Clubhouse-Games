@@ -113,11 +113,66 @@ import { TableDataDrawer } from './components/TableDataDrawer';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { useKeyboardControls } from './hooks/useKeyboardControls';
 import { getStreakPrestige } from './utils/telemetry';
+import { publicAsset } from './utils/assetUrl';
 import { motion, AnimatePresence, useReducedMotion, MotionConfig } from 'motion/react';
 
 const DecisionPractice = React.lazy(() => import('./components/DecisionPractice'));
 
 type TableMode = 'career' | 'daily' | 'tournament';
+
+interface DealerPersona {
+  name: string;
+  tier: string;
+  avatar: string;
+  ring: string;
+  glow: string;
+  accent: string;
+}
+
+function getDealerPersona(tableId: string, mode: TableMode): DealerPersona {
+  if (mode === 'tournament' || tableId === 'gold' || tableId === 'platinum' || tableId === 'highroller') {
+    return {
+      name: '維克多 · Victor',
+      tier: '金牌荷官 · VIP',
+      avatar: publicAsset('avatars/dealer-vip.jpg'),
+      ring: 'linear-gradient(135deg, #fef08a, #f59e0b, #78350f)',
+      glow: 'rgba(250, 204, 21, 0.45)',
+      accent: '#fde047',
+    };
+  }
+  if (mode === 'daily' || tableId === 'silver') {
+    return {
+      name: '薇薇安 · Vivian',
+      tier: '資深荷官 · PRO',
+      avatar: publicAsset('avatars/dealer-pro.jpg'),
+      ring: 'linear-gradient(135deg, #fda4af, #e11d48, #4c0519)',
+      glow: 'rgba(244, 63, 94, 0.4)',
+      accent: '#fda4af',
+    };
+  }
+  return {
+    name: '艾蓮娜 · Elena',
+    tier: '見習荷官 · LOUNGE',
+    avatar: publicAsset('avatars/dealer-novice.jpg'),
+    ring: 'linear-gradient(135deg, #bae6fd, #0284c7, #082f49)',
+    glow: 'rgba(56, 189, 248, 0.36)',
+    accent: '#7dd3fc',
+  };
+}
+
+interface JackpotCelebration {
+  id: number;
+  title: string;
+  sub: string;
+  variant: 'bj' | 'double';
+}
+
+const GOLD_SPARKS = [
+  { tx: '-165px', ty: '-95px' }, { tx: '-120px', ty: '-145px' }, { tx: '-55px', ty: '-160px' },
+  { tx: '45px', ty: '-165px' }, { tx: '125px', ty: '-140px' }, { tx: '175px', ty: '-85px' },
+  { tx: '-185px', ty: '25px' }, { tx: '-135px', ty: '95px' }, { tx: '-55px', ty: '120px' },
+  { tx: '60px', ty: '125px' }, { tx: '140px', ty: '95px' }, { tx: '185px', ty: '20px' },
+];
 
 const DAILY_TABLE: TableTier = {
   id: 'daily',
@@ -176,6 +231,7 @@ export default function App() {
   const [peekResolved, setPeekResolved] = useState(false);
   const [holeCardSuspense, setHoleCardSuspense] = useState(false);
   const [feltPulse, setFeltPulse] = useState(false);
+  const [celebration, setCelebration] = useState<JackpotCelebration | null>(null);
   const [betHistory, setBetHistory] = useState<BetSnapshot[]>([]);
   const [hintLabel, setHintLabel] = useState<string | null>(null);
   const [showRules, setShowRules] = useState(false);
@@ -1137,6 +1193,9 @@ export default function App() {
     : roundDelta > 0 ? 'win' : roundDelta < 0 ? 'lose' : 'push';
 
   useEffect(() => {
+    if (gameState === 'betting') {
+      setCelebration(null);
+    }
     if (gameState === 'gameOver' && prevGameStateRef.current !== 'gameOver') {
       setShowModes(false);
       const isNaturalBJ = playerHands.some(
@@ -1147,12 +1206,21 @@ export default function App() {
       );
 
       if (resultPrompt === 'win' && (isNaturalBJ || isDoubleWin)) {
-        // Natural Blackjack win or winning Double Down hand: celebratory impact
+        // Natural Blackjack win or winning Double Down hand: Vegas gold-burst celebration
         playWin();
         triggerChipFountain();
         shake(feltRef.current, 1.4);
         setFeltPulse(true);
-        setTimeout(() => setFeltPulse(false), 600);
+        setTimeout(() => setFeltPulse(false), 950);
+        setCelebration({
+          id: Date.now(),
+          title: isNaturalBJ ? 'BLACKJACK 21!' : 'DOUBLE DOWN WIN!',
+          sub: isNaturalBJ
+            ? `天生二十一點 · 爆金 +$${Math.max(0, roundDelta).toLocaleString()}`
+            : `雙倍加注制勝 · 淨贏 +$${Math.max(0, roundDelta).toLocaleString()}`,
+          variant: isNaturalBJ ? 'bj' : 'double',
+        });
+        setTimeout(() => setCelebration(null), 1650);
         haptic('win');
         setTimeout(() => haptic('impact'), 130);
       } else if (resultPrompt === 'win') {
@@ -1164,7 +1232,7 @@ export default function App() {
       }
     }
     prevGameStateRef.current = gameState;
-  }, [gameState, resultPrompt, playerHands, triggerChipFountain]);
+  }, [gameState, resultPrompt, playerHands, roundDelta, triggerChipFountain]);
 
   const isBankrupt = balance < table.minBet && gameState === 'betting' && !sessionResult;
 
@@ -1438,7 +1506,10 @@ export default function App() {
         )}
 
         {/* Inner Brass-Trimmed Emerald Baize Tabletop */}
-        <div className="flex-1 min-h-0 w-full rounded-[16px] sm:rounded-[22px] bj-felt-well relative overflow-hidden flex flex-col items-center justify-between px-2.5 py-2 sm:px-5 sm:py-3.5 md:px-6 md:py-4">
+        <div
+          className="flex-1 min-h-0 w-full rounded-[16px] sm:rounded-[22px] bj-felt-well relative overflow-hidden flex flex-col items-center justify-between px-2.5 py-2 sm:px-5 sm:py-3.5 md:px-6 md:py-4"
+          style={{ '--bj-felt-img': `url("${publicAsset('felt.jpg')}")` } as React.CSSProperties}
+        >
           {/* Dealer Hole Card Suspense Vignette */}
           <div
             className={`pointer-events-none absolute inset-0 z-30 transition-all duration-200 ease-out ${
@@ -1455,11 +1526,52 @@ export default function App() {
           <div
             className={`pointer-events-none absolute inset-0 z-20 rounded-[16px] sm:rounded-[22px] transition-all duration-300 ease-out ${
               feltPulse
-                ? 'opacity-100 ring-4 ring-[#e4c680]/70 shadow-[inset_0_0_80px_rgba(228,198,128,0.3)]'
+                ? 'opacity-100 ring-4 ring-[#fde047]/80 shadow-[inset_0_0_96px_rgba(250,204,21,0.38)]'
                 : 'opacity-0'
             }`}
             aria-hidden="true"
           />
+
+          {/* Blackjack 21 & Double-Down Gold-Burst Celebration Overlay */}
+          <AnimatePresence>
+            {celebration && (
+              <motion.div
+                key={celebration.id}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25 }}
+                className="bj-jackpot-overlay"
+                aria-hidden="true"
+              >
+                <div className="bj-jackpot-rays" />
+                {!reduceMotion &&
+                  GOLD_SPARKS.map((sp, idx) => (
+                    <span
+                      key={idx}
+                      className="bj-gold-spark"
+                      style={
+                        {
+                          '--tx': sp.tx,
+                          '--ty': sp.ty,
+                          animationDelay: `${(idx % 4) * 55}ms`,
+                        } as React.CSSProperties
+                      }
+                    />
+                  ))}
+                <motion.div
+                  initial={{ scale: 0.72, y: 18, opacity: 0 }}
+                  animate={{ scale: 1, y: 0, opacity: 1 }}
+                  exit={{ scale: 0.9, y: -12, opacity: 0 }}
+                  transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+                  className={`bj-jackpot-banner ${celebration.variant === 'double' ? 'is-double' : ''}`}
+                >
+                  <div className="bj-jackpot-title">{celebration.title}</div>
+                  <div className="bj-jackpot-sub">{celebration.sub}</div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Restrained Warm Top Bar */}
           <TableTopBar
@@ -1482,21 +1594,32 @@ export default function App() {
 
           {/* Serene Expansive Baize Felt Playfield */}
           <main data-phase={gameState} className="bj-playfield flex-1 min-h-0 w-full max-w-4xl flex flex-col items-center justify-between py-1.5 sm:py-3 relative z-10">
-            {/* Dealer Zone */}
+            {/* Dealer Zone with 3-Tier Illustrated Dealer Portrait */}
             <div className="flex flex-col items-center gap-1.5 sm:gap-2 shrink-0">
-              <div className="inline-flex items-center gap-2 bg-[#23150d]/85 px-3 py-1 rounded-full border border-[#c8a45c]/35 shadow-md">
-                <svg
-                  viewBox="0 0 24 24"
-                  className="w-3.5 h-3.5 text-[#e4c680] shrink-0"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M12 2.4C8.4 6.8 3.8 10.2 3.8 14c0 2.5 1.9 4.3 4.3 4.3 1.4 0 2.6-.6 3.3-1.6-.2 1.8-.9 3.3-2.3 4.4h5.8c-1.4-1.1-2.1-2.6-2.3-4.4.7 1 1.9 1.6 3.3 1.6 2.4 0 4.3-1.8 4.3-4.3 0-3.8-4.6-7.2-8.2-11.6z" />
-                </svg>
-                <span className="text-[#f3dfb4] tracking-[0.16em] text-xs font-bold">
-                  莊家 · 艾蓮娜
-                </span>
-              </div>
+              {(() => {
+                const dealer = getDealerPersona(table.id, tableMode);
+                const acting = gameState === 'dealerTurn' || holeCardSuspense;
+                return (
+                  <div
+                    className={`bj-dealer-pill ${acting ? 'is-acting' : ''}`}
+                    style={
+                      {
+                        '--dealer-ring': dealer.ring,
+                        '--dealer-glow': dealer.glow,
+                        '--dealer-accent': dealer.accent,
+                      } as React.CSSProperties
+                    }
+                  >
+                    <div className="bj-dealer-avatar">
+                      <img src={dealer.avatar} alt={dealer.name} />
+                    </div>
+                    <div className="bj-dealer-meta">
+                      <span className="bj-dealer-tier">{dealer.tier}</span>
+                      <span className="bj-dealer-name">{dealer.name}</span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {dealerCards.length > 0 ? (
                 <div
@@ -1600,10 +1723,10 @@ export default function App() {
                 <div className="flex items-center justify-center gap-5 sm:gap-7">
                   <div className="flex flex-col items-center gap-1">
                     <div
-                      className={`w-20 h-20 sm:w-24 sm:h-24 md:w-[6.5rem] md:h-[6.5rem] rounded-full border-2 border-dashed flex flex-col items-center justify-center transition-colors ${
+                      className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-dashed flex flex-col items-center justify-center transition-all ${
                         currentBet > 0
-                          ? 'border-[#e4c680]/75 bg-[#0a2c21]/70 shadow-[inset_0_0_24px_rgba(200,164,92,0.18)]'
-                          : 'border-[#c8a45c]/40 bg-[#09241b]/45'
+                          ? 'border-[#fde047]/80 bg-[#0a2f22]/78 bj-bet-circle-live'
+                          : 'border-[#c8a45c]/45 bg-[#09241b]/45'
                       }`}
                     >
                       {currentBet > 0 ? (

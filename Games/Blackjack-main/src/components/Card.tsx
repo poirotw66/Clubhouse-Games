@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Card as CardType, Suit } from '../types';
+import { publicAsset } from '../utils/assetUrl';
 
 interface CardProps {
   card: CardType;
@@ -54,37 +55,46 @@ export const Card: React.FC<CardProps> = ({ card }) => {
   if (card.isHidden) {
     return (
       <div
-        className="bj-hidden-card w-[4.6rem] h-[6.7rem] sm:w-[5.5rem] sm:h-[8rem] md:w-[6.25rem] md:h-[9rem] rounded-xl bg-[#faf6ee] p-[4px] sm:p-[5px] shadow-xl touch-manipulation select-none"
+        className="bj-hidden-card w-[4.6rem] h-[6.7rem] sm:w-[5.5rem] sm:h-[8rem] md:w-[6.25rem] md:h-[9rem] rounded-xl bg-[#faf6ee] p-[3.5px] sm:p-[4.5px] shadow-xl touch-manipulation select-none"
         style={{
           boxShadow:
-            '0 12px 24px -6px rgba(0, 0, 0, 0.56), 0 3px 8px -2px rgba(0, 0, 0, 0.38)',
+            '0 14px 28px -6px rgba(0, 0, 0, 0.62), 0 4px 10px -2px rgba(0, 0, 0, 0.42)',
         }}
         aria-label="隱藏牌"
       >
-        <div className="w-full h-full rounded-[8px] bj-card-back relative flex items-center justify-center overflow-hidden">
-          <div className="w-8 h-11 sm:w-10 sm:h-14 rounded-md border border-[#c8a45c]/60 bg-[#4b1218]/85 flex items-center justify-center shadow-inner">
-            <div className="w-4 h-4 sm:w-5 sm:h-5 rotate-45 border border-[#e4c680]/80 flex items-center justify-center">
-              <div className="w-1.5 h-1.5 bg-[#e4c680]/90" />
-            </div>
-          </div>
+        <div
+          className="w-full h-full rounded-[8px] bj-card-back relative flex items-center justify-center overflow-hidden border border-[#d8b464]/65"
+          style={{
+            backgroundImage: `url("${publicAsset('card-back.jpg')}")`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+          }}
+        >
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-black/30" />
         </div>
       </div>
     );
   }
 
   const isRed = card.suit === 'hearts' || card.suit === 'diamonds';
-  const inkClass = isRed ? 'text-[#b2242a]' : 'text-[#1c1917]';
+  const inkClass = isRed ? 'text-[#b2242a]' : 'text-[#18181b]';
   const isCourt = COURT_RANKS.has(card.rank);
+  const isAce = card.rank === 'A';
 
   return (
     <div
-      role="img" aria-label={SUITS[card.suit] + card.rank}
-      className="bj-linen-card w-[4.6rem] h-[6.7rem] sm:w-[5.5rem] sm:h-[8rem] md:w-[6.25rem] md:h-[9rem] rounded-xl p-1.5 sm:p-2 relative border border-[#dfd2bc] touch-manipulation select-none flex flex-col justify-between overflow-hidden"
+      role="img"
+      aria-label={SUITS[card.suit] + card.rank}
+      className={`bj-linen-card w-[4.6rem] h-[6.7rem] sm:w-[5.5rem] sm:h-[8rem] md:w-[6.25rem] md:h-[9rem] rounded-xl p-1.5 sm:p-2 relative border touch-manipulation select-none flex flex-col justify-between overflow-hidden ${
+        isAce ? 'border-[#d8b464]' : 'border-[#dfd2bc]'
+      }`}
     >
-      {/* Subtle inner linen border */}
+      {/* Subtle inner gilded linen frame */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-[4px] rounded-[8px] border border-[#c8a45c]/22"
+        className={`pointer-events-none absolute inset-[4px] rounded-[8px] border ${
+          isAce ? 'border-[#c8a45c]/45' : 'border-[#c8a45c]/22'
+        }`}
       />
 
       {/* Top-left corner index */}
@@ -104,10 +114,10 @@ export const Card: React.FC<CardProps> = ({ card }) => {
         className={`pointer-events-none absolute inset-0 flex items-center justify-center ${inkClass}`}
       >
         {isCourt ? (
-          <div className="bj-court w-10 h-12 sm:w-12 sm:h-16 md:w-14 md:h-[4.5rem] rounded-lg border border-[#c8a45c]/45 bg-[#f4ebda]/70 flex flex-col items-center justify-center gap-0.5 shadow-inner">
-            <SuitIcon suit={card.suit} className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7 opacity-90" />
+          <div className="bj-court w-10 h-12 sm:w-12 sm:h-16 md:w-14 md:h-[4.5rem] rounded-lg border border-[#c8a45c]/55 flex flex-col items-center justify-center gap-0.5 shadow-inner">
+            <SuitIcon suit={card.suit} className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7 opacity-95" />
             <span
-              className="text-[10px] sm:text-xs font-bold tracking-widest opacity-70"
+              className="text-[10px] sm:text-xs font-bold tracking-widest opacity-80"
               style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
             >
               {card.rank}

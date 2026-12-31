@@ -1,9 +1,10 @@
 import React from 'react';
-import { Coins, Flame, Settings2, SlidersHorizontal, Trophy } from 'lucide-react';
+import { Flame, Settings2, SlidersHorizontal, Trophy } from 'lucide-react';
 import type { TableTier } from '../utils/tables';
 import type { GameRulesConfig } from '../utils/storage';
 import { blackjackPayoutLabel } from '../utils/rules';
 import type { StandingRow } from '../utils/tournament';
+import { publicAsset } from '../utils/assetUrl';
 
 export interface TableTopBarProps {
   table: TableTier;
@@ -48,19 +49,23 @@ export const TableTopBar: React.FC<TableTopBarProps> = ({
   return (
     <header className="w-full max-w-6xl z-20 shrink-0 sm:pt-12 lg:pt-0 lg:pl-[14.5rem]">
       <div className="bj-walnut-surface rounded-2xl px-2.5 py-2 sm:px-4 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2">
-        {/* Primary row: Bankroll + Title (never squished on mobile) */}
+        {/* Primary row: VIP Player Portrait + Bankroll + Title */}
         <div className="flex items-center justify-between sm:justify-start gap-2.5 sm:gap-5 min-w-0 sm:flex-1">
-          {/* Bankroll & Table Name */}
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#20120a] border border-[#c8a45c]/45 flex items-center justify-center shrink-0 shadow-inner">
-              <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#e4c680]" />
+          {/* VIP Player Portrait & Bankroll */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="relative w-8 h-8 sm:w-10 sm:h-10 rounded-full p-[2px] bg-gradient-to-br from-[#fde68a] via-[#c8a45c] to-[#6e4e1c] shadow-[0_0_14px_rgba(228,198,128,0.32)] shrink-0">
+              <img
+                src={publicAsset('avatars/player-vip.jpg')}
+                alt="豪賭名士"
+                className="w-full h-full rounded-full object-cover bg-[#0b1f17]"
+              />
             </div>
             <div className="leading-tight shrink-0">
               <div className="text-[10.5px] sm:text-xs text-[#d6c7ae] font-bold tracking-wide whitespace-nowrap">
                 餘額 · {table.name}
               </div>
-              <div className="text-[15px] sm:text-lg font-black text-[#f8e7c4] tabular-nums whitespace-nowrap">
-                ${balance}
+              <div className="text-[15px] sm:text-lg font-black text-[#f8e7c4] tabular-nums whitespace-nowrap drop-shadow-[0_1px_8px_rgba(228,198,128,0.28)]">
+                ${balance.toLocaleString()}
               </div>
             </div>
           </div>
