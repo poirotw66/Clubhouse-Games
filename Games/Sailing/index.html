@@ -3,6 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#051726" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fef08a'/%3E%3Cstop offset='0.5' stop-color='%23f59e0b'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='3' y='3' width='58' height='58' rx='14' fill='%2305192a' stroke='url(%23g)' stroke-width='3'/%3E%3Cpath d='M32 12 L48 42 H32 Z' fill='%23f8fafc'/%3E%3Cpath d='M30 18 L18 40 H30 Z' fill='%237dd3fc'/%3E%3Cpath d='M14 45 H50 L45 52 H19 Z' fill='%23fbbf24'/%3E%3C/svg%3E"
+    />
+    <link rel="preload" as="image" href="portraits/player.jpg" />
+    <link rel="preload" as="image" href="portraits/breeze.jpg" />
+    <link rel="preload" as="image" href="portraits/reach.jpg" />
+    <link rel="preload" as="image" href="portraits/gale.jpg" />
+    <link rel="preload" as="image" href="portraits/regatta-cup.jpg" />
+    <link rel="preload" as="image" href="menu-bg.jpg" />
     <title>海灣帆航｜Clubhouse Games</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -28,11 +40,13 @@
     </dialog>
 
     <canvas id="gl" tabindex="-1" aria-label="帆船遊戲畫面"></canvas>
+    <div id="full-sail-fx" class="full-sail-fx" aria-hidden="true"></div>
 
     <div id="boot-error" class="boot-error" hidden></div>
 
     <div id="title-overlay" class="title-overlay">
-      <img src="./title-logo.svg" alt="" width="120" height="120" class="title-logo" />
+      <div class="title-hero-badge"><span class="live-dot" aria-hidden="true"></span>AMERICA'S CUP 3D REGATTA</div>
+      <img src="./title-logo.svg" alt="" width="112" height="112" class="title-logo" />
       <h1 class="title-brand">海灣帆航</h1>
       <div class="menu-modes" role="group" aria-label="遊玩模式">
         <button type="button" class="mode-chip" data-play-mode="voyage">群島探險</button>
@@ -42,6 +56,14 @@
         <button type="button" class="mode-chip" data-play-mode="regatta">海灣盃</button>
       </div>
       <p id="mode-hint" class="mode-hint"></p>
+
+      <div id="skipper-roster-bar" class="skipper-roster-bar" aria-label="參賽船長與海灣盃">
+        <div class="skipper-chip player"><img src="./portraits/player.jpg" alt="領航船長" class="skipper-avatar" /><span>船長</span></div>
+        <div class="skipper-chip breeze"><img src="./portraits/breeze.jpg" alt="微風" class="skipper-avatar" /><span>微風</span></div>
+        <div class="skipper-chip reach"><img src="./portraits/reach.jpg" alt="橫風手" class="skipper-avatar" /><span>橫風手</span></div>
+        <div class="skipper-chip gale"><img src="./portraits/gale.jpg" alt="烈風" class="skipper-avatar" /><span>烈風</span></div>
+        <div class="skipper-chip gold"><img src="./portraits/regatta-cup.jpg" alt="海灣盃金盃" class="skipper-avatar" /><span>海灣盃</span></div>
+      </div>
 
       <div id="voyage-chart" role="group" aria-label="探險海圖" hidden></div>
       <div id="course-list" class="course-list" role="group" aria-label="航線"></div>

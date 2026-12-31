@@ -1,5 +1,7 @@
 // Ocean surface: a radially-warped grid that follows the boat, displaced by the
 // shared Gerstner sum. Dense near the camera, coarse out to the horizon.
+// Enhanced with pelagic subsurface scattering, dual-tier solar glint path,
+// aerated turquoise V-wake foam, and full-sail crest shimmer.
 
 import { ISLANDS } from './archipelago.js';
 import { createProgram, createMesh, loadTexture } from './gl.js';
@@ -49,6 +51,7 @@ uniform vec3 uDeepColor;
 uniform vec3 uShores[${ISLANDS.length}];
 uniform vec3 uShallowColor;
 uniform float uWindStrength;
+uniform float uBoost;
 uniform float uTime;
 
 ${SKY_GLSL}
@@ -69,64 +72,87 @@ void main() {
   vec3 V = viewVec / dist;
 
   // Fine detail fades out with distance to stop the normals aliasing.
-  float detailFade = exp(-dist * 0.011);
+  float detailFade = exp(-dist * 0.010);
   vec3 N = normalize(vNormal);
+  vec3 micro = vec3(0.0);
   if (detailFade > 0.004) {
-    vec3 d1 = rippleNormal(vWorld.xz, 9.0, vec2(uTime * 0.010, uTime * 0.014), 2.6);
-    vec3 d2 = rippleNormal(vWorld.xz, 3.1, vec2(uTime * -0.021, uTime * 0.017), 1.5);
-    N = normalize(N + (d1 + d2) * detailFade * (0.5 + 0.5 * uWindStrength));
+    vec3 d1 = rippleNormal(vWorld.xz, 9.5, vec2(uTime * 0.012, uTime * 0.015), 2.8);
+    vec3 d2 = rippleNormal(vWorld.xz, 3.0, vec2(uTime * -0.023, uTime * 0.019), 1.75);
+    vec3 d3 = rippleNormal(vWorld.xz, 1.35, vec2(uTime * 0.031, uTime * -0.027), 0.75);
+    micro = (d1 + d2 + d3) * detailFade * (0.52 + 0.55 * uWindStrength);
+    N = normalize(N + micro);
   }
 
   vec3 sun = normalize(uSunDir);
   vec3 R = reflect(-V, N);
-  R.y = abs(R.y);                       // never sample straight into the sea
+  R.y = abs(R.y); // never sample straight into the sea
   vec3 reflection = skyColor(R);
 
   // Fresnel (Schlick) drives the reflection/transmission blend.
-  float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
+  float ndotv = clamp(dot(N, V), 0.0, 1.0);
+  float fres = 0.03 + 0.97 * pow(1.0 - ndotv, 4.6);
 
-  // Subsurface: wave crests glow where light passes through the water.
-  float lift = clamp(vCrest * 0.85, 0.0, 1.0);
-  vec3 body = mix(uDeepColor, uShallowColor, lift);
-  body += uShallowColor * pow(max(dot(V, -sun), 0.0), 3.0) * lift * 0.5;
+  // Pelagic subsurface scattering: troughs run deep abyssal indigo while sunlit
+  // wave crests glow vivid emerald-turquoise when backlit by solar transmission.
+  float lift = clamp(vCrest * 0.95, 0.0, 1.0);
+  float sunBack = pow(max(dot(V, -sun), 0.0), 2.6);
+  float sunWrap = max(dot(N, sun) * 0.5 + 0.5, 0.0);
+  vec3 body = mix(uDeepColor * 0.85, uShallowColor * 1.15, smoothstep(0.0, 0.9, lift));
+  body += uShallowColor * (0.35 + sunBack * 0.95) * lift * sunWrap;
+  // Subtle caustic turquoise shimmer on near-camera sunlit facets
+  float caustic = texture(uRipples, vWorld.xz / 4.2 + vec2(uTime * 0.028, -uTime * 0.018)).r;
+  body += vec3(0.05, 0.24, 0.28) * caustic * detailFade * (0.35 + 0.45 * lift);
 
-  vec3 color = mix(body, reflection, uVoyage ? .64 * fres : fres);
+  vec3 color = mix(body, reflection, uVoyage ? 0.66 * fres : fres * 0.92);
   if (uVoyage) {
     float coast = 500.0;
     for (int i = 0; i < ${ISLANDS.length}; i++) {
-      coast = min(coast, distance(vWorld.xz,uShores[i].xy)-uShores[i].z);
+      coast = min(coast, distance(vWorld.xz, uShores[i].xy) - uShores[i].z);
     }
-    color = mix(color,vec3(.01,.48,.44),1.0-smoothstep(0.,10.,coast));
-    color += vec3(.4,.6,.55)*(1.-smoothstep(.1,.65,abs(coast+.9+vWorld.y)));
+    color = mix(color, vec3(0.02, 0.52, 0.48), 1.0 - smoothstep(0.0, 11.0, coast));
+    color += vec3(0.45, 0.68, 0.64) * (1.0 - smoothstep(0.1, 0.68, abs(coast + 0.9 + vWorld.y)));
   }
 
-  // Sun glitter.
+  // Dual-tier sun path shimmer: razor-bright diamond sparkles + warm golden sea sheen
   vec3 H = normalize(sun + V);
-  color += vec3(1.0, 0.95, 0.85) * pow(max(dot(N, H), 0.0), 220.0) * 2.2;
+  float ndoth = max(dot(N, H), 0.0);
+  float diamondGlint = pow(ndoth, 340.0) * (3.1 + uBoost * 0.9);
+  float broadSheen = pow(ndoth, 34.0) * 0.36;
+  color += vec3(1.0, 0.97, 0.88) * diamondGlint;
+  color += vec3(1.0, 0.86, 0.62) * broadSheen * (0.65 + 0.35 * fres);
 
-  // Foam on the steepest crests.
-  float foam = smoothstep(0.55, 0.95, vCrest) * (0.35 + 0.65 * uWindStrength);
+  // Foam on the steepest wind-whipped crests.
+  float crestTex = texture(uRipples, vWorld.xz / 3.4 - vec2(uTime * 0.018)).r;
+  float foam = smoothstep(0.48, 0.92, vCrest + crestTex * 0.14) * (0.32 + 0.68 * uWindStrength);
 
-  // Wake: gaussian blobs along the boat's recent track.
+  // Aerated Turquoise + White V-Wake along the boat's track.
+  float wakeGlow = 0.0;
   float nearBoat = distance(vWorld.xz, uWake[0].xy);
-  if (nearBoat < 110.0) {
+  if (nearBoat < 120.0) {
     float wake = 0.0;
     for (int i = 0; i < ${WAKE_POINTS}; i++) {
       vec3 w = uWake[i];
       if (w.z <= 0.001) continue;
       float d = distance(vWorld.xz, w.xy);
-      float radius = 1.1 + float(i) * 0.26;
-      wake = max(wake, w.z * exp(-(d * d) / (radius * radius)));
+      float radius = 1.15 + float(i) * 0.28;
+      float blob = w.z * exp(-(d * d) / (radius * radius));
+      wake = max(wake, blob);
+      // Wider turquoise aerated trail halo around the white foam spine
+      float wideR = radius * 1.75;
+      wakeGlow = max(wakeGlow, w.z * exp(-(d * d) / (wideR * wideR)));
     }
-    float texFoam = texture(uRipples, vWorld.xz / 2.6 + vec2(uTime * 0.02)).r;
-    float froth = uVoyage ? (.28 + .86 * texFoam) : (.65 + .7 * texFoam);
-    foam = max(foam, smoothstep(.12, .75, wake * froth));
+    float texFoam = texture(uRipples, vWorld.xz / 2.3 + vec2(uTime * 0.025)).r;
+    float froth = uVoyage ? (0.34 + 0.88 * texFoam) : (0.70 + 0.72 * texFoam);
+    float boostLift = 1.0 + uBoost * 0.28;
+    foam = max(foam, smoothstep(0.11, 0.70, wake * froth * boostLift));
   }
 
-  color = mix(color, vec3(0.94, 0.97, 1.0), clamp(foam, 0.0, 1.0));
+  // Luminous aerated turquoise water flanking the wake
+  color = mix(color, vec3(0.14, 0.68, 0.76), clamp(wakeGlow * (0.48 + uBoost * 0.22), 0.0, 0.68));
+  color = mix(color, vec3(0.96, 0.99, 1.0), clamp(foam, 0.0, 1.0));
 
   // Blend into the horizon haze so sea and sky meet seamlessly.
-  float fog = 1.0 - exp(-dist * 0.0034);
+  float fog = 1.0 - exp(-dist * 0.0031);
   fog = max(fog, smoothstep(${(RADIUS * 0.72).toFixed(1)}, ${RADIUS.toFixed(1)}, dist));
   color = mix(color, uHorizonColor, fog);
 
@@ -179,7 +205,7 @@ export function createOcean(gl) {
   const ripples = loadTexture(gl, './textures/ripples.png', { fallback: [128, 128, 128] });
   const { waveA, waveB } = packWaves();
   const skyTexture = { value: null };
-  const shores = new Float32Array(ISLANDS.flatMap(i => [i.x, i.z, i.radius]));
+  const shores = new Float32Array(ISLANDS.flatMap((i) => [i.x, i.z, i.radius]));
   const wake = new Float32Array(WAKE_POINTS * 3);
 
   return {
@@ -214,6 +240,7 @@ export function createOcean(gl) {
       program.set('uDeepColor', env.deepColor);
       program.set('uShallowColor', env.shallowColor);
       program.set('uWindStrength', env.windStrength);
+      program.set('uBoost', env.boost || 0);
       program.set('uWake', wake);
 
       gl.activeTexture(gl.TEXTURE0);

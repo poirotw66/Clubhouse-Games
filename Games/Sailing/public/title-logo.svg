@@ -1,10 +1,52 @@
 <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="海灣帆航">
-  <rect width="200" height="200" rx="28" fill="#0a2744"/>
-  <path d="M42 148h116l-12 22H54z" fill="#1a3a5c"/>
-  <path d="M48 148h104l-10 16H58z" fill="#0d2138"/>
-  <rect x="98" y="38" width="4" height="110" fill="#c8d0d8"/>
-  <path d="M102 42 L158 138 H102 Z" fill="#f4f6f8"/>
-  <path d="M98 58 L62 128 H98 Z" fill="#e8eef4"/>
-  <path d="M28 162 C58 148 88 148 118 162 S178 176 200 162" stroke="#3db8a8" stroke-width="5" fill="none" stroke-linecap="round"/>
-  <path d="M20 178 C52 164 86 164 120 178 S174 192 200 178" stroke="#2a8f9a" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.85"/>
+  <defs>
+    <radialGradient id="logoBg" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#0e4562"/>
+      <stop offset="65%" stop-color="#072238"/>
+      <stop offset="100%" stop-color="#041220"/>
+    </radialGradient>
+    <linearGradient id="goldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="45%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="mainSail" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="70%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#93c5fd"/>
+    </linearGradient>
+    <linearGradient id="jibSail" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="50%" stop-color="#2cb5a8"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="188" height="188" rx="34" fill="url(#logoBg)" stroke="url(#goldRim)" stroke-width="4.5"/>
+  <!-- Compass Rose Backdrop -->
+  <circle cx="100" cy="100" r="76" fill="none" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="4,6"/>
+  <g stroke="#fbbf24" stroke-opacity="0.55" stroke-width="2">
+    <line x1="100" y1="16" x2="100" y2="30"/>
+    <line x1="100" y1="170" x2="100" y2="184"/>
+    <line x1="16" y1="100" x2="30" y2="100"/>
+    <line x1="170" y1="100" x2="184" y2="100"/>
+  </g>
+  <!-- Sun Halo -->
+  <circle cx="136" cy="56" r="18" fill="#fbbf24" opacity="0.22"/>
+  <circle cx="136" cy="56" r="9" fill="#fef08a" opacity="0.85"/>
+  <!-- Racing Sloop Mast & Sails -->
+  <path d="M98 34 L103 34 L103 142 L98 142 Z" fill="#cbd5e1"/>
+  <path d="M103 38 C134 66 152 102 158 136 L103 136 Z" fill="url(#mainSail)"/>
+  <path d="M103 78 Q128 84 146 96" fill="none" stroke="#f59e0b" stroke-width="2.2" opacity="0.85"/>
+  <path d="M103 104 Q132 110 153 120" fill="none" stroke="#0ea5e9" stroke-width="2.2" opacity="0.8"/>
+  <path d="M96 52 C74 82 58 108 50 132 L96 132 Z" fill="url(#jibSail)" opacity="0.95"/>
+  <!-- Sleek Yacht Hull -->
+  <path d="M36 142 L166 142 L148 160 L54 160 Z" fill="#0f2942" stroke="#f8fafc" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M44 146 L158 146" stroke="#fbbf24" stroke-width="2.5"/>
+  <!-- Dynamic Ocean Spray Waves -->
+  <path d="M22 162 C52 148 86 152 114 162 C142 172 164 168 182 156" stroke="url(#waveGrad)" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+  <path d="M30 176 C62 164 94 168 124 176 C148 182 166 180 178 173" stroke="#7dd3fc" stroke-width="3.5" fill="none" stroke-linecap="round" opacity="0.8"/>
 </svg>

@@ -52,7 +52,7 @@ export function createCamera() {
     /**
      * Follow the boat. lookYawBias lets the player peek (mouse / touch drag).
      */
-    update(boat, lookYawBias, dt) {
+    update(boat, lookYawBias, dt, boostFactor = 0) {
       const desiredYaw = boat.heading + Math.PI + lookYawBias;
       yaw += (desiredYaw - yaw) * damp(2.4, dt);
       // Soften heel in the camera so the world doesn't tip violently.
@@ -60,12 +60,13 @@ export function createCamera() {
       pitch += (desiredPitch - pitch) * damp(3.0, dt);
       pitch = clamp(pitch, 0.12, 0.55);
 
-      // Pull back + widen FOV with speed so the water rushes past.
+      // Pull back + widen FOV with speed & full-sail surge so the water rushes past.
       const speedBoost = clamp(boat.speed / 14, 0, 1.45);
-      const dist = distance + speedBoost * 9;
-      const h = height + speedBoost * 2.2;
-      const wantFov = ((52 + speedBoost * 16) * Math.PI) / 180;
-      fov += (wantFov - fov) * damp(4.0, dt);
+      const surge = clamp(boostFactor, 0, 1);
+      const dist = distance + speedBoost * 9 + surge * 2.2;
+      const h = height + speedBoost * 2.2 - surge * 0.35;
+      const wantFov = ((52 + speedBoost * 16 + surge * 6.5) * Math.PI) / 180;
+      fov += (wantFov - fov) * damp(4.2, dt);
 
       const behindX = Math.sin(yaw);
       const behindZ = Math.cos(yaw);

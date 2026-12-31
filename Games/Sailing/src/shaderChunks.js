@@ -164,11 +164,13 @@ vec3 skyColor(vec3 dir) {
   t = pow(t, 0.65);
   float v = mix(HORIZON_V, 1.0, t);
 
-  vec3 col = texture(uSkyTex, vec2(u, v)).rgb;
+  vec3 col = pow(texture(uSkyTex, vec2(u, v)).rgb, vec3(2.2));
 
-  // Convert the photographic panorama to linear light before tonemapping.
+  // Voyage mode shifts toward deeper tropical cobalt zenith.
   if (uVoyage) {
-    col = pow(col, vec3(2.2)) * mix(vec3(0.48,0.8,1.03), vec3(0.14,0.51,1.0),smoothstep(0.0,0.36,d.y));
+    col *= mix(vec3(0.54, 0.84, 1.04), vec3(0.22, 0.56, 1.02), smoothstep(0.0, 0.36, d.y));
+  } else {
+    col *= mix(vec3(0.86, 0.94, 1.0), vec3(0.62, 0.80, 1.04), smoothstep(0.0, 0.42, d.y));
   }
 
   // Below the horizon (only reached by reflection rays) fade to haze.
@@ -178,8 +180,8 @@ vec3 skyColor(vec3 dir) {
 
   // Sun disc + broad glow.
   float sd = max(dot(d, normalize(uSunDir)), 0.0);
-  col += vec3(1.0, 0.92, 0.75) * pow(sd, 900.0) * 4.0;
-  col += vec3(1.0, 0.85, 0.6) * pow(sd, 18.0) * 0.28;
+  col += vec3(1.0, 0.94, 0.78) * pow(sd, 900.0) * 4.5;
+  col += vec3(1.0, 0.86, 0.62) * pow(sd, 20.0) * 0.30;
   return col;
 }
 `;

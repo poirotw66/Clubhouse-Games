@@ -9,6 +9,7 @@ import { buildChart } from './chart.js';
 import { createContext, resize } from './gl.js';
 import { createSky } from './sky.js';
 import { createOcean } from './ocean.js';
+import { createSpraySystem } from './spray.js';
 import { createSolidProgram } from './solid.js';
 import { createBoat } from './boat.js';
 import { createBoatState, createWind, stepSailing, pointOfSail, NO_GO } from './sailing.js';
@@ -61,9 +62,17 @@ const SUN_DIR = (() => {
   ];
 })();
 
-const HORIZON = [0.62, 0.74, 0.86];
-const DEEP = [0.02, 0.12, 0.22];
-const SHALLOW = [0.08, 0.38, 0.42];
+const HORIZON = [0.30, 0.56, 0.76];
+const DEEP = [0.008, 0.068, 0.185];
+const SHALLOW = [0.025, 0.34, 0.42];
+
+function publicAsset(rel) {
+  try {
+    return new URL(rel.replace(/^\/+/, ''), document.baseURI).href;
+  } catch {
+    return `./${rel.replace(/^\/+/, '')}`;
+  }
+}
 
 /** @typedef {'practice'|'trial'|'race'|'regatta'|'voyage'} PlayMode */
 
@@ -106,6 +115,7 @@ function startGame(gl, canvas) {
   const sky = createSky(gl);
   const ocean = createOcean(gl);
   ocean.useSkyTexture(sky.texture);
+  const spray = createSpraySystem(gl);
   const solid = createSolidProgram(gl);
   const boatMesh = createBoat(gl, solid);
   const rivalMeshes = [createBoat(gl, solid), createBoat(gl, solid)];
@@ -600,8 +610,9 @@ function startGame(gl, canvas) {
     }
     el.hidden = false;
     const rows = [
-      { name: '你', time: phase === 'finished' ? raceTime : null, progress: marks.nextIndex, you: true },
+      { id: 'player', name: '你', time: phase === 'finished' ? raceTime : null, progress: marks.nextIndex, you: true },
       ...rivals.map((r) => ({
+        id: r.profile.id,
         name: r.profile.name,
         time: r.finishTime,
         progress: r.nextIndex,
@@ -615,8 +626,11 @@ function startGame(gl, canvas) {
       return b.progress - a.progress;
     });
     el.innerHTML = rows.map((r, i) => (
-      `<div class="stand-row${r.you ? ' you' : ''}"><span>${i + 1}. ${r.name}</span>`
-      + `<span>${r.time != null ? formatTime(r.time) : `${r.progress}/${course.gates.length}`}</span></div>`
+      `<div class="stand-row${r.you ? ' you' : ''}">`
+      + `<span class="stand-who"><b class="stand-rank">${i + 1}</b>`
+      + `<img class="stand-avatar" src="${publicAsset(`portraits/${r.id}.jpg`)}" alt="" aria-hidden="true" />`
+      + `<span>${r.name}</span></span>`
+      + `<span class="stand-val">${r.time != null ? formatTime(r.time) : `${r.progress}/${course.gates.length}`}</span></div>`
     )).join('');
   }
 
@@ -701,6 +715,8 @@ function startGame(gl, canvas) {
     raceTime = 0;
     splits = [];
     wake.length = 0;
+    spray.reset();
+    document.body.classList.remove('full-sail-surge');
     ghostRecorder.reset();
     setupGhost();
     for (const rival of rivals) rival.reset(course.start, wind);
@@ -1354,14 +1370,22 @@ function startGame(gl, canvas) {
     const steps = Math.max(1, Math.ceil(dt / 0.05));
     for (let i = 0; i < steps; i++) simulate(dt / steps);
     const waves = waveAmpNow();
+    const speedFactor = clamp((boat.speed - 9.0) / 8.5, 0, 1);
+    const fullSailFactor = clamp(
+      speedFactor + (input.holdingCourse && input.easy ? 0.38 : 0) + (wind.gusting ? 0.28 : 0),
+      0,
+      1
+    );
+    document.body.classList.toggle('full-sail-surge', phase === 'racing' && fullSailFactor > 0.52);
+    spray.update(dt, boat, rivals, fullSailFactor);
     ocean.setWake(wake);
     marks.update(now * 0.001, waves);
-    camera.update(boat, input.lookYaw, dt);
+    camera.update(boat, input.lookYaw, dt, fullSailFactor);
     camera.commit();
     if (!isPractice()) updateWindCue();
     updateGateBeacon();
     updateSpeedReadout();
-    renderScene(now, waves);
+    renderScene(now, waves, fullSailFactor);
     updateHud(dt);
     requestAnimationFrame(frame);
   }
@@ -1443,6 +1467,7 @@ function startGame(gl, canvas) {
           shake(canvas, 0.22);
           haptic('success');
           particles('sparkle');
+          spray.burst(boat, 28);
           if (isRound) sfxMarkRound(true);
           else sfxGateClear(true);
           showToast(isRound
@@ -1495,7 +1520,7 @@ function startGame(gl, canvas) {
     }
   }
 
-  function renderScene(now, waves) {
+  function renderScene(now, waves, boost = 0) {
     const t = now * 0.001;
     const roll = boat.heel + (boat.waveRoll || 0) * 0.65;
     boatMesh.update({
@@ -1557,9 +1582,10 @@ function startGame(gl, canvas) {
       sunDir: SUN_DIR,
       voyage: exploring() && phase !== 'menu',
       horizonColor: exploring() ? [0.19, 0.42, 0.6] : HORIZON,
-      deepColor: exploring() ? [.004, .056, .143] : DEEP,
-      shallowColor: exploring() ? [.013, .35, .36] : SHALLOW,
+      deepColor: exploring() ? [0.004, 0.056, 0.143] : DEEP,
+      shallowColor: exploring() ? [0.013, 0.35, 0.36] : SHALLOW,
       windStrength: clamp(wind.speed / 10, 0.25, 1.2),
+      boost,
       skyTexture: sky.texture,
     };
 
@@ -1580,6 +1606,7 @@ function startGame(gl, canvas) {
     if (exploring() && phase !== 'menu') drawIslands(pass);
     marks.draw(pass);
     gl.enable(gl.CULL_FACE);
+    spray.draw(camera);
   }
 
   function dismissTutorial() {
@@ -1598,9 +1625,9 @@ function startGame(gl, canvas) {
   const overlay = $('#title-overlay');
   if (overlay) {
     overlay.style.backgroundImage = [
-      'radial-gradient(ellipse at 50% 20%, rgba(44, 181, 168, 0.22), transparent 55%)',
-      'linear-gradient(180deg, rgba(7, 24, 36, 0.55), rgba(7, 24, 36, 0.82))',
-      "url('./menu-bg.jpg')",
+      'radial-gradient(ellipse at 50% 18%, rgba(56, 189, 248, 0.22), transparent 56%)',
+      'linear-gradient(180deg, rgba(5, 22, 36, 0.44), rgba(5, 18, 30, 0.84))',
+      `url("${publicAsset('menu-bg.jpg')}")`,
     ].join(', ');
   }
 
