@@ -123,3 +123,26 @@ if (includes('Baseball-Life')) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   });
 }
+
+if (includes('Vault-Slide')) {
+  test('vault-slide preserves the imprint on replay and restores it from the album', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.goto('./Games/Vault-Slide/');
+    await page.getByRole('button', { name: '試撞泡棉門' }).click();
+    const result = page.locator('#end');
+    await expect(result).toBeVisible({ timeout: 20_000 });
+    const name = await page.locator('#endTitle').innerText();
+    const metrics = await page.locator('#metrics').innerText();
+    expect(metrics).toContain('凹陷');
+    await page.locator('#replay').click();
+    await expect(result).toBeHidden();
+    await expect(result).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#metrics')).toHaveText(metrics);
+    await page.reload();
+    await page.locator('#book').click();
+    await page.locator('#sheets button:enabled').click();
+    await expect(result).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#endTitle')).toHaveText(name);
+    await expect(page.locator('#metrics')).toHaveText(metrics);
+  });
+}
