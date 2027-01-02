@@ -222,6 +222,14 @@
           "specPath": "04-sports-arcade/clip-clop.md",
           "gameFolder": "Clip-Clop",
           "localPlay": "versus"
+        },
+        {
+          "name": "金庫大逃脫",
+          "en": "Vault Slide",
+          "desc": "連點衝刺、換道閃避，在閘門落下前滑過五道防線。撞門也能收集 36 種立體泡棉撞痕。",
+          "players": "1 人",
+          "specPath": "04-sports-arcade/vault-slide.md",
+          "gameFolder": "Vault-Slide"
         }
       ]
     },

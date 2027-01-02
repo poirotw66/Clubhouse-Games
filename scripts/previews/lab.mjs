@@ -24,6 +24,15 @@ async function play(page, game) {
   const intro = button('知道了');
   if (await intro.isVisible()) await intro.click();
   switch (game) {
+    case 'Vault-Slide':
+      await click('第 1 關 黃金金庫');
+      begin(1550);
+      // Sprint straight into the foam so the clip includes the imprint.
+      for (let i = 0; i < 22 && await page.locator('#hud').isVisible(); i++) {
+        await page.keyboard.press('Space');
+        await wait(140);
+      }
+      break;
     case 'Checkers':
       await click(/對戰・/);
       await click('雙人');
@@ -129,6 +138,6 @@ async function play(page, game) {
 const games = [
   'Checkers', 'Dialed-Color', 'Dominoes',
   'Fifteen-Puzzle', 'FreeCell', 'Instant-Flash', 'Klondike', 'Memory-Match',
-  'Mystery-Liquid-Sort', 'Pick-Red',
+  'Mystery-Liquid-Sort', 'Pick-Red', 'Vault-Slide',
 ];
 await record(games, play, (game) => 'Games/' + game + '/');

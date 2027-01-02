@@ -318,7 +318,8 @@ test('curator doorway on index links cleanly to lab.html and lab links back', as
   await doorwayCard.click();
   await expect(page).toHaveURL(/lab\.html$/);
   await expect(page.locator('#lab-heading')).toBeVisible();
-  await expect(page.locator('.game-tile')).toHaveCount(25);
+  await expect(page.locator('.game-tile')).toHaveCount(26);
+  await expect(page.locator('.game-tile[data-folder="Vault-Slide"]')).toHaveCount(1);
 
   const backLink = page.locator('a.btn-back-gallery');
   await expect(backLink).toBeVisible();

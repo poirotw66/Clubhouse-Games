@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <meta name="theme-color" content="#0a1030" />
+    <title>金庫大逃脫 · Vault Slide</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body data-page="home">
+    <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="gem" viewBox="0 0 32 32">
+        <path d="m2 12 7-8h14l7 8-14 16Z" />
+        <path d="M2 12h28M16 28l-6-16 6-8 6 8-6 16" />
+      </symbol>
+      <symbol id="soundOn" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM15 8q4 4 0 8m3-11q7 7 0 14" /></symbol>
+      <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 9l6 6m0-6-6 6" /></symbol>
+      <symbol id="collection" viewBox="0 0 24 24">
+        <path d="M7 5h14v16H7zM3 17V2h14M7 16h14M10 10l2-2 2 2 2-2 2 2-4 4z" />
+      </symbol>
+      <symbol id="homeMark" viewBox="0 0 24 24"><path d="m2 11 10-9 10 9m-18-1v11h6v-7h4v7h6V10" /></symbol>
+      <symbol id="re" viewBox="0 0 24 24"><path d="M3 4v7h7M4 11a8 8 0 1 1 2 7" /></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-8 8 8-8 8" /></symbol>
+      <symbol id="dice" viewBox="0 0 24 24">
+        <path d="m7 2 15 5-5 15-15-5Z" />
+        <path d="m10 8 .01.01M12 12l.01.01M14 16l.01.01" stroke-width="3.5" />
+      </symbol>
+      <symbol id="closeMark" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19" /></symbol>
+      <symbol id="pauseMark" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4" /></symbol>
+      <symbol id="bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-2 8 11-13h-8z" /></symbol>
+      <symbol id="turn" viewBox="0 0 24 24"><path d="M3 8h18l-5-5M21 16H3l5 5" /></symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="m4 4 8 7 8-7M4 12l8 7 8-7" /></symbol>
+      <symbol id="saveMark" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></symbol>
+      <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 7 7 .6-5.4 5 1.6 7-6.2-3.8-6.2 3.8 1.6-7-5.4-5L9 9Z" /></symbol>
+    </svg>
+    <div id="shade"></div>
+    <header>
+      <a class="brand" href="../../lab.html">← 返回總覽</a>
+      <div id="headRun" hidden>
+        <button id="pause" class="circle" aria-label="暫停">
+          <svg><use href="#pauseMark" /></svg>
+        </button>
+        <div id="mission"><b id="stageName"></b><small id="count"></small></div>
+      </div>
+      <div class="actions">
+        <button id="home" class="circle" aria-label="回首頁" hidden>
+          <svg><use href="#homeMark" /></svg>
+        </button>
+        <button id="book" class="glass">
+          <svg><use href="#collection" /></svg>撞痕圖鑑 <strong id="collected">0 / 36</strong>
+        </button>
+        <button id="sound" class="circle" aria-label="音效開關">
+          <svg><use id="speaker" href="#soundOn" /></svg>
+        </button>
+      </div>
+    </header>
+    <main id="start">
+      <div id="wordmark" aria-label="VAULT SLIDE">
+        <div class="word" aria-hidden="true" data-t="VAULT">VAULT</div>
+        <div class="word" aria-hidden="true" data-t="SLIDE!">SLIDE!</div>
+      </div>
+      <div id="headline">衝過五道防線，別把自己印在門上！</div>
+      <div class="row">
+        <button class="cta" id="play">
+          <span>開始闖關</span><svg><use href="#arrow" /></svg>
+        </button>
+        <button id="tryFoam" class="ghost">
+          <svg><use href="#dice" /></svg>試撞泡棉門
+        </button>
+      </div>
+    </main>
+    <footer id="bottom">
+      <div id="navCaption">
+        <span>自由選關</span
+        ><span
+          ><svg><use href="#star" /></svg>最高分 <b id="best">0</b></span
+        >
+      </div>
+      <nav id="stages" aria-label="自由選關"></nav>
+    </footer>
+    <section id="hud" hidden>
+      <div id="clock"><b id="time"></b><span>秒</span></div>
+      <div id="next"><span id="event"></span><b id="distance"></b></div>
+      <div id="guide">
+        <div id="toast"></div>
+        <div id="readout"><span id="speed"></span><span id="status"></span><span id="total"></span></div>
+        <div id="track">
+          <div id="ice"></div>
+          <div id="zone"><i></i></div>
+          <div id="pointer"></div>
+        </div>
+        <div id="pad">
+          <button id="dash" class="pad">
+            <svg><use href="#bolt" /></svg><span>連點加速</span><kbd>空白鍵</kbd>
+          </button>
+          <button id="swap" class="pad">
+            <svg><use href="#turn" /></svg><span>換道</span><kbd>D</kbd>
+          </button>
+          <button id="slide" class="pad">
+            <svg><use href="#down" /></svg><span id="slideLabel">滑行</span><kbd>↓</kbd>
+          </button>
+        </div>
+      </div>
+      <div id="ready" hidden>
+        <strong id="taskName"></strong>
+        <div id="tip"></div>
+      </div>
+    </section>
+    <div id="bang" hidden>
+      <div id="burst"></div>
+      <div id="onomatopoeia">啪嘰！</div>
+    </div>
+    <section id="end" hidden>
+      <div class="eyebrow" id="endTag"></div>
+      <h1 id="endTitle"></h1>
+      <p id="joke"></p>
+      <div id="metrics"></div>
+      <div class="row">
+        <button class="cta" id="again">
+          <span id="againLabel"></span><svg><use id="againIcon" href="#re" /></svg>
+        </button>
+        <button id="replay" class="ghost">
+          <svg><use href="#re" /></svg>重播
+        </button>
+      </div>
+      <div id="more">
+        <button id="save">
+          <svg><use href="#saveMark" /></svg>存撞擊照
+        </button>
+        <button id="tune">
+          <svg><use href="#dice" /></svg>試撞設定
+        </button>
+        <button id="extra">
+          <svg><use id="extraIcon" href="#dice" /></svg><span id="extraText">換個姿勢</span>
+        </button>
+      </div>
+    </section>
+    <div id="inspectArea" hidden aria-label="拖曳轉動視角" role="img" title="左右拖曳，看看凹痕有多深"></div>
+    <div id="compare" hidden>
+      <svg aria-hidden="true"><use href="#turn" /></svg><span>拖曳看角度</span>
+      <button id="showStunt" aria-pressed="false">撞擊瞬間</button>
+      <button id="showDent" aria-pressed="true">泡棉凹痕</button>
+    </div>
+    <dialog id="photoWindow">
+      <div class="labTitle">
+        <h2>撞擊紀念照</h2>
+        <button id="closePhoto" class="circle" aria-label="關閉照片">
+          <svg><use href="#closeMark" /></svg>
+        </button>
+      </div>
+      <img id="photoImg" alt="怪盜撞擊瞬間與泡棉凹痕對照" />
+      <div class="photoBar">
+        <span>也可以長按或右鍵儲存圖片</span
+        ><a id="saveFile" download
+          ><svg><use href="#saveMark" /></svg>下載 PNG</a
+        >
+      </div>
+    </dialog>
+    <dialog id="pauseWindow">
+      <div class="eyebrow" id="pauseStage"></div>
+      <h2>暫停一下</h2>
+      <p id="pauseTip"></p>
+      <div class="row">
+        <button class="cta" id="resume">繼續挑戰</button><button id="retry" class="ghost">重來</button
+        ><button id="leave" class="ghost">首頁</button>
+      </div>
+    </dialog>
+    <dialog id="lab">
+      <div class="labTitle">
+        <h2>試撞設定</h2>
+        <button id="closeLab" class="circle" aria-label="關閉設定">
+          <svg><use href="#closeMark" /></svg>
+        </button>
+      </div>
+      <label for="labSpeed">奔跑速度　<output id="labValue"></output></label>
+      <input id="labSpeed" type="range" min="2" max="11.5" step=".5" value="8" />
+      <label for="labKind">撞擊方式</label>
+      <select id="labKind">
+        <option value="run">忘記滑行，正面直撞</option>
+        <option value="last">最後一刻才滑</option>
+        <option value="late">慢半拍，差一點就過門</option>
+        <option value="early">太早滑，提前起身</option>
+        <option value="block">換道撞紅牆（第 4、5 關）</option>
+        <option value="slip">冰上滑倒（極凍倉庫）</option>
+        <option value="orbit">失重飄走（軌道總部）</option>
+      </select>
+      <div id="labTiming" hidden>
+        <label for="labEntry">距門多遠起滑　<output id="labDistance"></output></label>
+        <input id="labEntry" type="range" step=".01" />
+      </div>
+      <label for="labStage">場景</label>
+      <select id="labStage"></select>
+      <p id="labNote"></p>
+      <div class="labButtons">
+        <button class="cta" id="launch">
+          撞下去！<svg><use href="#arrow" /></svg>
+        </button>
+        <button class="ghost" id="shuffle">
+          <svg><use href="#dice" /></svg>隨機試撞
+        </button>
+      </div>
+    </dialog>
+    <dialog id="album">
+      <div class="albumHead">
+        <div>
+          <h2>撞痕圖鑑 <b id="bookCount"></b></h2>
+          <p>點已收集的撞痕看重播。試撞也能收集！</p>
+        </div>
+        <button id="closeBook" class="circle" aria-label="關閉圖鑑">
+          <svg><use href="#closeMark" /></svg>
+        </button>
+      </div>
+      <div id="sheets"></div>
+    </dialog>
+    <div id="note" hidden role="status"></div>
+    <div hidden id="webGL">
+      <h1>金庫大逃脫</h1>
+      <p>這款 3D 遊戲需要 WebGL 2。請使用支援硬體加速的瀏覽器，開啟圖形加速後再試一次。</p>
+      <button class="cta" onclick="location.reload()">重新載入</button>
+    </div>
+    <noscript>請在瀏覽器開啟 JavaScript 後再遊玩。</noscript>
+    <script type="module" src="./game.mjs"></script>
+  </body>
+</html>

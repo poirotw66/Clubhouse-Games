@@ -40,7 +40,7 @@ New games are also built first with `npm run build:game <folder-name>`, then ent
 | 紙牌類型 | [01-cards/](01-cards/) | 6 |
 | 棋盤類型 | [02-board/](02-board/) | 4 |
 | 牌張類型 | [03-tiles-dice/](03-tiles-dice/) | 1 |
-| 運動機檯類型 | [04-sports-arcade/](04-sports-arcade/) | 12 |
+| 運動機檯類型 | [04-sports-arcade/](04-sports-arcade/) | 13 |
 | 串聯拼砌類型 | [05-puzzle/](05-puzzle/) | 9 |
 | 迷你遊戲類型 | [06-minigames/](06-minigames/) | 3 |
 | Astra 實驗 | [07-astra/](07-astra/) | 15 |
@@ -79,6 +79,7 @@ New games are also built first with `npm run build:game <folder-name>`, then ent
 - [x] [岔道疾走](04-sports-arcade/switchpoint-run.md) → [Games/Switchpoint-Run/](Games/Switchpoint-Run/)
 - [x] [牆上翻滾](04-sports-arcade/wall-flip.md) → [Games/Wall-Flip/](Games/Wall-Flip/)
 - [x] [達達馬蹄](04-sports-arcade/clip-clop.md) → [Games/Clip-Clop/](Games/Clip-Clop/)
+- [x] [金庫大逃脫](04-sports-arcade/vault-slide.md) → [Games/Vault-Slide/](Games/Vault-Slide/)
 
 ## 05-益智遊戲
 - [x] [神秘液體排序](05-puzzle/mystery-liquid-sort.md) → [Games/Mystery-Liquid-Sort/](Games/Mystery-Liquid-Sort/)

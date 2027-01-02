@@ -1,0 +1,20 @@
+{
+  "name": "vault-slide",
+  "private": true,
+  "type": "module",
+  "version": "4.0.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base ./",
+    "lint": "node ../../scripts/lint-js-syntax.mjs",
+    "check": "node tests.mjs && node pose-check.mjs",
+    "balance": "node sim.mjs"
+  },
+  "dependencies": {
+    "@fontsource/anton": "6.0.3",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
